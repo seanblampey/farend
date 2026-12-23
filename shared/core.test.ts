@@ -6,7 +6,7 @@ import { freeSpace, lookup, templateOf } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
 import { OpError, applyOps, describeOps } from './ops.ts';
 import { DevicePatch, Site, Template } from './schema.ts';
-import { dependsOn, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
+import { dependsOn, dependsOnCable, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
 
 const site = demoSite();
 const strip = (s: Site) => ({ ...s, version: 0, updatedAt: '', devices: [...s.devices].sort((a, b) => (a.id < b.id ? -1 : 1)), cables: [...s.cables].sort((a, b) => (a.id < b.id ? -1 : 1)), photos: [], racks: [...s.racks].sort((a, b) => (a.id < b.id ? -1 : 1)), rooms: [...s.rooms].sort((a, b) => (a.id < b.id ? -1 : 1)) });
@@ -136,6 +136,14 @@ describe('following cables', () => {
     expect(dependsOn(site, 'nbn')).toEqual([]); // the 4G modem keeps everyone online
     expect(dependsOn(site, 'office-switch').sort()).toEqual(['ap-office', 'pc-accounts', 'pc-front', 'pc-manager', 'phone-front', 'phone-manager', 'printer']);
     expect(pathToInternet(site, 'pack-ups')).toEqual({ stops: [], cables: [], service: '' });
+  });
+  it('knows what stops when one cable comes out', () => {
+    const lead = lookup(site).cableAt.get('core/lan-17/front')?.id ?? '';
+    expect(dependsOnCable(site, lead)).toEqual(['ap-taproom']);
+    const uplink = networkMap(site).parent.get('core')?.link.cables[0] ?? '';
+    expect(dependsOnCable(site, uplink)).toContain('core');
+    expect(dependsOnCable(site, uplink)).toHaveLength(dependsOn(site, 'core').length + 1);
+    expect(dependsOnCable(site, 'no-such-cable')).toEqual([]);
   });
   it('sends the light the right way down every cable', () => {
     const { flow } = networkMap(site);

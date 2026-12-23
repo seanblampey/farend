@@ -1,0 +1,118 @@
+import { Cable, ExternalLink, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { deviceLive } from '../../../shared/live.ts';
+import { endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
+import type { Device } from '../../../shared/schema.ts';
+import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
+import { DEVICE_KINDS, count, isPowerPort } from '../../../shared/words.ts';
+import { useCanEdit, useSite } from '../../app/site.tsx';
+import { ago, useNow } from '../../app/time.ts';
+import { DeviceFace } from '../../draw/Face.tsx';
+import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State } from '../../ui/index.ts';
+import { openEditor } from '../edit/open.ts';
+import { Card, Checked, Find, MoreMenu, useFrame } from './Card.tsx';
+import s from './inspect.module.css';
+import { Fold, Jump, Section } from './parts.tsx';
+import { Photos } from './Photos.tsx';
+import { PortList } from './PortList.tsx';
+import { PathView, RunView } from './RunView.tsx';
+import { StopsList } from './StopsList.tsx';
+
+const NO_NETWORK = new Set<Device['kind']>(['patch-panel', 'cable-manager', 'shelf', 'blank', 'pdu']);
+
+export function DeviceCard({ id }: { id: string }) {
+  const site = useSite((x) => x.site);
+  const live = useSite((x) => x.live);
+  const change = useSite((x) => x.change);
+  const canEdit = useCanEdit();
+  const now = useNow();
+  const [flagging, setFlagging] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const { zoomTo } = useFrame();
+  const l = lookup(site);
+  const d = l.device.get(id);
+  if (!d) return null;
+  const t = templateOf(site, d);
+  const of = { type: 'device', id } as const;
+  const { state, host } = deviceLive(site, live, id);
+  const ports = [...portsOf(t).values()];
+  const network = ports.filter((p) => !isPowerPort(p.kind));
+  const outlets = ports.filter((p) => p.kind === 'outlet');
+  const cables = l.cablesOf.get(id) ?? [];
+  const firstFree = network.find((p) => !l.cableAt.has(endKey(id, p.id)));
+  const only = network.length === 1 ? network[0] : null;
+  const path = pathToInternet(site, id);
+  const stops = dependsOn(site, id);
+  const fedBy = ports.filter((p) => p.kind === 'inlet').map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
+  const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
+  const kind = DEVICE_KINDS[d.kind].one;
+  const maker = [t.maker, t.model].filter(Boolean).join(' ');
+  const said = [kind, d.name].some((x) => x.toLowerCase() === maker.toLowerCase());
+  const remove = () => change([{ op: 'device.remove', id }], `${d.name} removed`);
+
+  return (
+    <Card subject={id} icon={<DeviceIcon kind={d.kind} size={21} />} title={d.name} sub={[kind !== d.name && kind, !said && maker].filter(Boolean).join(', ')}
+      menu={(
+        <MoreMenu of={of} flagged={d.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={() => (cables.length ? setRemoving(true) : void remove())} removeWords="Remove from the record">
+          <MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'device', id })}>Edit the details</MenuItem>
+          {firstFree && <MenuItem icon={<Cable size={16} />} onSelect={() => openEditor({ type: 'cable-new', from: { type: 'port', deviceId: id, portId: firstFree.id, side: 'front' } })}>Connect a cable</MenuItem>}
+        </MoreMenu>
+      )}>
+      <Checked status={d.status} flag={d.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'device.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
+      <Section>
+        <Facts>
+          {!NO_NETWORK.has(d.kind) && (
+            <Fact name="Right now">
+              {state === 'up' ? <State tone="good">On the network</State>
+                : state === 'quiet' ? <><State tone={d.watch ? 'bad' : 'plain'}>Gone quiet</State>{host && <span className="quiet">, last answered {ago(host.lastSeen, now)}</span>}</>
+                  : <State tone="plain">Not seen on the network</State>}
+            </Fact>
+          )}
+          <Fact name="Address">{d.ip && <><Copy text={d.ip} what="address" />{d.link && <> <a href={d.link} target="_blank" rel="noreferrer" className={s.out}>Open its page<ExternalLink size={13} aria-hidden="true" /></a></>}</>}</Fact>
+          <Fact name="Where">{d.place.type === 'rack' ? <Jump to={{ type: 'rack', id: d.place.rackId }}>{whereIs(site, d)}</Jump> : whereIs(site, d)}</Fact>
+          <Fact name="Power from">{fedBy?.deviceId ? <><Jump to={{ type: 'device', id: fedBy.deviceId }}>{fedBy.title}</Jump>{fedBy.portId && `, ${portName(site, fedBy.deviceId, fedBy.portId)}`}</> : fedBy?.title}</Fact>
+        </Facts>
+        <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'device', id })}>Edit</Button>}</div>
+      </Section>
+
+      {only && (l.cableAt.has(endKey(id, only.id)) ? <Section title="Plugged into"><RunView run={followFrom(site, { deviceId: id, portId: only.id })} /></Section>
+        : <Section title="Plugged into" end={canEdit && <Button size="small" onClick={() => openEditor({ type: 'cable-new', from: { type: 'port', deviceId: id, portId: only.id, side: 'front' } })}>Connect it</Button>}><p className="quiet">Nobody has written down where its cable goes.</p></Section>)}
+
+      {network.length > 1 && (
+        <Section title="Ports" end={<span className="quiet num">{inUse} of {network.length} in use</span>}>
+          {t.form === 'rack' && network.length > 4 && <DeviceFace template={t} label={`The front of ${d.name}`} className={s.face} jack={(portId) => ({ plug: l.cableAt.get(endKey(id, portId))?.color ?? null, light: null })} />}
+          <PortList d={d} />
+        </Section>
+      )}
+      {outlets.length > 0 && <Section title="Power outlets"><PortList d={d} power /></Section>}
+
+      {path.stops.length > 1 && <Section title="Way to the internet" end={zoomTo && <LightsHint />}><PathView deviceId={id} /></Section>}
+      {stops.length > 0 && <Section title={`If this stops, ${stops.length === 1 ? 'one other thing loses' : `${count(stops.length, 'other thing')} lose`} the internet`}><StopsList ids={stops} /></Section>}
+
+      <Photos on={{ type: 'device', deviceId: id }} />
+      {d.notes && <Section title="Notes"><p className={s.notes}>{d.notes}</p></Section>}
+      <Fold title="More about it">
+        <Facts>
+          <Fact name="MAC">{d.mac && <Copy text={d.mac} what="hardware address" />}</Fact>
+          <Fact name="Network name">{d.hostname || host?.name}</Fact>
+          <Fact name="Made by">{t.maker || host?.maker}</Fact>
+          <Fact name="Model">{t.model}</Fact>
+          <Fact name="Serial number">{d.serial && <Copy text={d.serial} what="serial number" />}</Fact>
+          <Fact name="Firmware">{d.firmware}</Fact>
+          <Fact name="Asset number">{d.asset}</Fact>
+          <Fact name="Runs">{host?.system}</Fact>
+          <Fact name="Answers to">{host?.services.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</Fact>
+          <Fact name="First seen">{host && ago(host.firstSeen, now).replace(/^on /, '')}</Fact>
+          <Fact name="On watch">{d.watch ? 'Yes, Farend says so when it goes quiet' : 'No'}</Fact>
+        </Facts>
+      </Fold>
+      {removing && <Confirm title={`Remove ${d.name}?`} action="Remove it" onYes={remove} onClose={() => setRemoving(false)}>The {count(cables.length, 'cable')} recorded on it will go too. You can undo this afterwards.</Confirm>}
+    </Card>
+  );
+}
+
+function LightsHint() {
+  const lights = useSite((x) => x.lights);
+  const setLights = useSite((x) => x.setLights);
+  return <Button size="small" look="plain" onClick={() => setLights(!lights)}>{lights ? 'See it with the lights off' : 'Lights on'}</Button>;
+}

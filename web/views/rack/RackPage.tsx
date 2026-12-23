@@ -1,4 +1,165 @@
-// STUB: being built.
-import { Page } from '../../ui/index.ts';
+// The heart of Farend: the racks, what is selected in them, and what is on the far end of every cable.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { whyNot } from '../../../shared/ops.ts';
+import { lookup } from '../../../shared/lookup.ts';
+import type { Target } from '../../../shared/live.ts';
+import type { Rack } from '../../../shared/schema.ts';
+import { useKeys } from '../../app/keys.ts';
+import { followedCables } from '../../app/site-store.ts';
+import { useCanEdit, useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
+import { useLightsOff } from '../../app/theme.ts';
+import { siteLink } from '../../app/where.ts';
+import { useWide } from '../../app/wide.ts';
+import { RackDrawing } from '../../draw/RackDrawing.tsx';
+import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
+import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
+import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, say, useTitle } from '../../ui/index.ts';
+import { openEditor } from '../edit/open.ts';
+import { Inspector } from '../inspect/Inspector.tsx';
+import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
+import { HoverCard } from './HoverCard.tsx';
+import s from './rack.module.css';
+import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
+import { useJoin } from './useJoin.ts';
+import { viewOf } from './views.ts';
 
-export function RackPage() { return <Page title="Racks">Being built.</Page>; }
+const canHover = matchMedia('(hover: hover)');
+
+export function RackPage() {
+  const site = useSite((x) => x.site);
+  const canEdit = useCanEdit();
+  useTitle(`Racks, ${site.name}`);
+  if (site.racks.length) return <Workspace />;
+  return (
+    <div className={s.none}>
+      <Empty title="No racks yet" actions={canEdit && <><Button look="main" icon={<RackIcon size={17} />} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>}>
+        Your racks will stand here in 3D, with every port and every cable. Start by adding one, or let Farend look at the network and find what is there.
+      </Empty>
+    </div>
+  );
+}
+
+function Workspace() {
+  const store = useSiteStore();
+  const site = useSite((x) => x.site);
+  const live = useSite((x) => x.live);
+  const selected = useSite((x) => x.selected);
+  const lights = useSite((x) => x.lights);
+  const mode = useSite((x) => x.mode);
+  const shownRack = useSite((x) => x.rackId);
+  const { select, setLights, setMode, showRack, change } = store.getState();
+  const canEdit = useCanEdit();
+  const wide = useWide();
+  const box = useRef<HTMLDivElement>(null);
+  const scene = useRef<RackScene | null>(null);
+  const [can3d, setCan3d] = useState(true);
+  const [wantFlat, setWantFlat] = useState(false);
+  const [size, setSize] = useState<SheetSize>('peek');
+  const [angle, setAngle] = useState<Angle>('home');
+  const [view, setView] = useState<View3D>({ type: 'home' });
+  const [hover, setHover] = useState<Hover3D>(null);
+  const [moving, setMoving] = useState<Events3D['move'] | null>(null);
+  useLightsOff(!lights);
+  useSelectionInAddress('rack');
+  const flat = wantFlat || !can3d;
+  const racks = useMemo(() => [...site.racks].sort((a, b) => a.order - b.order), [site.racks]);
+  const rackId = shownRack && racks.some((r) => r.id === shownRack) ? shownRack : null;
+  const followed = useMemo(() => followedCables(site, selected, lights), [site, selected, lights]);
+
+  // Picking something in the picture leaves the camera alone. Choosing it anywhere else goes and finds it.
+  const fromPicture = useRef(false);
+  const pickHere = (t: Target | null) => { fromPicture.current = true; select(t); if (t && !wide) setSize((x) => (x === 'peek' ? 'half' : x)); };
+  const zoomTo = useCallback((t: Target) => {
+    const now = store.getState();
+    const to = viewOf(now.site, t);
+    if (!to) return;
+    if (now.rackId && now.rackId !== to.rackId) now.showRack(to.rackId);
+    setView(to.view);
+  }, [store]);
+  useEffect(() => {
+    if (!fromPicture.current && selected) zoomTo(selected);
+    fromPicture.current = false;
+  }, [selected, zoomTo]);
+
+  const stand = (a: Angle) => { setAngle(a); setView({ type: a }); };
+  const whole = () => setView({ type: angle });
+  const joining = useJoin((id) => pickHere({ type: 'cable', id }));
+  const { drop } = joining;
+  // Changing things is easiest straight on.
+  useEffect(() => { if (mode === 'look') drop(); else { setAngle('front'); setView({ type: 'front' }); } setMoving(null); }, [mode]);
+  useEffect(() => () => { store.getState().setMode('look'); store.getState().setLights(true); }, [store]);
+
+  const onPick = (p: Pick3D | null) => {
+    if (mode === 'connect') { if (p?.type === 'port') joining.pick(p); else joining.drop(); return; }
+    if (p?.type === 'space') { openEditor({ type: 'device-new', place: { type: 'rack', rackId: p.rackId, u: p.u, offset: 0, side: angle === 'back' ? 'rear' : 'front' } }); return; }
+    pickHere(pickToTarget(p));
+  };
+  const onMove = (m: Events3D['move']) => {
+    setMoving(m.done ? null : m);
+    const d = lookup(store.getState().site).device.get(m.deviceId);
+    if (!m.done || !m.ok || d?.place.type !== 'rack') return;
+    if (d.place.rackId === m.rackId && d.place.u === m.u && d.place.offset === m.offset) return;
+    void change([{ op: 'device.update', id: d.id, patch: { place: { ...d.place, rackId: m.rackId, u: m.u, offset: m.offset } } }], `${d.name} moved`);
+  };
+  const [movingWords, movingBad] = useMemo((): [string, boolean] => {
+    const d = moving && lookup(site).device.get(moving.deviceId);
+    if (!d || d.place.type !== 'rack') return ['Drag gear to move it. Pick an empty unit to fill it.', false];
+    const no = whyNot(site, { ...d, place: { ...d.place, rackId: moving.rackId, u: moving.u, offset: moving.offset } });
+    return no ? [no.message, true] : [`${d.name} to unit ${moving.u}`, false];
+  }, [moving, site]);
+
+  const picture = async () => {
+    const file = await scene.current?.picture(2400, 1500).catch(() => null);
+    if (!file) { say('The picture could not be made.', { tone: 'bad' }); return; }
+    const url = URL.createObjectURL(file);
+    Object.assign(document.createElement('a'), { href: url, download: `${site.name} racks.png` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  useKeys({
+    l: () => setLights(!lights), 0: whole,
+    escape: () => { if (joining.from) drop(); else if (mode !== 'look') setMode('look'); else select(null); },
+    ...(canEdit && !flat ? { e: () => setMode(mode === 'edit' ? 'look' : 'edit'), c: () => setMode(mode === 'connect' ? 'look' : 'connect') } : {}),
+  });
+
+  const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: PANEL_WIDTH + 40, bottom: 84, left: 24 } : { top: 60, right: 14, bottom: (size === 'full' ? 86 : sheetHeights()[size]) + 66, left: 14 };
+  const side = angle === 'back' ? 'rear' : 'front';
+  const drawing = (
+    <div className={s.drawings}>
+      {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><RackDrawing site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} names /></figure>)}
+    </div>
+  );
+  const room = box.current?.getBoundingClientRect();
+  return (
+    <div ref={box} className={s.room} data-mode={mode} style={{ '--low': `${wide ? 0 : size === 'full' ? 86 : sheetHeights()[size]}px` } as React.CSSProperties}>
+      {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
+        <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}
+          followed={followed} lights={lights} mode={mode} view={view} padding={padding} label={`The racks at ${site.name} in 3D. The panel beside it lists everything in them.`}
+          onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={(c) => void joining.join(c.from, c.to)}
+          onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
+      )}
+      {racks.length > 1 && <RackPicker racks={racks} current={rackId} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
+      {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
+      <div className={s.controls}>
+        {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar from={joining.from} color={joining.color} onColor={joining.setColor} />
+          : <LookBar angle={flat && angle === 'home' ? 'front' : angle} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
+      </div>
+      <Inspector section="rack" size={size} onSize={setSize} zoomTo={flat ? undefined : zoomTo} />
+    </div>
+  );
+}
+
+function RackPicker({ racks, current, onPick }: { racks: Rack[]; current: string | null; onPick: (id: string | null) => void }) {
+  const wide = useWide();
+  if (wide && racks.length <= 4) {
+    return <div className={s.racks}><Segments label="Which rack" value={current ?? 'all'} onChange={(v) => onPick(v === 'all' ? null : v)} options={[{ value: 'all', label: 'All racks' }, ...racks.map((r) => ({ value: r.id, label: r.name }))]} /></div>;
+  }
+  return (
+    <div className={s.racks}>
+      <Menu label="Which rack" button={<Button icon={<RackIcon size={17} />}>{racks.find((r) => r.id === current)?.name ?? 'All racks'}</Button>}>
+        <MenuItem checked={current === null} onSelect={() => onPick(null)}>All racks</MenuItem>
+        {racks.map((r) => <MenuItem key={r.id} checked={r.id === current} onSelect={() => onPick(r.id)}>{r.name}</MenuItem>)}
+      </Menu>
+    </div>
+  );
+}

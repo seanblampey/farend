@@ -1,0 +1,35 @@
+// Which ports can sensibly be joined, and the cable that usually does it.
+import type { CableKind, PortKind } from './schema.ts';
+import { isPowerPort } from './words.ts';
+
+const optical = (k: PortKind): boolean => k === 'sfp' || k === 'qsfp' || k === 'fiber';
+
+/** Why two ports can't be joined with one cable, or null when they can. */
+export function whyNotJoin(a: PortKind, b: PortKind): string | null {
+  if (isPowerPort(a) !== isPowerPort(b)) return 'One of those is for power and the other isn’t.';
+  if (isPowerPort(a) && a === b) return a === 'outlet' ? 'Those are both power outlets. Pick the outlet and the thing it powers.' : 'Those are both power inlets. One end has to be an outlet.';
+  if ((a === 'coax') !== (b === 'coax')) return 'A coax plug only fits another coax socket.';
+  if ((a === 'usb') !== (b === 'usb') && a !== 'console' && b !== 'console') return 'A USB plug won’t fit the other port.';
+  return null;
+}
+
+/** The cable most people would reach for. */
+export function usualCable(a: PortKind, b: PortKind): CableKind {
+  const either = (k: PortKind) => a === k || b === k;
+  if (isPowerPort(a) || isPowerPort(b)) return 'power';
+  if (either('coax')) return 'coax';
+  if (either('console')) return 'console';
+  if (a === 'rj11' && b === 'rj11') return 'phone';
+  if (either('usb')) return 'other';
+  if ((a === 'sfp' || a === 'qsfp') && (b === 'sfp' || b === 'qsfp')) return 'dac';
+  if (optical(a) || optical(b)) return either('rj45') ? 'cat6a' : 'fiber-multi';
+  return 'cat6';
+}
+
+/** The colour that kind of cable usually comes in, or null when it could be anything. */
+export function usualColour(k: CableKind): string | null {
+  if (k === 'fiber-multi') return '#2bb3b8';
+  if (k === 'fiber-single') return '#f5b80c';
+  if (k === 'dac' || k === 'power' || k === 'coax') return '#2b3032';
+  return null;
+}

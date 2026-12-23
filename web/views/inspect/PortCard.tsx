@@ -1,0 +1,82 @@
+import { Cable, Pencil, Tag, Unplug } from 'lucide-react';
+import { useState } from 'react';
+import { portLive } from '../../../shared/live.ts';
+import { portLight } from '../../../shared/light.ts';
+import { endKey, isPanel, lookup, portInfo, portName } from '../../../shared/lookup.ts';
+import { dependsOnCable, farEnd, wholeRun } from '../../../shared/trace.ts';
+import { POE_WORDS, count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
+import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
+import { sameTarget } from '../../app/where.ts';
+import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
+import { openEditor } from '../edit/open.ts';
+import { Card, Checked, Find, MoreMenu } from './Card.tsx';
+import s from './inspect.module.css';
+import { Jump, Section } from './parts.tsx';
+import { Photos } from './Photos.tsx';
+import { Jack, RunView } from './RunView.tsx';
+import { StopsList } from './StopsList.tsx';
+import { WorthItem } from './Worth.tsx';
+
+export function PortCard({ deviceId, portId }: { deviceId: string; portId: string }) {
+  const site = useSite((x) => x.site);
+  const live = useSite((x) => x.live);
+  const change = useSite((x) => x.change);
+  const canEdit = useCanEdit();
+  const worth = useSuggestions().filter((x) => sameTarget(x.about, { type: 'port', deviceId, portId }));
+  const [flagging, setFlagging] = useState(false);
+  const l = lookup(site);
+  const d = l.device.get(deviceId);
+  const info = portInfo(site, deviceId, portId);
+  if (!d || !info) return null;
+  const of = { type: 'port', deviceId, portId } as const;
+  const panel = isPanel(d);
+  const cable = l.cableAt.get(endKey(deviceId, portId)) ?? (panel ? l.cableAt.get(endKey(deviceId, portId, 'back')) : undefined);
+  const run = wholeRun(site, { deviceId, portId });
+  const far = panel ? farEnd(site, { deviceId, portId, side: 'back' }) : farEnd(site, { deviceId, portId });
+  const other = panel && !far.title ? farEnd(site, { deviceId, portId }) : far;
+  const light = portLight(site, live, deviceId, portId);
+  const now = portLive(site, live, deviceId, portId);
+  const note = d.ports[portId];
+  const power = isPowerPort(info.kind);
+  const stops = cable ? dependsOnCable(site, cable.id) : [];
+  const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: panel && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front' } });
+  const speed = now.state === 'up' ? speedText(now.port?.speed ?? null) : '';
+  const most = speedText(info.group.speed);
+  const seen = now.seen.map((h) => h.name || h.maker || h.ips[0] || h.mac);
+
+  return (
+    <Card subject={`${deviceId}/${portId}`} icon={<Jack plug={cable?.color ?? null} light={panel || power ? null : light.light} />} title={other.title || 'Nothing plugged in'}
+      sub={<><Tape look={cable?.status === 'flagged'}>{portName(site, deviceId, portId)}</Tape> on <Jump to={{ type: 'device', id: deviceId }}>{d.name}</Jump></>}
+      menu={(
+        <MoreMenu of={of} flagged={cable?.status === 'flagged'} onFlag={cable && (() => setFlagging(true))} onRemove={cable && (() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged'))} removeWords="Unplug it">
+          <MenuItem icon={<Tag size={16} />} onSelect={() => openEditor({ type: 'port', deviceId, portId })}>Label this port</MenuItem>
+          {cable ? <MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'cable', id: cable.id })}>Edit the cable</MenuItem> : <MenuItem icon={<Cable size={16} />} onSelect={connect}>Connect a cable</MenuItem>}
+        </MoreMenu>
+      )}>
+      {cable && <Checked status={cable.status} flag={cable.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id: cable.id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />}
+      {worth.length > 0 && <ul className={s.worthList}>{worth.map((x) => <WorthItem key={x.id} it={x} />)}</ul>}
+      {!panel && !power && <p className={s.light}><PortLight state={light.light} />{light.words}</p>}
+      {run.cables.length > 0
+        ? <Section><RunView run={run} /></Section>
+        : <Section><p className="quiet">{power ? 'Nothing is recorded on this outlet.' : info.group.poe !== 'none' ? `A free port with ${POE_WORDS[info.group.poe].replace(/, up to (.+)/, ', so it can power a phone, camera or access point up to $1')}.` : 'A free port.'}</p></Section>}
+      <Section>
+        <Facts>
+          <Fact name="Speed">{speed && most && speed !== most ? `${speed} now, up to ${most}` : speed || (most && `Up to ${most}`)}</Fact>
+          <Fact name="Power">{now.powering ? `Giving ${wattsText(now.port?.watts ?? null) || 'power'}. ${POE_WORDS[info.group.poe]}` : info.group.poe !== 'none' && !panel ? POE_WORDS[info.group.poe] : ''}</Fact>
+          <Fact name="VLAN">{now.port?.vlan || note?.vlan}</Fact>
+          <Fact name="On this port">{seen.length > 0 && <>{listOf(seen, 4)}</>}</Fact>
+          <Fact name="The switch says">{now.port && [now.port.name, now.port.alias].filter(Boolean).join(', ')}</Fact>
+          <Fact name="Errors">{!!now.port?.errors && `${count(now.port.errors, 'error')} since the switch started`}</Fact>
+          <Fact name="Note">{note?.note}</Fact>
+        </Facts>
+        <div className={s.buttons}>
+          <Find to={of} />
+          {canEdit && !cable && <Button size="small" look="solid" icon={<Cable size={15} />} onClick={connect}>Connect a cable</Button>}
+          {canEdit && cable && <Button size="small" icon={<Unplug size={15} />} onClick={() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged')}>Unplug it</Button>}
+        </div>
+      </Section>
+      {stops.length > 0 && <Section title={`Pull it out and ${stops.length === 1 ? 'one thing loses' : `${count(stops.length, 'thing')} lose`} the internet`}><StopsList ids={stops} /></Section>}
+      <Photos on={{ type: 'port', deviceId, portId }} />
+    </Card>
+  );
+}

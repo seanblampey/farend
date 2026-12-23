@@ -155,11 +155,15 @@ function keepSelection(site: Site, t: Target | null): { selected: Target | null 
   return { selected: there ? t : null };
 }
 
-/** The cables to light up for what is selected: a whole run for a port or cable; with the lights off, a device's way to the internet. */
+/** The cables to light up for what is selected: the whole run of a port, a cable or something out in the building; with the lights off, any device's way to the internet. */
 export function followedCables(site: Site, t: Target | null, lights: boolean): string[] | null {
   if (!t) return null;
   const run = t.type === 'cable' ? wholeRun(site, { cableId: t.id }) : t.type === 'port' ? wholeRun(site, { deviceId: t.deviceId, portId: t.portId }) : null;
   if (run) return run.cables.length ? run.cables : null;
-  if (t.type === 'device' && !lights) { const { cables } = pathToInternet(site, t.id); return cables.length ? cables : null; }
-  return null;
+  if (t.type !== 'device') return null;
+  if (!lights) { const { cables } = pathToInternet(site, t.id); return cables.length ? cables : null; }
+  // Something out in the building can't be seen in a rack, but the way its cables come in can.
+  if (lookup(site).device.get(t.id)?.place.type === 'rack') return null;
+  const cables = [...new Set((lookup(site).cablesOf.get(t.id) ?? []).flatMap((c) => wholeRun(site, { cableId: c.id }).cables))];
+  return cables.length ? cables : null;
 }

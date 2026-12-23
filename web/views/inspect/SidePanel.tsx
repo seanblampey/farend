@@ -1,0 +1,77 @@
+// The frame around whatever is selected: a panel on the right, or on a phone a sheet that slides up from the bottom.
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useWide } from '../../app/wide.ts';
+import s from './panel.module.css';
+
+export type SheetSize = 'peek' | 'half' | 'full';
+export const PANEL_WIDTH = 392;
+const PEEK = 86;
+
+/** How tall the sheet is at each stop, in pixels, on this screen. */
+export function sheetHeights(): Record<SheetSize, number> {
+  const app = document.querySelector('[data-below]') ?? document.documentElement;
+  const px = (name: string) => parseFloat(getComputedStyle(app).getPropertyValue(name)) || 0;
+  const full = innerHeight - px('--bar-h') - 58 - 8;
+  return { peek: PEEK, half: Math.round(full * 0.54), full };
+}
+
+type SidePanelProps = {
+  /** Read aloud, e.g. 'Core switch'. */
+  label: string;
+  size: SheetSize;
+  onSize: (s: SheetSize) => void;
+  /** Stays put while the rest scrolls, and is what shows when the sheet is low. */
+  head: ReactNode;
+  children: ReactNode;
+  /** Scrolls back to the top when this changes. */
+  subject: string;
+};
+
+export function SidePanel({ label, size, onSize, head, children, subject }: SidePanelProps) {
+  const wide = useWide();
+  const panel = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startY: number; open: number; y: number; at: number; speed: number; moved: boolean } | null>(null);
+  useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [subject]);
+
+  const down = (e: PointerEvent<HTMLElement>) => {
+    if (wide || e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([data-handle]), input')) return;
+    drag.current = { startY: e.clientY, open: sheetHeights()[size], y: e.clientY, at: e.timeStamp, speed: 0, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d || !panel.current) return;
+    if (!d.moved && Math.abs(e.clientY - d.startY) < 5) return;
+    d.moved = true;
+    d.speed = (d.y - e.clientY) / Math.max(1, e.timeStamp - d.at);
+    d.y = e.clientY;
+    d.at = e.timeStamp;
+    const open = Math.min(sheetHeights().full, Math.max(PEEK * 0.7, d.open + d.startY - e.clientY));
+    panel.current.style.setProperty('--open', `${open}px`);
+    panel.current.dataset.dragging = 'true';
+  };
+  const up = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !panel.current) return;
+    delete panel.current.dataset.dragging;
+    panel.current.style.removeProperty('--open');
+    if (!d.moved) { if (size === 'peek') onSize('half'); return; }
+    // A flick carries on the way it was going; a slow drag settles at the nearest stop.
+    const h = sheetHeights();
+    const aim = d.open + d.startY - d.y + d.speed * 180;
+    onSize((['peek', 'half', 'full'] as const).reduce((a, b) => (Math.abs(h[b] - aim) < Math.abs(h[a] - aim) ? b : a)));
+  };
+
+  return (
+    <aside ref={panel} className={s.panel} data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
+      <div className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <button type="button" data-handle className={s.handle} aria-label={size === 'full' ? 'Make the panel smaller' : 'Make the panel bigger'} aria-expanded={size !== 'peek'}
+          onClick={(e) => { if (e.detail === 0) onSize(size === 'peek' ? 'half' : size === 'half' ? 'full' : 'half'); }} />
+        {head}
+      </div>
+      <div ref={body} className={s.body} inert={!wide && size === 'peek'}>{children}</div>
+    </aside>
+  );
+}

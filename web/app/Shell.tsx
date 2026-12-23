@@ -1,17 +1,19 @@
 // The frame around every page: which site, which part of it, search, and who you are.
 import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { suggestions } from '../../shared/live.ts';
+import { useEditor } from '../views/edit/open.ts';
 import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
 import { SearchDialog } from './Search.tsx';
 import { useSession } from './session.tsx';
 import s from './shell.module.css';
-import { useCanEdit, useSite, useSiteStore } from './site.tsx';
+import { useCanEdit, useSite, useSiteStore, useSuggestions } from './site.tsx';
 import { chooseTheme, useThemeChoice } from './theme.ts';
 import { siteLink, type Section } from './where.ts';
+
+const Editors = lazy(() => import('../views/edit/Editors.tsx').then((m) => ({ default: m.Editors })));
 
 const SECTIONS: { id: Section; name: string; Icon: (p: { size?: number }) => ReactNode }[] = [
   { id: 'rack', name: 'Racks', Icon: RackIcon },
@@ -40,13 +42,13 @@ export function Shell({ children }: { children: ReactNode }) {
 export function SiteShell({ section, children }: { section: Section; children: ReactNode }) {
   const store = useSiteStore();
   const site = useSite((x) => x.site);
-  const live = useSite((x) => x.live);
   const linked = useSite((x) => x.linked);
   const canEdit = useCanEdit();
   const [, go] = useLocation();
   const [searching, setSearching] = useState(false);
   const [helping, setHelping] = useState(false);
-  const toCheck = useMemo(() => suggestions(site, live).length, [site, live]);
+  const toCheck = useSuggestions().length;
+  const editing = useEditor() !== null;
   useKeys({
     'mod+k': () => setSearching(true), '/': () => setSearching(true), 'shift+?': () => setHelping(true), '?': () => setHelping(true),
     ...Object.fromEntries(SECTIONS.map((x, i) => [String(i + 1), () => go(siteLink(site.id, x.id))])),
@@ -76,6 +78,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
       {children}
       {searching && <SearchDialog siteId={site.id} onClose={() => setSearching(false)} />}
       {helping && <Shortcuts onClose={() => setHelping(false)} />}
+      {editing && <Suspense fallback={null}><Editors /></Suspense>}
     </Frame>
   );
 }
@@ -174,6 +177,7 @@ const SHORTCUTS: [string, string[]][] = [
   ['Turn the lights on or off', ['l']],
   ['Edit the rack', ['e']],
   ['Connect two ports', ['c']],
+  ['See the whole rack', ['0']],
   ['Let go of what is selected', ['escape']],
   ['Undo', ['mod+z']],
   ['Do it again', ['mod+shift+z']],

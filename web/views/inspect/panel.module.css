@@ -1,0 +1,29 @@
+.panel {
+  position: fixed; z-index: 2; top: calc(var(--bar-h) + var(--s4)); right: var(--s4); bottom: var(--s4); width: 392px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float-high);
+}
+.head { flex: none; border-bottom: 1px solid var(--line); }
+.handle { display: none; }
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* A list page makes room for the panel instead of hiding under it. */
+.beside { min-width: 0; }
+@media (min-width: 941px) { .beside[data-open] { padding-right: calc(392px + var(--s4)); } }
+
+@media (max-width: 940px) {
+  .panel {
+    --full: calc(100dvh - var(--bar-h) - var(--below) - 8px);
+    top: auto; left: 0; right: 0; bottom: var(--below); width: auto; height: var(--full); border-radius: 14px 14px 0 0;
+    transform: translateY(calc(var(--full) - var(--open))); transition: transform var(--steady) var(--in);
+  }
+  .panel[data-size='peek'] { --open: var(--peek); }
+  .panel[data-size='half'] { --open: calc(var(--full) * 0.54); }
+  .panel[data-size='full'] { --open: var(--full); }
+  .panel[data-dragging] { transition: none; }
+  .head { position: relative; touch-action: none; padding-top: 10px; cursor: grab; }
+  .handle { display: block; position: absolute; inset: 0 0 auto; height: 24px; border: 0; background: none; touch-action: none; }
+  .handle::after { content: ''; position: absolute; left: 50%; top: 7px; width: 38px; height: 4px; border-radius: 2px; background: var(--line-2); translate: -50% 0; }
+  /* What is below the edge of the screen still has to be reachable by scrolling. */
+  .body { padding-bottom: calc(var(--full) - var(--open)); }
+}
+@media print { .panel { display: none; } }

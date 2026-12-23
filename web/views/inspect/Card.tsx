@@ -1,0 +1,96 @@
+// The top of every card, and the bits of a record that work the same for devices and cables.
+import { ChevronLeft, Ellipsis, Flag, Link2, Trash2, X } from 'lucide-react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import type { Target } from '../../../shared/live.ts';
+import type { Status } from '../../../shared/schema.ts';
+import { useCanEdit, useSite } from '../../app/site.tsx';
+import { siteLink, type Section } from '../../app/where.ts';
+import { Button, ButtonLink, IconButton, Menu, MenuItem, MenuRule, TextInput, say, writeClipboard } from '../../ui/index.ts';
+import s from './inspect.module.css';
+import { SidePanel, type SheetSize } from './SidePanel.tsx';
+
+type Frame = {
+  section: Section;
+  size: SheetSize;
+  onSize: (s: SheetSize) => void;
+  back: { label: string; go: () => void } | null;
+  close: (() => void) | null;
+  /** Moves the 3D view to something. Only on the rack page. */
+  zoomTo?: (t: Target) => void;
+};
+export const FrameContext = createContext<Frame | null>(null);
+export function useFrame(): Frame {
+  const f = useContext(FrameContext);
+  if (!f) throw new Error('A card has to be inside the Inspector');
+  return f;
+}
+
+type CardProps = { subject: string; icon?: ReactNode; title: string; sub?: ReactNode; menu?: ReactNode; children?: ReactNode };
+export function Card({ subject, icon, title, sub, menu, children }: CardProps) {
+  const f = useFrame();
+  return (
+    <SidePanel label={title} subject={subject} size={f.size} onSize={f.onSize} head={(
+      <div className={s.head}>
+        {f.back && <button type="button" className={s.back} onClick={f.back.go}><ChevronLeft size={15} aria-hidden="true" /><span className="clip">Back to {f.back.label}</span></button>}
+        <div className={s.headMain}>
+          {icon && <span className={s.headIcon}>{icon}</span>}
+          <div className={s.headText}><h2>{title}</h2>{sub && <div className={s.sub}>{sub}</div>}</div>
+          <div className={s.headButtons}>{menu}{f.close && <IconButton icon={<X size={18} />} label="Close" onClick={f.close} />}</div>
+        </div>
+      </div>
+    )}>
+      {children}
+    </SidePanel>
+  );
+}
+
+/** 'Zoom to it' beside the rack, 'Show in the rack' everywhere else. */
+export function Find({ to }: { to: Target }) {
+  const { zoomTo, section } = useFrame();
+  const id = useSite((x) => x.site.id);
+  if (section === 'rack' && !zoomTo) return null; // the flat drawing already shows all of it
+  return zoomTo ? <Button size="small" onClick={() => zoomTo(to)}>Zoom to it</Button> : <ButtonLink size="small" to={siteLink(id, 'rack', to)}>Show in the rack</ButtonLink>;
+}
+
+/** The three-dot menu. `children` go first; flagging, copying a link and removing are the same everywhere. */
+export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, children }: { of: Target; flagged?: boolean; onFlag?: () => void; onRemove?: () => void; removeWords?: string; children?: ReactNode }) {
+  const id = useSite((x) => x.site.id);
+  const canEdit = useCanEdit();
+  const { section } = useFrame();
+  const copy = async () => {
+    const link = siteLink(id, section, of);
+    const base = location.href.split(/[?#]/)[0].replace(/\/sites\/.*$/, '');
+    await writeClipboard(__DEMO_ONLY__ ? `${location.href.split('#')[0]}#/demo${link}` : `${base}${link}`);
+    say('Link copied');
+  };
+  return (
+    <Menu label="More to do" align="end" button={<IconButton icon={<Ellipsis size={19} />} label="More" />}>
+      {canEdit && children}
+      {canEdit && onFlag && !flagged && <MenuItem icon={<Flag size={16} />} onSelect={onFlag}>Flag it for a look</MenuItem>}
+      <MenuItem icon={<Link2 size={16} />} onSelect={() => void copy()}>Copy a link to this</MenuItem>
+      {canEdit && onRemove && <><MenuRule /><MenuItem icon={<Trash2 size={16} />} bad onSelect={onRemove}>{removeWords}</MenuItem></>}
+    </Menu>
+  );
+}
+
+/** Says when a record is flagged or has never been checked, and lets an editor settle it. */
+export function Checked({ status, flag, onSet, flagging, onDone }: { status: Status; flag: string; onSet: (p: { status: Status; flag: string }) => void; flagging: boolean; onDone: () => void }) {
+  const canEdit = useCanEdit();
+  const [why, setWhy] = useState('');
+  if (flagging) {
+    return (
+      <form className={s.flagForm} onSubmit={(e) => { e.preventDefault(); onSet({ status: 'flagged', flag: why.trim() }); setWhy(''); onDone(); }}>
+        <label htmlFor="flag-why">What needs a look?</label>
+        <TextInput id="flag-why" value={why} maxLength={160} autoFocus onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }} />
+        <div className={s.buttons}><Button type="submit" size="small" look="solid">Flag it</Button><Button size="small" look="plain" onClick={onDone}>Cancel</Button></div>
+      </form>
+    );
+  }
+  if (status === 'flagged') {
+    return <div className={s.flagged}><Flag size={15} aria-hidden="true" /><p>{flag || 'Flagged for a look'}</p>{canEdit && <Button size="small" look="solid" onClick={() => onSet({ status: 'confirmed', flag: '' })}>Sorted</Button>}</div>;
+  }
+  if (status === 'to-confirm') {
+    return <div className={s.unsure}><p>Nobody has checked this one yet.</p>{canEdit && <Button size="small" onClick={() => onSet({ status: 'confirmed', flag: '' })}>It’s right</Button>}</div>;
+  }
+  return null;
+}

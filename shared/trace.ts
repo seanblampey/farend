@@ -257,21 +257,27 @@ export function pathToInternet(site: Site, deviceId: string): InternetPath {
 
 /** Every device that would lose the internet if this one stopped working. */
 export function dependsOn(site: Site, deviceId: string): string[] {
+  return networkMap(site).parent.has(deviceId) ? cutOff(site, { deviceId }) : [];
+}
+
+/** Every device that would lose the internet if this cable came out. Nothing, when there is another way round. */
+export const dependsOnCable = (site: Site, cableId: string): string[] => cutOff(site, { cableId });
+
+function cutOff(site: Site, without: { deviceId?: string; cableId?: string }): string[] {
   const m = networkMap(site);
-  if (!m.parent.has(deviceId)) return [];
   const l = lookup(site);
-  const reached = new Set<string>();
-  const queue = [...m.entries.keys()].filter((id) => id !== deviceId);
-  for (const id of queue) reached.add(id);
-  for (let i = 0; i < queue.length; i++) {
-    const d = l.device.get(queue[i]);
+  const cut = (cables: string[]) => without.cableId != null && cables.includes(without.cableId);
+  const queue = [...m.entries].filter(([id, e]) => id !== without.deviceId && !cut(e.cables)).map(([id]) => id);
+  const reached = new Set(queue);
+  for (const id of queue) {
+    const d = l.device.get(id);
     if (!d || !DEVICE_KINDS[d.kind].forwards) continue;
-    for (const k of m.linksOf.get(queue[i]) ?? []) {
-      const next = k.a.deviceId === queue[i] ? k.b.deviceId : k.a.deviceId;
-      if (next === deviceId || reached.has(next)) continue;
+    for (const k of m.linksOf.get(id) ?? []) {
+      const next = k.a.deviceId === id ? k.b.deviceId : k.a.deviceId;
+      if (next === without.deviceId || reached.has(next) || cut(k.cables)) continue;
       reached.add(next);
       queue.push(next);
     }
   }
-  return [...m.parent.keys()].filter((id) => id !== deviceId && !reached.has(id));
+  return [...m.parent.keys()].filter((id) => id !== without.deviceId && !reached.has(id));
 }

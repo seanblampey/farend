@@ -1,11 +1,13 @@
 // Opens a site and hands it to everything inside.
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useSearch } from 'wouter';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useSearch } from 'wouter';
+import { suggestions, type Suggestion } from '../../shared/live.ts';
+import type { Site, SiteLive } from '../../shared/schema.ts';
 import { Button, ButtonLink, Empty, Waiting } from '../ui/index.ts';
 import type { BackendError } from './backend.ts';
 import { asBackendError, useSession } from './session.tsx';
 import { createSiteStore, type SiteState, type SiteStore } from './site-store.ts';
-import { textToTarget } from './where.ts';
+import { siteLink, textToTarget, type Section } from './where.ts';
 
 const Context = createContext<SiteStore | null>(null);
 
@@ -52,5 +54,28 @@ export function useSiteStore(): SiteStore {
   if (!store) throw new Error('useSiteStore needs a SiteProvider above it');
   return store;
 }
+// Several parts of a page ask for the same list, and working it out looks at everything, so the last answer is kept.
+let last: { site: Site; live: SiteLive; list: Suggestion[] } | null = null;
+/** What is worth a look right now, most important first. */
+export function useSuggestions(): Suggestion[] {
+  const site = useSite((s) => s.site);
+  const live = useSite((s) => s.live);
+  if (last?.site !== site || last.live !== live) last = { site, live, list: suggestions(site, live) };
+  return last.list;
+}
+
+/** Keeps the address in step with what is selected, so it can be copied, bookmarked or reloaded. */
+export function useSelectionInAddress(section: Section): void {
+  const id = useSite((s) => s.site.id);
+  const selected = useSite((s) => s.selected);
+  const [, go] = useLocation();
+  const before = useRef(selected);
+  useEffect(() => {
+    if (before.current === selected) return; // when first opened, the address says what to select and not the other way round
+    before.current = selected;
+    go(siteLink(id, section, selected), { replace: true });
+  }, [selected, id, section, go]);
+}
+
 /** Can this person change the open site? */
 export const useCanEdit = (): boolean => useSession().can('editor');

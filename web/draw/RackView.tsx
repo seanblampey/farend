@@ -31,6 +31,8 @@ type RackViewProps = {
   onConnect?: (c: Events3D['connect']) => void;
   /** Hands over the scene for anything not covered here, and null when it goes away. */
   onScene?: (scene: RackScene | null) => void;
+  /** Called when this machine turns out not to manage 3D, so the page can offer what the drawing can do. */
+  onFlat?: () => void;
   /** Shown instead when this machine can't draw in 3D. */
   flat: ReactNode;
   className?: string;
@@ -71,6 +73,7 @@ export function RackView(p: RackViewProps) {
     canvas.className = s.canvas;
     canvas.setAttribute('aria-hidden', 'true');
     const resized = new ResizeObserver(() => made?.resize());
+    const giveUp = () => { setState('flat'); latest.current.onFlat?.(); };
     import('../three/scene.ts').then(({ createScene }) => {
       if (gone) return;
       box.append(canvas);
@@ -78,7 +81,7 @@ export function RackView(p: RackViewProps) {
       made = createScene({ canvas, reducedMotion: still, ...now.options });
       const scene = made;
       scene.on('ready', () => setState('ready'));
-      scene.on('lost', () => setState('flat'));
+      scene.on('lost', giveUp);
       scene.on('pick', (x) => latest.current.onPick?.(x));
       scene.on('hover', (x) => { canvas.style.cursor = x ? 'pointer' : ''; latest.current.onHover?.(x); });
       scene.on('move', (x) => latest.current.onMove?.(x));
@@ -92,7 +95,7 @@ export function RackView(p: RackViewProps) {
       resized.observe(box);
       setScene(scene);
       now.onScene?.(scene);
-    }).catch((e) => { console.warn('The 3D view could not start, so the flat drawing is showing.', e); if (!gone) setState('flat'); });
+    }).catch((e) => { console.warn('The 3D view could not start, so the flat drawing is showing.', e); if (!gone) giveUp(); });
     return () => {
       gone = true;
       resized.disconnect();

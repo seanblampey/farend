@@ -1,0 +1,49 @@
+.room { position: relative; height: calc(100dvh - var(--bar-h) - var(--below)); min-height: 320px; overflow: hidden; isolation: isolate; }
+.canvas { position: absolute; inset: 0; }
+.none { display: grid; place-items: center; min-height: calc(100dvh - var(--bar-h) - var(--below) - 60px); }
+
+.racks { position: absolute; z-index: 1; top: var(--s4); left: var(--s4); }
+.racks > div { box-shadow: var(--float); }
+
+/* controls under the rack */
+.controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); max-width: calc(100% - 392px - 3 * var(--s4)); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 7px 8px 7px 12px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); }
+.lights { display: flex; align-items: center; gap: 9px; margin-right: var(--s2); }
+.lightsWord { min-width: 4.6em; font-weight: 560; font-size: var(--t-small); }
+.gap { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line); }
+.words { padding-left: 4px; margin-right: var(--s3); font-weight: 560; }
+.words[data-bad] { color: var(--bad); }
+.colours { display: flex; flex-wrap: wrap; gap: 2px; }
+.colours label { position: relative; display: grid; place-items: center; width: max(26px, calc(var(--touch) - 10px)); height: max(30px, calc(var(--touch) - 8px)); cursor: pointer; }
+.colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.colours span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
+.colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.colours input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 4px; }
+
+/* what the mouse is over */
+.tip {
+  position: absolute; z-index: 1; left: 0; top: 0; display: grid; gap: 3px; width: max-content; max-width: 300px; padding: 10px 13px 11px; pointer-events: none;
+  background: var(--sheet); border-radius: 8px; box-shadow: var(--float); transform: translate(calc(var(--x) + 18px), calc(var(--y) + 14px));
+}
+.tip[data-left] { transform: translate(calc(var(--x) - 18px - 100%), calc(var(--y) + 14px)); }
+.tip[data-up] { transform: translate(calc(var(--x) + 18px), calc(var(--y) - 14px - 100%)); }
+.tip[data-left][data-up] { transform: translate(calc(var(--x) - 18px - 100%), calc(var(--y) - 14px - 100%)); }
+.tip strong { font-weight: 660; line-height: 1.35; }
+.tipTop { display: flex; align-items: center; gap: 7px; font-size: var(--t-small); color: var(--ink-2); }
+.tipName { display: flex; align-items: center; gap: 7px; }
+.tipLine { display: flex; align-items: center; gap: 7px; font-size: var(--t-small); color: var(--ink-2); }
+
+/* the flat drawing */
+.drawings { display: flex; flex-wrap: wrap; align-items: flex-end; align-content: start; justify-content: center; gap: var(--s6); height: 100%; overflow: auto; padding: 72px calc(392px + var(--s7)) 96px var(--s5); }
+.drawings figure { display: grid; gap: var(--s3); width: min(100%, 620px); }
+.drawings figcaption { font-weight: 640; }
+
+@media (max-width: 1240px) { .word { display: none; } .lightsWord { display: none; } .lights { margin-right: 0; } }
+@media (max-width: 940px) {
+  .racks { top: var(--s3); left: var(--s3); }
+  .controls { left: var(--s3); right: var(--s3); bottom: calc(var(--low) + 10px); max-width: none; display: flex; transition: opacity var(--quick) ease; }
+  .bar { padding: 4px 6px 4px 9px; gap: 4px; }
+  .bar[data-doing] { width: 100%; padding: 8px 8px 8px 12px; }
+  .bar[data-doing] .words { flex: 1 1 100%; margin: 0; }
+  .drawings { padding: 68px var(--s4) calc(var(--low) + 80px); }
+}

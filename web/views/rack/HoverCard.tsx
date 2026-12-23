@@ -1,6 +1,6 @@
 // What the mouse is over, in a few words, right beside it.
 import type { CSSProperties, ReactNode } from 'react';
-import { deviceLive } from '../../../shared/live.ts';
+import { bareJack, deviceLive } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
 import { describeEnd, endKey, isPanel, lookup, portInfo, portName, templateOf } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
@@ -28,11 +28,13 @@ export function HoverCard({ hover, width, height, connecting }: { hover: NonNull
     const c = l.cableAt.get(endKey(p.deviceId, p.portId, p.side));
     const far = farEnd(site, { deviceId: p.deviceId, portId: p.portId, side: p.side });
     const light = isPanel(d) || isPowerPort(info.kind) ? null : portLight(site, live, p.deviceId, p.portId);
+    const bare = !c && light ? bareJack(site, live, { deviceId: p.deviceId, portId: p.portId }) : null;
+    const title = far.title || (bare && bare.state !== 'free' ? bare.title : connecting ? 'Free, pick it to plug in here' : 'Free');
     inside = (
       <>
         <span className={s.tipTop}><Tape>{portName(site, p.deviceId, p.portId)}</Tape>{d.name}{isPanel(d) && p.side === 'back' && ', at the back'}</span>
-        <strong>{far.title || (connecting ? 'Free, pick it to plug in here' : 'Free')}</strong>
-        {far.detail && <span className={s.tipLine}>{upper(far.detail)}</span>}
+        <strong>{title}</strong>
+        {(far.detail || bare?.state === 'seen') && <span className={s.tipLine}>{far.detail ? upper(far.detail) : 'No cable is recorded'}</span>}
         {c && <CableLine c={c} />}
         {light && (light.light !== 'off' || c) && <span className={s.tipLine}><PortLight state={light.light} />{light.words}</span>}
       </>

@@ -8,10 +8,9 @@ import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, ButtonLink, DeviceIcon, IconButton, Menu, MenuItem, MenuRule, Page, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
-import { Blank } from './Blank.tsx';
 import { deviceBlock, deviceCols } from './device-cells.tsx';
 import { EVERY_DEVICE, checkDevices, deviceRows, matchDevices, moveDevices, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
 import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
@@ -81,9 +80,9 @@ function Devices() {
     )}>
       {!wide && <div className={s.intro}><Doing rows={all} /></div>}
       {!all.length ? (
-        <Blank title="Nothing in the record yet" actions={canEdit && <><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button look="plain" onClick={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</Button></>}>
+        <Empty title="Nothing in the record yet" actions={canEdit && <><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button onClick={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</Button></>}>
           Every switch, access point, camera and till at {site.name} will be listed here, with where it is and what it is plugged into. {canEdit ? 'Farend can look at the network and find them for you.' : 'Someone who can edit this site has to add them.'}
-        </Blank>
+        </Empty>
       ) : (
         <div className={s.whole} data-open={open !== null || undefined}>
           <Finding ref={l.search} label="Find a device" hint="Name, room, address or MAC" q={f.q} onReady={l.onReady} onType={(text) => l.set({ q: text })} onInto={l.onInto} showing={showing} onAll={less && rows.length > 0 ? l.clear : null}

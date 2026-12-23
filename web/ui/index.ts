@@ -9,7 +9,7 @@ export { Table, type Column } from './Table.tsx';
 export { LightSwitch } from './LightSwitch.tsx';
 export { Logo, Mark } from './Logo.tsx';
 export { Tip } from './Tip.tsx';
-export { useModal } from './modal.ts';
+export { canTypeAtOnce, startHere, useModal } from './modal.ts';
 export { Toasts, messagesAbove, say } from './Toast.tsx';
 export { CableIcon, DeviceIcon, JackIcon, PanelIcon, RackIcon, SwitchIcon, TidyIcon } from './icons.tsx';
 export { placeNear } from './place.ts';

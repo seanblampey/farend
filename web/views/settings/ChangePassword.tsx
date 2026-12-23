@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { Button, Dialog, Field, PortLight, say } from '../../ui/index.ts';
 import { lengthWords, passwordProblem } from '../start/checks.ts';
@@ -15,7 +15,6 @@ export function ChangePassword({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const currentBox = useRef<HTMLInputElement>(null);
   const nextBox = useRef<HTMLInputElement>(null);
-  useEffect(() => { currentBox.current?.focus(); }, []);
 
   const submit = async () => {
     // Straight from the boxes, because some password managers fill them in without telling the page.

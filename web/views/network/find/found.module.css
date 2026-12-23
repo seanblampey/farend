@@ -6,13 +6,11 @@
 .notes[data-folded] > * + * { border-top: 1px solid var(--line); }
 .about { color: var(--ink-2); font-size: 0.875rem; }
 .none { border-top: 1px solid var(--line); }
-.none > * { padding-left: 0; word-spacing: 0.04em; } /* the typeface leaves hardly any room after a 1 */
+.none > * { word-spacing: 0.04em; } /* the typeface leaves hardly any room after a 1 */
 .rest { justify-self: start; }
 /* The filters stand side by side where one row holds them all, and 'Show all' with them once something is left out. Elsewhere they go in one menu. */
 .apart { display: contents; }
 .folded { display: none; }
-/* One that is on stays dark under the pointer, so its words can still be read. */
-:is(.apart, .folded) > :is([aria-pressed='true'], [data-on]):hover:not(:disabled) { background: var(--solid-down); }
 @container network (max-width: 1189px) { .apart[data-many] { display: none; } .folded[data-many] { display: contents; } }
 @container network (max-width: 1079px) { .apart { display: none; } .folded { display: contents; } }
 

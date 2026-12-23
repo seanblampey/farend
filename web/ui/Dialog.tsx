@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
-import { useModal } from './modal.ts';
+import { markStart, startHere, useModal } from './modal.ts';
 import { messagesAbove } from './Toast.tsx';
 
 type DialogProps = {
@@ -18,14 +18,15 @@ type DialogProps = {
   keepOpen?: boolean;
 };
 
-/** A window over the page. Focus moves in, stays in, and goes back where it was. */
+/** A window over the page. The keyboard goes to its first box, or to whatever has `ref={startHere}`, stays inside, and goes back where it was. */
 export function Dialog({ title, onClose, children, foot, width, onSubmit, keepOpen }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  useModal(ref);
+  useModal(ref, (el) => markStart(el, heading.current));
   const inside = (
     <>
-      <div className={s.dialogHead}><h2 id={id}>{title}</h2><IconButton icon={<X size={18} />} label="Close" size="small" onClick={onClose} /></div>
+      <div className={s.dialogHead}><h2 ref={heading} id={id}>{title}</h2><IconButton icon={<X size={18} />} label="Close" size="small" onClick={onClose} /></div>
       <div className={s.dialogBody}>{children}</div>
       <div ref={messagesAbove} className={s.dialogFoot}>{foot}</div>
     </>
@@ -47,7 +48,7 @@ export function Confirm({ title, children, action, danger = true, onYes, onClose
   const [busy, setBusy] = useState(false);
   const yes = async () => { setBusy(true); try { await onYes(); onClose(); } finally { setBusy(false); } };
   return (
-    <Dialog title={title} onClose={onClose} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button look={danger ? 'danger' : 'main'} busy={busy} onClick={yes}>{action}</Button></>}>
+    <Dialog title={title} onClose={onClose} foot={<><Button ref={startHere} look="plain" onClick={onClose}>Cancel</Button><Button look={danger ? 'danger' : 'main'} busy={busy} onClick={yes}>{action}</Button></>}>
       <p>{children}</p>
     </Dialog>
   );

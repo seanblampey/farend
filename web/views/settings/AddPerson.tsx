@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Role, User } from '../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { Button, Dialog, Field, TextInput } from '../../ui/index.ts';
@@ -25,7 +25,6 @@ export function AddPerson({ onAdded, onClose }: { onAdded: (user: User) => void;
   const [added, setAdded] = useState<User | null>(null);
   const boxes = { name: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null), password: useRef<HTMLInputElement>(null) };
   const group = useId();
-  useEffect(() => { boxes.name.current?.focus(); }, []);
 
   const point = (found: Slips) => {
     setSlips(found);

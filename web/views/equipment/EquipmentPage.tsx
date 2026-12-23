@@ -36,13 +36,13 @@ function Making({ at, types, browse, mine }: { at: Exclude<At, { at: 'wall' | 's
   const { user, can } = useSession();
   const all = <ButtonLink to={writeAddress(browse)}>See all equipment</ButtonLink>;
   if (!user) return <Waiting>Opening the workshop</Waiting>;
-  if (!can('editor')) return <Empty title="Only editors can make equipment" actions={all}>You can look through everything Farend can draw. If you need to add something, ask an admin to make you an editor.</Empty>;
+  if (!can('editor')) return <Empty alone title="Only editors can make equipment" actions={all}>You can look through everything Farend can draw. If you need to add something, ask an admin to make you an editor.</Empty>;
   if (at.at === 'start') return <StartPage types={types} browse={browse} mine={mine} />;
   const id = at.at === 'make' ? at.from : at.id;
   const from = at.at === 'make' ? startAt(types, id) : types.find((t) => t.id === id);
   if (!from) return <Missing browse={browse} mine={mine} />;
   if (at.at === 'change' && !from.custom) {
-    return <Empty title="That one comes with Farend, so it can’t be changed" actions={<><ButtonLink look="solid" to={writeAddress(browse, { at: 'make', from: id })}>Start from this one</ButtonLink>{all}</>}>Make your own from it instead, and change whatever you like.</Empty>;
+    return <Empty alone title="That one comes with Farend, so it can’t be changed" actions={<><ButtonLink look="solid" to={writeAddress(browse, { at: 'make', from: id })}>Start from this one</ButtonLink>{all}</>}>Make your own from it instead, and change whatever you like.</Empty>;
   }
   return <Workshop key={`${at.at} ${id}`} at={at.at} from={from} types={types} browse={browse} mine={mine} />;
 }
@@ -63,7 +63,7 @@ function Guide({ types, browse, mine }: { types: Template[]; browse: Browse; min
 /** A type that isn't in the library: still being fetched, out of reach, or gone. */
 function Missing({ browse, mine }: { browse: Browse; mine: Mine }) {
   const all = <ButtonLink to={writeAddress(browse)}>See all equipment</ButtonLink>;
-  if (mine.problem) return <Empty title="That type couldn’t be fetched" actions={<><Button look="main" onClick={() => void mine.reload()}>Try again</Button>{all}</>}>{mine.problem.message}</Empty>;
+  if (mine.problem) return <Empty alone title="That type couldn’t be fetched" actions={<><Button look="main" onClick={() => void mine.reload()}>Try again</Button>{all}</>}>{mine.problem.message}</Empty>;
   if (!mine.types) return <Waiting>Fetching that type</Waiting>;
-  return <Empty title="That type isn’t here" actions={all}>Someone may have removed it. Sites that use it keep their own copy, so nothing there has changed.</Empty>;
+  return <Empty alone title="That type isn’t here" actions={all}>Someone may have removed it. Sites that use it keep their own copy, so nothing there has changed.</Empty>;
 }

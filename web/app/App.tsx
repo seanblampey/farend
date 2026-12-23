@@ -86,7 +86,7 @@ function Gate({ children }: { children: ReactNode }) {
   const [path] = useLocation();
   if (!app) {
     return problem
-      ? <Empty title="Farend isn’t answering" actions={<Button look="main" onClick={() => void refresh()}>Try again</Button>}>{problem.message}</Empty>
+      ? <Empty alone title="Farend isn’t answering" actions={<Button look="main" onClick={() => void refresh()}>Try again</Button>}>{problem.message}</Empty>
       : <Waiting>Opening Farend</Waiting>;
   }
   const next = new URLSearchParams(location.search).get('next') ?? '';
@@ -122,7 +122,7 @@ function SitePages({ id, section }: { id: string; section: string }) {
   );
 }
 
-const Nowhere = () => <Empty title="There is nothing at this address" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>The page may have moved, or the address may have a typing mistake in it.</Empty>;
+const Nowhere = () => <Empty alone title="There is nothing at this address" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>The page may have moved, or the address may have a typing mistake in it.</Empty>;
 
 /** Catches a page that breaks, so the rest of Farend keeps working. Going somewhere else clears it. */
 function Fence({ children }: { children: ReactNode }) {
@@ -143,5 +143,5 @@ function Broken({ error }: { error: Error }) {
     sessionStorage.setItem('farend-reloaded', '1');
     location.reload();
   }, [stale]);
-  return <Empty title="This page stopped working" actions={<Button look="main" onClick={() => location.reload()}>Load it again</Button>}>Nothing you saved is lost. If it keeps happening, this is what went wrong: {error.message}</Empty>;
+  return <Empty alone title="This page stopped working" actions={<Button look="main" onClick={() => location.reload()}>Load it again</Button>}>Nothing you saved is lost. If it keeps happening, this is what went wrong: {error.message}</Empty>;
 }

@@ -9,8 +9,7 @@ import { asBackendError, useSession } from '../../app/session.tsx';
 import { useSite } from '../../app/site.tsx';
 import { timeOfDay, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
-import { Bone, Button, Busy, Page, useTitle } from '../../ui/index.ts';
-import { Blank } from './Blank.tsx';
+import { Bone, Busy, Button, Empty, Page, useTitle } from '../../ui/index.ts';
 import { Pick } from './Finding.tsx';
 import { PAGE, addNewest, byDay, deed, mentions, namesIn, whoDidIt } from './history.ts';
 import s from './history.module.css';
@@ -31,9 +30,9 @@ export function HistoryPage() {
       actions={people.length > 1 && <Pick name="Person" any="Everyone" options={people} value={who} onChange={setWho} />}>
       <Steps />
       {!h.entries && (h.problem
-        ? <Blank title="The history didn’t load" actions={<Button look="main" onClick={h.again}>Try again</Button>}>{h.problem.message}</Blank>
+        ? <Empty title="The history didn’t load" actions={<Button look="main" onClick={h.again}>Try again</Button>}>{h.problem.message}</Empty>
         : <Bones />)}
-      {h.entries?.length === 0 && <Blank title="Nothing has changed yet">Everything anyone adds, moves or removes at {site.name} will be listed here, with their name and the time.</Blank>}
+      {h.entries?.length === 0 && <Empty title="Nothing has changed yet">Everything anyone adds, moves or removes at {site.name} will be listed here, with their name and the time.</Empty>}
       {days.length > 0 && (
         <div className={s.days}>
           {days.map((d) => (

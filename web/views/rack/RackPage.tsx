@@ -31,11 +31,9 @@ export function RackPage() {
   useTitle(`Racks, ${site.name}`);
   if (site.racks.length) return <Workspace />;
   return (
-    <div className={s.none}>
-      <Empty title="No racks yet" actions={canEdit && <><Button look="main" icon={<RackIcon size={17} />} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>}>
-        Your racks will stand here in 3D, with every port and every cable. Start by adding one, or let Farend look at the network and find what is there.
-      </Empty>
-    </div>
+    <Empty alone title="No racks yet" actions={canEdit && <><Button look="main" icon={<RackIcon size={17} />} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>}>
+      Your racks will stand here in 3D, with every port and every cable. Start by adding one, or let Farend look at the network and find what is there.
+    </Empty>
   );
 }
 

@@ -21,7 +21,8 @@
 .danger:hover:not(:disabled) { background: var(--bad-wash); }
 .icon { padding: 0; width: max(36px, var(--touch)); }
 .icon.small { width: max(30px, calc(var(--touch) - 4px)); }
-.button[aria-pressed='true'], .button[data-on='true'] { background: var(--solid); color: var(--on-solid); }
+.button:is([aria-pressed='true'], [data-on='true']):not(:disabled) { background: var(--solid); color: var(--on-solid); }
+.button:is([aria-pressed='true'], [data-on='true']):hover:not(:disabled) { background: var(--solid-down); }
 
 /* ---------------------------------------------------------------- fields */
 .field { display: grid; gap: 6px; min-width: 0; }
@@ -30,7 +31,7 @@
 .error { font-size: var(--t-small); color: var(--bad); font-weight: 560; display: flex; gap: 6px; align-items: flex-start; }
 .input {
   width: 100%; min-height: max(36px, var(--touch)); padding: 7px var(--s3); border: 1px solid var(--line-2); border-radius: var(--r-control);
-  background: var(--sheet); color: var(--ink); transition: border-color var(--quick) ease;
+  background: var(--sheet); color: var(--ink); line-height: 1.3; transition: border-color var(--quick) ease;
 }
 .input::placeholder { color: var(--ink-3); opacity: 1; }
 .input:hover:not(:disabled, [aria-invalid='true']) { border-color: var(--ink-3); }
@@ -47,14 +48,11 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .check input:disabled { cursor: not-allowed; }
 .checkText { display: grid; gap: 2px; }
 .search { position: relative; }
-.search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--ink-3); pointer-events: none; }
+.search > svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--ink-3); pointer-events: none; }
 .search .input { padding-left: 36px; }
-/* The browser's own cross is bright blue. This one is ours. */
-.search input::-webkit-search-cancel-button {
-  appearance: none; width: 16px; height: 16px; background: var(--ink-3); cursor: pointer;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.search input::-webkit-search-cancel-button:hover { background: var(--ink); }
+.search:has(.clear) .input { padding-right: max(34px, var(--touch)); }
+.clear { position: absolute; inset: 1px 1px 1px auto; display: grid; place-items: center; width: max(32px, var(--touch)); padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--ink-3); }
+.clear:hover { color: var(--ink); }
 
 /* ---------------------------------------------------------------- choices in a row */
 .segments { display: inline-flex; padding: 3px; gap: 2px; border-radius: 8px; background: var(--sunk); }
@@ -120,6 +118,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 @starting-style { .dialog[open] { opacity: 0; transform: translateY(10px); } }
 .dialogHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--s5) var(--s3); }
 /* Its middle lines up with the first line of the title, however big a button has to be to press. */
+.dialogHead > h2:focus { outline: none; } /* nothing can be done with a heading, so it needs no ring */
 .dialogHead > button { flex: none; margin-block: calc((1.2 * var(--t-title) - max(30px, calc(var(--touch) - 4px))) / 2); }
 .dialogBody { position: relative; padding: 2px var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s4); align-content: start; overscroll-behavior: contain; }
 .dialogFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
@@ -135,7 +134,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   pointer-events: none; padding: 0 var(--s4); border: 0; background: none; margin: 0; width: auto; overflow: visible;
 }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
-@media (max-width: 940px) { :global(:root:has([data-below])) .toasts { bottom: calc(58px + env(safe-area-inset-bottom) + var(--s3)); } }
+@media (max-width: 940px) { :global(:root:has([data-below])) .toasts { bottom: calc(max(58px + env(safe-area-inset-bottom), var(--dock, 0px)) + var(--s3)); } }
 /* Inside a window they stay above its buttons. On a phone there is no room for that, so they go to the top. */
 dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s2))); }
 @media (max-width: 560px) { dialog > .toasts.toasts.toasts { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
@@ -145,7 +144,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
   animation: toast-in var(--steady) var(--in);
 }
 .toast[data-tone='bad'] { background: var(--bad); color: var(--panel); }
-.toast .button { color: inherit; min-height: 30px; }
+.toast .button { color: inherit; }
 .toast .line { border-color: color-mix(in srgb, currentColor 40%, transparent); }
 .toast .button:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
@@ -161,8 +160,9 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .tip .key { background: none; color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
 
 /* ---------------------------------------------------------------- nothing here, and please wait */
-.empty { display: grid; gap: var(--s3); justify-items: start; padding: var(--s6) var(--s5); max-width: 52ch; }
+.empty { display: grid; gap: var(--s3); justify-items: start; padding: var(--s6) 0; max-width: 46ch; } /* its words line up with the title of the page */
 .empty p { color: var(--ink-2); }
+.alone { display: grid; place-items: center; min-height: calc(100dvh - var(--bar-h, 0px) - var(--below, 0px) - 60px); padding: 0 var(--s4); }
 .emptyActions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
 .busy { display: inline-flex; gap: 2px; align-items: center; height: 14px; }
 .busy i { width: 2px; height: 100%; border-radius: 1px; background: currentColor; animation: wire 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms); opacity: 0.25; }
@@ -201,7 +201,8 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .page[data-width='narrow'] { max-width: 800px; }
 .page[data-width='full'] { max-width: none; }
 .pageHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s4); }
-.pageTitle { display: grid; gap: 6px; }
+.pageTitle { display: grid; gap: 6px; min-width: 0; }
+@media (min-width: 641px) { .pageTitle { flex: 1 1 300px; } } /* long words wrap before the buttons do */
 .intro { color: var(--ink-2); max-width: 68ch; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) 0; }
@@ -250,5 +251,5 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
   .table tbody td { color: var(--ink-2); max-width: 100%; }
   .table tbody td[data-title]::before { content: attr(data-title) ' '; color: var(--ink-3); }
   .table tbody td[data-empty] { display: none; }
-  .rowButton { min-height: 32px; }
+  .rowButton { min-height: var(--touch); }
 }

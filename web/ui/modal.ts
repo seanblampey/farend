@@ -8,15 +8,33 @@ const set = (list: HTMLDialogElement[]): void => { open = list; for (const w of 
 const watch = (fn: () => void) => { watchers.add(fn); return () => { watchers.delete(fn); }; };
 
 /** Opens a `<dialog>` over the page for as long as it is on screen. */
-export function useModal(ref: RefObject<HTMLDialogElement | null>): void {
+export function useModal(ref: RefObject<HTMLDialogElement | null>, before?: (el: HTMLDialogElement) => void): void {
   // Before React takes the window off the page: only a window that is still there gives the keyboard back when it closes.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (!el.open) el.showModal();
+    if (!el.open) { before?.(el); el.showModal(); }
+    // As when somebody gets to a box with the Tab key: what they type takes the place of what is there.
+    if (document.activeElement instanceof HTMLInputElement && el.contains(document.activeElement)) document.activeElement.select();
     set([...open, el]);
     return () => { set(open.filter((x) => x !== el)); el.close(); };
-  }, [ref]);
+  }, [ref]); // `before` only matters on the way in
+}
+
+/** With a finger, going to a box brings up a keyboard that covers half the window, so there the box waits to be touched. */
+export const canTypeAtOnce = (): boolean => matchMedia('(pointer: fine)').matches;
+
+/** A `ref` for what a window starts from, when that isn't its first box. React's own `autoFocus` runs before the window is open and is lost, so the browser is told instead. */
+export const startHere = (el: HTMLElement | null): void => { if (canTypeAtOnce()) el?.setAttribute('autofocus', ''); };
+
+const BOXES = ':is(input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"]), select, textarea):enabled:not([hidden], [readonly])';
+/** Marks where the keyboard goes when a window opens: its first box, or its heading for a finger. Otherwise the browser picks the first thing there is, which is always the Close button. */
+export function markStart(el: HTMLDialogElement, heading: HTMLElement | null): void {
+  if (el.querySelector('[autofocus]')) return;
+  if (canTypeAtOnce()) { el.querySelector(BOXES)?.setAttribute('autofocus', ''); return; }
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.setAttribute('autofocus', '');
 }
 
 /** The window that has the page covered right now, if any. */

@@ -8,8 +8,7 @@ import { useLoad, useSession } from '../../app/session.tsx';
 import { useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Bone, Button, IconButton, Menu, MenuItem, Page, SearchInput, State, say, useTitle } from '../../ui/index.ts';
-import { Blank } from './Blank.tsx';
+import { Bone, Button, Empty, IconButton, Menu, MenuItem, Page, SearchInput, State, say, useTitle } from '../../ui/index.ts';
 import { FirstSite } from './FirstSite.tsx';
 import list from './list.module.css';
 import { NewSite } from './NewSite.tsx';
@@ -61,7 +60,7 @@ export function SitesPage() {
   );
 
   const intro = data ? summary(cards) : <span className={s.line}><Bone width={240} /></span>;
-  if (!data && problem) return <Page title="Sites"><Blank title="The list of sites didn’t load" actions={<Button look="main" onClick={() => void reload()}>Try again</Button>}>{problem.message}</Blank></Page>;
+  if (!data && problem) return <Page title="Sites"><Empty title="The list of sites didn’t load" actions={<Button look="main" onClick={() => void reload()}>Try again</Button>}>{problem.message}</Empty></Page>;
   if (data && !data.length) return <><FirstSite onMade={(site) => go(siteLink(site.id, 'network'))} onNew={() => go('/sites?new=1')} onBringBack={back.pick} />{windows}</>;
 
   return (
@@ -83,7 +82,7 @@ export function SitesPage() {
       )}
       {!data ? <Bones />
         : shown.length > 0 ? <ul className={s.sites}>{shown.map((c) => <SiteRow key={c.id} card={c} now={now} onDo={onDo} />)}</ul>
-          : <Blank title={`No site matches “${q.trim()}”`} actions={<Button onClick={() => setQ('')}>Show all of them</Button>}>Try part of its name, its short code, or the street it is on.</Blank>}
+          : <Empty title={`No site matches “${q.trim()}”`} actions={<Button onClick={() => setQ('')}>Show all of them</Button>}>Try part of its name, its short code, or the street it is on.</Empty>}
       {windows}
     </Page>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { User } from '../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { Button, Dialog, Field, TextInput, say } from '../../ui/index.ts';
@@ -11,7 +11,6 @@ export function ChangeName({ person, isYou, onChanged, onClose }: { person: User
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  useEffect(() => { box.current?.select(); }, []);
 
   const save = async (to: string, undoing = false) => {
     const changed = await backend.updatePerson(person.id, { name: to });

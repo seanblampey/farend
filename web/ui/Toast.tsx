@@ -27,16 +27,30 @@ export function say(text: string, o: { tone?: Toast['tone']; action?: Toast['act
 /** Takes away a message that is no longer true. */
 export function unsay(about: string): void { for (const t of list) if (t.about === about) drop(t.id); }
 
-/** The `ref` of a bar along the bottom of a page or a window: messages sit above it for as long as it is there. */
+/** The `ref` of a bar along the bottom of a page or a window: messages sit above it for as long as it is there. It may slide in, or ride up with the end of the page, so where it is gets looked up each time. */
 export function messagesAbove(bar: HTMLElement | null) {
   if (!bar) return;
   const dialog = bar.closest('dialog');
   const on = (dialog ?? document.documentElement).style;
-  const place = () => on.setProperty('--dock', `${bar.offsetHeight ? Math.round(innerHeight - bar.getBoundingClientRect().top) : 0}px`);
+  let was = -1;
+  const place = () => {
+    const now = bar.offsetHeight ? Math.max(0, Math.round(innerHeight - bar.getBoundingClientRect().top)) : 0;
+    if (now !== was) on.setProperty('--dock', `${was = now}px`);
+  };
   const sized = new ResizeObserver(place);
   sized.observe(bar);
-  if (dialog) { sized.observe(dialog); addEventListener('resize', place); } // it sits in the middle, so its bar moves with either
-  return () => { sized.disconnect(); removeEventListener('resize', place); on.removeProperty('--dock'); };
+  if (dialog) sized.observe(dialog); // it sits in the middle, so its bar moves with it
+  const from = dialog ?? bar;
+  for (const moved of ['animationend', 'transitionend']) from.addEventListener(moved, place);
+  addEventListener('resize', place);
+  addEventListener('scroll', place, { passive: true });
+  return () => {
+    sized.disconnect();
+    for (const moved of ['animationend', 'transitionend']) from.removeEventListener(moved, place);
+    removeEventListener('resize', place);
+    removeEventListener('scroll', place);
+    on.removeProperty('--dock');
+  };
 }
 
 /** Nothing leaves while someone is pointing at it or has the keyboard on it. */

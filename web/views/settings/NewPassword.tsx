@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { User } from '../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { Button, Dialog } from '../../ui/index.ts';
@@ -15,8 +15,6 @@ export function NewPassword({ person, onClose }: { person: User; onClose: () => 
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  // Ready to type over with a keyboard. On a phone the words will mostly do as they are, and its keyboard would cover them.
-  useEffect(() => { if (matchMedia('(pointer: fine)').matches) box.current?.focus(); }, []);
 
   const submit = async () => {
     const slip = passwordProblem(password);

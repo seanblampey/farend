@@ -8,10 +8,9 @@ import type { Backend } from '../../app/backend.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { createSiteStore } from '../../app/site-store.ts';
 import { ago, useNow } from '../../app/time.ts';
-import { useWide } from '../../app/wide.ts';
-import { Button, Dialog, Field, TextInput, say } from '../../ui/index.ts';
+import { Button, Dialog, Field, TextInput, say, startHere } from '../../ui/index.ts';
 import { fileName } from './lists.ts';
-import { AboutSite, nameSlip, startHere, type Typed } from './NewSite.tsx';
+import { AboutSite, nameSlip, type Typed } from './NewSite.tsx';
 import { saveFile } from './save.ts';
 import { openSiteFile, wrongFromOutside } from './site-file.ts';
 import s from './sites.module.css';
@@ -58,7 +57,6 @@ const same = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ').to
 /** The one thing in Farend that can't be undone, so it asks for the name, and offers a copy to keep. */
 export function RemoveSite({ card, onRemoved, onClose }: { card: SiteCard; onRemoved: () => void; onClose: () => void }) {
   const { backend } = useSession();
-  const wide = useWide();
   const [typed, setTyped] = useState('');
   const [copy, setCopy] = useState<'none' | 'busy' | 'saved'>('none');
   const [busy, setBusy] = useState(false);
@@ -77,7 +75,7 @@ export function RemoveSite({ card, onRemoved, onClose }: { card: SiteCard; onRem
         <Button size="small" icon={<FileDown size={15} />} busy={copy === 'busy'} onClick={() => void keep()}>{copy === 'saved' ? 'Save again' : 'Save a copy'}</Button>
       </div>
       <Field label={`Type ${card.name} to go ahead`}>
-        <TextInput ref={wide ? startHere : undefined /* a phone's keyboard would cover what this says */} value={typed} spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+        <TextInput value={typed} spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
       </Field>
     </Dialog>
   );

@@ -1,6 +1,5 @@
 .room { position: relative; height: calc(100dvh - var(--bar-h) - var(--below)); min-height: 320px; overflow: hidden; isolation: isolate; }
 .canvas { position: absolute; inset: 0; }
-.none { display: grid; place-items: center; min-height: calc(100dvh - var(--bar-h) - var(--below) - 60px); }
 
 .racks { position: absolute; z-index: 1; top: var(--s4); left: var(--s4); }
 .racks > div { box-shadow: var(--float); }

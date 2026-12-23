@@ -36,11 +36,11 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
   // A link such as '?at=port.core.lan-17' selects that thing.
   useEffect(() => { const t = textToTarget(at); if (store && t) store.getState().select(t); }, [store, at]);
 
-  if (gone) return around(<Empty title={`${gone} has been removed`} actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>Somebody removed this site while you had it open. An admin can bring it back from a saved file or a backup.</Empty>);
+  if (gone) return around(<Empty alone title={`${gone} has been removed`} actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>Somebody removed this site while you had it open. An admin can bring it back from a saved file or a backup.</Empty>);
   if (problem) {
     return around(problem.kind === 'not-found'
-      ? <Empty title="That site isn’t here" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>It may have been removed, or the address may be wrong.</Empty>
-      : <Empty title="The site didn’t open" actions={<Button look="main" onClick={() => setTries((n) => n + 1)}>Try again</Button>}>{problem.message}</Empty>);
+      ? <Empty alone title="That site isn’t here" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>It may have been removed, or the address may be wrong.</Empty>
+      : <Empty alone title="The site didn’t open" actions={<Button look="main" onClick={() => setTries((n) => n + 1)}>Try again</Button>}>{problem.message}</Empty>);
   }
   if (!store) return around(<Waiting>Opening the site</Waiting>);
   return <Context value={store}>{children}</Context>;

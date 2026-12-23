@@ -29,7 +29,8 @@ export const Swatch = ({ color, named = false }: { color: string; named?: boolea
 
 export const Key = ({ children }: { children: ReactNode }) => <kbd className={s.key}>{children}</kbd>;
 
-/** What to show when there is nothing yet: say what will be here, and give the button that fills it. */
-export function Empty({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
-  return <div className={s.empty}><h2>{title}</h2>{children && <p>{children}</p>}{actions && <div className={s.emptyActions}>{actions}</div>}</div>;
+/** What to show when there is nothing yet: say what will be here, and give the button that fills it. `alone` is for when it has the whole page to itself. */
+export function Empty({ title, children, actions, alone = false }: { title: string; children?: ReactNode; actions?: ReactNode; alone?: boolean }) {
+  const words = <div className={s.empty}><h2>{title}</h2>{children && <p>{children}</p>}{actions && <div className={s.emptyActions}>{actions}</div>}</div>;
+  return alone ? <div className={s.alone}>{words}</div> : words;
 }

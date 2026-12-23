@@ -1,8 +1,7 @@
 // The row above a list: type to find, filters that say how many each would leave, and how much of the list is showing.
 import { ChevronDown } from 'lucide-react';
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { Button, Menu, MenuItem, MenuRule, SearchInput } from '../../ui/index.ts';
-import { Blank } from './Blank.tsx';
+import { Button, Empty, Menu, MenuItem, MenuRule, SearchInput } from '../../ui/index.ts';
 import s from './list.module.css';
 import type { Nothing } from './nothing.ts';
 
@@ -27,7 +26,6 @@ type FindingProps = {
 export function Finding({ ref, label, hint, q, onReady, onType, onInto, children, showing, onAll, end }: FindingProps) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || (e.key === 'Enter' && q.trim())) { e.preventDefault(); onInto(e.key === 'Enter'); }
-    else if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); onType(''); }
   };
   return (
     <div className={s.filters} role="search">
@@ -59,5 +57,5 @@ export function Only({ on, count, onChange, children }: { on: boolean; count: nu
 
 /** In place of the list when nothing is left in it. */
 export function NothingFits({ say, onAll, onLoosen }: { say: Nothing; onAll: () => void; onLoosen: () => void }) {
-  return <div className={s.none}><Blank title={say.title} actions={say.loosen ? <Button onClick={onLoosen}>Take the filters off</Button> : <Button onClick={onAll}>Show all of them</Button>}>{say.text}</Blank></div>;
+  return <div className={s.none}><Empty title={say.title} actions={say.loosen ? <Button onClick={onLoosen}>Take the filters off</Button> : <Button onClick={onAll}>Show all of them</Button>}>{say.text}</Empty></div>;
 }

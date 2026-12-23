@@ -10,10 +10,9 @@ import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, CableIcon, IconButton, Menu, MenuItem, MenuRule, Page, Swatch, useTitle } from '../../ui/index.ts';
+import { Button, CableIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, Swatch, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
-import { Blank } from './Blank.tsx';
 import { cableBlock, cableCols, cableName } from './cable-cells.tsx';
 import { EVERY_CABLE, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables, type CableRow } from './cables.ts';
 import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
@@ -73,9 +72,9 @@ function Cables() {
     )}>
       {!wide && <div className={s.intro}><Going rows={all} /></div>}
       {!all.length ? (
-        <Blank title="No cables written down yet" actions={canEdit && <Button onClick={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</Button>}>
+        <Empty title="No cables written down yet" actions={canEdit && <Button onClick={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</Button>}>
           Every lead at {site.name} will be listed here, with its label and what is on each end. {canEdit ? 'Connect the first one, bring in a list you already have, or let Farend work them out by asking the switches.' : 'Someone who can edit this site has to add them.'}
-        </Blank>
+        </Empty>
       ) : (
         <div className={s.whole} data-open={open !== null || undefined}>
           <Finding ref={l.search} label="Find a cable" hint="Label, port or device" q={f.q} onReady={l.onReady} onType={(text) => l.set({ q: text })} onInto={l.onInto} showing={showing} onAll={less && rows.length > 0 ? l.clear : null}

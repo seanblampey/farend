@@ -1,9 +1,9 @@
 // What to say about one jack while choosing where a cable goes: what is in it, what it leads to, or why it can't be used.
-import { portLive, switchFor } from '../../../../shared/live.ts';
-import { isPanel, otherEnd, portInfo, type Side } from '../../../../shared/lookup.ts';
+import { bareJack, portLive, twinsOf } from '../../../../shared/live.ts';
+import { isPanel, otherEnd, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
 import type { Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { farEnd } from '../../../../shared/trace.ts';
-import { POE_WORDS, count, jacketName } from '../../../../shared/words.ts';
+import { POE_WORDS, jacketName } from '../../../../shared/words.ts';
 import { endWords } from '../../lists/ends.ts';
 import type { Jack } from './ends.ts';
 
@@ -15,13 +15,10 @@ export const hasPoe = (site: Site, d: Device, j: Jack): boolean => (portInfo(sit
 
 /** What a switch can see on a jack that nobody has written down. */
 function seenOn(site: Site, live: SiteLive, d: Device, j: Jack): About | null {
-  const now = portLive(site, live, d.id, j.id);
-  if (now.state !== 'up') return null;
-  const is = 'In use, but not in the record';
-  if (!switchFor(site, live, d.id)) return say(is, 'Something is plugged in right now');
-  const name = now.port?.neighbour?.name || (now.seen.length === 1 ? now.seen[0].name || now.seen[0].maker : '');
-  const words = name ? `${name} is on it` : now.seen.length > 1 ? `${count(now.seen.length, 'thing')} are on it` : 'Something is on it';
-  return say(is, `${words}, going by the switch`, words);
+  const { state, title, on } = bareJack(site, live, { deviceId: d.id, portId: j.id });
+  if (state !== 'seen') return null;
+  const words = on[0]?.type === 'port' ? `Plugged into ${title}` : on.length ? `${title} ${on.length > 1 ? 'are' : 'is'} on it` : 'Something is on it';
+  return say('In use, but not in the record', `${words}, going by the switch`, words);
 }
 
 type More = {
@@ -55,7 +52,8 @@ function whatIsOn(site: Site, live: SiteLive, d: Device, side: Side, j: Jack, { 
   if (seen) return seen;
   const note = d.ports[j.id]?.note.split('\n')[0].trim() ?? '';
   if (j.off || portLive(site, live, d.id, j.id).state === 'off') return say(`Turned off on ${j.off ? 'purpose' : 'the switch'}`, note || 'A cable here does nothing until it is turned on', note || (j.off ? 'On purpose' : 'On the switch'));
-  if (shared) return say('Shares a port that is in use', 'Only one of the two sockets works at a time', 'Only one of the two works');
+  const twin = shared && twinsOf(templateOf(site, d)).get(j.id);
+  if (twin) return say(`Shares its port with ${portName(site, d.id, twin)}`, 'That one is in use, and only one of the two sockets works at a time', `Shares its port with ${portName(site, d.id, twin)}`);
   const poe = hasPoe(site, d, j) ? POE_WORDS[portInfo(site, d.id, j.id)?.group.poe ?? 'none'] : '';
   return say('Free', note || poe, note || (sayPoe ? poe.split(',')[0] : ''));
 }

@@ -2,10 +2,9 @@
 import type { ReactNode } from 'react';
 import { usualColour } from '../../../../shared/joins.ts';
 import type { CableKind } from '../../../../shared/schema.ts';
-import { CABLE_KINDS, JACKETS, jacketName } from '../../../../shared/words.ts';
+import { CABLE_KINDS, JACKETS, aLead, jacketName } from '../../../../shared/words.ts';
 import { Field, Select, TextInput } from '../../../ui/index.ts';
 import { suits } from './ends.ts';
-import { aLead } from './fields.ts';
 import s from './fields.module.css';
 import { Suggest } from './Suggest.tsx';
 

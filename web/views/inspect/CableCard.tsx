@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { portLive } from '../../../shared/live.ts';
 import { describeEnd, lookup } from '../../../shared/lookup.ts';
 import { dependsOnCable, wholeRun } from '../../../shared/trace.ts';
-import { CABLE_KINDS, count, jacketName, speedText, wattsText } from '../../../shared/words.ts';
+import { CABLE_KINDS, count, leadWords, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Fact, Facts, MenuItem, Swatch } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
@@ -30,10 +30,10 @@ export function CableCard({ id }: { id: string }) {
   const stops = dependsOnCable(site, id);
   const now = [c.a, c.b].flatMap((e) => (e.type === 'port' ? [portLive(site, live, e.deviceId, e.portId)] : [])).find((p) => p.state === 'up');
   const speed = speedText(now?.port?.speed ?? null);
-  const watts = now?.powering ? wattsText(now.port?.watts ?? null) : wattsText(c.watts);
+  const watts = now?.powering ? wattsText(now.port?.watts ?? null) || 'On, but the switch doesn’t say how much' : wattsText(c.watts);
   const remove = () => void change([{ op: 'cable.remove', id }], 'Cable removed');
   return (
-    <Card subject={id} icon={<Swatch color={c.color} />} title={c.label ? `Cable ${c.label}` : `${jacketName(c.color)} ${CABLE_KINDS[c.kind]}`} sub={`${describeEnd(site, c.a)} to ${describeEnd(site, c.b)}`}
+    <Card subject={id} icon={<Swatch color={c.color} />} title={c.label ? `Cable ${c.label}` : leadWords(c.kind, c.color)} sub={`${describeEnd(site, c.a)} to ${describeEnd(site, c.b)}`}
       menu={<MoreMenu of={of} flagged={c.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={remove} removeWords="Remove this cable"><MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'cable', id })}>Edit the cable</MenuItem></MoreMenu>}>
       <Checked status={c.status} flag={c.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
       <WorthOn targets={[of]} run={run} />

@@ -7,12 +7,12 @@ import { useSite } from '../../app/site.tsx';
 import { endKey, isPanel, lookup, portName, whereIs } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
 import { networkMap, pathToInternet, type Run } from '../../../shared/trace.ts';
-import { CABLE_KINDS, DEVICE_KINDS, jacketName } from '../../../shared/words.ts';
+import { DEVICE_KINDS, leadWords } from '../../../shared/words.ts';
 import { DeviceIcon, Tape } from '../../ui/index.ts';
 import s from './run.module.css';
 
-/** 'Yellow Cat 6, 2 m' */
-export const cableWords = (c: Cable): string => [`${jacketName(c.color)} ${CABLE_KINDS[c.kind]}`, c.meters != null && `${c.meters} m`].filter(Boolean).join(', ');
+/** 'Yellow Cat 6, 2 m' or 'Black power lead, 1.5 m' */
+export const cableWords = (c: Cable): string => [leadWords(c.kind, c.color), c.meters != null && `${c.meters} m`].filter(Boolean).join(', ');
 
 /** A small jack: what is plugged in, and its light. */
 export function Jack({ plug, light }: { plug: string | null; light?: Light | null }) {

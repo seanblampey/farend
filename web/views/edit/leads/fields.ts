@@ -1,15 +1,7 @@
-// What to call a lead, reading what people type for a length or a power figure, and working out what they changed.
+// Reading what people type for a length or a power figure, and working out what they changed.
 import { endKey } from '../../../../shared/lookup.ts';
-import type { Cable, CableEnd, CableKind, CablePatch } from '../../../../shared/schema.ts';
-import { CABLE_KINDS, jacketName, speedText } from '../../../../shared/words.ts';
-
-const needsNoun = (k: CableKind): boolean => k === 'power' || k === 'phone' || k === 'console' || k === 'dac';
-/** A type of lead in the middle of a sentence: 'Cat 6', 'fibre, multi-mode', 'power lead'. */
-const typeWords = (k: CableKind): string => (k === 'other' ? 'lead' : k.startsWith('cat') ? CABLE_KINDS[k] : `${CABLE_KINDS[k].toLowerCase()}${needsNoun(k) ? ' lead' : ''}`);
-/** 'Cat 6', or 'a power lead'. */
-export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' ? 'a ' : ''}${typeWords(k)}`;
-/** 'Blue Cat 6', 'Black power lead'. */
-export const leadWords = (k: CableKind, color: string): string => `${jacketName(color)} ${typeWords(k)}`;
+import type { Cable, CableEnd, CablePatch } from '../../../../shared/schema.ts';
+import { speedText } from '../../../../shared/words.ts';
 
 /** `value` is null when nothing was typed. `error` says what to type instead. */
 export type Read = { value: number | null; error: string };

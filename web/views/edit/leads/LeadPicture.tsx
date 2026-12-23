@@ -3,9 +3,9 @@ import { CircleAlert, Globe } from 'lucide-react';
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { isPanel, lookup, portName, templateOf, whereIs } from '../../../../shared/lookup.ts';
 import type { CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
+import { leadWords } from '../../../../shared/words.ts';
 import { FINISH } from '../../../draw/finish.ts';
 import { Button, Tape } from '../../../ui/index.ts';
-import { leadWords } from './fields.ts';
 import s from './picture.module.css';
 import { bringIntoView } from './useArrive.ts';
 

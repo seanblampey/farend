@@ -86,6 +86,18 @@ export function jacketName(hex: string): string {
   return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? hex.toLowerCase();
 }
 
+const needsNoun = (k: CableKind): boolean => k === 'power' || k === 'phone' || k === 'console' || k === 'dac';
+/** A type of lead in the middle of a sentence: 'Cat 6', 'fibre, multi-mode', 'power lead'. */
+const typeWords = (k: CableKind): string => (k === 'other' ? 'lead' : k.startsWith('cat') ? CABLE_KINDS[k] : `${CABLE_KINDS[k].toLowerCase()}${needsNoun(k) ? ' lead' : ''}`);
+/** 'Cat 6', or 'a power lead'. */
+export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' ? 'a ' : ''}${typeWords(k)}`;
+/** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out. */
+export function leadWords(k: CableKind, color: string): string {
+  const jacket = jacketName(color);
+  const words = `${jacket.startsWith('#') ? '' : `${jacket} `}${typeWords(k)}`;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The eight wires of a network cable in T568B order: Farend's mark, and the eight steps of a scan. */
 export const WIRES = [
   { name: 'White and orange', solid: '#e8711a', striped: true },

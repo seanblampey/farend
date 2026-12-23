@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoLive } from '../../../../shared/demo/live.ts';
 import { demoSite } from '../../../../shared/demo/site.ts';
+import { findModel } from '../../../../shared/library/index.ts';
 import { lookup, type Side } from '../../../../shared/lookup.ts';
 import { emptyLive, portEnd } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
@@ -45,7 +46,12 @@ describe('what is said about a jack', () => {
     const plain = applyOps(site, [{ op: 'port.update', deviceId: 'core', portId: 'lan-48', patch: { note: '' } }]).site;
     expect(about('core', 'lan-48', { on: plain })).toEqual({ is: 'Turned off on purpose', full: 'A cable here does nothing until it is turned on', brief: 'On purpose' });
   });
-  it('warns that only one of two sockets on the same port works', () => expect(about('core', 'sfp-3', { shared: true })).toMatchObject({ is: 'Shares a port that is in use', full: expect.stringMatching(/Only one/) }));
+  it('names the socket it shares a port with when that one is in use', () => {
+    const t = findModel('D-Link', 'DGS-1210-28')!; // 25 to 28 are also 25F to 28F
+    const swapped = { ...site, templates: { ...site.templates, [t.id]: t }, devices: site.devices.map((d) => (d.id === 'office-switch' ? { ...d, templateId: t.id } : d)), cables: site.cables.filter((c) => ![c.a, c.b].some((e) => e.type === 'port' && e.deviceId === 'office-switch')) };
+    const socket = (name: string): string => jacksOf(swapped, lookup(swapped).device.get('office-switch')!, 'front', null).find((j) => j.name === name)!.id;
+    expect(about('office-switch', socket('25F'), { on: swapped, shared: true, quiet: true })).toEqual({ is: 'Shares its port with 25', full: 'That one is in use, and only one of the two sockets works at a time', brief: 'Shares its port with 25' });
+  });
 });
 
 describe('a jack that is in use but not in the record', () => {
@@ -57,6 +63,6 @@ describe('a jack that is in use but not in the record', () => {
   });
   it('doesn’t say that a printer is plugged into itself', () => {
     const loose = { ...site, cables: site.cables.filter((c) => ![c.a, c.b].some((e) => e.type === 'port' && e.deviceId === printer.id)) };
-    expect(about(printer.id, 'lan-1', { on: loose }).full).toBe('Something is plugged in right now');
+    expect(about(printer.id, 'lan-1', { on: loose }).full).toBe('Plugged into Office switch port 7, going by the switch');
   });
 });

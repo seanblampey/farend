@@ -1,12 +1,12 @@
 // Everyday equipment without a brand, so any site can be drawn even when the exact model isn't in the library.
 import { RACK_UNIT, makeGroup, makeTemplate } from '../make.ts';
 import type { Template } from '../schema.ts';
+import { mains as inlet, plugPack } from './parts.ts';
 
 const sfp = (count: number, prefix = 'SFP+ ', speed = 10_000) => makeGroup({ id: 'sfp', kind: 'sfp', count, prefix, speed, role: 'uplink' });
 const one = (id: string, label: string, p = {}) => makeGroup({ id, kind: 'rj45', count: 1, labels: [label], ...p });
-/** Where the mains lead goes, and where a plug pack goes on small gear. Things powered through their network lead have neither. */
-const mains = makeGroup({ id: 'in', kind: 'inlet', count: 1, labels: ['Power'], face: 'rear' });
-const pack = makeGroup({ id: 'dc', kind: 'dc', count: 1, labels: ['Power'], face: 'rear' });
+/** Things powered through their network lead have neither of these. */
+const [mains, pack] = [inlet(), plugPack()];
 
 const rack = (id: string, model: string, kind: Template['kind'], p: Partial<Template> = {}): Template => makeTemplate({ id, maker: '', model, kind, ...p });
 const small = (id: string, model: string, kind: Template['kind'], size: [number, number, number], p: Partial<Template> = {}): Template =>

@@ -23,6 +23,9 @@ export const usb = (count: number, extra: Extra = {}): PortGroup =>
 export const mains = (count = 1, extra: Extra = {}): PortGroup =>
   makeGroup({ id: 'in', kind: 'inlet', count, prefix: 'Power ', labels: count === 1 ? ['Power'] : [], face: 'rear', ...extra });
 
+/** The socket for a plug pack: a round one, or USB-C or a screw terminal used only for power. On the back unless told otherwise. */
+export const plugPack = (extra: Extra = {}): PortGroup => makeGroup({ id: 'dc', kind: 'dc', count: 1, labels: ['Power'], face: 'rear', ...extra });
+
 /** Two power supplies with a lead each, so one can fail. Often at opposite ends of the back. */
 export const twoMains = (first: number, second: number): PortGroup[] => [
   mains(1, { labels: ['Power 1'], x: first }), mains(1, { id: 'in2', labels: ['Power 2'], x: second })];

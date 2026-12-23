@@ -13,6 +13,8 @@ const request: ScanRequest = { targets: ['10.20.0.0/24'], speed: 'normal', servi
 const start = () => createDemoBackend({ reducedMotion: true }); // plays its scans at once
 const refused = async (work: Promise<unknown>) => { try { await work; } catch (e) { return e; } throw new Error('That should have been refused'); };
 const newPhoto = (p: Partial<NewPhoto> = {}): NewPhoto => ({ on: { type: 'device', deviceId: 'core' }, caption: 'Front', width: 40, height: 30, file: new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' }), ...p });
+/** The sample's record is as old as its history, which is counted back from today. */
+const undated = ({ createdAt: _c, updatedAt: _u, version: _v, ...rest }: Site) => rest;
 const rename = (name: string): Op[] => [{ op: 'device.update', id: 'till-1', patch: { name } }];
 const nameOf = async (b: Backend, deviceId = 'till-1') => (await b.site(id)).site.devices.find((d) => d.id === deviceId)?.name;
 /** Collects a site's events, and waits for one of a given type. */
@@ -30,7 +32,7 @@ describe('the sample, as it opens', () => {
     const app = AppState.parse(await b.state());
     expect(app).toMatchObject({ setupNeeded: false, setupCodeNeeded: false, user: { name: 'You', role: 'admin' } });
     const bundle = SiteBundle.parse(await b.site(id));
-    expect(bundle.site).toEqual(demoSite());
+    expect(undated(bundle.site)).toEqual(undated(demoSite()));
     expect(bundle.live.siteId).toBe(id);
     expect(bundle.live.hosts.length).toBeGreaterThan(20);
     expect(bundle.share).toEqual({ on: false, url: '', details: false, views: 0 });
@@ -176,7 +178,7 @@ describe('keeping what is stored safe', () => {
     [...given, ...got, pages[1].events].forEach(wreck);
     wreck([await b.state(), await b.people(), await b.sites(), await b.site(id), await b.activity(id), await b.networks(), await b.credentials(), await b.probes(id), await b.equipment(), await b.search('till')]);
     expect(await everything(b)).toEqual(before);
-    expect((await start().site(id)).site).toEqual(demoSite()); // nor is the original recipe
+    expect(undated((await start().site(id)).site)).toEqual(undated(demoSite())); // nor is the original recipe
   });
   it('never tells anyone a secret it was given', async () => {
     const b = start();
@@ -406,14 +408,14 @@ describe('people, logins, helpers and equipment', () => {
     expect(await refused(b.addPerson({ name: 'Other', email: 'robin@example.com', password: 'long enough', role: 'viewer' }))).toMatchObject({ kind: 'exists' });
     expect(await refused(b.addPerson({ name: 'Other', email: 'other@example.com', password: 'short', role: 'viewer' }))).toMatchObject({ kind: 'bad-request', message: 'Use at least 10 characters.' });
     expect(await b.updatePerson(robin.id, { role: 'editor', password: 'another long one' })).toEqual({ ...robin, role: 'editor' });
-    expect((await b.people()).map((p) => p.name)).toEqual(['Robin', 'You']);
+    expect((await b.people()).map((p) => p.name)).toEqual(['Jo Quist', 'Marco Lund', 'Robin', 'Tess Albury', 'You']);
     const you = (await b.state()).user!;
     for (const work of [b.removePerson(you.id), b.updatePerson(you.id, { role: 'viewer' })]) expect(await refused(work)).toMatchObject({ kind: 'last-admin' });
     expect(await b.updatePerson(you.id, { name: 'Me' })).toMatchObject({ name: 'Me', role: 'admin' });
     expect((await b.state()).user).toMatchObject({ name: 'Me' });
     await b.change(id, rename('Till one'));
     expect((await b.activity(id))[0].who).toBe('Me');
-    await b.removePerson(robin.id);
+    for (const p of await b.people()) if (p.id !== you.id) await b.removePerson(p.id);
     expect((await b.people()).length).toBe(1);
     expect(await refused(b.removePerson(robin.id))).toMatchObject({ kind: 'not-found' });
   });

@@ -5,6 +5,7 @@ import { version } from '../../package.json';
 import { checkShape } from '../../shared/checking.ts';
 import { demoLive } from '../../shared/demo/live.ts';
 import { playScan } from '../../shared/demo/scan.ts';
+import { DEMO_PEOPLE, demoHistory } from '../../shared/demo/history.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
 import { mergeScan } from '../../shared/live.ts';
@@ -85,10 +86,10 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     entry.live = live;
     tell(entry, { type: 'live', live });
   };
-  const add = (site: Site, live: SiteLive, text: string, pictures: Entry['pictures'] = new Map()): Site => {
-    const entry: Entry = { site, live, share: { on: false, details: false, code: newId('sample') }, history: [], probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
+  const add = (site: Site, live: SiteLive, text: string | Activity[], pictures: Entry['pictures'] = new Map()): Site => {
+    const entry: Entry = { site, live, share: { on: false, details: false, code: newId('sample') }, history: typeof text === 'string' ? [] : text, probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
     sites.set(site.id, entry);
-    note(entry, text);
+    if (typeof text === 'string') note(entry, text);
     keepWatch(entry);
     return site;
   };
@@ -158,8 +159,15 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
   const withOrWithout = (list: string[], item: string, wanted: boolean): string[] => [...list.filter((x) => x !== item), ...(wanted ? [item] : [])];
   const mustKnow = (entry: Entry, key: string): void => { if (!entry.live.hosts.some((h) => h.key === key)) throw gone('That device isn’t in the list any more.'); };
 
-  const sample = demoSite();
-  add(sample, demoLive(nowIso()), 'Started this site');
+  // The brewery, as three people who look after it have written it down over the last few weeks.
+  const past = demoHistory(nowIso());
+  const [newest, first] = [past[0], past[past.length - 1]];
+  notes = past.length;
+  add({ ...demoSite(), version: newest.version, createdAt: first.at, updatedAt: newest.at }, demoLive(nowIso()), past);
+  for (const { id, name, role } of DEMO_PEOPLE) {
+    const theirs = past.filter((a) => a.who === name);
+    people.set(id, { id, name, email: `${id}@saltbush.example`, role, createdAt: theirs[theirs.length - 1].at, lastSeenAt: theirs[0].at });
+  }
 
   return {
     mode: 'sample',

@@ -1,0 +1,6 @@
+.line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; padding: 5px 5px 5px 14px; border-radius: var(--r-control); background: var(--sunk); color: var(--ink); }
+.words { display: grid; min-width: 0; padding: 5px 0; font-weight: 560; overflow-wrap: anywhere; line-height: 1.35; }
+/* A command only breaks between its words, unless one of them is wider than the box. */
+.word { display: inline-block; max-width: 100%; }
+.name { color: var(--ink-3); font-size: var(--t-small); font-weight: 480; }
+.line > button { flex: none; min-width: 84px; }

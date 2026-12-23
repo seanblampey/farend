@@ -1,0 +1,24 @@
+.form { display: grid; gap: var(--s4) 0; }
+.form > * + * { margin-top: 2px; }
+/* A page this short can afford roomy boxes. 16px text also stops phones zooming in on them. */
+.box.box { --box: 46px; min-height: var(--box); font-size: 1rem; }
+.code.code { text-transform: uppercase; font-variant-numeric: tabular-nums slashed-zero; letter-spacing: 0.04em; }
+.long { display: inline-flex; gap: 7px; }
+/* Level with the first line, however many lines there are. */
+.long > :first-child { margin-top: calc((1lh - 7px) / 2); }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s2); }
+/* Its words change as it works, and the button shouldn’t change size with them. */
+.go > button { min-width: 172px; }
+.go p { flex: 1 1 180px; font-size: var(--t-small); color: var(--ink-3); }
+
+.help { display: grid; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--line); color: var(--ink-2); }
+/* The room above and below is only there to be pressed: it doesn't move the line. */
+.help a { padding-block: 10px; color: var(--ink); font-weight: 560; }
+.help summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0; border-radius: 4px; color: var(--ink); font-weight: 560; cursor: pointer; list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary svg { color: var(--ink-3); transition: transform var(--quick) ease; }
+.help details[open] summary svg { transform: rotate(180deg); }
+.help summary:hover { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.help details > div { display: grid; gap: var(--s3); justify-items: start; padding: var(--s2) 0 var(--s3); }
+
+@media (max-width: 560px) { .go > button { width: 100%; } }

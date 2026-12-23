@@ -1,0 +1,24 @@
+.door { position: relative; display: grid; gap: var(--s4) var(--s4); }
+.door h1 { font-size: 3.25rem; font-weight: 760; font-stretch: 112%; letter-spacing: -0.04em; line-height: 0.98; }
+.rest { display: grid; gap: var(--s5); min-width: 0; }
+/* Without a line under the headline, the form needs the room that line would have taken. */
+.rest:not(:has(> .intro)) { margin-top: var(--s2); }
+.intro { font-size: var(--t-lead); line-height: 1.45; color: var(--ink-2); }
+
+/* With room beside it, the words line up with the start of the logo and the wall plates hang to their left. */
+@media (min-width: 861px) {
+  .door { left: calc(50% - 51px); }
+  .wall { position: absolute; right: calc(100% + clamp(48px, 7vw, 96px)); top: 0; }
+}
+@media (max-width: 860px) {
+  .door { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .door h1 { font-size: clamp(2.25rem, 10.500vw, 3.25rem); }
+  .wall { grid-area: 1 / 2; }
+  .rest { grid-column: 1 / -1; }
+}
+
+.notice { display: flex; gap: 10px; padding: 11px 14px; border-radius: var(--r-control); background: var(--bad-wash); font-weight: 520; }
+.notice svg { margin-top: 2px; color: var(--bad); }
+.notice[data-tone='slow'] { background: var(--slow-wash); }
+.notice[data-tone='slow'] svg { color: var(--slow); }
+.notice > div { display: grid; gap: var(--s2); justify-items: start; min-width: 0; }

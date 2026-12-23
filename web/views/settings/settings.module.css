@@ -1,0 +1,105 @@
+.sections { display: grid; }
+.section { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--s4) var(--s8); padding: var(--s6) 0; border-top: 1px solid var(--line); }
+.section:last-child { padding-bottom: 0; }
+.side { display: grid; gap: var(--s2); align-content: start; }
+.side h2 { outline: none; }
+.side p, .legend { color: var(--ink-2); }
+.main { display: grid; gap: var(--s4); align-content: start; min-width: 0; }
+.small { font-size: var(--t-small); color: var(--ink-3); }
+.warn { padding: 11px 14px; border-radius: var(--r-control); background: var(--slow-wash); font-weight: 520; }
+
+/* you */
+.you { display: grid; gap: 2px; }
+.you + button { justify-self: start; }
+.name { display: flex; align-items: center; gap: var(--s1); min-height: max(30px, calc(var(--touch) - 6px)); margin-top: -2px; font-size: var(--t-title); font-weight: 640; line-height: 1.2; }
+.can { color: var(--ink-2); }
+.lit { display: inline-flex; gap: 7px; }
+.lit > :first-child { margin-top: calc((1lh - 7px) / 2); }
+
+/* people */
+.legend { display: grid; gap: 2px; margin-top: var(--s2); font-size: var(--t-small); }
+.legend b, .can b, .role b { color: var(--ink); font-weight: 640; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 36px; }
+.top p { color: var(--ink-2); }
+.people { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); overflow: clip; }
+.people tbody tr:last-child > * { border-bottom: 0; }
+.person { display: grid; gap: 1px; }
+.person > :first-child { font-size: var(--t-body); }
+.person > :last-child:not(:first-child) { color: var(--ink-3); font-weight: 420; font-size: var(--t-small); overflow-wrap: anywhere; }
+.person i { font-style: normal; font-weight: 420; color: var(--ink-3); }
+.stuck { display: grid; }
+.stuck > :first-child { font-weight: 560; }
+.stuck > :last-child { font-size: var(--t-small); color: var(--ink-3); }
+.why { max-width: 230px; padding: 0 10px 8px; font-size: var(--t-small); color: var(--ink-3); }
+.ghost { display: grid; gap: 7px; padding: 15px var(--s4); border-top: 1px solid var(--line); }
+.ghost:first-child { border-top: 0; }
+.lost { display: grid; gap: var(--s3); justify-items: start; padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); }
+
+/* adding someone */
+.roles { display: grid; gap: 0; border: 0; padding: 0; margin: 0; }
+.roles legend { padding: 0 0 4px; font-weight: 600; font-size: var(--t-small); color: var(--ink-2); }
+.role { display: flex; align-items: center; gap: 10px; min-height: max(34px, var(--touch)); cursor: pointer; }
+.role input, .choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--solid); }
+.passphrase { display: grid; gap: var(--s1); justify-items: start; }
+.passphrase > :first-child { width: 100%; }
+.passphrase > button { margin-left: calc(var(--s3) * -1); }
+
+/* the address on codes */
+.address { display: grid; gap: var(--s5) var(--s7); align-items: start; }
+.address:has(> .try) { grid-template-columns: minmax(0, 1fr) 204px; }
+.address > div { display: grid; gap: var(--s3); }
+.choices { display: grid; border-bottom: 1px solid var(--line); }
+.choice { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) 0; border-top: 1px solid var(--line); cursor: pointer; }
+.choice:first-child { border-top: 0; }
+.choice > span { display: grid; min-width: 0; }
+.choice > span > :first-child { font-weight: 580; overflow-wrap: anywhere; }
+.choice > span > :nth-child(2) { font-size: var(--t-small); color: var(--ink-3); text-wrap: pretty; }
+.other { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); padding-left: 30px; align-items: start; }
+.try { display: grid; gap: var(--s2); }
+.try svg { width: 100%; height: auto; border-radius: var(--r-control); }
+.try figcaption { display: grid; gap: var(--s1); font-size: var(--t-small); color: var(--ink-3); overflow-wrap: anywhere; }
+.try b { display: block; color: var(--ink); font-weight: 560; }
+
+/* the look */
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: var(--s4); }
+.look { position: relative; display: grid; gap: var(--s2); align-content: start; cursor: pointer; font-weight: 560; }
+.look input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.room { position: relative; aspect-ratio: 180 / 112; border: 1px solid var(--line-2); border-radius: var(--r-control); overflow: hidden; }
+.room svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.room svg[data-half] { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+.look:hover .room { border-color: var(--ink); }
+.look:has(input:checked) .room { outline: 3px solid var(--ink); outline-offset: 2px; border-color: transparent; }
+.look:has(input:focus-visible) > :last-child { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 2px; }
+
+/* about */
+.about { display: grid; gap: var(--s5); max-width: 68ch; }
+.about > div { display: grid; gap: var(--s2); }
+.about b { font-weight: 640; }
+
+/* On a small laptop the explanations give way, so that the list of people has room. */
+@media (max-width: 1160px) { .section { grid-template-columns: minmax(0, 236px) minmax(0, 1fr); column-gap: var(--s7); } }
+@media (max-width: 940px) {
+  .section { grid-template-columns: minmax(0, 1fr); padding: var(--s5) 0; }
+  .looks { gap: var(--s3); }
+  /* It sits right under its heading here, so it steps down a size. */
+  .name { font-size: var(--t-lead); }
+}
+/* On a phone each person becomes two lines: who they are with their menu, then what they can do and when they were last here. */
+@media (max-width: 720px) {
+  .people.people tbody tr { align-items: center; gap: 6px var(--s3); padding: 10px var(--s2) 14px var(--s4); }
+  .people tbody tr:last-child { border-bottom: 0; }
+  .people.people tbody tr > th { flex: 1 1 calc(100% - 64px); padding: 0; }
+  .people.people tbody tr > :nth-child(n + 2)::before { content: none; }
+  .people.people tbody tr > :nth-child(4) { order: 1; padding: 0; }
+  .people.people tbody tr > :nth-child(2) { order: 2; }
+  .people.people tbody tr > :nth-child(3) { order: 3; flex: 1 1 0; min-width: 0; padding-right: var(--s2); font-size: var(--t-small); text-align: right; text-wrap: balance; }
+  .people select { width: 132px; }
+  .short { display: none; }
+}
+@media (min-width: 721px) { .long { display: none; } }
+@media (max-width: 560px) {
+  /* The box gets the whole width, so that an address can be read back in full. */
+  .other { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .other > button { justify-self: start; }
+  .look > :last-child { font-size: var(--t-small); line-height: 1.3; }
+}

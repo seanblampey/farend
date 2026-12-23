@@ -1,0 +1,35 @@
+/* `--w` is how wide a wall plate is, and `--k` shrinks the lead to suit it. */
+.wall { --w: 126px; --k: 0.620; display: flex; gap: var(--s4); isolation: isolate; }
+.wall button[role='switch'] { --plate-w: var(--w); --plate-h: calc(var(--w) * 1.530); }
+.wall button[role='switch'] > span > span { width: 30%; height: 36%; }
+
+/* Painted plastic, the same as the light switch beside it. */
+.plate {
+  --plate: #fbfcfb; --plate-edge: #b4bfbb; --face: #e9eeec; --dark: #1a2022;
+  position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.530); border: 1px solid var(--plate-edge); border-radius: calc(var(--w) * 0.120); background: var(--plate);
+  transition: background-color var(--steady) ease, border-color var(--steady) ease;
+}
+:root[data-theme='dark'] .plate { --plate: #3b4548; --plate-edge: #596568; --face: #30393c; --dark: #12171a; }
+.hole {
+  position: absolute; left: 50%; top: 44%; width: calc(46px * var(--k)); height: calc(42px * var(--k)); translate: -50% -50%; border-radius: calc(4px * var(--k)); background: var(--dark);
+  box-shadow: 0 0 0 calc(9px * var(--k)) var(--face), 0 0 0 calc(9px * var(--k) + 1px) var(--plate-edge);
+}
+.plate > :nth-child(2) { position: absolute; left: 50%; top: 63%; translate: -50% 0; width: calc(26px * var(--k)); height: calc(13px * var(--k)); transition: background-color var(--quick) ease; }
+.tape { position: absolute; inset: auto 8px 10%; display: grid; justify-items: center; font-size: 0.8750rem; }
+.tape > * { padding-inline: 6px; }
+
+.lead { position: absolute; left: 50%; top: calc(44% - 30px * var(--k)); max-width: none; overflow: visible; pointer-events: none; transform: scale(var(--k)); transform-origin: 0 0; }
+.moves { transform: translate(-3px, -58px) rotate(-2deg); transition: transform var(--steady) var(--in); }
+.plate:not([data-plug='out']) .moves { transform: none; }
+.jacket, .edge { fill: none; stroke: var(--jacket); stroke-width: 14px; }
+.edge { stroke: #a87c00; stroke-width: 16.500px; }
+.boot { fill: #1a2123; }
+.plug { fill: #dfe7e4; stroke: #7d8a86; stroke-width: 1.200; }
+.clip { fill: #c3cecb; stroke: #7d8a86; stroke-width: 0.800; }
+.contact { stroke: #b88a1c; stroke-width: 1.300; }
+
+@media (max-width: 860px) {
+  .wall { --w: 72px; --k: 0.400; gap: 10px; flex-direction: row-reverse; }
+  .tape { inset: auto 3px 8%; font-size: 0.7188rem; }
+  .tape > * { padding-inline: 4px; }
+}

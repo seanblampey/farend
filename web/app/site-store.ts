@@ -2,7 +2,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { checkShape } from '../../shared/checking.ts';
 import type { Target } from '../../shared/live.ts';
-import { lookup } from '../../shared/lookup.ts';
+import { lookup, portInfo } from '../../shared/lookup.ts';
 import { newId } from '../../shared/make.ts';
 import { OpError, describeOps } from '../../shared/ops.ts';
 import { Ops, type Op, type Share, type Site, type SiteEvent, type SiteLive, type Stage } from '../../shared/schema.ts';
@@ -250,13 +250,15 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   return Object.assign(store, { close });
 }
 
-/** Lets go of a selection that no longer exists. */
-function keepSelection(site: Site, t: Target | null): { selected: Target | null } {
-  const l = lookup(site);
-  const there = !t || t.type === 'site' || t.type === 'host'
-    || (t.type === 'rack' && l.rack.has(t.id)) || (t.type === 'device' && l.device.has(t.id)) || (t.type === 'cable' && l.cable.has(t.id)) || (t.type === 'port' && l.device.has(t.deviceId));
-  return { selected: there ? t : null };
+/** The same thing if it is still in the record, the device for a port that isn't, or null. */
+export function stillThere(site: Site, t: Target | null): Target | null {
+  if (!t || t.type === 'site' || t.type === 'host') return t;
+  if (t.type !== 'port') return lookup(site)[t.type].has(t.id) ? t : null;
+  if (portInfo(site, t.deviceId, t.portId)) return t;
+  return lookup(site).device.has(t.deviceId) ? { type: 'device', id: t.deviceId } : null;
 }
+/** Lets go of a selection that no longer exists. */
+const keepSelection = (site: Site, selected: Target | null): { selected: Target | null } => ({ selected: stillThere(site, selected) });
 
 /** The cables to light up for what is selected: the whole run of a port, a cable or something out in the building; with the lights off, any device's way to the internet. */
 export function followedCables(site: Site, t: Target | null, lights: boolean): string[] | null {

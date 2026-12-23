@@ -1,10 +1,10 @@
 // The frame around every page: which site, which part of it, search, and who you are.
-import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Pencil, Plus, QrCode, Radar, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { useEditor } from '../views/edit/open.ts';
+import { openEditor, useEditor } from '../views/edit/open.ts';
 import type { SiteCard } from '../../shared/schema.ts';
-import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip } from '../ui/index.ts';
+import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
 import { SearchDialog } from './Search.tsx';
 import { useSession } from './session.tsx';
@@ -56,13 +56,13 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const link = (x: (typeof SECTIONS)[number], className: string, withIcon: boolean) => (
     <Link key={x.id} to={siteLink(site.id, x.id)} className={className} aria-current={x.id === section ? 'page' : undefined}>
       {withIcon && <x.Icon size={20} />}<span>{x.name}</span>
-      {x.id === 'network' && toCheck > 0 && <span className={s.count}>{toCheck}<span className="only-read-aloud"> to look at</span></span>}
+      {x.id === 'network' && toCheck > 0 && <span className={s.count}>{toCheck.toLocaleString('en-AU')}<span className="only-read-aloud"> to look at</span></span>}
     </Link>
   );
   return (
     <Frame
       bar={(
-        <Bar left={<SiteSwitch name={site.name} current={site.id} />} onSearch={() => setSearching(true)} onHelp={() => setHelping(true)}
+        <Bar left={<SiteSwitch name={site.name} current={site.id} onEdit={canEdit ? () => openEditor({ type: 'site' }) : undefined} />} onSearch={() => setSearching(true)} onHelp={() => setHelping(true)}
           middle={<nav aria-label="This site" className={s.tabs}>{SECTIONS.map((x) => link(x, s.tab, false))}</nav>}
           right={<Keeping />} />
       )}
@@ -75,8 +75,8 @@ export function SiteShell({ section, children }: { section: Section; children: R
         </nav>
       )}>
       {children}
-      {searching && <SearchDialog siteId={site.id} onClose={() => setSearching(false)} />}
-      {helping && <Shortcuts onClose={() => setHelping(false)} />}
+      {searching && <SearchDialog siteId={site.id} section={section} onClose={() => setSearching(false)} />}
+      {helping && <Shortcuts section={section} onClose={() => setHelping(false)} />}
       {editing && <Suspense fallback={null}><Editors /></Suspense>}
     </Frame>
   );
@@ -92,7 +92,7 @@ function Keeping() {
   return !isLinked && <span key="linking" className={s.late}><State tone="slow">Reconnecting</State></span>;
 }
 
-function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; children: ReactNode }) {
+function Frame({ bar, below, children }: { bar: ReactNode; /** The tabs along the bottom of a phone. */ below: ReactNode; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const [path] = useLocation();
   const see = new URLSearchParams(useSearch()).get('see');
@@ -106,8 +106,10 @@ function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; ch
     scrollTo({ top: 0, behavior: 'instant' });
     main.current?.focus({ preventScroll: true });
   }, [path, see]);
+  // On the page itself, because messages are outside this frame and have to stay clear of the tabs too.
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-below', true); return () => document.documentElement.removeAttribute('data-below'); }, []);
   return (
-    <div className={s.app} data-below={below ? true : undefined}>
+    <div className={s.app}>
       <button type="button" className={`skip ${s.skip}`} onClick={() => main.current?.focus()}>Skip to the page</button>
       {bar}
       <main ref={main} tabIndex={-1} className={s.main}>{children}</main>
@@ -148,7 +150,7 @@ function Bar({ left, middle, right, onSearch, onHelp }: { left: ReactNode; middl
   );
 }
 
-function SiteSwitch({ name, current }: { name: string; current?: string }) {
+function SiteSwitch({ name, current, onEdit }: { name: string; current?: string; onEdit?: () => void }) {
   const { backend, can } = useSession();
   const [sites, setSites] = useState<SiteCard[] | null>(null);
   const load = () => { backend.sites().then(setSites, () => setSites([])); };
@@ -156,6 +158,7 @@ function SiteSwitch({ name, current }: { name: string; current?: string }) {
     <Menu label="Sites" button={<button type="button" className={s.site} onPointerEnter={load} onFocus={load}><span className="clip">{name}</span><ChevronsUpDown size={15} aria-hidden="true" /></button>}>
       {sites?.slice(0, 12).map((x) => <MenuItem key={x.id} checked={x.id === current} to={siteLink(x.id)} end={x.quiet > 0 ? <State tone="bad">{x.quiet} quiet</State> : undefined}>{x.name}</MenuItem>)}
       {!!sites?.length && <MenuRule />}
+      {onEdit && <><MenuItem icon={<Pencil size={17} />} onSelect={onEdit}>Edit site details</MenuItem><MenuRule /></>}
       <MenuItem icon={<Boxes size={17} />} to="/sites">All sites</MenuItem>
       {can('editor') && <MenuItem icon={<Plus size={17} />} to="/sites?new=1">Add a site</MenuItem>}
     </Menu>
@@ -199,23 +202,30 @@ function Account({ onHelp }: { onHelp?: () => void }) {
   );
 }
 
-const SHORTCUTS: [string, string[]][] = [
-  ['Find anything', ['mod+k', '/']],
-  ['Turn the lights on or off', ['l']],
-  ['Edit the rack', ['e']],
-  ['Connect two ports', ['c']],
-  ['See the whole rack', ['0']],
-  ['Let go of what is selected', ['escape']],
-  ['Undo', ['mod+z']],
-  ['Do it again', ['mod+shift+z']],
-  ['Go to a part of the site', ['1', '7']],
+type Shortcut = [what: string, keys: string[], between?: ' to ' | ' and '];
+const SHORTCUTS: { where: string; on: Section[]; keys: Shortcut[] }[] = [
+  { where: 'Racks', on: ['rack'], keys: [['Lights on or off', ['l']], ['See the whole rack', ['0']], ['Edit the rack', ['e']], ['Connect two ports', ['c']]] },
+  { where: 'Map', on: ['map'], keys: [
+    ['Follow the cables', ['arrows']], ['Lights on or off', ['l']], ['Show what stops', ['s']], ['Find on the map', ['f']], ['Zoom in and out', ['+', '-'], ' and '], ['See it all', ['0']],
+  ] },
+  { where: 'Lists', on: ['devices', 'cables'], keys: [['Up and down the list', ['up', 'down'], ' and '], ['First and last', ['home', 'end'], ' and '], ['Choose as you go', ['shift+up', 'shift+down'], ' and ']] },
+  { where: 'Everywhere', on: [], keys: [
+    ['Find anything', ['mod+k', '/']], ['Go to a part of the site', ['1', '7'], ' to '], ['Undo', ['mod+z']], ['Do it again', ['mod+shift+z']], ['Let go of what is selected', ['escape']], ['Show these', ['?']],
+  ] },
 ];
-function Shortcuts({ onClose }: { onClose: () => void }) {
+/** Every shortcut, those of the page they are on first. */
+function Shortcuts({ section, onClose }: { section: Section; onClose: () => void }) {
+  const groups = [...SHORTCUTS].sort((a, b) => Number(b.on.includes(section)) - Number(a.on.includes(section)));
   return (
-    <Dialog title="Keyboard shortcuts" onClose={onClose} foot={<Button onClick={onClose}>Close</Button>}>
-      <dl className={s.shortcuts}>
-        {SHORTCUTS.map(([what, keys]) => <div key={what}><dt>{what}</dt><dd>{keys.map((k, i) => <span key={k}>{i > 0 && (k === '7' ? ' to ' : ' or ')}<Key>{keyText(k)}</Key></span>)}</dd></div>)}
-      </dl>
+    <Dialog title="Keyboard shortcuts" width={720} onClose={onClose} foot={<Button ref={startHere} onClick={onClose}>Close</Button>}>
+      <div className={s.shortcuts}>
+        {groups.map((g) => (
+          <section key={g.where}>
+            <h3>{g.where}</h3>
+            <dl>{g.keys.map(([what, keys, between = ' or ']) => <div key={what}><dt>{what}</dt><dd>{keys.map((k, i) => <span key={k}>{i > 0 && between}<Key>{keyText(k)}</Key></span>)}</dd></div>)}</dl>
+          </section>
+        ))}
+      </div>
     </Dialog>
   );
 }

@@ -1,8 +1,8 @@
 // Fast answers to 'what is where' for one version of a site. Built once per version and remembered.
 import { faceplate, portsOf, type PortInfo } from './faceplate.ts';
 import { RACK_UNIT } from './make.ts';
-import type { Cable, CableEnd, Device, PortKind, Rack, Room, Site, Template } from './schema.ts';
-import { DEVICE_KINDS, takesPower } from './words.ts';
+import type { Cable, CableEnd, Device, DeviceKind, PortGroup, PortKind, Rack, Room, Site, Template } from './schema.ts';
+import { DEVICE_KINDS, POE_WORDS, takesPower } from './words.ts';
 
 export type Side = 'front' | 'back';
 export type PortRef = { deviceId: string; portId: string; side?: Side };
@@ -91,7 +91,7 @@ export function portName(site: Site, deviceId: string, portId: string): string {
 /** How many rack units it takes up, whether it bolts in or sits on a shelf. */
 export const unitsHigh = (t: Template): number => (t.form === 'rack' ? Math.max(1, t.units) : Math.max(1, Math.ceil((t.height - 1) / RACK_UNIT)));
 
-export const isPanel = (d: Device | undefined): boolean => d?.kind === 'patch-panel';
+export const isPanel = (d: { kind: DeviceKind } | undefined): boolean => d?.kind === 'patch-panel';
 
 /** The other end of a cable, seen from one of its jacks. */
 export function otherEnd(c: Cable, from: { deviceId: string; portId: string; side?: Side }): CableEnd {
@@ -119,6 +119,14 @@ export function whereIs(site: Site, d: Device, asTyped = false): string {
 const sortOf = (k: PortKind): string => (k === 'outlet' ? k : takesPower(k) ? 'power' : k === 'usb' || k === 'console' ? 'other' : 'network');
 /** The ports that carry the network, leaving out power, USB and the console. */
 export const networkPorts = (t: Template): PortInfo[] => [...portsOf(t).values()].filter((p) => sortOf(p.kind) === 'network');
+
+/** Gear that hands PoE out. */
+const GIVES_POE = new Set<DeviceKind>(['switch', 'router', 'firewall', 'modem', 'recorder', 'other']);
+/** Is this how the thing gets its own power? True of the jack on a camera or a desk phone, and of the one behind an access point that hands PoE on through another. */
+export const runsOnPoe = (t: Template, g: PortGroup): boolean =>
+  g.poe !== 'none' && !GIVES_POE.has(t.kind) && !isPanel(t) && (g.role === 'uplink' || !t.groups.some((x) => x.poe !== 'none' && x.role === 'uplink'));
+/** 'PoE+, up to 30 W' on a port that gives power, 'Runs on PoE+' on one that takes it, '' where there is none. */
+export const poeText = (t: Template, g: PortGroup): string => (g.poe === 'none' || isPanel(t) ? '' : runsOnPoe(t, g) ? `Runs on ${POE_WORDS[g.poe].split(',')[0]}` : POE_WORDS[g.poe]);
 
 /** Which port it is: 'port 17', 'outlet 1', 'Power 2', or '' when it is the only one of its sort and saying so would only be noise. */
 export function whichPort(site: Site, deviceId: string, portId: string): string {

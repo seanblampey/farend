@@ -38,7 +38,7 @@ export function RackCard({ id }: { id: string }) {
           <Fact name="Space">{free ? `${count(free, 'unit')} free` : 'Full'}</Fact>
           <Fact name="Notes">{rack.notes && <span className={s.notes}>{rack.notes}</span>}</Fact>
         </Facts>
-        <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'rack', id })}>Edit</Button>}{canEdit && <Button size="small" icon={<Plus size={15} />} onClick={() => openEditor({ type: 'device-new', place: { type: 'rack', rackId: id, u: spaces[0]?.to ?? 1, offset: 0, side: 'front' } })}>Add equipment</Button>}</div>
+        <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'rack', id })}>Edit</Button>}{canEdit && <Button size="small" icon={<Plus size={15} />} onClick={() => openEditor({ type: 'device-new' })}>Add equipment</Button>}</div>
       </Section>
       <Section title="What’s in it, top to bottom">
         <ul className={s.rows}>

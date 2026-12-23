@@ -5,7 +5,7 @@ import { emptyLive } from '../../shared/make.ts';
 import { applyOps } from '../../shared/ops.ts';
 import { Ops, type Op, type Share, type Site, type SiteEvent } from '../../shared/schema.ts';
 import { BackendError, type Backend } from './backend.ts';
-import { createSiteStore, type SiteStore } from './site-store.ts';
+import { createSiteStore, stillThere, type SiteStore } from './site-store.ts';
 
 type Said = { text: string; tone?: string; about?: string; action?: { label: string; run: () => void } };
 const heard = vi.hoisted(() => ({ now: [] as Said[] }));
@@ -497,5 +497,22 @@ describe('losing the connection', () => {
     expect(now().scan).toBeNull();
     server.scanning(); // what the server says first when one is
     expect(now().scan?.found).toBe(3);
+  });
+});
+
+describe('what a link points to', () => {
+  const site = demoSite();
+  it('is kept while it is still in the record', () => {
+    for (const t of [{ type: 'rack', id: 'rack-main' }, { type: 'device', id: 'core' }, { type: 'cable', id: site.cables[0].id }, { type: 'port', deviceId: 'core', portId: 'lan-17' }] as const) expect(stillThere(site, t)).toEqual(t);
+  });
+  it('becomes the device when only its port has gone', () => {
+    expect(stillThere(site, { type: 'port', deviceId: 'core', portId: 'lan-99' })).toEqual({ type: 'device', id: 'core' });
+  });
+  it('becomes nothing when it was removed', () => {
+    for (const t of [{ type: 'rack', id: 'gone' }, { type: 'device', id: 'gone' }, { type: 'cable', id: 'gone' }, { type: 'port', deviceId: 'gone', portId: 'lan-1' }] as const) expect(stillThere(site, t)).toBeNull();
+  });
+  it('is left to the network page when it was seen by a scan', () => {
+    expect(stillThere(site, { type: 'host', key: 'anything' })).toEqual({ type: 'host', key: 'anything' });
+    expect(stillThere(site, null)).toBeNull();
   });
 });

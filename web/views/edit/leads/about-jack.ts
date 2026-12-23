@@ -1,9 +1,9 @@
 // What to say about one jack while choosing where a cable goes: what is in it, what it leads to, or why it can't be used.
 import { bareJack, portLive, twinsOf } from '../../../../shared/live.ts';
-import { describeEnd, isPanel, otherEnd, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
+import { describeEnd, isPanel, otherEnd, poeText, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
 import type { Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { farEnd } from '../../../../shared/trace.ts';
-import { POE_WORDS, jacketName } from '../../../../shared/words.ts';
+import { jacketName } from '../../../../shared/words.ts';
 import type { Jack } from './ends.ts';
 
 /** How it stands, more about that for the line under the picture, and the same in brief for the list. */
@@ -53,6 +53,7 @@ function whatIsOn(site: Site, live: SiteLive, d: Device, side: Side, j: Jack, { 
   if (j.off || portLive(site, live, d.id, j.id).state === 'off') return say(`Turned off on ${j.off ? 'purpose' : 'the switch'}`, note || 'A cable here does nothing until it is turned on', note || (j.off ? 'On purpose' : 'On the switch'));
   const twin = shared && twinsOf(templateOf(site, d)).get(j.id);
   if (twin) return say(`Shares its port with ${portName(site, d.id, twin)}`, 'That one is in use, and only one of the two sockets works at a time', `Shares its port with ${portName(site, d.id, twin)}`);
-  const poe = hasPoe(site, d, j) ? POE_WORDS[portInfo(site, d.id, j.id)?.group.poe ?? 'none'] : '';
+  const group = portInfo(site, d.id, j.id)?.group;
+  const poe = group ? poeText(templateOf(site, d), group) : '';
   return say('Free', note || poe, note || (sayPoe ? poe.split(',')[0] : ''));
 }

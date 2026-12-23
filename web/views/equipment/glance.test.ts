@@ -32,7 +32,7 @@ describe('what a type says at a glance', () => {
     const phone = lib('yealink-sip-t54w'); // one port to the wall, one for the computer beside it
     expect(portLines(phone)).toEqual(['2 ports at 1 Gb, runs on PoE']);
     expect(phone.groups.filter((g) => g.kind === 'rj45').map((g) => groupAbout(phone, g)).toSorted()).toEqual(['1 Gb', '1 Gb, runs on PoE']);
-    expect(portLines(lib('ubnt-u6-iw'))).toEqual(['5 ports at 1 Gb, 2 with PoE']); // one in, one out
+    expect(portLines(lib('ubnt-u6-iw'))).toEqual(['5 ports at 1 Gb, runs on PoE, 1 with PoE']); // one in, one out
     expect(portLines(makeTemplate({ id: 'a', maker: '', model: 'Injector', kind: 'other', groups: [makeGroup({ id: 'o', kind: 'rj45', count: 1, poe: 'at' })] }))).toEqual(['1 port at 1 Gb with PoE+']);
   });
 

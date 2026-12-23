@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type FocusEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
@@ -74,6 +74,11 @@ export function Toasts() {
 /** Always on the page, even when empty: a screen reader only reads out what is added to something it already knows. */
 function Shelf({ items, covered = false }: { items: Toast[]; /** A window is open in front of it. */ covered?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  /** Where the keyboard was before it came here. */
+  const before = useRef<HTMLElement | null>(null);
+  const comes = (e: FocusEvent) => { hold(); const from = e.relatedTarget as HTMLElement | null; if (from && !box.current?.contains(from)) before.current = from; };
+  // The button is about to go, so the keyboard goes back to where it was instead of to the top of the page.
+  const done = (t: Toast) => { drop(t.id); letGo(); (before.current?.isConnected ? before.current : document.querySelector('main'))?.focus({ preventScroll: true }); };
   // The top layer keeps messages above everything else; re-opening moves them back to the top.
   useEffect(() => {
     const el = box.current;
@@ -84,12 +89,12 @@ function Shelf({ items, covered = false }: { items: Toast[]; /** A window is ope
     if (items.length && !covered) el.showPopover();
   }, [items, covered]);
   return (
-    <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={hold} onBlur={letGo}>
+    <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={comes} onBlur={letGo}>
       {items.map((t) => (
         <div key={t.id} className={s.toast} data-tone={t.tone} role={t.tone === 'bad' ? 'alert' : undefined}>
           <span>{t.text}</span>
-          {t.action && <Button size="small" onClick={() => { t.action?.run(); drop(t.id); letGo(); }}>{t.action.label}</Button>}
-          <IconButton size="small" icon={<X size={16} />} label="Dismiss" onClick={() => { drop(t.id); letGo(); }} />
+          {t.action && <Button size="small" onClick={() => { t.action?.run(); done(t); }}>{t.action.label}</Button>}
+          <IconButton size="small" icon={<X size={16} />} label="Dismiss" onClick={() => done(t)} />
         </div>
       ))}
     </div>

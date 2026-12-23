@@ -91,7 +91,7 @@ function Workspace() {
     setAngle('front');
     setView((mode === 'connect' && gearView(site, selected)) || { type: 'front' });
   }, [mode]);
-  useEffect(() => () => { store.getState().setMode('look'); store.getState().setLights(true); }, [store]);
+  useEffect(() => () => { store.getState().setMode('look'); }, [store]);
 
   const onPick = (p: Pick3D | null) => {
     if (mode === 'connect') { if (p?.type === 'port') joining.pick(p); else joining.drop(); return; }

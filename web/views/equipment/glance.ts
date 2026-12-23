@@ -1,6 +1,7 @@
 // What matters about a type of equipment at a glance: its ports by socket and speed, its PoE, and its size.
 import { printedLabel } from '../../../shared/faceplate.ts';
-import type { DeviceKind, Poe, PortGroup, PortKind, Template } from '../../../shared/schema.ts';
+import { poeText, runsOnPoe } from '../../../shared/lookup.ts';
+import type { Poe, PortGroup, PortKind, Template } from '../../../shared/schema.ts';
 import { POE_WORDS, PORT_KINDS, count, isPowerPort, speedText } from '../../../shared/words.ts';
 
 /** 'PoE', 'PoE+' or 'PoE++'. */
@@ -41,18 +42,15 @@ export const portCount = (t: Template): number => (jacks(t) || slots(t) ? jacks(
 export const speeds = (t: Template): number[] => (passesOn(t) ? [] : dataGroups(t).map((g) => g.speed ?? 0));
 export const fastest = (t: Template): number => Math.max(0, ...speeds(t));
 
-/** Gear that hands PoE out. On anything else with one PoE port, such as a desk phone, that port is how it gets its own power. */
-const GIVES = new Set<DeviceKind>(['switch', 'router', 'firewall', 'modem', 'recorder', 'other']);
-const runsOn = (t: Template): boolean => !GIVES.has(t.kind) && powered(t) === 1;
-
 function poeWords(t: Template, groups: PortGroup[]): string {
+  if (passesOn(t)) return '';
   const n = total(groups);
-  const classes = (['af', 'at', 'bt'] as const).map((p) => ({ name: poeName(p), n: total(groups.filter((g) => g.poe === p)) })).filter((x) => x.n > 0);
-  if (!classes.length || passesOn(t)) return '';
-  if (runsOn(t) || (n === 1 && !GIVES.has(t.kind))) return `, runs on ${classes[0].name}`;
-  if (n === 1) return ` with ${classes[0].name}`;
-  if (classes.length === 1) return classes[0].n === n ? `, all with ${classes[0].name}` : `, ${classes[0].n} with ${classes[0].name}`;
-  return `, ${classes.map((c) => `${c.n} with ${c.name}`).join(', ')}`;
+  const runs = groups.find((g) => runsOnPoe(t, g));
+  const own = runs ? `, runs on ${poeName(runs.poe)}` : '';
+  const gives = (['af', 'at', 'bt'] as const).map((p) => ({ name: poeName(p), n: total(groups.filter((g) => g.poe === p && !runsOnPoe(t, g))) })).filter((x) => x.n > 0);
+  if (!gives.length) return own;
+  if (n === 1) return ` with ${gives[0].name}`;
+  return `${own}, ${gives.length === 1 && gives[0].n === n ? 'all' : gives[0].n} with ${gives[0].name}${gives.slice(1).map((c) => `, ${c.n} with ${c.name}`).join('')}`;
 }
 
 /** Its ports in a few short lines, network sockets first: '24 ports at 1 Gb, 16 with PoE+' and '2 SFP+ ports at 10 Gb'. */
@@ -127,6 +125,5 @@ const FOR: Partial<Record<PortGroup['role'], string>> = { wan: 'for the internet
 /** Speed, PoE and purpose in one line: '1 Gb, PoE+, up to 30 W, for the internet'. */
 export function groupAbout(t: Template, g: PortGroup): string {
   if (passesOn(t)) return '';
-  const poe = g.poe === 'none' ? '' : runsOn(t) ? `runs on ${poeName(g.poe)}` : POE_WORDS[g.poe];
-  return [speedText(g.speed), poe, FOR[g.role]].filter(Boolean).join(', ');
+  return [speedText(g.speed), poeText(t, g).replace(/^R/, 'r'), FOR[g.role]].filter(Boolean).join(', ');
 }

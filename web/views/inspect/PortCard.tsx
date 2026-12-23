@@ -2,9 +2,9 @@ import { Cable, Pencil, Tag, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { bareJack, hostName, portLive } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
-import { endKey, isPanel, lookup, portInfo, portName } from '../../../shared/lookup.ts';
+import { endKey, isPanel, lookup, poeText, portInfo, portName, runsOnPoe, templateOf } from '../../../shared/lookup.ts';
 import { dependsOnCable, farEnd, wholeRun } from '../../../shared/trace.ts';
-import { POE_WORDS, count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
+import { count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
@@ -36,6 +36,8 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const now = portLive(site, live, deviceId, portId);
   const note = d.ports[portId];
   const power = isPowerPort(info.kind);
+  const type = templateOf(site, d);
+  const poe = poeText(type, info.group);
   const stops = cable ? dependsOnCable(site, cable.id) : [];
   const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: panel && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front' } });
   const speed = now.state === 'up' ? speedText(now.port?.speed ?? null) : '';
@@ -61,11 +63,11 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
       {run.cables.length > 0
         ? <Section><RunView run={run} /></Section>
         : bare?.detail ? <Section><p className="quiet">{bare.detail}</p></Section>
-          : bare?.state === 'free' && info.group.poe !== 'none' && <Section><p className="quiet">A free port with {POE_WORDS[info.group.poe].replace(/, up to (.+)/, ', so it can power a phone, camera or access point up to $1')}.</p></Section>}
+          : bare?.state === 'free' && poe && !runsOnPoe(type, info.group) && <Section><p className="quiet">A free port with {poe.replace(/, up to (.+)/, ', so it can power a phone, camera or access point up to $1')}.</p></Section>}
       <Section>
         <Facts>
           <Fact name="Speed">{speed && most && speed !== most ? `${speed} now, up to ${most}` : speed || (most && `Up to ${most}`)}</Fact>
-          <Fact name="Power">{now.powering ? `Giving ${wattsText(now.port?.watts ?? null) || 'power'}. ${POE_WORDS[info.group.poe]}` : info.group.poe !== 'none' && !panel ? POE_WORDS[info.group.poe] : ''}</Fact>
+          <Fact name="Power">{[now.powering && `Giving ${wattsText(now.port?.watts ?? null) || 'power'}`, poe].filter(Boolean).join('. ')}</Fact>
           <Fact name="VLAN">{now.port?.vlan || note?.vlan}</Fact>
           <Fact name="On this port">{seen.length > 0 && <>{listOf(seen, 4)}</>}</Fact>
           <Fact name="The switch says">{isOwn && now.port && [now.port.name, now.port.alias].filter(Boolean).join(', ')}</Fact>

@@ -3,11 +3,9 @@ import { useEffect, useRef } from 'react';
 type Keys = Record<string, (e: KeyboardEvent) => void>;
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
+const WRITTEN: Record<string, string> = { mod: mac ? '⌘' : 'Ctrl', shift: mac ? '⇧' : 'Shift', escape: 'Esc', up: '↑', down: '↓', home: 'Home', end: 'End', arrows: 'Arrow keys', '-': '−' };
 /** How a shortcut is written for this person's keyboard: 'mod+k' is 'Ctrl K' or '⌘K'. */
-export const keyText = (combo: string): string => {
-  const parts = combo.split('+').map((k) => (k === 'mod' ? (mac ? '⌘' : 'Ctrl') : k === 'shift' ? (mac ? '⇧' : 'Shift') : k === 'escape' ? 'Esc' : k.length === 1 ? k.toUpperCase() : k));
-  return parts.join(mac ? '' : ' ');
-};
+export const keyText = (combo: string): string => combo.split(/\+(?=.)/).map((k) => WRITTEN[k] ?? (k.length === 1 ? k.toUpperCase() : k)).join(mac ? '' : ' ');
 
 const nameOf = (e: KeyboardEvent): string => {
   const key = e.key.toLowerCase();

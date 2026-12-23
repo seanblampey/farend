@@ -27,7 +27,7 @@ const PAGES: { words: string; title: string; section: Section }[] = [
   { words: 'share print qr labels', title: 'Share and print', section: 'share' },
 ];
 
-export function SearchDialog({ siteId, onClose }: { siteId?: string; onClose: () => void }) {
+export function SearchDialog({ siteId, section, onClose }: { siteId?: string; /** Where they are. What is found on the map stays on the map. */ section?: Section; onClose: () => void }) {
   const { backend } = useSession();
   const [, go] = useLocation();
   const [q, setQ] = useState('');
@@ -52,10 +52,10 @@ export function SearchDialog({ siteId, onClose }: { siteId?: string; onClose: ()
     // Things on this site first, then the same search across every other site.
     const found = [...hits.list].sort((a, b) => Number(b.siteId === siteId) - Number(a.siteId === siteId)).map((h) => ({
       key: `${h.siteId}/${h.type}/${h.id}/${h.portId}`, icon: ICON[h.type], title: h.title, detail: h.siteId === siteId || h.type === 'site' ? h.detail : [h.siteName, h.detail].filter(Boolean).join(', '),
-      to: siteLink(h.siteId, h.type === 'host' ? 'network' : 'rack', targetOf(h)),
+      to: siteLink(h.siteId, h.type === 'host' ? 'network' : section === 'map' && h.type !== 'rack' ? 'map' : 'rack', targetOf(h)),
     }));
     return [...found, ...pages];
-  }, [hits, text, siteId]);
+  }, [hits, text, siteId, section]);
 
   const open = (r: Row | undefined) => { if (r) { onClose(); go(r.to); } };
   const onKeyDown = (e: KeyboardEvent) => {

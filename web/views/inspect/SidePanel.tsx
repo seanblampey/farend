@@ -1,5 +1,5 @@
 // The frame around whatever is selected: a panel on the right, or on a phone a sheet that slides up from the bottom.
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { useWide } from '../../app/wide.ts';
 import s from './panel.module.css';
 
@@ -7,11 +7,11 @@ export type SheetSize = 'peek' | 'half' | 'full';
 export const PANEL_WIDTH = 392;
 const PEEK = 86;
 
+/** The one on the page now. */
+let sheet: HTMLElement | null = null;
 /** How tall the sheet is at each stop, in pixels, on this screen. */
 export function sheetHeights(): Record<SheetSize, number> {
-  const app = document.querySelector('[data-below]') ?? document.documentElement;
-  const px = (name: string) => parseFloat(getComputedStyle(app).getPropertyValue(name)) || 0;
-  const full = innerHeight - px('--bar-h') - 58 - 8;
+  const full = sheet?.offsetHeight || innerHeight - 120; // near enough until it is there to be measured
   return { peek: PEEK, half: Math.round(full * 0.54), full };
 }
 
@@ -27,12 +27,26 @@ type SidePanelProps = {
   subject: string;
 };
 
-export function SidePanel({ label, size, onSize, head, children, subject }: SidePanelProps) {
+export function SidePanel({ label, size, onSize, head: title, children, subject }: SidePanelProps) {
   const wide = useWide();
   const panel = useRef<HTMLElement>(null);
+  const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; open: number; y: number; at: number; speed: number; moved: boolean } | null>(null);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [subject]);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    sheet = el;
+    return () => { if (sheet === el) sheet = null; };
+  }, []);
+  // Without this a phone treats a flick of the sheet as the start of a scroll, and the next tap only stops it.
+  useEffect(() => {
+    const el = head.current;
+    if (wide || !el) return;
+    const still = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchmove', still, { passive: false });
+    return () => el.removeEventListener('touchmove', still);
+  }, [wide]);
 
   const down = (e: PointerEvent<HTMLElement>) => {
     if (wide || e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([data-handle]), input')) return;
@@ -66,10 +80,10 @@ export function SidePanel({ label, size, onSize, head, children, subject }: Side
 
   return (
     <aside ref={panel} className={s.panel} data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
-      <div className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div ref={head} className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <button type="button" data-handle className={s.handle} aria-label={size === 'full' ? 'Make the panel smaller' : 'Make the panel bigger'} aria-expanded={size !== 'peek'}
           onClick={(e) => { if (e.detail === 0) onSize(size === 'peek' ? 'half' : size === 'half' ? 'full' : 'half'); }} />
-        {head}
+        {title}
       </div>
       <div ref={body} className={s.body} inert={!wide && size === 'peek'}>{children}</div>
     </aside>

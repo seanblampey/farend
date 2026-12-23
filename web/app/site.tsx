@@ -3,10 +3,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useLocation, useSearch } from 'wouter';
 import { suggestions, type Suggestion } from '../../shared/live.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
-import { Button, ButtonLink, Empty, Waiting } from '../ui/index.ts';
+import { Button, ButtonLink, Empty, Waiting, say } from '../ui/index.ts';
 import type { BackendError } from './backend.ts';
 import { asBackendError, useSession } from './session.tsx';
-import { createSiteStore, type SiteState, type SiteStore } from './site-store.ts';
+import { createSiteStore, stillThere, type SiteState, type SiteStore } from './site-store.ts';
 import { siteLink, textToTarget, type Section } from './where.ts';
 
 const Context = createContext<SiteStore | null>(null);
@@ -19,7 +19,9 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
   /** What the site was called, once somebody has removed it from under us. */
   const [gone, setGone] = useState('');
   const [tries, setTries] = useState(0);
-  const at = new URLSearchParams(useSearch()).get('at');
+  const [path, go] = useLocation();
+  const search = useSearch();
+  const at = new URLSearchParams(search).get('at');
   useEffect(() => {
     let current = true;
     let opened: SiteStore | null = null;
@@ -33,8 +35,18 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
     }, (e) => { if (current) setProblem(asBackendError(e)); });
     return () => { current = false; opened?.close(); };
   }, [backend, id, tries]);
-  // A link such as '?at=port.core.lan-17' selects that thing.
-  useEffect(() => { const t = textToTarget(at); if (store && t) store.getState().select(t); }, [store, at]);
+  // A link such as '?at=port.core.lan-17' selects that thing. It may be an old link, or on a sign that has been on a door for years.
+  useEffect(() => {
+    const t = textToTarget(at);
+    if (!store || !t) return;
+    const found = stillThere(store.getState().site, t);
+    store.getState().select(found);
+    if (found) return;
+    say('That link is about something that is no longer in the record.', { tone: 'bad' });
+    const rest = new URLSearchParams(search);
+    rest.delete('at');
+    go(rest.size ? `${path}?${rest}` : path, { replace: true });
+  }, [store, at]);
 
   if (gone) return around(<Empty alone title={`${gone} has been removed`} actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>Somebody removed this site while you had it open. An admin can bring it back from a saved file or a backup.</Empty>);
   if (problem) {

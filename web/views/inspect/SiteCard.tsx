@@ -7,7 +7,8 @@ import { count } from '../../../shared/words.ts';
 import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
-import { ButtonLink, PortLight, RackIcon } from '../../ui/index.ts';
+import { Button, ButtonLink, PortLight, RackIcon } from '../../ui/index.ts';
+import { openEditor } from '../edit/open.ts';
 import { unracked } from '../rack/fill.ts';
 import { Card } from './Card.tsx';
 import s from './inspect.module.css';
@@ -45,6 +46,14 @@ export function SiteCard() {
           })}
         </ul>
       </Section>
+      {(canEdit || site.address || site.notes) && (
+        <Section title="About this site">
+          {site.address && <p>{site.address}</p>}
+          {site.notes && <p className={s.notes}>{site.notes}</p>}
+          {!site.address && !site.notes && <p className="quiet">Nothing here yet. It’s the place for who to call, how to get in and what the cable colours mean.</p>}
+          {canEdit && <div className={s.buttons}><Button size="small" onClick={() => openEditor({ type: 'site' })}>Edit site details</Button></div>}
+        </Section>
+      )}
       {canEdit && (
         <Section>
           <p className="quiet">{scanned ? `Last scanned ${ago(scanned, now)}.` : 'Farend can look at the network and fill this in for you.'}</p>

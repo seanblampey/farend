@@ -47,9 +47,11 @@
 
 .bottom { display: none; }
 
-.shortcuts { display: grid; }
-.shortcuts > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 9px 0; border-top: 1px solid var(--line); }
-.shortcuts > div:first-child { border: 0; }
+.shortcuts { columns: 2 260px; column-gap: var(--s6); }
+.shortcuts section { break-inside: avoid; margin-bottom: var(--s5); }
+.shortcuts h3 { margin: 0 0 var(--s1); font-size: var(--t-small); font-weight: 650; }
+.shortcuts dl { margin: 0; }
+.shortcuts dl > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 8px 0; border-top: 1px solid var(--line); }
 .shortcuts dd { margin: 0; color: var(--ink-3); white-space: nowrap; }
 
 .doorway { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: var(--s6); padding: var(--s6) var(--s4); }
@@ -67,7 +69,7 @@
   .findSmall { display: block; }
 }
 @media (max-width: 940px) {
-  .app[data-below] { --below: calc(58px + env(safe-area-inset-bottom)); }
+  .app { --below: calc(58px + env(safe-area-inset-bottom)); }
   .tabs { display: none; }
   .sample { display: none; }
   .bottom {

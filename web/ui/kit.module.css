@@ -134,7 +134,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   pointer-events: none; padding: 0 var(--s4); border: 0; background: none; margin: 0; width: auto; overflow: visible;
 }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
-@media (max-width: 940px) { :global(:root:has([data-below])) .toasts { bottom: calc(max(58px + env(safe-area-inset-bottom), var(--dock, 0px)) + var(--s3)); } }
+@media (max-width: 940px) { :global(:root[data-below]) .toasts { bottom: calc(max(58px + env(safe-area-inset-bottom), var(--dock, 0px)) + var(--s3)); } }
 /* Inside a window they stay above its buttons. On a phone there is no room for that, so they go to the top. */
 dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s2))); }
 @media (max-width: 560px) { dialog > .toasts.toasts.toasts { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
@@ -144,7 +144,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
   animation: toast-in var(--steady) var(--in);
 }
 .toast[data-tone='bad'] { background: var(--bad); color: var(--panel); }
-.toast .button { color: inherit; }
+.toast .button { flex: none; color: inherit; }
 .toast .line { border-color: color-mix(in srgb, currentColor 40%, transparent); }
 .toast .button:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }

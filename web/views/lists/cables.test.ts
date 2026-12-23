@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { demoSite } from '../../../shared/demo/site.ts';
+import { emptyLive } from '../../../shared/make.ts';
+import { applyOps } from '../../../shared/ops.ts';
+import type { Site } from '../../../shared/schema.ts';
+import { EVERY_CABLE, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables } from './cables.ts';
+import { endWords } from './ends.ts';
+
+const site = demoSite();
+const live = emptyLive(site.id);
+const rows = cableRows(site, live);
+const ids = (list: { id: string }[]): string[] => list.map((r) => r.id);
+const search = (q: string): string[] => ids(siftCables(rows, { ...EVERY_CABLE, q }, matchCables(site, live, q)).rows);
+const stops = (s: Site): string[] => ids(cableRows(s, live).filter((r) => r.stops));
+
+describe('both ends in words', () => {
+  it('leaves out the port when there is only one', () => {
+    expect(rows.find((r) => r.id === 'run-a-17')).toMatchObject({ from: 'Patch panel A port 17', to: 'Taproom access point', colour: 'Blue' });
+    expect(rows.find((r) => r.id === 'power-1')).toMatchObject({ from: 'Battery backup outlet 1', to: 'Power strip' });
+    expect(endWords(site, { type: 'internet', text: '4G backup' })).toBe('4G backup');
+  });
+});
+
+describe('a trail that stops at a panel', () => {
+  it('finds the one in the sample', () => expect(stops(site)).toEqual(['lead-office-switch-11']));
+  it('counts from either end, and every cable on the run', () => {
+    // Pull the lead out and the cable in the wall now goes nowhere.
+    expect(stops(applyOps(site, [{ op: 'cable.remove', id: 'lead-core-17' }]).site)).toEqual(['run-a-17', 'lead-office-switch-11']);
+    expect(stops(applyOps(site, [{ op: 'cable.remove', id: 'run-a-17' }]).site)).toEqual(['lead-core-17', 'lead-office-switch-11']);
+  });
+});
+
+describe('finding one', () => {
+  it('brings up every cable that carries the label', () => {
+    for (const q of ['A-17', 'a17', 'core 17']) expect(search(q).sort()).toEqual(['lead-core-17', 'run-a-17']);
+  });
+  it('takes the address of what is on the end', () => expect(search('10.20.0.117')).toEqual(['run-a-17']));
+  it('knows nothing typed from nothing found', () => {
+    expect(matchCables(site, live, ' ')).toBeNull();
+    expect(search('zzz')).toEqual([]);
+  });
+});
+
+describe('filters', () => {
+  it('counts what each choice would leave', () => {
+    const all = siftCables(rows, EVERY_CABLE, null);
+    expect(all).toMatchObject({ flagged: 2, stops: 1, bare: 2 });
+    expect(all.colours.map((c) => c.label)).toEqual(['Blue', 'Grey', 'Black', 'Yellow', 'Orange', 'Red', 'Green', 'Purple', 'Aqua']);
+    expect(all.kinds.find((k) => k.value === 'power')).toEqual({ value: 'power', label: 'Power', count: 1 });
+    const green = siftCables(rows, { ...EVERY_CABLE, colour: '#2e9b57' }, null);
+    expect([green.rows.length, green.flagged, green.bare]).toEqual([7, 1, 0]);
+    expect(ids(siftCables(rows, { ...EVERY_CABLE, bare: true }, null).rows)).toEqual(['desk-front', 'desk-manager']);
+  });
+});
+
+describe('changing several at once', () => {
+  const some = (...want: string[]) => rows.filter((r) => want.includes(r.id));
+  it('leaves alone what is already right, and says what it did', () => {
+    expect(checkCables(some('lead-core-13', 'lead-core-17'))).toMatchObject({ said: '1 cable marked as checked', ops: [{ id: 'lead-core-13' }] });
+    expect(colourCables(some('run-a-17', 'lead-core-17'), '#2563c9')).toMatchObject({ said: '1 cable changed to blue', ops: [{ id: 'lead-core-17', patch: { color: '#2563c9' } }] });
+    expect(retypeCables(some('run-a-17', 'lead-core-17'), 'cat6a').said).toBe('2 cables changed to Cat 6A');
+    expect(retypeCables(some('run-a-17'), 'fiber-single').said).toBe('1 cable changed to fibre, single-mode');
+    expect(retypeCables(some('run-a-17'), 'other').said).toBe('1 cable changed to another type');
+  });
+  it('can be undone in one go', () => {
+    const done = applyOps(site, removeCables(some('run-a-17', 'lead-core-17', 'desk-front')).ops);
+    expect(done.site.cables).toHaveLength(site.cables.length - 3);
+    expect(applyOps(done.site, done.undo).site.cables).toHaveLength(site.cables.length);
+  });
+});

@@ -1,0 +1,25 @@
+/* ---------------------------------------------------------------- your own steps */
+.steps { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); }
+.steps > div { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
+.steps > div + div { border-top: 1px solid var(--line); }
+.steps p { display: grid; min-width: 0; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.steps p > span { font-size: var(--t-small); font-weight: 420; }
+.steps button { flex: none; }
+
+/* ---------------------------------------------------------------- days */
+.days { display: grid; gap: var(--s5); }
+.days h2 { position: sticky; top: var(--stick, 0px); z-index: 1; padding: var(--s2) 0; background: var(--wall); box-shadow: inset 0 -1px var(--line-2); font-size: var(--t-body); font-weight: 640; letter-spacing: 0; }
+.days li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--s3); padding: 9px 0; border-bottom: 1px solid var(--line); }
+.days li[data-new] { animation: arrive var(--steady) var(--in); }
+@keyframes arrive { from { opacity: 0; transform: translateY(-6px); } }
+.days time { padding-top: 1px; color: var(--ink-3); font-size: var(--t-small); font-variant-numeric: tabular-nums; line-height: 1.6; white-space: nowrap; }
+.days p { overflow-wrap: anywhere; }
+.days b { font-weight: 640; }
+.days a { text-decoration-color: var(--line-2); text-decoration-thickness: 1px; }
+.days a:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+
+.end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); min-height: 40px; color: var(--ink-3); }
+.end p { display: inline-flex; align-items: center; gap: var(--s3); }
+
+.bones { display: grid; gap: var(--s5); padding-top: var(--s5); }
+.bones > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--s3); }

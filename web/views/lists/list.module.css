@@ -1,0 +1,162 @@
+/* ---------------------------------------------------------------- the top of the page */
+/* Sits just under the title. On narrow screens it goes below the buttons, so they can share the title's line. */
+.intro { margin-top: calc(6px - var(--s5)); color: var(--ink-2); text-wrap: pretty; }
+header:has(+ .intro) { align-items: center; }
+/* Beside the side panel there is less room. The words wrap, so the buttons can stay where they were. */
+@media (min-width: 941px) { header:has(~ .whole) > :first-child { flex: 1 1 260px; min-width: 0; } }
+
+/* ---------------------------------------------------------------- finding: a search box, filters and how many are left */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.find { flex: 1 1 240px; max-width: 340px; }
+.find input::-webkit-search-cancel-button {
+  appearance: none; width: 16px; height: 16px; margin-left: 6px; background: var(--ink-3); cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.find input::-webkit-search-cancel-button:hover { background: var(--ink); }
+.pick svg:last-child { margin-left: -2px; margin-right: -5px; opacity: 0.7; }
+.pick > span { max-width: 200px; }
+.filters > [aria-pressed='true']:hover:not(:disabled), .filters > .pick[data-on]:hover:not(:disabled) { background: var(--solid-down); }
+.many { font-weight: 480; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.left { display: flex; align-items: center; gap: var(--s2); margin-left: auto; min-height: 36px; color: var(--ink-2); font-size: 0.875rem; }
+.left > button:last-of-type { margin-right: calc(-1 * var(--s3)); } /* its words line up with the edge of the page */
+
+/* The three of them just fit on one row of the narrowest phones. */
+@media (max-width: 380px) { .filters > button { padding-inline: 11px; } }
+
+/* ---------------------------------------------------------------- the list, straight on the page */
+.whole { container: whole / inline-size; display: grid; gap: var(--s4); min-width: 0; }
+.whole > * { min-width: 0; }
+/* Room to lift the last rows above the sheet that covers the lower half of a phone. */
+@media (max-width: 940px) { .whole[data-open] { padding-bottom: 50dvh; } }
+/* Rows reach a little past the page's edges, so their words line up with the title and a chosen row still has room around it. */
+.list { container: list / inline-size; margin: 0 calc(-1 * var(--s3)); font-size: 0.875rem; line-height: 1.4; overflow-anchor: none; }
+.table, .table thead, .table tbody { display: block; }
+.table tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; }
+.table tr > * { display: flex; align-items: center; min-width: 0; padding: 0 var(--s3); }
+.table tr > [data-number] { justify-content: flex-end; font-variant-numeric: tabular-nums slashed-zero; }
+.table thead { position: sticky; top: var(--stick, 0px); z-index: 1; background: var(--wall); box-shadow: inset 0 -1px var(--line-2); }
+.table thead tr { height: 38px; }
+.sort { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 30px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--ink-3); font-size: var(--t-small); font-weight: 560; white-space: nowrap; }
+.table [data-number] .sort { flex-direction: row-reverse; }
+.sort svg { opacity: 0; }
+.sort:hover { color: var(--ink); }
+.sort:hover svg { opacity: 0.6; }
+.sort[data-on] { color: var(--ink); }
+.sort[data-on] svg { opacity: 1; }
+
+.row { height: max(40px, var(--touch)); border-bottom: 1px solid var(--line); cursor: pointer; scroll-margin: calc(var(--stick, 0px) + 38px) 0 max(calc(var(--below, 0px) + 84px), calc(var(--dock, 0px) + 8px)); }
+.row > * { white-space: nowrap; }
+.row > td > :not(.tick):only-child, .row > th > button { overflow: hidden; text-overflow: ellipsis; }
+.row > th { font-weight: 600; }
+.row > th > button { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: calc(100% + 12px); height: 30px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 4px; background: none; font-weight: inherit; text-align: left; }
+.row > th svg { color: var(--ink-3); }
+.row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.row[data-picked] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.row[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+.row[data-on]:hover { background: color-mix(in srgb, var(--jacket) 32%, transparent); }
+
+.table tr > .box { padding: 0; }
+.tick, .box label { display: grid; place-items: center; width: 40px; height: 100%; cursor: pointer; }
+.tick input, .box input { width: 17px; height: 17px; margin: 0; accent-color: var(--solid); cursor: pointer; }
+
+/* Where there is no room for columns */
+.blocks { border-top: 1px solid var(--line); }
+.block { display: flex; align-items: stretch; height: 5.375rem; border-bottom: 1px solid var(--line); scroll-margin: calc(var(--stick, 0px) + 8px) 0 max(calc(var(--below, 0px) + 84px), calc(var(--dock, 0px) + 8px)); }
+.block > button { flex: 1; min-width: 0; padding: 0 var(--s3); border: 0; background: none; text-align: left; }
+.block > button:focus-visible { outline-offset: -3px; border-radius: 6px; }
+.block .tick { width: 48px; margin-right: -12px; }
+.block .tick input { width: 20px; height: 20px; }
+.block[data-picked] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.block[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+/* While choosing on the smallest phones the name needs the room, so only the light is left of 'On the network'. */
+@container list (max-width: 370px) { .block:has(.tick) .lineTop .lineEnd > * { font-size: 0; } }
+.lines { display: grid; gap: 1px; min-width: 0; font-size: var(--t-small); color: var(--ink-2); }
+.lineTop { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: var(--t-body); font-weight: 600; color: var(--ink); }
+.lineTop > svg { color: var(--ink-3); }
+.line { display: flex; align-items: center; gap: var(--s3); min-width: 0; white-space: nowrap; }
+.lineEnd { display: flex; align-items: center; margin-left: auto; padding-left: var(--s2); font-size: var(--t-small); font-weight: 420; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- what is in a cell */
+.why { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; color: var(--ink); }
+.why > i { display: grid; place-items: center; flex: none; width: 14px; }
+.why[data-tone='bad'] > i { color: var(--bad); }
+.why[data-tone='slow'] > i { color: var(--slow); }
+.into { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.end { display: flex; min-width: 0; }
+.end > :last-child { flex: none; white-space: pre; }
+.fine { display: inline-flex; color: var(--ink-3); }
+.mark { display: inline-flex; margin-left: -2px; }
+.row > th .mark[data-tone='slow'] svg { color: var(--slow); }
+.row > th .mark[data-tone='bad'] svg { color: var(--bad); }
+@container list (min-width: 1040px) { .mark { display: none; } }
+.bare { color: var(--ink-3); font-weight: 420; }
+.beside { margin-left: 9px; }
+.speed { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.speed[data-tone='slow'] { color: var(--slow); font-weight: 560; }
+.speed[data-tone='bad'] { color: var(--bad); font-weight: 560; }
+.speed[data-tone='off'] { color: var(--ink-3); }
+/* The lead, running from one end down to the other. */
+.lead { position: relative; display: grid; gap: 1px; min-width: 0; padding-left: 14px; }
+.lead > i { position: absolute; left: 1px; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); }
+.worth { display: inline-flex; align-items: center; gap: 6px; color: var(--slow); font-size: var(--t-small); font-weight: 540; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- what can be done with the ones that are chosen */
+.picked {
+  position: sticky; bottom: calc(var(--below, 0px) + var(--s4)); z-index: 1; justify-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); max-width: 100%;
+  padding: 7px 7px 7px var(--s4); border-radius: var(--r-panel); background: var(--sheet); box-shadow: var(--float-high); animation: picked-in var(--steady) var(--in);
+}
+.picked p { display: flex; align-items: center; gap: var(--s2); margin-right: var(--s3); font-weight: 600; white-space: nowrap; }
+.deeds { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* Two rows where one won't do: how many there are, then what can be done with them. */
+@container whole (max-width: 880px) {
+  .picked { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s2); padding: 5px 7px 10px var(--s4); }
+  .picked p { justify-content: space-between; margin: 0; }
+  .deeds { grid-area: 2 / 1 / auto / 3; margin-right: calc(var(--s4) - 7px); }
+}
+/* On a phone the kit's messages only keep clear of the tabs, and this bar stands on top of those. Messages inside a window look after themselves. */
+@media (max-width: 940px) { :global(:root):has(.picked) :global(:not(dialog) > [popover='manual'][role='status']) { bottom: calc(var(--dock, 0px) + var(--s3)); } }
+@keyframes picked-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------------------------------------------------------------- nothing to list */
+.none { border-top: 1px solid var(--line); }
+.blank > * { padding-inline: 0; }
+.strangers { display: grid; gap: var(--s2); }
+.strangers h2 { font-size: var(--t-lead); }
+.strangers ul { margin: 0 calc(-1 * var(--s3)); border-top: 1px solid var(--line); }
+.strangers li { border-bottom: 1px solid var(--line); }
+.strangers button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s3); width: 100%; min-height: max(40px, var(--touch)); align-content: center; padding: 6px var(--s3); border: 0; background: none; font-size: 0.875rem; text-align: left; }
+.strangers button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.strangers button:focus-visible { outline-offset: -3px; border-radius: 6px; }
+.strangers b { font-weight: 600; }
+
+.paper { display: none; }
+
+@media (max-width: 640px) { .intro { margin-top: calc(6px - var(--s4)); } }
+@media (max-width: 560px) {
+  .rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .find { flex-basis: 100%; max-width: none; }
+  .left { flex: 1 1 100%; min-height: 40px; margin-bottom: calc(-1 * var(--s2)); }
+  .left > [role='status'] { margin-right: auto; }
+  .left:has(> :only-child:empty) { display: none; }
+  .whole { gap: var(--s3); }
+  .picked { justify-self: stretch; gap: 0; padding: 4px 6px 6px var(--s4); }
+  .deeds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0 0 0 -10px; }
+  .deeds > button { flex-direction: column; justify-content: flex-start; gap: 5px; min-height: 62px; padding: 9px 2px 5px; border-color: transparent; font-size: 0.75rem; white-space: normal; }
+  .deeds > button:disabled { background: none; }
+  .deeds > button > svg:first-child { width: 20px; height: 20px; }
+  .deeds > button > svg:nth-child(2) { display: none; }
+}
+
+@media print {
+  html:has(.paper) { color-scheme: light; background: #ffffff; }
+  body:has(> .paper) { min-height: 0; background: #ffffff; }
+  body:has(> .paper) > :not(.paper) { display: none; }
+  /* Paper is white with black words, even when the lights are off on the screen. */
+  .paper { --ink: #000000; --line: #b4bcba; display: table; color: var(--ink); font-size: 8.5pt; line-height: 1.35; }
+  .paper caption { padding-bottom: 8pt; text-align: left; font-size: 13pt; font-weight: 640; }
+  .paper caption span { display: block; font-size: 8.5pt; font-weight: 420; }
+  .paper thead { display: table-header-group; }
+  .paper tr { break-inside: avoid; }
+  .paper th, .paper td { padding: 3pt 8pt 3pt 0; border-bottom: 0.5pt solid var(--line); vertical-align: top; }
+  .paper thead th { border-bottom-color: var(--ink); }
+}

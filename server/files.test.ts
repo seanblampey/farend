@@ -111,7 +111,7 @@ describe('bringing a site in from a file', () => {
       return r.body.message;
     };
     expect(await refused({ ...good, photos: { p1: good.photos.p1 } })).toMatch(/lists a photo that isn’t inside it/);
-    expect(await refused({ ...good, photos: { ...good.photos, p2: 'data:image/png;base64,AAAA' } })).toMatch(/isn’t a photo/);
+    expect(await refused({ ...good, photos: { ...good.photos, p2: 'data:image/png;base64,AAAA' } })).toMatch(/One of the photos in this file is damaged/);
     expect(await refused({ ...good, photos: { ...good.photos, p2: 'data:image/svg+xml,<svg/>' } })).toMatch(/damaged/);
     expect(await refused({ ...good, site: { ...site, devices: [...site.devices, site.devices[0]] } })).toMatch(/^This file doesn’t add up, so it wasn’t used\. That device has already been added\.$/);
     expect(await refused({ ...good, site: { ...site, cables: [...site.cables, { ...site.cables[0], id: 'c_twin' }] } })).toMatch(/already has a cable in it/);

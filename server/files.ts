@@ -4,7 +4,7 @@ import type { SiteFile } from '../shared/routes.ts';
 import { newId } from '../shared/make.ts';
 import type { Photo, Site } from '../shared/schema.ts';
 import { rebuildSite } from '../shared/starters.ts';
-import { MIME, cleanPicture } from './images.ts';
+import { MIME, cleanPicture, type Picture } from './images.ts';
 import type { PhotoRow, Photos } from './photos.ts';
 import { Refusal, badRequest } from './problems.ts';
 import { freshSiteId, type SiteStore } from './sites.ts';
@@ -53,7 +53,7 @@ export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos
     const rows: PhotoRow[] = [];
     const list: Photo[] = [];
     for (const photo of file.site.photos) {
-      const picture = cleanPicture(fromDataUrl(file.photos[photo.id]));
+      const picture = pictureIn(file.photos[photo.id]);
       const id = isTame(photo.id) && !photos.isTaken(photo.id) && !list.some((p) => p.id === photo.id) ? photo.id : newId('p');
       rows.push(await photos.write(waiting, id, picture));
       list.push({ ...photo, id, width: picture.width, height: picture.height });
@@ -72,13 +72,18 @@ export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos
   }
 }
 
-function fromDataUrl(url: string | undefined): Buffer {
+/** A photo out of the file. What is wrong with one is said about the file, because nobody chose the photo just now. */
+function pictureIn(url: string | undefined): Picture {
   if (!url) throw badRequest('This file lists a photo that isn’t inside it, so it may be damaged. Try another copy of the file.');
   const at = url.indexOf(';base64,');
-  if (at < 0) throw badRequest('One of the photos in this file is damaged. Try another copy of the file.');
-  const bytes = Buffer.from(url.slice(at + 8), 'base64');
+  const bytes = Buffer.from(at < 0 ? '' : url.slice(at + 8), 'base64');
   if (bytes.length > MOST_PHOTO) throw new Refusal(413, 'too-big', 'One of the photos in this file is bigger than 15 MB. Make it smaller, then save the file again.');
-  return bytes;
+  try {
+    return cleanPicture(bytes);
+  } catch (e) {
+    if (e instanceof Refusal) throw badRequest('One of the photos in this file is damaged. Try another copy of the file.');
+    throw e;
+  }
 }
 
 function rebuild(from: Site, photos: Photo[], at: string): Site {

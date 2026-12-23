@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoLive } from './demo/live.ts';
 import { demoSite } from './demo/site.ts';
-import { portLight } from './light.ts';
-import { CORE, CORE_HOST, cord, device, live, port, siteOf, view } from './live/test-kit.ts';
+import { deviceLight, portLight } from './light.ts';
+import { CORE, CORE_HOST, cord, device, host, live, mac, port, siteOf, view } from './live/test-kit.ts';
 import { lookup } from './lookup.ts';
 import type { Cable, Device, SwitchPort } from './schema.ts';
 import { networkMap } from './trace.ts';
@@ -71,6 +71,16 @@ describe('a cable with no link', () => {
     expect(at('sw/lan-1', DOWN, [watched(CORE)], lead).light).toBe('bad');
     expect(at('sw/lan-1', DOWN, [CORE], lead).light).toBe('off');
   });
+});
+
+it('lights a device green when it answers, and red only when it was meant to', () => {
+  const pc = device('pc', 'computer', { mac: mac(1) });
+  const site = (d: Device) => siteOf([d]);
+  const seen = (online: boolean) => live({ hosts: [host({ mac: mac(1), online })] });
+  expect(deviceLight(site(pc), seen(true), 'pc')).toEqual({ light: 'good', words: 'On the network' });
+  expect(deviceLight(site(pc), seen(false), 'pc')).toEqual({ light: 'off', words: 'Gone quiet' });
+  expect(deviceLight(site(watched(pc)), seen(false), 'pc')).toEqual({ light: 'bad', words: 'Gone quiet' });
+  expect([deviceLight(site(pc), live({}), 'pc'), deviceLight(site(watched(pc)), null, 'pc')].map((x) => x.words)).toEqual(['Not seen on the network', 'Not seen on the network']);
 });
 
 it('shows the same light at both ends of every cable in the sample, except where a lead was moved', () => {

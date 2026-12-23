@@ -1,5 +1,5 @@
 // What colour a port light is, and how to say it. The 3D rack, the drawings, the lists and the side panel all ask here.
-import { portLive } from './live.ts';
+import { deviceLive, portLive } from './live.ts';
 import { isPanel, lookup } from './lookup.ts';
 import type { Site, SiteLive } from './schema.ts';
 import { networkMap, wholeRun, type Run } from './trace.ts';
@@ -37,4 +37,12 @@ export function portLight(site: Site, live: SiteLive | null, deviceId: string, p
   }
   if (isMissed(site, run)) return { light: 'bad', words: 'No link, and there should be one' };
   return { light: 'off', words: run.cables.length ? 'Cable recorded, no link right now' : 'Nothing plugged in' };
+}
+
+/** The same for a whole device. Red only when it is on watch and has stopped answering: other things get switched off all the time. */
+export function deviceLight(site: Site, live: SiteLive | null, deviceId: string): { light: Light; words: string } {
+  const state = live ? deviceLive(site, live, deviceId).state : 'unknown';
+  if (state === 'up') return { light: 'good', words: 'On the network' };
+  if (state === 'quiet') return { light: lookup(site).device.get(deviceId)?.watch ? 'bad' : 'off', words: 'Gone quiet' };
+  return { light: 'off', words: 'Not seen on the network' };
 }

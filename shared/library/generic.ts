@@ -47,7 +47,7 @@ export const GENERIC: Template[] = [
   small('gen-modem-cable', 'Cable modem', 'modem', [140, 40, 130], { finish: 'black', groups: [
     makeGroup({ id: 'coax', kind: 'coax', count: 1, labels: ['Cable'], role: 'wan' }), one('lan', 'LAN')] }),
   small('gen-modem-mobile', '4G or 5G modem', 'modem', [118, 32, 96], { finish: 'black', groups: [
-    makeGroup({ id: 'ant', kind: 'coax', count: 1, labels: ['Aerial'], role: 'wan' }), one('lan', 'LAN')] }),
+    makeGroup({ id: 'ant', kind: 'coax', count: 1, labels: ['Aerial'], role: 'wan' }), one('lan', 'LAN', { speed: null })] }),
 
   /* servers, storage, power */
   rack('gen-server-1u', 'Server', 'server', { finish: 'black', depth: 680, groups: [
@@ -61,7 +61,7 @@ export const GENERIC: Template[] = [
     makeGroup({ id: 'lan', kind: 'rj45', count: 4, prefix: 'LAN ', face: 'rear' }), makeGroup({ id: 'psu', kind: 'inlet', count: 1, labels: ['Power'], face: 'rear' })] }),
   small('gen-storage', 'Network storage, desktop', 'storage', [168, 165, 230], { groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 2, prefix: 'LAN ', face: 'rear' })] }),
   rack('gen-recorder', 'Camera recorder', 'recorder', { finish: 'black', depth: 380, groups: [
-    makeGroup({ id: 'usb', kind: 'usb', count: 1, labels: ['USB'] }), one('lan', 'LAN', { face: 'rear' })] }),
+    makeGroup({ id: 'usb', kind: 'usb', count: 1, labels: ['USB'] }), one('lan', 'LAN', { face: 'rear', speed: null })] }),
   rack('gen-ups-2u', 'Battery backup', 'ups', { finish: 'black', units: 2, height: 2 * RACK_UNIT - 0.8, depth: 480, groups: [
     makeGroup({ id: 'out', kind: 'outlet', count: 6, rows: 2, order: 'across', face: 'rear' }), one('net', 'Network', { face: 'rear', role: 'management', speed: 100 })] }),
   rack('gen-pdu-1u', 'Power strip', 'pdu', { finish: 'black', depth: 60, groups: [
@@ -72,19 +72,19 @@ export const GENERIC: Template[] = [
   rack('gen-shelf-1u', 'Shelf', 'shelf', { depth: 350 }),
   rack('gen-blank-1u', 'Blank panel', 'blank', { depth: 12 }),
 
-  /* out in the building */
+  /* out in the building. Some makes of these stop at 100 Mb, so nobody can say how fast an unnamed one should go. */
   makeTemplate({ id: 'gen-ap', maker: '', model: 'Wi-Fi access point', kind: 'access-point', form: 'ceiling', width: 206, height: 206, depth: 46, finish: 'white', groups: [one('lan', 'LAN', { poe: 'at' })] }),
   makeTemplate({ id: 'gen-camera', maker: '', model: 'Network camera', kind: 'camera', form: 'wall', width: 120, height: 95, depth: 120, finish: 'white', groups: [one('lan', 'LAN', { poe: 'af', speed: 100 })] }),
-  small('gen-phone', 'Desk phone', 'phone', [190, 60, 200], { groups: [one('lan', 'LAN', { poe: 'af' }), one('pc', 'PC')] }),
-  small('gen-printer', 'Printer', 'printer', [420, 380, 420], { finish: 'white', groups: [one('lan', 'LAN')] }),
+  small('gen-phone', 'Desk phone', 'phone', [190, 60, 200], { groups: [one('lan', 'LAN', { poe: 'af', speed: null }), one('pc', 'PC', { speed: null })] }),
+  small('gen-printer', 'Printer', 'printer', [420, 380, 420], { finish: 'white', groups: [one('lan', 'LAN', { speed: null })] }),
   small('gen-computer', 'Computer', 'computer', [95, 290, 290], { groups: [one('lan', 'LAN')] }),
   small('gen-laptop', 'Laptop', 'laptop', [320, 18, 220], { finish: 'silver', groups: [one('lan', 'LAN')] }),
-  makeTemplate({ id: 'gen-tv', maker: '', model: 'Screen', kind: 'tv', form: 'wall', width: 1110, height: 640, depth: 60, groups: [one('lan', 'LAN')] }),
+  makeTemplate({ id: 'gen-tv', maker: '', model: 'Screen', kind: 'tv', form: 'wall', width: 1110, height: 640, depth: 60, groups: [one('lan', 'LAN', { speed: null })] }),
   small('gen-speaker', 'Music player', 'speaker', [140, 90, 120], { groups: [one('lan', 'LAN', { speed: 100 })] }),
-  small('gen-till', 'Till', 'till', [350, 300, 250], { groups: [one('lan', 'LAN')] }),
+  small('gen-till', 'Till', 'till', [350, 300, 250], { groups: [one('lan', 'LAN', { speed: null })] }),
   small('gen-controller', 'Controller', 'controller', [110, 100, 75], { finish: 'beige', groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 2, speed: 100 })] }),
   small('gen-sensor', 'Sensor hub', 'sensor', [90, 28, 90], { finish: 'white', groups: [one('lan', 'LAN', { poe: 'af', speed: 100 })] }),
   makeTemplate({ id: 'gen-door', maker: '', model: 'Door reader', kind: 'door', form: 'wall', width: 80, height: 120, depth: 25, groups: [one('lan', 'LAN', { poe: 'af', speed: 100 })] }),
   small('gen-iot', 'Smart device', 'iot', [80, 40, 80], { finish: 'white', groups: [one('lan', 'LAN', { speed: 100 })] }),
-  small('gen-other', 'Other device', 'other', [160, 34, 120], { finish: 'graphite', groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 2 })] }),
+  small('gen-other', 'Other device', 'other', [160, 34, 120], { finish: 'graphite', groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 2, speed: null })] }),
 ];

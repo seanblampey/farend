@@ -62,7 +62,7 @@ const PortGroupShape = {
   labels: z.array(z.string().max(16)).max(96),
   /** Leave a small gap after this many columns. 0 for none. */
   block: z.int().min(0).max(48),
-  /** Fastest speed in Mb/s, or null when it does not apply (power, console). */
+  /** Fastest speed in Mb/s, or null when it does not apply (power, console) or nobody can say. */
   speed: z.int().min(1).max(800_000).nullable(),
   poe: Poe,
   role: z.enum(['lan', 'wan', 'uplink', 'management', 'power']),

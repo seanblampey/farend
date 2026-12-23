@@ -97,11 +97,11 @@ const JackBox = memo(function JackBox({ b, j, ink, h, onPort }: { b: PortBox; j:
       {b.kind === 'fiber' && !j.plug && [-1, 1].map((d) => <circle key={d} cx={cx + d * b.w * 0.22} cy={cy} r={1.5} className={s.notch} />)}
       {power && !j.plug && [-1, 1].map((d) => <path key={d} d={`M${cx + d * 4.6} ${cy - 3.6}v5.400M${cx} ${cy + 3}v3.800`} className={s.slot} />)}
       {j.plug && (b.kind === 'coax' ? <circle cx={cx} cy={cy} r={b.h * 0.34} fill={j.plug} className={s.plug} /> : <rect x={b.x + b.w * 0.13} y={b.y + b.h * 0.15} width={b.w * 0.74} height={b.h * 0.7} rx={1} fill={j.plug} className={s.plug} />)}
-      {j.light && <rect x={b.x + b.w - 3.4} y={above ? b.y - 3 : b.y + b.h + 1.2} width={3.4} height={1.9} rx={0.5} className={s.led} data-light={j.light} />}
+      {j.light && <rect x={b.x + b.w - 3.4} y={above ? b.y - 2.2 : b.y + b.h + 0.7} width={3.4} height={1.5} rx={0.4} className={s.led} data-light={j.light} />}
       {labelY - size > 0.6 && labelY < h - 0.6 && (
         <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={labelY} className={s.number} fontSize={size} fill={ink} textLength={b.label.length > 3 ? Math.min(b.w - 0.6, b.label.length * size * 0.5) : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>
       )}
-      <rect x={b.x - 0.45} y={b.y - (above ? 5.4 : 0.6)} width={b.w + 0.9} height={b.h + 6} rx={1.4} className={s.hit} data-port={b.id} onClick={onPort && ((e) => { e.stopPropagation(); onPort(b.id); })} data-click={onPort ? true : undefined} />
+      <rect x={b.x - 0.45} y={b.y - (above ? 6.8 : 0.8)} width={b.w + 0.9} height={b.h + 7.6} rx={1.4} className={s.hit} data-port={b.id} onClick={onPort && ((e) => { e.stopPropagation(); onPort(b.id); })} data-click={onPort ? true : undefined} />
     </g>
   );
 });

@@ -3,7 +3,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--line-2) transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--line-2) transparent; -webkit-tap-highlight-color: color-mix(in srgb, var(--ink) 9%, transparent); }
 body {
   min-height: 100dvh;
   background: var(--wall);

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
+import { useModal } from './modal.ts';
 
 type DialogProps = {
   title: ReactNode;
@@ -20,12 +21,7 @@ type DialogProps = {
 export function Dialog({ title, onClose, children, foot, width, onSubmit, keepOpen }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  // Before React takes the window off the page: only a window that is still there gives the keyboard back when it closes.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && !el.open) el.showModal();
-    return () => el?.close();
-  }, []);
+  useModal(ref);
   const inside = (
     <>
       <div className={s.dialogHead}><h2 id={id}>{title}</h2><IconButton icon={<X size={18} />} label="Close" size="small" onClick={onClose} /></div>

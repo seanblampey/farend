@@ -49,6 +49,12 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .search { position: relative; }
 .search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--ink-3); pointer-events: none; }
 .search .input { padding-left: 36px; }
+/* The browser's own cross is bright blue. This one is ours. */
+.search input::-webkit-search-cancel-button {
+  appearance: none; width: 16px; height: 16px; background: var(--ink-3); cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.search input::-webkit-search-cancel-button:hover { background: var(--ink); }
 
 /* ---------------------------------------------------------------- choices in a row */
 .segments { display: inline-flex; padding: 3px; gap: 2px; border-radius: 8px; background: var(--sunk); }
@@ -113,9 +119,10 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .dialog::backdrop { background: var(--veil); }
 @starting-style { .dialog[open] { opacity: 0; transform: translateY(10px); } }
 .dialogHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--s5) var(--s3); }
-.dialogHead > button { flex: none; }
-.dialogBody { padding: 2px var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s4); align-content: start; overscroll-behavior: contain; }
-.dialogFoot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
+/* Its middle lines up with the first line of the title, however big a button has to be to press. */
+.dialogHead > button { flex: none; margin-block: calc((1.2 * var(--t-title) - max(30px, calc(var(--touch) - 4px))) / 2); }
+.dialogBody { position: relative; padding: 2px var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s4); align-content: start; overscroll-behavior: contain; }
+.dialogFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
 .dialogFoot:empty { display: none; }
 @media (max-width: 560px) {
   .dialog { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--r-panel) var(--r-panel) 0 0; border-width: 1px 0 0; max-height: 92dvh; }
@@ -129,6 +136,9 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
 @media (max-width: 940px) { :global(:root:has([data-below])) .toasts { bottom: calc(58px + env(safe-area-inset-bottom) + var(--s3)); } }
+/* Inside a window there is no bar to stay above. On a phone the window's buttons are at the bottom, so messages go to the top. */
+dialog > .toasts:nth-child(n) { bottom: max(var(--s5), env(safe-area-inset-bottom)); }
+@media (max-width: 560px) { dialog > .toasts:nth-child(n) { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
 .toast {
   display: flex; align-items: center; gap: var(--s3); max-width: min(560px, 100%); padding: 8px 8px 8px var(--s4); border-radius: 8px; pointer-events: auto;
   background: var(--solid); color: var(--on-solid); box-shadow: var(--float-high); font-weight: 520; min-height: 44px;

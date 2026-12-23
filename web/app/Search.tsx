@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { useLocation } from 'wouter';
 import type { Target } from '../../shared/live.ts';
 import type { SearchHit } from '../../shared/schema.ts';
-import { Busy, CableIcon, JackIcon, RackIcon } from '../ui/index.ts';
+import { Busy, CableIcon, JackIcon, RackIcon, useModal } from '../ui/index.ts';
 import s from './search.module.css';
 import { useSession } from './session.tsx';
 import { siteLink, type Section } from './where.ts';
@@ -36,7 +36,7 @@ export function SearchDialog({ siteId, onClose }: { siteId?: string; onClose: ()
   const box = useRef<HTMLDialogElement>(null);
   const id = useId();
   const text = q.trim();
-  useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
+  useModal(box);
   useEffect(() => {
     if (!text) return;
     let current = true;

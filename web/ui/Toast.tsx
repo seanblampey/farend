@@ -1,7 +1,9 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
+import { useTopModal } from './modal.ts';
 
 type Toast = { id: number; text: string; tone: 'plain' | 'bad'; action?: { label: string; run: () => void }; about?: string };
 let list: Toast[] = [];
@@ -38,10 +40,20 @@ export function messagesAbove(bar: HTMLElement | null) {
 const hold = () => { for (const t of timers.values()) clearTimeout(t); };
 const letGo = () => { for (const t of list) dropIn(t.id, 3000); };
 
+const NONE: Toast[] = [];
+
+/** Messages sit at the bottom of the page, or inside the window that covers it, because nothing outside that can be pressed. */
 export function Toasts() {
-  const items = useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => list, () => list);
+  const inside = useTopModal();
+  return <><Shelf idle={!!inside} />{inside && createPortal(<Shelf />, inside)}</>;
+}
+
+/** Always on the page, even when empty: a screen reader only reads out what is added to something it already knows. */
+function Shelf({ idle = false }: { idle?: boolean }) {
+  const all = useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => list, () => list);
+  const items = idle ? NONE : all;
   const box = useRef<HTMLDivElement>(null);
-  // The top layer keeps messages above open dialogs; re-opening moves them back to the top.
+  // The top layer keeps messages above everything else; re-opening moves them back to the top.
   useEffect(() => { const el = box.current; if (!el) return; if (el.matches(':popover-open')) el.hidePopover(); if (items.length) el.showPopover(); }, [items]);
   return (
     <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={hold} onBlur={letGo}>

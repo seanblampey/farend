@@ -21,7 +21,7 @@ import { HoverCard } from './HoverCard.tsx';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
 import { useJoin } from './useJoin.ts';
-import { viewOf } from './views.ts';
+import { gearView, viewOf } from './views.ts';
 
 const canHover = matchMedia('(hover: hover)');
 
@@ -64,7 +64,8 @@ function Workspace() {
   const flat = wantFlat || !can3d;
   const racks = useMemo(() => [...site.racks].sort((a, b) => a.order - b.order), [site.racks]);
   const rackId = shownRack && racks.some((r) => r.id === shownRack) ? shownRack : null;
-  const followed = useMemo(() => followedCables(site, selected, lights), [site, selected, lights]);
+  // While things are being changed nothing is greyed out, because any port could be the next one.
+  const followed = useMemo(() => (mode === 'look' ? followedCables(site, selected, lights) : null), [site, selected, lights, mode]);
 
   // Picking something in the picture leaves the camera alone. Choosing it anywhere else goes and finds it.
   const fromPicture = useRef(false);
@@ -85,8 +86,13 @@ function Workspace() {
   const whole = () => setView({ type: angle });
   const joining = useJoin((id) => pickHere({ type: 'cable', id }));
   const { drop } = joining;
-  // Changing things is easiest straight on.
-  useEffect(() => { if (mode === 'look') drop(); else { setAngle('front'); setView({ type: 'front' }); } setMoving(null); }, [mode]);
+  useEffect(() => {
+    setMoving(null);
+    if (mode === 'look') { drop(); return; }
+    // Moving gear is easiest straight on. Plugging things together is easiest close up.
+    setAngle('front');
+    setView((mode === 'connect' && gearView(site, selected)) || { type: 'front' });
+  }, [mode]);
   useEffect(() => () => { store.getState().setMode('look'); store.getState().setLights(true); }, [store]);
 
   const onPick = (p: Pick3D | null) => {

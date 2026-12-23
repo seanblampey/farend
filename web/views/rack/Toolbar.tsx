@@ -69,7 +69,7 @@ export const EditBar = ({ words, bad }: { words: string; bad: boolean }) => (
 export function ConnectBar({ from, color, onColor }: { from: End | null; color: string; onColor: (hex: string) => void }) {
   const site = useSite((x) => x.site);
   return (
-    <DoingBar label="Connecting ports" words={from ? `From ${describeEnd(site, portEnd(from.deviceId, from.portId, from.side))}. Now pick the other end.` : 'Drag from one port to another, or pick one and then the other.'}>
+    <DoingBar label="Connecting ports" words={from ? `From ${describeEnd(site, portEnd(from.deviceId, from.portId, from.side))}. Now pick the other end.` : 'Drag from one port to another, or pick both.'}>
       <div role="radiogroup" aria-label="Colour of the lead" className={s.colours}>
         {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => onColor(j.hex)} aria-label={j.name} /><span style={{ background: j.hex }} /></label>)}
       </div>

@@ -112,6 +112,27 @@ await step('What was found goes into the rack, comes out with one Undo, and goes
   await sam.sees('9 devices, full'); // the small box stands on a shelf, which counts as one
 });
 
+await step('They search for the access point in the taproom, and follow its cable to the switch', async () => {
+  await sam.page.keyboard.press('Control+k');
+  await sam.page.getByRole('combobox', { name: 'Find anything' }).fill('taproom');
+  await sam.sees('Sbc-core port 17 to Taproom access point');
+  await sam.page.keyboard.press('Enter');
+  const panel = sam.page.getByRole('complementary');
+  await sam.sees('Wi-Fi access point, Ubiquiti U7-Pro', panel);
+  await sam.presses(/^sbc-core\s*17/, panel);
+  await sam.sees('Linked at 1 Gb', panel);
+  await sam.sees('PoE+, up to 30 W', panel);
+});
+
+await step('They unplug it by mistake, and one Undo plugs it back in', async () => {
+  const panel = sam.page.getByRole('complementary');
+  await sam.presses('Unplug it', panel);
+  await sam.sees(/but no cable is recorded\./, panel);
+  await sam.presses('Undo', sam.page.getByRole('status'));
+  await sam.sees('Linked at 1 Gb', panel);
+  await sam.sees('Blue Cat 6', panel);
+});
+
 await step('They look for the tills in the list of devices', async () => {
   await sam.follows('Devices');
   await sam.sees('35 devices on the network');

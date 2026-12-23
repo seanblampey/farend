@@ -14,7 +14,7 @@
 .words { padding-left: 4px; margin-right: var(--s3); font-weight: 560; }
 .words[data-bad] { color: var(--bad); }
 .colours { display: flex; flex-wrap: wrap; gap: 2px; }
-.colours label { position: relative; display: grid; place-items: center; width: max(26px, calc(var(--touch) - 10px)); height: max(30px, calc(var(--touch) - 8px)); cursor: pointer; }
+.colours label { position: relative; display: grid; place-items: center; width: max(24px, calc(var(--touch) - 10px)); height: max(30px, calc(var(--touch) - 8px)); cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .colours span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
 .colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -38,6 +38,7 @@
 .drawings figure { display: grid; gap: var(--s3); width: min(100%, 620px); }
 .drawings figcaption { font-weight: 640; }
 
+@media (max-width: 1270px) { .bar:has(.colours) .words { flex: 1 1 100%; } }
 @media (max-width: 1240px) { .word { display: none; } .lightsWord { display: none; } .lights { margin-right: 0; } }
 @media (max-width: 940px) {
   .racks { top: var(--s3); left: var(--s3); }

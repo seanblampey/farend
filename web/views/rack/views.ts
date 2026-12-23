@@ -36,3 +36,10 @@ export function viewOf(site: Site, t: Target): { view: View3D; rackId: string } 
   return null;
 }
 const jack = (j: { deviceId: string; portId: string }) => ({ deviceId: j.deviceId, portId: j.portId });
+
+/** For plugging things together: the gear that was picked, near enough for its ports to be easy to hit. */
+export function gearView(site: Site, t: Target | null): View3D | null {
+  const to = t && viewOf(site, t);
+  if (!to) return null;
+  return to.view.type === 'port' ? { type: 'device', deviceId: to.view.deviceId } : to.view;
+}

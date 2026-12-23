@@ -1,0 +1,90 @@
+/* ---------------------------------------------------------------- looking for something */
+.tools {
+  position: sticky; z-index: 2; top: var(--stick); display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 230px) auto; gap: var(--s3); align-items: center;
+  height: 64px; margin: 0 calc(-1 * var(--s5)); padding: 0 var(--s5); background: var(--wall); border-bottom: 1px solid var(--line);
+}
+.tools :is(input, select), .filters select { line-height: 1.3; } /* as high as the switch beside them */
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+@supports (field-sizing: content) { /* halves, unless the name of what is chosen needs more than half */
+  .filters { display: flex; flex-wrap: wrap; }
+  .filters select { flex: 1 1 0; width: auto; min-width: min-content; field-sizing: content; }
+}
+
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); align-items: start; }
+
+@media (max-width: 370px) { .bringIn > svg { display: none; } } /* so both buttons fit on one line on the narrowest phones */
+
+/* ---------------------------------------------------------------- the index down the side */
+.index { position: sticky; top: calc(var(--stick) + 64px + var(--s5)); display: grid; gap: 10px; max-height: calc(100dvh - var(--stick) - 64px - var(--s5)); margin-left: -10px; padding-bottom: var(--s5); overflow-y: auto; scrollbar-width: thin; }
+.kind { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 30px; padding: 3px 10px; border-radius: var(--r-control); color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: 0.875rem; line-height: 1.3; }
+.kind svg { color: var(--ink-3); }
+.kind:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.kind:focus-visible { outline-offset: -2px; }
+.kind[aria-current] { background: var(--sheet); color: var(--ink); font-weight: 620; }
+.kind[aria-current] svg, .kind[aria-current] .n { color: inherit; }
+.n { color: var(--ink-3); font-size: var(--t-small); }
+
+/* ---------------------------------------------------------------- the wall: one scale for everything on it */
+.wall { container-type: inline-size; display: grid; gap: var(--s5); }
+.scaled { --across: 3; --halves: 6; --gap: 24px; --mm: calc((100cqw - (var(--across) - 1) * var(--gap)) / var(--across) / 482.6); display: grid; gap: var(--s6); }
+.scaled > * { min-width: 0; }
+@container (min-width: 1560px) { .scaled { --across: 4; --halves: 8; } }
+@container (max-width: 1039px) { .scaled { --across: 2; --halves: 4; --gap: 20px; } }
+@container (max-width: 659px) { .scaled { --across: 1; --halves: 2; --gap: 16px; } }
+
+.key { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s2) var(--s4); color: var(--ink-3); font-size: var(--t-small); }
+.key p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s4); }
+.fetching { display: inline-flex; align-items: center; gap: 8px; }
+.order { display: none; }
+.trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); max-width: none; padding: 9px 10px 9px var(--s4); border-radius: var(--r-control); background: var(--bad-wash); }
+.ruler { display: inline-grid; justify-items: center; gap: 1px; line-height: 1.2; }
+.ruler::after { content: ''; width: calc(100 * var(--mm)); height: 5px; border: solid var(--line-2); border-width: 0 1px 1px; }
+
+.bay { display: grid; gap: var(--s5); }
+.bay + .bay { margin-top: var(--s5); }
+.bayHead { display: flex; align-items: baseline; gap: 10px; }
+.bayHead h2 { font-stretch: 108%; }
+.bayHead span { color: var(--ink-3); }
+.maker { margin-bottom: var(--s4); font-size: var(--t-body); font-weight: 600; color: var(--ink-2); }
+
+/* Gear stands on a line, and its ticket hangs from the line, like the edge of a stockroom shelf. */
+.shelf { display: grid; grid-template-columns: repeat(var(--halves), minmax(0, 1fr)); column-gap: var(--gap); }
+.piece { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; }
+.piece[data-wide] { grid-column: span 2; }
+.pick { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; color: inherit; text-decoration: none; border-radius: 2px; }
+.pick:focus-visible { outline-offset: 6px; }
+/* Clear of the bars that stay put, so what the keyboard is on can always be seen. */
+.pick, .list tbody button { scroll-margin-block: calc(var(--bar-h) + 64px + var(--s4)) calc(var(--below, 0px) + var(--s4)); }
+.picture { position: relative; align-self: end; display: block; width: calc(var(--w) * var(--mm)); height: calc(var(--h) * var(--mm)); max-width: 100%; border-radius: 1px; }
+.picture svg { position: absolute; left: calc(-1 * var(--mm)); top: calc(-1 * var(--mm)); width: calc((var(--w) + 2) * var(--mm)); height: calc((var(--h) + 2) * var(--mm)); max-width: none; }
+.torn { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-linejoin: round; }
+.ticket { display: grid; gap: 1px; align-content: start; margin-top: 0; padding: 9px 0 var(--s6); border-top: 1px solid var(--line-2); font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); transition: border-color var(--quick) ease; }
+.name { font-size: var(--t-body); font-weight: 620; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.size { color: var(--ink-3); }
+.pick:hover .ticket { border-color: var(--ink); }
+.pick:hover .name { text-decoration: underline; text-decoration-color: var(--jacket); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* ---------------------------------------------------------------- the same things as a list */
+/* Straight on the page. Rows reach a little past its edges, so their words line up with everything above. */
+.list { --stick: calc(var(--bar-h) + 64px); margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; }
+.list table thead th { background: var(--wall); }
+.list table thead th[data-number] button { flex-direction: row-reverse; }
+.under { display: block; color: var(--ink-3); font-size: var(--t-small); font-weight: 420; }
+.none > * { padding: var(--s3) 0; }
+.none p { text-wrap: pretty; }
+
+/* ---------------------------------------------------------------- something left on the bench */
+.left { display: grid; gap: var(--s2); }
+.left li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s4); padding: 10px 10px 10px var(--s4); border: 1px solid var(--line-2); border-radius: var(--r-control); background: var(--panel); }
+.left p { max-width: none; font-weight: 560; }
+.leftDo { display: flex; gap: var(--s2); }
+
+@media (min-width: 941px) { .body { grid-template-columns: 200px minmax(0, 1fr); } }
+@media (max-width: 940px) {
+  .tools { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+}
+@media (max-width: 720px) { .order { display: block; } .key:has(.order) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); align-items: center; } } /* the width at which the table drops its headings */
+@media (max-width: 640px) {
+  .tools { margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4); }
+  .left li { grid-template-columns: minmax(0, 1fr); padding: var(--s3) var(--s4) var(--s4); }
+}

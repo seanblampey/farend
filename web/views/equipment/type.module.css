@@ -1,0 +1,64 @@
+.page { display: grid; gap: var(--s6); align-content: start; width: 100%; padding: var(--s4) var(--s5) var(--s8); min-width: 0; }
+.page > * { min-width: 0; }
+
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: end; }
+.head h1 { overflow-wrap: anywhere; outline: none; }
+.back { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 3px; min-height: var(--touch); margin-left: -7px; padding: 0 8px 0 3px; border-radius: var(--r-control); color: var(--ink-2); font-size: var(--t-small); font-weight: 560; text-decoration: none; }
+.back:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.sub { margin-top: 6px; color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* ---------------------------------------------------------------- both sides, at one size */
+.sides { display: grid; gap: var(--s6) var(--s7); justify-items: start; }
+.sides figure { display: grid; gap: var(--s2); min-width: 0; max-width: 100%; }
+.sides[data-beside] { grid-template: auto auto auto / auto minmax(0, 1fr); row-gap: var(--s2); }
+.sides[data-beside] figure { grid-row: 1 / -1; grid-template-rows: subgrid; }
+.sides[data-beside] figcaption { grid-row: 3; }
+.measured { display: flex; align-items: flex-start; gap: 14px; }
+.sides figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s3); min-height: 28px; font-size: var(--t-small); }
+.sides strong { font-size: var(--t-body); font-weight: 640; }
+.reading { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-body); }
+
+/* ---------------------------------------------------------------- what it has */
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: var(--s6) var(--s7); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.about h2 { margin-bottom: var(--s3); font-size: 1.1875rem; font-stretch: 108%; font-weight: 680; letter-spacing: -0.012em; }
+/* One set of columns for both sides, so the words start in the same place all the way down. */
+.ports { display: grid; grid-template-columns: 34px fit-content(240px) minmax(0, 1fr); column-gap: 14px; align-content: start; margin: 0 -10px; }
+.ports > * { grid-column: 1 / -1; }
+.ports > h2, .ports > p, .group > h3 { padding: 0 10px; }
+.group, .group > *, .group li, .line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.group + .group { margin-top: var(--s4); }
+.group > h3 { display: block; margin-bottom: 4px; color: var(--ink-3); font-size: var(--t-small); font-weight: 560; }
+.line { align-items: center; row-gap: 5px; min-height: max(48px, var(--touch)); padding: 7px 10px; border: 0; border-radius: var(--r-control); background: none; text-align: left; }
+.line[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+.lineText { display: grid; line-height: 1.35; }
+.lineText > :first-child { font-weight: 580; }
+.lineText > :nth-child(2) { font-size: var(--t-small); }
+.names { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+
+.out { display: inline-flex; align-items: center; gap: 5px; }
+.uses { display: grid; gap: 3px; }
+@media (pointer: coarse) {
+  /* Room for a fingertip, without pushing the lines around them apart. */
+  .out, .uses a { display: inline-flex; min-height: 42px; }
+  .out { margin-block: -10px; }
+  .uses a { align-items: center; }
+  .uses { gap: 0; margin-block: -10px; }
+}
+.quietly { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink-3); }
+
+@media (max-width: 940px) {
+  .about { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .page { padding: var(--s2) var(--s4) var(--s7); gap: var(--s5); }
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .actions { margin-top: var(--s2); }
+  .head[data-passing] { grid-template-columns: minmax(0, 1fr) auto; }
+  .head[data-passing] > .back { grid-column: 1; }
+  .head[data-passing] > .actions { grid-area: 1 / 2; margin: 0; }
+  .head[data-passing] > div:not(.actions) { grid-column: 1 / -1; }
+  .ports { grid-template-columns: 34px minmax(0, 1fr); }
+  .lineText { grid-area: 1 / 2; }
+  .names { grid-area: 2 / 2; }
+}

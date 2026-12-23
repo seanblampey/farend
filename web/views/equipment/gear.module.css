@@ -1,0 +1,2 @@
+/* Black gear has a nearly black edge, which a dark page swallows, so there it gets a lighter one. The case is the first thing a face draws. */
+:root[data-theme='dark'] .gear[data-paint='black'] > g > :first-child { stroke: color-mix(in srgb, var(--line-2) 65%, var(--wall)); }

@@ -1,0 +1,62 @@
+/* ---------------------------------------------------------------- the bench: a darker surface right across the page */
+.bench { position: sticky; z-index: 3; top: var(--stick); margin: 0 calc(-1 * var(--s5)); background: var(--sunk); border: solid var(--line-2); border-width: 1px 0; }
+.bar { position: relative; display: flex; align-items: center; gap: var(--s4); min-height: 56px; padding: 0 var(--s5); }
+/* Its own colour is the colour of the bench, so it gets a face of its own here. */
+.bar [role='radiogroup'] { background: color-mix(in srgb, var(--ink) 10%, var(--sunk)); }
+.besideIt { flex: 1; min-width: 0; }
+.underIt { display: none; }
+.words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; color: var(--ink-2); font-size: 0.875rem; line-height: 1.35; text-wrap: pretty; }
+/* The sign and the words are one piece, so only the button goes to a line of its own when there isn't room. */
+.say { display: flex; min-width: 0; }
+.say > svg { margin: 1px 8px 0 0; }
+.words b { font-weight: 620; color: var(--ink); }
+.words[data-tone='look'] { color: var(--slow); font-weight: 560; }
+.words[data-tone='stop'] { color: var(--bad); font-weight: 560; }
+.do { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.do > :last-child { margin-left: var(--s2); }
+
+.board { margin: 0 var(--s5); padding: 2px 0 var(--s4); min-height: 90px; }
+.board svg { touch-action: pan-y pinch-zoom; }
+.board svg:only-child { overflow: visible; }
+
+/* ---------------------------------------------------------------- the rule, and the lines that drop from it */
+.ruler path { fill: none; stroke: var(--line-2); }
+.ruler text { fill: var(--ink-3); font-stretch: var(--narrow); font-weight: 520; font-variant-numeric: tabular-nums; }
+.mark rect { fill: var(--jacket); }
+.ruler .mark text { fill: var(--ink); font-weight: 700; }
+.drops path { fill: none; stroke: var(--jacket); }
+
+/* ---------------------------------------------------------------- picking up a group */
+.handle { cursor: ew-resize; outline: none; }
+.handle rect { fill: transparent; }
+.handle [data-line] { pointer-events: none; stroke: transparent; }
+.handle:is(:hover, :focus-visible, [data-on], [data-wrong]) [data-line='dark'] { stroke: rgb(16 21 22 / 0.5); }
+.handle:is(:hover, :focus-visible, [data-on]) [data-line='bright'] { stroke: var(--jacket); }
+.handle[data-wrong] [data-line='bright'] { stroke: var(--led-bad); }
+.handle:focus-visible [data-line='bright'] { fill: color-mix(in srgb, var(--jacket) 26%, transparent); }
+
+@media (max-width: 940px) {
+  /* Only the bar stays. It has to belong to the whole page for that, so the bench itself steps out of the way. */
+  .bench { display: contents; }
+  .bar, .surface { margin: 0 calc(-1 * var(--s5)); background: var(--sunk); }
+  .bar { position: sticky; z-index: 3; top: var(--stick); border-top: 1px solid var(--line-2); }
+  .surface { border-bottom: 1px solid var(--line-2); }
+  .besideIt { display: none; }
+  .underIt { display: block; padding: 0 var(--s5) var(--s3); }
+  .underIt button { margin-left: 24px; }
+  .underIt .words[data-tone] .say { flex: 1 1 100%; }
+  /* The whole thing in miniature, once the drawing has scrolled away. */
+  .mini {
+    position: absolute; inset: 100% 0 auto; padding: 0 var(--s5) var(--s3); background: var(--sunk); border-bottom: 1px solid var(--line-2);
+    opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity var(--quick) var(--in), transform var(--quick) var(--in);
+  }
+  .mini[data-on] { opacity: 1; transform: none; }
+  .mini svg { width: auto; max-width: 100%; height: auto; max-height: 60px; }
+  .mini rect[data-held] { fill: none; stroke: var(--jacket); }
+}
+@media (max-width: 640px) {
+  .bar, .surface { margin: 0 calc(-1 * var(--s4)); }
+  .bar { padding: 0 var(--s4); }
+  .board { margin: 0 var(--s4); }
+  .underIt, .mini { padding-inline: var(--s4); }
+}

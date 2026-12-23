@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-demo/
+data/
+*.log
+.DS_Store
+test/e2e/out/
+.vite/

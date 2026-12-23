@@ -1,0 +1,128 @@
+// Plain names for things. If the website shows a word for a kind of device, cable or speed, it comes from here.
+import type { CableKind, DeviceKind, Poe, PortKind, RackKind, Status } from './schema.ts';
+
+type KindWords = {
+  one: string;
+  many: string;
+  /** Passes other devices' traffic along, so a path to the internet can run through it. */
+  forwards: boolean;
+  /** Should normally be on day and night, so going quiet means something. */
+  steady: boolean;
+};
+
+const kind = (one: string, many: string, forwards = false, steady = false): KindWords => ({ one, many, forwards, steady });
+
+export const DEVICE_KINDS: Record<DeviceKind, KindWords> = {
+  modem: kind('Internet box', 'Internet boxes', true, true),
+  router: kind('Router', 'Routers', true, true),
+  firewall: kind('Firewall', 'Firewalls', true, true),
+  switch: kind('Switch', 'Switches', true, true),
+  'patch-panel': kind('Patch panel', 'Patch panels'),
+  'access-point': kind('Wi-Fi access point', 'Wi-Fi access points', true, true),
+  server: kind('Server', 'Servers', false, true),
+  storage: kind('Storage', 'Storage', false, true),
+  recorder: kind('Camera recorder', 'Camera recorders', false, true),
+  ups: kind('Battery backup', 'Battery backups', false, true),
+  pdu: kind('Power strip', 'Power strips', false, true),
+  camera: kind('Camera', 'Cameras', false, true),
+  phone: kind('Desk phone', 'Desk phones', true, true),
+  printer: kind('Printer', 'Printers'),
+  computer: kind('Computer', 'Computers'),
+  laptop: kind('Laptop', 'Laptops'),
+  mobile: kind('Phone or tablet', 'Phones and tablets'),
+  tv: kind('TV or streamer', 'TVs and streamers'),
+  speaker: kind('Speaker', 'Speakers'),
+  till: kind('Till', 'Tills'),
+  controller: kind('Controller', 'Controllers', false, true),
+  sensor: kind('Sensor', 'Sensors', false, true),
+  door: kind('Door access', 'Door access', false, true),
+  iot: kind('Smart device', 'Smart devices'),
+  'cable-manager': kind('Cable tidy', 'Cable tidies'),
+  shelf: kind('Shelf', 'Shelves'),
+  blank: kind('Blank panel', 'Blank panels'),
+  other: kind('Device', 'Devices', true),
+};
+
+export const RACK_KINDS: Record<RackKind, { name: string; about: string }> = {
+  floor: { name: 'Floor rack', about: 'A full cabinet that stands on the floor' },
+  wall: { name: 'Wall cabinet', about: 'A small cabinet fixed to a wall' },
+  open: { name: 'Open frame', about: 'Posts only, no sides or door' },
+  shelf: { name: 'Shelves', about: 'No rack: gear sitting on shelves or a board' },
+};
+
+export const PORT_KINDS: Record<PortKind, string> = {
+  rj45: 'Network', sfp: 'SFP', qsfp: 'QSFP', fiber: 'Fibre', coax: 'Coax', rj11: 'Phone',
+  usb: 'USB', console: 'Console', outlet: 'Power outlet', inlet: 'Power inlet',
+};
+export const isPowerPort = (k: PortKind): boolean => k === 'outlet' || k === 'inlet';
+
+export const CABLE_KINDS: Record<CableKind, string> = {
+  cat5e: 'Cat 5e', cat6: 'Cat 6', cat6a: 'Cat 6A', cat7: 'Cat 7', cat8: 'Cat 8',
+  'fiber-single': 'Fibre, single-mode', 'fiber-multi': 'Fibre, multi-mode', dac: 'Direct attach',
+  coax: 'Coax', phone: 'Phone', console: 'Console', power: 'Power', other: 'Other',
+};
+
+export const STATUS_WORDS: Record<Status, string> = {
+  confirmed: 'Confirmed', 'to-confirm': 'To confirm', flagged: 'Flagged',
+};
+
+/** Real jacket colours, tuned to read well on both the light and the dark page. */
+export const JACKETS = [
+  { name: 'Blue', hex: '#2563c9' },
+  { name: 'Grey', hex: '#8c9594' },
+  { name: 'White', hex: '#e6ebe9' },
+  { name: 'Black', hex: '#2b3032' },
+  { name: 'Yellow', hex: '#f5b80c' },
+  { name: 'Orange', hex: '#e8711a' },
+  { name: 'Red', hex: '#c8322b' },
+  { name: 'Green', hex: '#2e9b57' },
+  { name: 'Purple', hex: '#7a4fbf' },
+  { name: 'Pink', hex: '#d65a9a' },
+  { name: 'Aqua', hex: '#2bb3b8' },
+  { name: 'Brown', hex: '#7b5537' },
+] as const;
+
+export function jacketName(hex: string): string {
+  return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? hex.toLowerCase();
+}
+
+/** The eight wires of a network cable in T568B order: Farend's mark, and the eight steps of a scan. */
+export const WIRES = [
+  { name: 'White and orange', solid: '#e8711a', striped: true },
+  { name: 'Orange', solid: '#e8711a', striped: false },
+  { name: 'White and green', solid: '#2e9b57', striped: true },
+  { name: 'Blue', solid: '#2563c9', striped: false },
+  { name: 'White and blue', solid: '#2563c9', striped: true },
+  { name: 'Green', solid: '#2e9b57', striped: false },
+  { name: 'White and brown', solid: '#7b5537', striped: true },
+  { name: 'Brown', solid: '#7b5537', striped: false },
+] as const;
+
+/** Most watts each PoE class can deliver at the switch. */
+export const POE_WATTS: Record<Poe, number> = { none: 0, af: 15.4, at: 30, bt: 90 };
+export const POE_WORDS: Record<Poe, string> = { none: 'No PoE', af: 'PoE, up to 15 W', at: 'PoE+, up to 30 W', bt: 'PoE++, up to 90 W' };
+
+export function speedText(mbps: number | null): string {
+  if (mbps == null) return '';
+  if (mbps < 1000) return `${mbps} Mb`;
+  const g = mbps / 1000;
+  return `${Number.isInteger(g) ? g : g.toFixed(1)} Gb`;
+}
+
+export function wattsText(w: number | null): string {
+  if (w == null) return '';
+  return `${w >= 10 || Number.isInteger(w) ? Math.round(w * 10) / 10 : w.toFixed(1)} W`;
+}
+
+/** 1 device, 2 devices. */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString('en-AU')} ${n === 1 ? one : many}`;
+}
+
+/** 'A', 'A and B', 'A, B and C', 'A, B and 4 more'. */
+export function listOf(items: string[], max = 3): string {
+  if (items.length <= 1) return items[0] ?? '';
+  const shown = items.length > max ? items.slice(0, max - 1) : items.slice(0, -1);
+  const last = items.length > max ? `${items.length - shown.length} more` : items[items.length - 1];
+  return `${shown.join(', ')} and ${last}`;
+}

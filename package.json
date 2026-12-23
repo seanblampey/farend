@@ -1,0 +1,54 @@
+{
+  "name": "farend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "See your network closet in 3D, and what is on the far end of every cable.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "dev:server": "node --watch --disable-warning=ExperimentalWarning server/main.ts",
+    "build": "vite build && node scripts/build-server.mjs",
+    "build:demo": "vite build --mode demo",
+    "start": "node --disable-warning=ExperimentalWarning dist/farend.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "node test/e2e/run.mjs",
+    "check": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "dns-packet": "^5.6.1",
+    "fastify": "^5.12.10",
+    "lucide-react": "^1.96.0",
+    "net-snmp": "^3.29.3",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "wouter": "^3.13.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/dns-packet": "^5.6.5",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

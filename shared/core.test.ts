@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { demoSite } from './demo/site.ts';
+import { faceplate, portsOf } from './faceplate.ts';
+import { GENERIC } from './library/generic.ts';
+import { freeSpace, lookup, templateOf } from './lookup.ts';
+import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
+import { OpError, applyOps, describeOps } from './ops.ts';
+import { DevicePatch, Site, Template } from './schema.ts';
+import { dependsOn, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
+
+const site = demoSite();
+const strip = (s: Site) => ({ ...s, version: 0, updatedAt: '', devices: [...s.devices].sort((a, b) => (a.id < b.id ? -1 : 1)), cables: [...s.cables].sort((a, b) => (a.id < b.id ? -1 : 1)), photos: [], racks: [...s.racks].sort((a, b) => (a.id < b.id ? -1 : 1)), rooms: [...s.rooms].sort((a, b) => (a.id < b.id ? -1 : 1)) });
+const refused = (fn: () => unknown): string => { try { fn(); } catch (e) { if (e instanceof OpError) return e.problem; throw e; } return 'allowed'; };
+
+describe('sample site and library', () => {
+  it('is a valid record, and every placement and cable in it is allowed', () => {
+    expect(Site.parse(site)).toEqual(site);
+    const empty = { ...site, devices: [], cables: [] };
+    const again = applyOps(empty, [...site.devices.map((device) => ({ op: 'device.add' as const, device })), ...site.cables.map((cable) => ({ op: 'cable.add' as const, cable }))]);
+    expect(strip(again.site)).toEqual(strip(site));
+  });
+  it('has valid equipment with every port inside the face and none overlapping', () => {
+    for (const t of GENERIC) {
+      expect(Template.parse(t)).toEqual(t);
+      const f = faceplate(t);
+      for (const side of [f.front, f.rear]) {
+        for (const p of side) {
+          expect(p.x, `${t.id} ${p.id}`).toBeGreaterThanOrEqual(-0.01);
+          expect(p.x + p.w, `${t.id} ${p.id}`).toBeLessThanOrEqual(t.width + 0.01);
+          expect(p.y, `${t.id} ${p.id}`).toBeGreaterThanOrEqual(0);
+          expect(p.y + p.h, `${t.id} ${p.id}`).toBeLessThanOrEqual(t.height + 0.01);
+        }
+        for (let i = 0; i < side.length; i++) for (let j = i + 1; j < side.length; j++) {
+          const [a, b] = [side[i], side[j]];
+          const apart = a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01 || a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01;
+          expect(apart, `${t.id}: ${a.id} overlaps ${b.id}`).toBe(true);
+        }
+      }
+    }
+  });
+  it('numbers two-row switches the way they are printed: 1 above 2', () => {
+    const f = faceplate(GENERIC.find((t) => t.id === 'gen-switch-48-poe')!);
+    const [p1, p2, p3] = ['lan-1', 'lan-2', 'lan-3'].map((id) => f.front.find((p) => p.id === id)!);
+    expect(p1.y).toBeLessThan(p2.y);
+    expect(p1.x).toBeCloseTo(p2.x);
+    expect(p3.x).toBeGreaterThan(p1.x);
+    expect([...portsOf(GENERIC[0]).values()].filter((p) => p.kind === 'sfp').map((p) => p.label)).toEqual(['SFP+ 1', 'SFP+ 2', 'SFP+ 3', 'SFP+ 4']);
+  });
+});
+
+describe('changing a site', () => {
+  it('never touches the site it was given, and undo puts everything back', () => {
+    const before = structuredClone(site);
+    const ops = [
+      { op: 'device.remove' as const, id: 'core' }, { op: 'rack.remove' as const, id: 'rack-pack' }, { op: 'room.remove' as const, id: 'room-taproom' },
+      { op: 'port.update' as const, deviceId: 'panel-a', portId: 'p-4', patch: { label: 'SPARE' } }, { op: 'cable.remove' as const, id: 'desk-front' },
+      { op: 'site.update' as const, patch: { name: 'Somewhere else' } },
+    ];
+    const done = applyOps(site, ops);
+    expect(site).toEqual(before);
+    expect(done.site.version).toBe(site.version + 1);
+    expect(lookup(done.site).cablesOf.get('core')).toBeUndefined();
+    expect(done.site.devices.find((d) => d.id === 'pack-switch')!.place).toMatchObject({ type: 'room', roomId: 'room-packaging' });
+    expect(strip(applyOps(done.site, done.undo).site)).toEqual(strip(site));
+  });
+  it('is all or nothing', () => {
+    expect(() => applyOps(site, [{ op: 'site.update', patch: { name: 'X' } }, { op: 'cable.remove', id: 'nope' }])).toThrow(OpError);
+  });
+  it('refuses the impossible, with the reason', () => {
+    const at = (u: number, offset = 0) => ({ type: 'rack' as const, rackId: 'rack-main', u, offset, side: 'front' as const });
+    const sw = (p: object) => makeDevice({ name: 'New', kind: 'switch', templateId: 'gen-switch-24-poe', place: at(9), ...p });
+    expect(refused(() => applyOps(site, [{ op: 'device.add', device: sw({}) }]))).toBe('allowed');
+    expect(refused(() => applyOps(site, [{ op: 'device.add', device: sw({ place: at(22) }) }]))).toBe('space-taken');
+    expect(refused(() => applyOps(site, [{ op: 'device.add', device: sw({ place: at(25) }) }]))).toBe('does-not-fit');
+    expect(refused(() => applyOps(site, [{ op: 'device.add', device: sw({ id: 'core' }) }]))).toBe('exists');
+    expect(refused(() => applyOps(site, [{ op: 'device.add', device: sw({ templateId: 'gen-nothing' }) }]))).toBe('missing');
+    expect(refused(() => applyOps(site, [{ op: 'device.update', id: 'lte', patch: { place: at(16, 60) } }]))).toBe('space-taken');
+    expect(refused(() => applyOps(site, [{ op: 'device.update', id: 'lte', patch: { place: at(16, 420) } }]))).toBe('does-not-fit');
+    expect(refused(() => applyOps(site, [{ op: 'rack.update', id: 'rack-main', patch: { units: 12 } }]))).toBe('does-not-fit');
+    const lead = (a: ReturnType<typeof portEnd>, b: Parameters<typeof makeCable>[0]['b']) => ({ op: 'cable.add' as const, cable: makeCable({ a, b }) });
+    expect(refused(() => applyOps(site, [lead(portEnd('core', 'lan-17'), placeEnd('Shed'))]))).toBe('port-busy');
+    expect(refused(() => applyOps(site, [lead(portEnd('core', 'lan-99'), placeEnd('Shed'))]))).toBe('no-such-port');
+    expect(refused(() => applyOps(site, [lead(portEnd('core', 'lan-30', 'back'), placeEnd('Shed'))]))).toBe('no-such-port');
+    expect(refused(() => applyOps(site, [lead(portEnd('core', 'lan-30'), portEnd('core', 'lan-30'))]))).toBe('same-port');
+    expect(refused(() => applyOps(site, [{ op: 'cable.update', id: 'server-1', patch: { a: placeEnd('x'), b: placeEnd('y') } }]))).toBe('needs-a-port');
+    expect(refused(() => applyOps(site, [{ op: 'device.update', id: 'core', patch: { templateId: 'gen-switch-24-poe' } }]))).toBe('ports-in-use');
+  });
+  it('lets a cable be re-plugged into its own port and frees the old one', () => {
+    const moved = applyOps(site, [{ op: 'cable.update', id: 'server-1', patch: { a: portEnd('core', 'lan-40') } }, { op: 'cable.add', cable: makeCable({ a: portEnd('core', 'lan-41'), b: placeEnd('Spare') }) }]);
+    expect(moved.site.cables.length).toBe(site.cables.length + 1);
+    expect(refused(() => applyOps(site, [{ op: 'cable.update', id: 'server-1', patch: { a: portEnd('core', 'lan-41'), label: 'X' } }]))).toBe('allowed');
+  });
+  it('never lets a patch invent fields it was not given', () => {
+    expect(DevicePatch.parse({ name: 'New name' })).toEqual({ name: 'New name' });
+    expect(DevicePatch.safeParse({ id: 'x' }).success).toBe(false);
+  });
+  it('writes history in plain sentences', () => {
+    const say = (ops: Parameters<typeof applyOps>[1]) => describeOps(site, applyOps(site, ops).site, ops);
+    expect(say([{ op: 'device.update', id: 'recorder', patch: { place: { type: 'rack', rackId: 'rack-main', u: 9, offset: 0, side: 'front' } } }])).toBe('Moved Camera recorder to unit 9 of Main rack');
+    expect(say([{ op: 'cable.remove', id: 'lead-core-17' }])).toBe('Unplugged Core switch port 17 from Patch panel A port 17');
+    expect(say([{ op: 'rack.add', rack: makeRack({ name: 'A' }) }, { op: 'rack.add', rack: makeRack({ name: 'B' }) }, { op: 'cable.remove', id: 'server-1' }])).toBe('Added 2 racks, removed 1 cable');
+  });
+  it('knows which units are free', () => {
+    expect(freeSpace(site, 'rack-main')).toEqual([{ from: 18, to: 18 }, { from: 15, to: 15 }, { from: 5, to: 10 }]);
+  });
+});
+
+describe('following cables', () => {
+  it('goes from a switch port, through the patch panel, to the device', () => {
+    expect(farEnd(site, { deviceId: 'core', portId: 'lan-17' })).toMatchObject({ title: 'Taproom access point', detail: 'through Patch panel A port 17', deviceId: 'ap-taproom' });
+    expect(farEnd(site, { deviceId: 'ap-taproom', portId: 'lan-1' })).toMatchObject({ title: 'Core switch', detail: 'port 17, through Patch panel A port 17' });
+    expect(farEnd(site, { deviceId: 'nbn', portId: 'fiber-1' }).title).toBe('Internet: Fibre to the premises, 250/100');
+    expect(farEnd(site, { deviceId: 'core', portId: 'lan-30' }).title).toBe('');
+    expect(farEnd(site, { deviceId: 'office-switch', portId: 'lan-11' }).title).toBe('Stops at Patch panel B port 11');
+  });
+  it('finds the same whole run from any point along it', () => {
+    const cables = ['lead-core-17', 'run-a-17'];
+    for (const from of [{ cableId: 'lead-core-17' }, { cableId: 'run-a-17' }, { deviceId: 'panel-a', portId: 'p-17' }, { deviceId: 'panel-a', portId: 'p-17', side: 'back' as const }, { deviceId: 'core', portId: 'lan-17' }]) {
+      expect([...wholeRun(site, from).cables].sort()).toEqual(cables);
+    }
+  });
+  it('does not hang when panels are patched in a circle', () => {
+    const looped = applyOps(site, [
+      { op: 'cable.add', cable: makeCable({ a: portEnd('panel-a', 'p-4'), b: portEnd('panel-b', 'p-4') }) },
+      { op: 'cable.add', cable: makeCable({ a: portEnd('panel-a', 'p-4', 'back'), b: portEnd('panel-b', 'p-4', 'back') }) },
+    ]).site;
+    expect(followFrom(looped, { deviceId: 'panel-a', portId: 'p-4' }).end.type).toBe('loop');
+    expect(wholeRun(looped, { deviceId: 'panel-a', portId: 'p-4' }).end.type).toBe('loop');
+    expect(networkMap(looped).links.length).toBe(networkMap(site).links.length);
+  });
+  it('finds the way back to the internet and what depends on each device', () => {
+    const path = pathToInternet(site, 'pc-manager');
+    expect(path.stops.map((s) => s.deviceId)).toEqual(['pc-manager', 'phone-manager', 'office-switch', 'core', 'firewall', 'nbn']);
+    expect(path.service).toBe('Fibre to the premises, 250/100');
+    expect(path.cables).toContain('nbn-street');
+    expect(dependsOn(site, 'nbn')).toEqual([]); // the 4G modem keeps everyone online
+    expect(dependsOn(site, 'office-switch').sort()).toEqual(['ap-office', 'pc-accounts', 'pc-front', 'pc-manager', 'phone-front', 'phone-manager', 'printer']);
+    expect(pathToInternet(site, 'pack-ups')).toEqual({ stops: [], cables: [], service: '' });
+  });
+  it('sends the light the right way down every cable', () => {
+    const { flow } = networkMap(site);
+    expect(flow.get('lead-core-17')).toBe(1); // recorded switch end first
+    expect(flow.get('run-a-17')).toBe(1); // panel to access point
+    expect(flow.get('core-firewall')).toBe(-1); // recorded switch end first, but the internet comes from the firewall
+    expect(flow.get('nbn-street')).toBe(-1);
+    expect(flow.has('power-1')).toBe(false);
+  });
+  it('spots a second way round between switches', () => {
+    expect(networkMap(site).extra).toEqual([]); // a backup internet connection is not a loop
+    expect(networkMap(site).flow.get('firewall-lte')).toBe(-1); // and it still feeds the firewall
+    const twice = applyOps(site, [{ op: 'cable.add', cable: makeCable({ a: portEnd('office-switch', 'sfp-2'), b: portEnd('pack-switch', 'sfp-2') }) }]).site;
+    expect(networkMap(twice).extra.length).toBe(1);
+  });
+  it('copes with a cable whose equipment type has vanished', () => {
+    const odd = { ...site, templates: {} };
+    expect(templateOf(odd, site.devices[0]).model).toBe('Unknown equipment');
+    expect(() => networkMap(odd)).not.toThrow();
+  });
+});
+
+describe('small helpers', () => {
+  it('reads hardware addresses however they are written', () => {
+    expect(['0C-8D-DB-10-0F-1B', '0c8d.db10.0f1b', '0c:8d:db:10:f:1b', '0C8DDB100F1B', 'nope', '0c:8d:db:10:0f'].map(tidyMac)).toEqual(['0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '', '']);
+  });
+  it('makes ids that do not repeat', () => {
+    expect(new Set(Array.from({ length: 5000 }, () => newId('d'))).size).toBe(5000);
+  });
+});

@@ -1,0 +1,128 @@
+// Fast answers to 'what is where' for one version of a site. Built once per version and remembered.
+import { faceplate, portsOf, type PortInfo } from './faceplate.ts';
+import { RACK_UNIT } from './make.ts';
+import type { Cable, CableEnd, Device, Rack, Room, Site, Template } from './schema.ts';
+
+export type Side = 'front' | 'back';
+export type PortRef = { deviceId: string; portId: string; side?: Side };
+
+export const endKey = (deviceId: string, portId: string, side: Side = 'front'): string => `${deviceId}/${portId}/${side}`;
+
+export type Lookup = {
+  device: Map<string, Device>;
+  rack: Map<string, Rack>;
+  room: Map<string, Room>;
+  cable: Map<string, Cable>;
+  /** By endKey(): which cable is in this jack. */
+  cableAt: Map<string, Cable>;
+  /** Every cable touching a device. */
+  cablesOf: Map<string, Cable[]>;
+  /** Devices in a rack, top to bottom then left to right. */
+  inRack: Map<string, Device[]>;
+  /** Devices that are out in the building. */
+  loose: Device[];
+};
+
+const cache = new WeakMap<Site, Lookup>();
+
+export function lookup(site: Site): Lookup {
+  const hit = cache.get(site);
+  if (hit) return hit;
+  const l: Lookup = {
+    device: new Map(site.devices.map((d) => [d.id, d])),
+    rack: new Map(site.racks.map((r) => [r.id, r])),
+    room: new Map(site.rooms.map((r) => [r.id, r])),
+    cable: new Map(site.cables.map((c) => [c.id, c])),
+    cableAt: new Map(), cablesOf: new Map(), inRack: new Map(site.racks.map((r) => [r.id, []])), loose: [],
+  };
+  for (const c of site.cables) {
+    const touched = new Set<string>();
+    for (const e of [c.a, c.b]) {
+      if (e.type !== 'port') continue;
+      l.cableAt.set(endKey(e.deviceId, e.portId, e.side), c);
+      touched.add(e.deviceId);
+    }
+    for (const id of touched) {
+      const list = l.cablesOf.get(id);
+      if (list) list.push(c); else l.cablesOf.set(id, [c]);
+    }
+  }
+  for (const d of site.devices) {
+    const list = d.place.type === 'rack' ? l.inRack.get(d.place.rackId) : undefined;
+    if (list) list.push(d); else l.loose.push(d);
+  }
+  for (const list of l.inRack.values()) {
+    list.sort((a, b) => (a.place.type === 'rack' && b.place.type === 'rack' ? b.place.u - a.place.u || a.place.offset - b.place.offset : 0));
+  }
+  cache.set(site, l);
+  return l;
+}
+
+const UNKNOWN: Template = {
+  id: 'unknown', maker: '', model: 'Unknown equipment', kind: 'other', form: 'desktop', units: 0, width: 160, height: 30, depth: 110,
+  finish: 'graphite', groups: [], source: '', custom: false,
+};
+
+export const templateOf = (site: Site, d: Device): Template => site.templates[d.templateId] ?? UNKNOWN;
+
+export function portInfo(site: Site, deviceId: string, portId: string): PortInfo | undefined {
+  const d = lookup(site).device.get(deviceId);
+  return d && portsOf(templateOf(site, d)).get(portId);
+}
+
+/** What to call a port on screen: the handwritten label if there is one, otherwise the printed number. */
+export function portName(site: Site, deviceId: string, portId: string): string {
+  const d = lookup(site).device.get(deviceId);
+  return d?.ports[portId]?.label || portInfo(site, deviceId, portId)?.label || portId;
+}
+
+/** How many rack units it takes up, whether it bolts in or sits on a shelf. */
+export const unitsHigh = (t: Template): number => (t.form === 'rack' ? Math.max(1, t.units) : Math.max(1, Math.ceil((t.height - 1) / RACK_UNIT)));
+
+export const isPanel = (d: Device | undefined): boolean => d?.kind === 'patch-panel';
+
+/** The other end of a cable, seen from one of its jacks. */
+export function otherEnd(c: Cable, from: { deviceId: string; portId: string; side?: Side }): CableEnd {
+  const a = c.a;
+  const same = a.type === 'port' && a.deviceId === from.deviceId && a.portId === from.portId && a.side === (from.side ?? 'front');
+  return same ? c.b : c.a;
+}
+
+/** Where a device is, in words: 'Main rack, unit 22' or 'Taproom, above the bar'. */
+export function whereIs(site: Site, d: Device): string {
+  const l = lookup(site);
+  if (d.place.type === 'rack') {
+    const r = l.rack.get(d.place.rackId);
+    return r ? `${r.name}, unit ${d.place.u}` : 'Not placed yet';
+  }
+  const room = d.place.roomId ? l.room.get(d.place.roomId)?.name : '';
+  return [room, d.place.spot].filter(Boolean).join(', ') || 'Not placed yet';
+}
+
+export function describeEnd(site: Site, e: CableEnd): string {
+  if (e.type !== 'port') return e.text;
+  const d = lookup(site).device.get(e.deviceId);
+  return d ? `${d.name} port ${portName(site, e.deviceId, e.portId)}` : 'Unknown port';
+}
+
+/** Runs of empty rack units, top to bottom. */
+export function freeSpace(site: Site, rackId: string): { from: number; to: number }[] {
+  const l = lookup(site);
+  const rack = l.rack.get(rackId);
+  if (!rack) return [];
+  const used = new Set<number>();
+  for (const d of l.inRack.get(rackId) ?? []) {
+    if (d.place.type !== 'rack') continue;
+    const h = unitsHigh(templateOf(site, d));
+    for (let u = d.place.u; u < d.place.u + h; u++) used.add(u);
+  }
+  const out: { from: number; to: number }[] = [];
+  for (let u = rack.units; u >= 1; u--) {
+    if (used.has(u)) continue;
+    const last = out[out.length - 1];
+    if (last && last.from === u + 1) last.from = u; else out.push({ from: u, to: u });
+  }
+  return out;
+}
+
+export { faceplate, portsOf };

@@ -2,8 +2,9 @@
 // have learned exactly what the sample's cables say. If a scan can draw the sample back from nothing, it can draw a real site.
 import { demoSite } from '../../shared/demo/site.ts';
 import { portsOf } from '../../shared/faceplate.ts';
+import { portEnd } from '../../shared/make.ts';
 import { followFrom, networkMap } from '../../shared/trace.ts';
-import type { Device, DeviceKind } from '../../shared/schema.ts';
+import type { Device, DeviceKind, Site } from '../../shared/schema.ts';
 import { macBytes, type SimPort } from '../sim/snmp-switch.ts';
 import type { Truth } from './check.ts';
 import { macBy, privateMac } from './makers.ts';
@@ -46,8 +47,30 @@ const VISITORS: { on: string; thing: Thing }[] = [
   { on: 'ap-office', thing: { ip: '10.20.0.172', mac: privateMac(2), quiet: true } },
 ];
 
-export function brewery(): { me: { ip: string; mac: string }; things: Thing[]; truth: Truth; names: Record<string, string> } {
-  const site = demoSite();
+export type Brewery = {
+  me: { ip: string; mac: string }; things: Thing[]; truth: Truth;
+  /** The sample site, as someone would have written it down before anything changed. */
+  record: Site;
+};
+
+/** The same place some weeks after it was written down. */
+export const LATER = 'later';
+
+/** Someone unplugged a till, moved a camera to another port, gave the printer a new address and put a slow lead on an access point. */
+const changed = (site: Site): Site => ({
+  ...site,
+  devices: site.devices.map((d) => (d.id === 'printer' ? { ...d, ip: `${NETWORK}77` } : d)),
+  cables: site.cables.filter((c) => c.id !== 'lead-core-2').map((c) => (c.id === 'lead-core-12' ? { ...c, a: portEnd('core', 'lan-15') } : c.id === 'lead-core-18' ? { ...c, speed: 100 } : c)),
+});
+/** What Farend should say about each of those. */
+export const NOTICED: Record<string, RegExp> = {
+  'The till has gone quiet': /^quiet: .*Till 2/, 'The dock camera is in another port': /^(moved|different-far-end): .*Dock camera/i,
+  'The printer has a new address': /^new-address: .*printer/i, 'The brewhouse access point is running slowly': /^slow-link: .*(Brewhouse|A-18|port 18)/i,
+};
+
+export function brewery(when: 'now' | typeof LATER = 'now'): Brewery {
+  const site = when === LATER ? changed(demoSite()) : demoSite();
+  const gone = when === LATER ? ['till-2'] : [];
   const here = site.devices.filter((d) => d.ip.startsWith(NETWORK));
   const role = (d: Device): Role => ROLES[d.id] ?? ROLES[d.kind];
   const macs = new Map(here.map((d, i) => [d.id, macBy(role(d).maker, i + 1)]));
@@ -95,20 +118,21 @@ export function brewery(): { me: { ip: string; mac: string }; things: Thing[]; t
     return ports.findIndex((p) => { const e = followFrom(site, { deviceId: sw.id, portId: p.id }).end; return e.type === 'port' && e.deviceId === to.id; }) + 1;
   }
 
+  const record: Site = { ...demoSite(), devices: demoSite().devices.map((d) => (macs.has(d.id) ? { ...d, mac: macOf(d.id) } : d)) };
   const names = Object.fromEntries(here.filter((d) => d.hostname).map((d) => [d.ip, `${d.hostname}.${DOMAIN}`]));
   const things = here.map((d): Thing => ({
-    ip: d.ip, mac: macOf(d.id), ...role(d).is(d),
+    ip: d.ip, mac: macOf(d.id), ...(gone.includes(d.id) ? { away: true } : {}), ...role(d).is(d),
     ...(d.kind === 'switch' ? { snmp: { box: { name: d.hostname, about: 'Aruba Instant On 1930 24G Class4 PoE 4SFP/SFP+ 195W Switch', objectId: '1.3.6.1.4.1.11.2.3.7.11.181.19', mac: macOf(d.id), vlans: { 1: 'default', 20: 'Tills', 30: 'Cameras' }, ports: switchPorts(d) } } } : {}),
     ...(d.id === 'firewall' ? { names } : {}),
   }));
   const me = byId.get('server')!;
   return {
-    me: { ip: me.ip, mac: macOf('server') }, names,
+    me: { ip: me.ip, mac: macOf('server') }, record,
     things: [...things.filter((t) => t.ip !== me.ip), ...VISITORS.map((v) => v.thing)],
     truth: {
       links,
       hosts: {
-        ...Object.fromEntries(here.map((d) => [d.ip, { mac: macOf(d.id), kind: role(d).kind, ...(d.id === 'server' ? {} : { maker: role(d).maker }), ...(role(d).name || d.hostname ? { name: role(d).name ?? d.hostname } : {}) }])),
+        ...Object.fromEntries(here.filter((d) => !gone.includes(d.id)).map((d) => [d.ip, { mac: macOf(d.id), kind: role(d).kind, ...(d.id === 'server' ? {} : { maker: role(d).maker }), ...(role(d).name || d.hostname ? { name: role(d).name ?? d.hostname } : {}) }])),
         ...Object.fromEntries(VISITORS.map((v) => [v.thing.ip, { mac: v.thing.mac }])),
       },
     },

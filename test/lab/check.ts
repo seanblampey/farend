@@ -11,7 +11,7 @@ export type Truth = {
   /** Addresses that may turn up but don't have to. */
   maybe?: string[];
 };
-export type Outcome = { answer: Answer; seen: Seen[]; counts: Record<string, number>; sent: number; hung: boolean };
+export type Outcome = { answer: Answer; seen: Seen[]; counts: Record<string, number>; sent: number; hung: boolean; /** What the scan of an earlier network said, for a network that follows on from one. */ before: ScanReport | null };
 export type Line = { ok: boolean; what: string; detail: string };
 
 export class Checks {

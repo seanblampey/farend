@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import type { ScanReport } from '../../shared/schema.ts';
 import { Checks, compare, type Outcome } from './check.ts';
 import type { Net } from './networks.ts';
 import type { Answer } from './scan.ts';
@@ -64,6 +65,7 @@ async function play(box: string, things: Thing[]): Promise<() => Promise<Seen>> 
   return async () => { child.stdin!.end(); const last = await lines.next(); return JSON.parse(last.value ?? '{}') as Seen; };
 }
 
+const reports = new Map<string, ScanReport>();
 const set = (list: string[]): string => `{ ${list.join(', ')} }`;
 
 async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boolean> {
@@ -139,7 +141,7 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
   const sent = lab.sent('me') - before;
   const industrial = net.crowds.reduce((n, _c, i) => n + (lab.counters(`crowd${i}`).industrial ?? 0), 0);
   const outside = lab.counters('me').outside ?? 0;
-  const outcome: Outcome = { answer, hung, sent, counts: { industrial, outside }, seen: await Promise.all(stops.map((s) => s())) };
+  const outcome: Outcome = { answer, hung, sent, before: net.follows ? reports.get(net.follows) ?? null : null, counts: { industrial, outside }, seen: await Promise.all(stops.map((s) => s())) };
   const checks = new Checks();
   compare(checks, outcome, net.truth, net.limit);
   net.also?.(outcome, checks);
@@ -148,13 +150,15 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
 }
 
 let bad = 0;
-for (const net of NETWORKS.filter((n) => (wanted.length ? wanted.includes(n.name) : !n.ownKernel || own))) {
+const chosen = NETWORKS.filter((n) => (wanted.length ? wanted.includes(n.name) : !n.ownKernel || own));
+for (const net of NETWORKS.filter((n) => chosen.includes(n) || chosen.some((c) => c.follows === n.name))) {
   if (net.ownKernel && !own) { console.log(`\n${net.name}: skipped, because it could crowd out this computer's own connections. Try: node test/lab/vm.ts ${net.name}`); continue; }
   console.log(`\n${net.name}: ${net.about}`);
   const done = await run(net);
   if (typeof done === 'boolean') { bad += done ? 0 : 1; continue; }
   const { outcome: o, checks } = done;
   const r = o.answer.report;
+  if (r) reports.set(net.name, r);
   if (keep) writeFileSync(join(keep, `${net.name}.json`), JSON.stringify({ ...o, truth: net.truth }, null, 1));
   console.log(`  ${o.answer.seconds.toFixed(1)} s, ${r?.hosts.length ?? 0} things, ${r?.switches.length ?? 0} switches, ${r?.links.length ?? 0} links, ${o.sent} packets sent, ${o.answer.peakMb.toFixed(0)} MB. ${o.answer.steps.map((s) => `${s.id} ${s.seconds.toFixed(1)}`).join(', ')}`);
   if (args.includes('--show') && r) {

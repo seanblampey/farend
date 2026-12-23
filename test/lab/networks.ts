@@ -1,8 +1,9 @@
 // The networks the scanner is tried on. Each says what is really there, so the answer can be marked.
 import { macBytes, type SimPort, type SimSwitch } from '../sim/snmp-switch.ts';
-import { brewery } from './brewery.ts';
+import { brewery, LATER, NOTICED } from './brewery.ts';
 import type { Checks, Outcome, Truth } from './check.ts';
 import { macBy, privateMac } from './makers.ts';
+import { fromNothing, noFalseAlarms, whatChanged } from './record.ts';
 import type { Order } from './scan.ts';
 import type { Thing } from './things.ts';
 import type { Plug } from './wires.ts';
@@ -30,6 +31,8 @@ export type Net = {
   ownKernel?: boolean;
   /** Addresses that can't be checked from here, because that is the point of the network. */
   unclear?: string[];
+  /** The same place earlier on, which has to be scanned first. */
+  follows?: string;
   also?: (o: Outcome, t: Checks) => void;
 };
 
@@ -104,7 +107,9 @@ function office(): { things: Thing[]; links: NonNullable<Truth['links']> } {
 
 /* ------------------------------------------------------------------ the list */
 
-const beer = brewery();
+const [beer, later] = [brewery(), brewery(LATER)];
+/** The two tablets on the Wi-Fi are real, but nobody wrote them down. */
+const VISITORS = [/^new-device: /];
 const LAN = '10.20.0.0/24';
 const lan = (name: string, about: string, things: Thing[], more: Partial<Net> = {}): Net => ({
   name, about, me: { plugs: [eth0('10.20.0.50/24')], gateway: '10.20.0.1', ...more.me }, crowds: [{ wire: 'lan', bits: 24, gateway: '10.20.0.1', things }], stayIn: [LAN], limit: 60,
@@ -116,6 +121,13 @@ export const NETWORKS: Net[] = [
     name: 'brewery', about: 'The sample site as a working network: 38 devices, three switches that answer SNMP',
     me: { plugs: [{ wire: 'lan', as: 'eth0', ip: [`${beer.me.ip}/24`], mac: beer.me.mac }], gateway: '10.20.0.1' },
     crowds: [{ wire: 'lan', bits: 24, gateway: '10.20.0.1', things: beer.things }], dns: ['10.20.0.1'], stayIn: [LAN], truth: beer.truth, limit: 90,
+    also: (o, t) => { if (!o.answer.report) return; fromNothing(t, o.answer.report, beer.truth); noFalseAlarms(t, o.answer.report, beer.record, VISITORS); },
+  },
+  {
+    name: 'brewery-later', about: 'The same brewery after someone has been at the cables', follows: 'brewery',
+    me: { plugs: [{ wire: 'lan', as: 'eth0', ip: [`${beer.me.ip}/24`], mac: beer.me.mac }], gateway: '10.20.0.1' },
+    crowds: [{ wire: 'lan', bits: 24, gateway: '10.20.0.1', things: later.things }], dns: ['10.20.0.1'], stayIn: [LAN], truth: later.truth, limit: 90,
+    also: (o, t) => { if (o.before && o.answer.report) whatChanged(t, beer.record, o.before, o.answer.report, NOTICED, VISITORS); },
   },
   (() => {
     const { things, links } = office();

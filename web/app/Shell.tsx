@@ -1,7 +1,7 @@
 // The frame around every page: which site, which part of it, search, and who you are.
 import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
 import { useEditor } from '../views/edit/open.ts';
 import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip } from '../ui/index.ts';
@@ -86,13 +86,17 @@ export function SiteShell({ section, children }: { section: Section; children: R
 function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const [path] = useLocation();
+  const see = new URLSearchParams(useSearch()).get('see');
   const first = useRef(true);
-  // After moving to another page, start reading (and scrolling) from its top.
+  // After moving to another page, start reading (and scrolling) from its top, or from the part the link was about.
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    const isFirst = first.current;
+    first.current = false;
+    if (see) return landOn(see);
+    if (isFirst) return;
     scrollTo({ top: 0, behavior: 'instant' });
     main.current?.focus({ preventScroll: true });
-  }, [path]);
+  }, [path, see]);
   return (
     <div className={s.app} data-below={below ? true : undefined}>
       <button type="button" className={`skip ${s.skip}`} onClick={() => main.current?.focus()}>Skip to the page</button>
@@ -101,6 +105,20 @@ function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; ch
       {below}
     </div>
   );
+}
+
+const PATIENCE = 4000;
+/** Goes to the part of the page with this id as soon as the page has drawn it. */
+function landOn(id: string): () => void {
+  const until = performance.now() + PATIENCE;
+  let frame = 0;
+  const look = (): void => {
+    const el = document.getElementById(id);
+    if (el) { el.scrollIntoView({ block: 'start', behavior: 'instant' }); el.focus({ preventScroll: true }); }
+    else if (performance.now() < until) frame = requestAnimationFrame(look);
+  };
+  look();
+  return () => cancelAnimationFrame(frame);
 }
 
 function Bar({ left, middle, right, onSearch, onHelp }: { left: ReactNode; middle?: ReactNode; right?: ReactNode; onSearch: () => void; onHelp?: () => void }) {

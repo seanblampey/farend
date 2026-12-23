@@ -24,11 +24,15 @@ export const useWhere: BaseLocationHook = __DEMO_ONLY__ ? useHash : useBrowserLo
 
 export type Section = 'rack' | 'map' | 'devices' | 'cables' | 'network' | 'history' | 'share';
 
-/** Address of a section of a site, relative to the app (the sample's '/demo' is added by the router). */
-export function siteLink(siteId: string, section: Section = 'rack', at?: Target | null): string {
+/**
+ * Address of a section of a site, relative to the app (the sample's '/demo' is added by the router).
+ * `at` selects something there. `see` lands on the part of the page with that id instead of its top.
+ */
+export function siteLink(siteId: string, section: Section = 'rack', at?: Target | null, see = ''): string {
   const base = `/sites/${encodeURIComponent(siteId)}${section === 'rack' ? '' : `/${section}`}`;
   const text = at ? targetToText(at) : '';
-  return text ? `${base}?at=${encodeURIComponent(text)}` : base;
+  const asks = [text && `at=${encodeURIComponent(text)}`, see && `see=${encodeURIComponent(see)}`].filter(Boolean).join('&');
+  return asks ? `${base}?${asks}` : base;
 }
 
 export function targetToText(t: Target): string {

@@ -13,9 +13,8 @@ import { Card } from './Card.tsx';
 import s from './inspect.module.css';
 import { Jump, Row, Section } from './parts.tsx';
 import { Unracked } from './Unracked.tsx';
-import { WorthItem } from './Worth.tsx';
 
-const MOST = 4;
+const goThrough = (n: number): string => (n === 1 ? 'Take a look at it' : n === 2 ? 'Go through both' : `Go through all ${n}`);
 
 export function SiteCard() {
   const site = useSite((x) => x.site);
@@ -35,11 +34,7 @@ export function SiteCard() {
           <ul className={s.handover}>
             {lines.map((line, i) => <li key={i}><PortLight state={line.tone === 'good' ? 'good' : line.tone === 'look' ? 'slow' : line.tone === 'fault' ? 'bad' : 'off'} /><p>{line.parts.map((p, j) => (typeof p === 'string' ? p : <Jump key={j} to={p.to}>{p.text}</Jump>))}</p></li>)}
           </ul>
-        </Section>
-      )}
-      {worth.length > 0 && (
-        <Section title="Worth a look" end={worth.length > MOST && <ButtonLink look="plain" size="small" to={siteLink(site.id, 'network')}>See all {worth.length}</ButtonLink>}>
-          <ul className={s.worthList}>{worth.slice(0, MOST).map((x) => <WorthItem key={x.id} it={x} />)}</ul>
+          {worth.length > 0 && <div className={s.buttons}><ButtonLink look="solid" size="small" to={siteLink(site.id, 'network', null, 'worth')}>{goThrough(worth.length)}</ButtonLink></div>}
         </Section>
       )}
       <Section title="Racks">

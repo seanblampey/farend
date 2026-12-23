@@ -5,13 +5,6 @@ import { useCanEdit, useSite, useSiteStore } from '../../app/site.tsx';
 import { Button, PortLight, say } from '../../ui/index.ts';
 import s from './inspect.module.css';
 
-/** 'Add to the record' becomes 'Added to the record'. */
-export const doneWords = (action: string): string => {
-  const [verb, ...rest] = action.split(' ');
-  const past: Record<string, string> = { Add: 'Added', Update: 'Updated', Move: 'Moved', Use: 'Changed to', Fill: 'Filled', Change: 'Changed', Remove: 'Removed', Record: 'Recorded', Save: 'Saved', Put: 'Put' };
-  return past[verb] ? [past[verb], ...rest].join(' ') : 'Record updated';
-};
-
 /** Says no to a suggestion, with a way back. */
 export function useDismiss(): (it: Suggestion) => Promise<void> {
   const { backend } = useSession();
@@ -41,7 +34,7 @@ export function WorthItem({ it, open = false }: { it: Suggestion; /** Show the r
         {it.because.length > 0 && <details open={open || undefined}><summary>How we know</summary><ul>{it.because.map((b) => <li key={b}>{b}</li>)}</ul></details>}
         {canEdit && (
           <div className={s.buttons}>
-            {it.ops.length > 0 && <Button size="small" look="solid" onClick={() => void change(it.ops, doneWords(it.action))}>{it.action}</Button>}
+            {it.ops.length > 0 && <Button size="small" look="solid" onClick={() => void change(it.ops, it.action === 'Add to the record' ? 'Added to the record' : 'Record updated')}>{it.action}</Button>}
             <Button size="small" look="plain" onClick={() => void dismiss(it)}>{it.ops.length > 0 ? 'No, leave it' : 'Stop telling me'}</Button>
           </div>
         )}

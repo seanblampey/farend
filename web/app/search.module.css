@@ -9,6 +9,7 @@
 .top { display: flex; align-items: center; gap: var(--s3); padding-right: var(--s4); border-bottom: 1px solid var(--line); }
 .input { flex: 1; min-width: 0; height: 56px; padding: 0 var(--s4); border: 0; background: none; font-size: 1.125rem; outline: none; }
 .input::placeholder { color: var(--ink-3); opacity: 1; }
+.top:has(.input:focus-visible) { border-bottom-color: var(--ink); }
 .list { overflow: auto; padding: 6px; overscroll-behavior: contain; }
 .list:empty { display: none; }
 .row { display: flex; align-items: center; gap: var(--s3); min-height: max(40px, var(--touch)); padding: 6px 10px; border-radius: 6px; cursor: pointer; }

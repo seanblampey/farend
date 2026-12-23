@@ -1,21 +1,22 @@
 // Packs the server and the on-site helper into one file each, so they run anywhere Node does with nothing else to install.
 // 'npm run build' builds the website first and then runs this. To build somewhere other than dist: node scripts/build-server.mjs <folder>
 import { build } from 'esbuild';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { fromText, licencesOf, toText } from './licences.mjs';
 
 const root = join(import.meta.dirname, '..');
 const out = resolve(process.argv[2] ?? join(root, 'dist'));
 const makers = join(root, 'discovery/fingerprint/makers.txt');
 
 /** The code is left readable, so anyone can look at what they are about to run on their network. */
-const pack = (from, to) => build({
-  ...from, outfile: join(out, to), absWorkingDir: root,
+const pack = async (from, to) => Object.keys((await build({
+  ...from, outfile: join(out, to), absWorkingDir: root, metafile: true,
   bundle: true, platform: 'node', target: 'node22', format: 'esm', loader: { '.txt': 'text' }, charset: 'utf8', legalComments: 'inline', logLevel: 'warning',
   // Some packages inside were written for Node's older way of loading things, which needs 'require' to be there.
   banner: { js: "import { createRequire as makeRequire } from 'node:module';\nconst require = makeRequire(import.meta.url);" },
-});
+})).metafile.inputs).map((file) => join(root, file));
 
 // The helper travels alone, so it carries the list of who makes what inside itself.
 const helper = existsSync(makers)
@@ -41,6 +42,10 @@ function squash(folder) {
 }
 
 mkdirSync(out, { recursive: true });
-await Promise.all([pack({ entryPoints: ['server/main.ts'] }, 'farend.mjs'), pack(helper, 'probe.mjs')]);
+const [serverParts, helperParts] = await Promise.all([pack({ entryPoints: ['server/main.ts'] }, 'farend.mjs'), pack(helper, 'probe.mjs')]);
+appendFileSync(join(out, 'probe.mjs'), `\n/*\n${toText(licencesOf(helperParts)).replaceAll('*/', '* /')}*/\n`);
+// The website is built first, with a list of its own that people can open from Settings. The server's go on the same list.
+const list = join(out, 'web/licences.txt');
+if (existsSync(list)) writeFileSync(list, toText([...fromText(readFileSync(list, 'utf8')), ...licencesOf(serverParts)]));
 if (existsSync(makers)) copyFileSync(makers, join(out, 'makers.txt'));
 squash(join(out, 'web'));

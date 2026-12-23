@@ -6,3 +6,4 @@ data/
 .DS_Store
 test/e2e/out/
 .vite/
+.vitest/

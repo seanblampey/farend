@@ -36,7 +36,9 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
     },
   }), [backend, refresh]);
   const value = useMemo<Session>(() => {
-    const user = app?.user ?? null;
+    let user = app?.user ?? null;
+    // While building: sessionStorage.setItem('farend-as', 'viewer') shows every page the way a viewer sees it.
+    if (import.meta.env.DEV && user) user = { ...user, role: (sessionStorage.getItem('farend-as') as Role | null) ?? user.role };
     return { backend: watched, app, problem, user, refresh, can: (role) => !!user && RANK[user.role] >= RANK[role] };
   }, [watched, app, problem, refresh]);
   return <Context value={value}>{children}</Context>;

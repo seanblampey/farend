@@ -1,0 +1,113 @@
+/* The wall the map hangs on. Everything is in layers the size of the screen, moved together. */
+.stage { position: absolute; inset: 0; overflow: hidden; background: var(--wall); }
+.stage[data-lights='off'] { background: var(--sunk); }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; overflow: hidden; }
+.layer text { font-family: var(--font); user-select: none; }
+.running { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.fades { transition: opacity var(--quick) ease; }
+.fades[data-quiet='quiet'] { opacity: 0.26; }
+.fades[data-quiet='soft'] { opacity: 0.72; }
+.leads[data-quiet='soft'] { opacity: 0.45; }
+
+/* frames */
+.room { fill: var(--panel); stroke: var(--line); vector-effect: non-scaling-stroke; }
+.rule { stroke: var(--line); vector-effect: non-scaling-stroke; fill: none; }
+.hub { fill: var(--panel); stroke: var(--line-2); stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
+.stage[data-lights='off'] .room, .stage[data-lights='off'] .hub { fill: var(--wall); }
+
+/* leads */
+.lead path, .followed path { fill: none; stroke-linejoin: round; }
+.jacket { stroke: var(--color); stroke-width: var(--lead); }
+.edge { stroke: rgb(16 21 22 / 0.5); stroke-width: var(--edge-wide); }
+/* A black jacket would be lost against a dark wall. */
+:global([data-theme='dark']) .stage[data-lights='on'] .jacket[data-dark] { stroke: color-mix(in srgb, var(--color) 64%, var(--ink)); }
+.lead[data-dashed] path { stroke-dasharray: var(--broken); }
+.lead[data-off] .jacket { stroke: var(--line-2); stroke-opacity: 0.55; }
+.lead[data-off] .edge { display: none; }
+.stage[data-lights='off'] .lead .jacket { stroke-opacity: 0.5; stroke-width: calc(var(--lead) * 0.94); }
+.stage[data-lights='off'] .lead[data-off] .jacket { stroke-opacity: 0.2; }
+.followed .edge { stroke: var(--on-jacket); stroke-opacity: 0.85; stroke-width: var(--follow-edge); }
+.followed .jacket { stroke: var(--jacket); stroke-width: var(--follow); }
+.followed[data-dashed] .jacket { stroke-dasharray: var(--broken); }
+.stage[data-lights='off'] .followed .jacket { stroke-opacity: 0.85; }
+.stage[data-lights='off'] .followed .edge { display: none; }
+
+/* lights */
+.led, .lamps { fill: var(--led-off); }
+.led[data-light='good'], .lamps[data-light='good'] { fill: var(--led-good); }
+.led[data-light='slow'], .lamps[data-light='slow'] { fill: var(--led-slow); }
+.led[data-light='bad'], .lamps[data-light='bad'] { fill: var(--led-bad); }
+.lamps[data-picked] { stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* the end of a lead: a light, a picture and a name */
+.icon { color: var(--ink-3); }
+.name { fill: var(--ink); font-size: calc(13.5px * var(--type, 1)); font-weight: 520; }
+.section { fill: var(--ink); font-size: calc(20px * var(--type, 1)); font-weight: 640; letter-spacing: -0.008em; }
+.roomName { fill: var(--ink); font-size: calc(16px * var(--type, 1)); font-weight: 640; }
+.list { fill: var(--ink-2); font-size: calc(13.5px * var(--type, 1)); font-weight: 660; }
+.listMore { fill: var(--ink-3); font-size: calc(12.5px * var(--type, 1)); font-weight: 460; }
+
+/* gear that passes the network on */
+.body { fill: var(--body); stroke: var(--edge); }
+.ears { fill: none; stroke: var(--soft, var(--print)); stroke-opacity: 0.55; stroke-width: 1.6; stroke-linecap: round; }
+.holes { fill: rgb(10 14 15 / 0.75); }
+.plug { stroke: rgb(10 14 15 / 0.35); stroke-width: 0.5; }
+.printed { color: var(--print); }
+.title { fill: var(--print); font-weight: 660; }
+.below { fill: var(--soft); font-size: calc(12.5px * var(--type, 1)); font-weight: 480; }
+.plate .led[data-light='off'] { fill: color-mix(in srgb, var(--print) 34%, transparent); }
+.stage[data-lights='off'] .plate { --print: var(--ink) !important; --soft: var(--ink-2) !important; }
+.stage[data-lights='off'] .body { fill: color-mix(in srgb, var(--ink) 7%, var(--sunk)); stroke: color-mix(in srgb, var(--ink) 48%, transparent); }
+.stage[data-lights='off'] .plug { fill-opacity: 0.6; }
+
+/* where the internet comes in */
+.socket { fill: var(--sheet); stroke: var(--line-2); }
+.marker .icon { color: var(--ink); }
+.markerTitle { fill: var(--ink); font-size: calc(13.5px * var(--type, 1)); font-weight: 660; }
+.markerName { fill: var(--ink-3); font-size: calc(12.5px * var(--type, 1)); font-weight: 440; }
+
+/* what is printed on the port */
+.underTape { fill: var(--tape); }
+.stage[data-lights='off'] .underTape { fill: var(--sunk); }
+.tape rect { fill: var(--tape); stroke: var(--tape-edge); }
+.tape text { fill: var(--tape-ink); font-weight: 640; font-stretch: 80%; letter-spacing: 0.012em; text-anchor: middle; font-variant-numeric: tabular-nums slashed-zero; }
+.tape[data-look] rect { fill: var(--tape-look); stroke: var(--tape-look); }
+.stage[data-lights='off'] .tape:not([data-look]) rect { fill: var(--sunk); stroke: color-mix(in srgb, var(--ink) 38%, transparent); }
+.stage[data-lights='off'] .tape:not([data-look]) text { fill: var(--ink-2); }
+
+/* what has lost the internet */
+.row[data-stopped] .name { fill: var(--ink-3); text-decoration: line-through; }
+.row[data-stopped] .icon { opacity: 0.55; }
+.plate[data-stopped] .title { text-decoration: line-through; }
+
+.behind[data-look='lost'] { fill: var(--bad-wash); }
+
+/* what is being followed */
+.behind { fill: var(--sheet); }
+.picked[data-mark='chosen'] .behind { fill: var(--jacket); }
+.picked[data-mark='chosen'] .name, .picked[data-mark='chosen'] .icon { fill: var(--on-jacket); color: var(--on-jacket); }
+.picked .icon { fill: none; }
+.pickedPlate { fill: none; stroke: var(--line-2); stroke-width: 2; }
+.picked[data-mark='chosen'] .pickedPlate { stroke: var(--jacket); stroke-width: 4; }
+.picked[data-mark='stops'] .pickedPlate { stroke: var(--bad); stroke-width: 3; }
+.picked[data-mark='stops'] .behind { fill: var(--bad-wash); stroke: var(--bad); stroke-width: 2; }
+.ring { fill: none; stroke: var(--ring); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* words that keep their size however far out it is */
+.fixed { transform: scale(var(--u, 1)); }
+.sign { fill: var(--ink); }
+.sign[data-kind='group'] { fill: var(--ink-2); }
+.signMore { fill: var(--ink-3); font-weight: 480; }
+.lost { fill: var(--bad); font-weight: 620; }
+.chip rect:first-child { fill: var(--sheet); stroke: var(--line-2); }
+.chip text { fill: var(--ink); font-size: 12.5px; font-weight: 620; }
+.chip[data-chosen] rect:first-child { fill: var(--jacket); stroke: var(--jacket); }
+.chip[data-chosen] text { fill: var(--on-jacket); }
+
+/* on paper: black on white, and only the leads keep their colours */
+.paper { --tape: #ffffff; --tape-edge: #000000; --tape-ink: #000000; }
+.paper text { font-family: var(--font); }
+.paper .room, .paper .socket { fill: #ffffff; }
+.paper .plate { --body: #ffffff !important; --edge: #000000 !important; --print: #000000 !important; --soft: #2a3133 !important; }
+.paper .icon { color: var(--ink-2); }
+.paper .plug { stroke: none; }

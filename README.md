@@ -64,7 +64,7 @@ never shown again.
 |---|---|
 | `npm run dev` | The server and the website together at http://localhost:4871, reloading as you type |
 | `npm run check` | Types, then every test |
-| `npm run e2e` | A person's first day with Farend: the real build, a real browser, a pretend network |
+| `npm run e2e` | People using Farend from their first day on: the real build, a real browser, pretend networks (Linux only) |
 | `npm run lab` | The scanner on two dozen pretend networks, marked against what is really there (Linux only) |
 | `npm run build:demo` | The sample site on its own, in `dist-demo`, for any plain web host |
 

@@ -1,5 +1,6 @@
-// Plays a first day with Farend from start to finish: the real build, a real browser, and a pretend network to look at.
-//   node test/e2e/run.ts                  builds Farend, then plays journey.ts on the lab's brewery
+// Plays whole stories with Farend: the real build, a real browser, and a pretend network to look at.
+//   node test/e2e/run.ts                  builds Farend, then plays every story below
+//   node test/e2e/run.ts journey          just that one
 //   --as-built                            use dist/ as it is instead of building again
 //   --pictures DIR                        keep a picture of each step
 //
@@ -9,9 +10,15 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+/** Each story, and the pretend network from the lab it happens on. */
+const STORIES: Record<string, string> = { journey: 'brewery', unifi: 'unifi' };
+
 const root = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const option = (name: string): string => (args.includes(name) ? args[args.indexOf(name) + 1] ?? '' : '');
+const named = args.filter((a) => !a.startsWith('--') && a !== option('--pictures'));
+const unknown = named.filter((n) => !(n in STORIES));
+if (unknown.length) { console.error(`No story called ${unknown.join(', ')}. There is ${Object.keys(STORIES).join(' and ')}.`); process.exit(2); }
 
 const scratch = mkdtempSync(join(tmpdir(), 'farend-e2e-'));
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
@@ -25,6 +32,7 @@ if (!args.includes('--as-built')) {
 }
 if (!existsSync(join(dist, 'farend.mjs'))) { console.error('There is no build in dist. Run npm run build first, or leave out --as-built.'); process.exit(2); }
 
-process.exitCode = run(['test/lab/run.ts', 'brewery', '--with', join(root, 'test/e2e/journey.ts')], {
-  FAREND_E2E_DIST: dist, FAREND_E2E_DATA: join(scratch, 'data'), FAREND_E2E_PICTURES: resolve(option('--pictures') || join(scratch, 'pictures')),
-});
+const failed = (named.length ? named : Object.keys(STORIES)).filter((name) => run(['test/lab/run.ts', STORIES[name], '--with', join(root, `test/e2e/${name}.ts`)], {
+  FAREND_E2E_DIST: dist, FAREND_E2E_DATA: join(scratch, name, 'data'), FAREND_E2E_PICTURES: resolve(option('--pictures') || join(scratch, 'pictures'), name),
+}));
+process.exitCode = failed.length ? 1 : 0;

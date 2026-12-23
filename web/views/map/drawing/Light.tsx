@@ -4,7 +4,7 @@ import type { Light } from '../../../../shared/light.ts';
 import type { Mover } from '../move/mover.ts';
 import type { Size } from '../move/view.ts';
 import type { Plan } from '../plan/flat.ts';
-import type { Lead, Wiring } from '../plan/wiring.ts';
+import { wayOut, type Lead, type Wiring } from '../plan/wiring.ts';
 import { glowOf, towardsWhite } from './colour.ts';
 import { leadPath, thickness } from './lines.ts';
 import s from './drawing.module.css';
@@ -38,7 +38,7 @@ function carrying(w: Wiring, light: (id: string) => Light): Set<string> {
   for (const t of w.things.values()) {
     const now = light(t.id);
     if (now !== 'good' && now !== 'slow') continue;
-    for (let id: string | undefined = t.id; id && !alive.has(id); id = w.things.get(id)?.up?.id) alive.add(id);
+    for (let id: string | undefined = t.id; id && !alive.has(id); id = wayOut(w, id)?.from.thing) alive.add(id);
   }
   return alive;
 }

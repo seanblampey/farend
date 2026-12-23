@@ -39,7 +39,7 @@ export function pluggedInto(site: Site, d: Device): { main: string; more: string
   const none = { main: '', more: '' };
   if (d.kind === 'patch-panel') return none; // everything goes through it, so it isn't plugged into any one thing
   const map = networkMap(site);
-  const up = map.parent.get(d.id);
+  const up = map.way.get(d.id);
   let portId = up ? (up.link.a.deviceId === d.id ? up.link.a : up.link.b).portId : map.entries.get(d.id)?.portId;
   if (!portId) {
     const ports = [...portsOf(templateOf(site, d)).values()];

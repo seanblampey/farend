@@ -87,7 +87,7 @@ export function PathView({ deviceId }: { deviceId: string }) {
       {path.stops.flatMap((st, i) => {
         const d = l.device.get(st.deviceId);
         if (!d) return [];
-        const up = map.parent.get(st.deviceId)?.link.cables ?? map.entries.get(st.deviceId)?.cables ?? [];
+        const up = map.way.get(st.deviceId)?.link.cables ?? map.entries.get(st.deviceId)?.cables ?? [];
         const c = l.cable.get(up[0] ?? '');
         const ways = [st.down && `in on port ${portName(site, d.id, st.down)}`, st.up && i < path.stops.length - 1 && `out on port ${portName(site, d.id, st.up)}`].filter(Boolean).join(', ');
         const kind = DEVICE_KINDS[d.kind].one;

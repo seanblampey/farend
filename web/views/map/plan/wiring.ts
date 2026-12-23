@@ -1,8 +1,8 @@
 // What the map has to draw, before anything has a position: the things, the leads between them, and which thing hangs off which.
 import { lookup, portInfo, portName, portsOf, templateOf } from '../../../../shared/lookup.ts';
 import type { Cable, Device, DeviceKind, Site } from '../../../../shared/schema.ts';
-import { followFrom, networkMap, type Link } from '../../../../shared/trace.ts';
-import { DEVICE_KINDS, isPowerPort } from '../../../../shared/words.ts';
+import { followFrom, isNetworkRun, networkMap, type Link } from '../../../../shared/trace.ts';
+import { DEVICE_KINDS } from '../../../../shared/words.ts';
 
 /** 'internet' is where a cable comes in from the street; 'place' is a far end known only in words, such as a wall jack. */
 export type ThingKind = DeviceKind | 'internet' | 'place';
@@ -108,10 +108,9 @@ function read(site: Site): Wiring {
   const waysIn = new Map<string, Lead[]>();
   const words: { lead: Lead; at: string }[] = [];
   for (const c of site.cables) for (const e of [c.a, c.b]) {
-    if (e.type !== 'port' || !w.things.has(e.deviceId)) continue;
-    const kind = portInfo(site, e.deviceId, e.portId)?.kind;
-    if (!kind || isPowerPort(kind)) continue;
+    if (e.type !== 'port' || !w.things.has(e.deviceId) || !portInfo(site, e.deviceId, e.portId)) continue;
     const run = followFrom(site, e);
+    if (!isNetworkRun(site, run)) continue;
     if (run.end.type === 'internet') {
       const id = `internet.${c.id}`;
       add({ id, name: run.end.text, kind: 'internet', device: null, cableId: run.cables[run.cables.length - 1], room: (w.things.get(e.deviceId) as Thing).room });
@@ -169,9 +168,11 @@ function read(site: Site): Wiring {
     if (inTree.has(k.id) || !w.things.has(k.a.deviceId) || !w.things.has(k.b.deviceId)) continue;
     const both = [k.a, k.b].every((e) => DEVICE_KINDS[(l.device.get(e.deviceId) as Device).kind].forwards);
     const nearA = (m.depth.get(k.a.deviceId) ?? 99) <= (m.depth.get(k.b.deviceId) ?? 99);
-    join(k, (nearA ? k.a : k.b).deviceId, loops.has(k.id) ? 'round' : !both ? 'also' : m.parent.has(k.a.deviceId) ? 'spare' : 'round');
+    // Gear with a line of its own hangs off nothing, but its main way can still be through something else: a fibre box on its first port, with a backup straight into the second.
+    const isMain = [k.a, k.b].some((e) => m.way.get(e.deviceId)?.link === k);
+    join(k, (nearA ? k.a : k.b).deviceId, isMain ? 'feed' : loops.has(k.id) ? 'round' : !both ? 'also' : m.parent.has(k.a.deviceId) ? 'spare' : 'round');
   }
-  for (const leads of waysIn.values()) for (const lead of leads.slice(1)) lead.role = 'spare';
+  for (const [id, leads] of waysIn) for (const lead of leads) if (m.way.get(id) || lead.to.portId !== m.entries.get(id)?.portId) lead.role = 'spare';
 
   sortKids(site, w);
   markPlates(w);
@@ -230,6 +231,15 @@ function markPlates(w: Wiring): void {
   }
   for (const id of [...w.roots, ...w.islands]) (w.things.get(id) as Thing).plate = true;
   for (const id of w.loose) { const t = w.things.get(id) as Thing; t.plate = passesOn(t.kind); }
+}
+
+const leadsOn = (w: Wiring, id: string): Lead[] => (w.leadsOf.get(id) ?? []).map((x) => w.leads.get(x) as Lead);
+/** The lead a thing gets out to the internet by, whether it hangs off that or not. */
+export const wayOut = (w: Wiring, id: string): Lead | undefined => { const up = w.things.get(id)?.up; return up ? w.leads.get(up.lead) : leadsOn(w, id).find((k) => k.role === 'feed' && k.to.thing === id); };
+/** The line from the street that a thing is drawn behind: its main one, when it has several. */
+export function streetLead(w: Wiring, id: string): Lead | undefined {
+  const lines = leadsOn(w, id).filter((k) => w.things.get(k.from.thing)?.kind === 'internet');
+  return lines.find((k) => k.role === 'feed') ?? lines[0];
 }
 
 /** How many things hang off this one, itself included. */

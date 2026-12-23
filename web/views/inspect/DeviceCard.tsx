@@ -44,6 +44,8 @@ export function DeviceCard({ id }: { id: string }) {
   const only = network.length === 1 ? network[0] : null;
   const path = pathToInternet(site, id);
   const stops = dependsOn(site, id);
+  // Nothing in a patch panel can stop: it only comes out, with every cable through it.
+  const [ifGone, thing] = isPanel(d) ? ['Take it out and', 'thing'] : ['If this stops,', 'other thing'];
   const fedBy = ports.filter((p) => takesPower(p.kind)).map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
   const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
   const read = switchFor(site, live, id)?.readAt;
@@ -89,7 +91,7 @@ export function DeviceCard({ id }: { id: string }) {
       {outlets.length > 0 && <Section title="Power outlets"><PortList d={d} power /></Section>}
 
       {path.stops.length > 1 && <Section title="Way to the internet" end={zoomTo && <LightsHint />}><PathView deviceId={id} /></Section>}
-      {stops.length > 0 && <Section title={`If this stops, ${stops.length === 1 ? 'one other thing loses' : `${count(stops.length, 'other thing')} lose`} the internet`}><StopsList ids={stops} /></Section>}
+      {stops.length > 0 && <Section title={`${ifGone} ${stops.length === 1 ? `one ${thing} loses` : `${count(stops.length, thing)} lose`} the internet`}><StopsList ids={stops} /></Section>}
 
       <Photos on={{ type: 'device', deviceId: id }} />
       {d.notes && <Section title="Notes"><p className={s.notes}>{d.notes}</p></Section>}

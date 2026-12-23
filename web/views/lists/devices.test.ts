@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../../shared/demo/site.ts';
 import type { Suggestion } from '../../../shared/live.ts';
 import { findModel } from '../../../shared/library/index.ts';
+import { cord, device, siteOf } from '../../../shared/live/test-kit.ts';
 import { emptyLive, makeCable, makeDevice, portEnd } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Site } from '../../../shared/schema.ts';
@@ -22,6 +23,10 @@ describe('what a device is plugged into', () => {
     expect(into('pc-front').main).toBe('Front desk phone port PC');
   });
   it('says where the internet comes in', () => expect(into('nbn').main).toBe('Internet: Fibre to the premises, 250/100'));
+  it('names the box in front of the main port, not the backup that comes straight in', () => {
+    const two = siteOf([device('fw', 'firewall'), device('box', 'modem', { name: 'Fibre box' })], { cables: [cord('fw/wan-2', 'Internet: 4G'), cord('box/data-1', 'fw/wan-1'), cord('Internet: fibre', 'box/fiber-1')] });
+    expect(pluggedInto(two, two.devices[0]).main).toMatch(/^Fibre box port /);
+  });
   it('falls back on where the power comes from', () => expect(into('pdu')).toEqual({ main: 'Battery backup outlet 1', more: '' }));
   it('says nothing about patch panels, shelves and things nobody has connected', () => {
     for (const id of ['panel-a', 'shelf-1', 'pack-ups']) expect(into(id)).toEqual({ main: '', more: '' });

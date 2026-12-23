@@ -7,6 +7,7 @@ import { demoSite } from '../../../shared/demo/site.ts';
 import { portsOf } from '../../../shared/faceplate.ts';
 import { suggestions, type Target } from '../../../shared/live.ts';
 import { templateOf } from '../../../shared/lookup.ts';
+import { cord, device, siteOf } from '../../../shared/live/test-kit.ts';
 import { emptyLive, makeCable, makeDevice, placeEnd, portEnd } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Op, Role, Site, SiteLive } from '../../../shared/schema.ts';
@@ -83,6 +84,28 @@ describe('findings', () => {
     for (const t of [at('office-switch', 'lan-1'), at('core', 'lan-17'), { type: 'device', id: 'core' }, { type: 'device', id: 'server' }] as Target[]) expect(draw(t), JSON.stringify(t)).not.toContain('How we know');
   });
   it('are never shown to a visitor on a shared page', () => expect(draw({ type: 'device', id: 'printer' }, { mode: 'shared' })).not.toContain(moved));
+});
+
+describe('what loses the internet', () => {
+  const page = (id: string, of = site): string => words(draw({ type: 'device', id }, { site: of }));
+  it('is said about gear that stops, and about a patch panel that is taken out', () => {
+    expect(page('core')).toMatch(/\nIf this stops, \d+ other things lose the internet\n/);
+    for (const [id, n] of [['panel-a', 16], ['panel-b', 7], ['panel-c', 4]]) {
+      expect(page(`${id}`)).toContain(`\nTake it out and ${n} things lose the internet\n`);
+      expect(page(`${id}`)).not.toContain('If this stops');
+    }
+    const one = { ...site, cables: site.cables.filter((c) => ![c.a, c.b].some((e) => e.type === 'port' && e.deviceId === 'panel-c' && e.portId !== 'p-1')) };
+    expect(page('panel-c', one)).toContain('\nTake it out and one thing loses the internet\n');
+  });
+  it('is not mentioned for a panel with nothing patched through it', () => expect(page('panel-a', { ...site, cables: [] })).not.toContain('the internet'));
+});
+
+it('draws the way back to the internet in the colours of the leads it goes by', () => {
+  const two = siteOf([device('fw', 'firewall'), device('box', 'modem'), device('pc', 'computer')], { cables: [
+    cord('fw/wan-2', 'Internet: 4G', { color: '#d9481c' }), cord('Internet: fibre', 'box/fiber-1', { color: '#f2c230' }), cord('box/data-1', 'fw/wan-1', { color: '#2f6fb7' }), cord('fw/lan-1', 'pc/lan-1', { color: '#3f8f4f' }),
+  ] });
+  const path = /<ol[^>]*data-path[\s\S]*?<\/ol>/.exec(draw({ type: 'device', id: 'pc' }, { site: two, live: emptyLive(two.id) }))?.[0] ?? '';
+  expect([...path.matchAll(/--c:(#\w+)/g)].map((m) => m[1])).toEqual(['#3f8f4f', '#2f6fb7', '#f2c230']);
 });
 
 describe('how old the lights are', () => {

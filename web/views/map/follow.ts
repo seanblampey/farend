@@ -4,7 +4,7 @@ import { lookup } from '../../../shared/lookup.ts';
 import type { Site } from '../../../shared/schema.ts';
 import { dependsOn, dependsOnCable, networkMap } from '../../../shared/trace.ts';
 import type { Hit } from './drawing/lines.ts';
-import type { Lead, Thing, Wiring } from './plan/wiring.ts';
+import { wayOut, type Lead, type Thing, type Wiring } from './plan/wiring.ts';
 
 /** Things and leads to pick out, the chosen one first. */
 export type Follow = { things: string[]; leads: string[] };
@@ -17,24 +17,20 @@ export function wayBack(w: Wiring, hit: Hit): Follow {
     const lead = w.leads.get(hit.id);
     if (!lead) return out;
     // When nothing gets out this way, it is just the lead and what is on each end of it.
-    if (w.things.get(lead.to.thing)?.up?.lead !== lead.id) return { things: [lead.to.thing, lead.from.thing], leads: [lead.id] };
+    if (wayOut(w, lead.to.thing) !== lead) return { things: [lead.to.thing, lead.from.thing], leads: [lead.id] };
     id = lead.to.thing;
   }
   const seen = new Set<string>();
   while (id && !seen.has(id)) {
-    const t: Thing | undefined = w.things.get(id);
-    if (!t) break;
+    if (!w.things.has(id)) break;
     seen.add(id);
     out.things.push(id);
-    if (!t.up) {
-      const way = (w.leadsOf.get(id) ?? []).map((x) => w.leads.get(x) as Lead).find((k) => w.things.get(k.from.thing)?.kind === 'internet' && k.role === 'feed') ?? null;
-      if (way) { out.leads.push(way.id); out.things.push(way.from.thing === id ? way.to.thing : way.from.thing); }
-      break;
-    }
-    out.leads.push(t.up.lead);
+    const lead: Lead | undefined = wayOut(w, id);
+    if (!lead) break;
+    out.leads.push(lead.id);
+    id = lead.from.thing;
     // A recorder does not pass the internet on, so nothing behind it has a way out past it.
-    if (w.leads.get(t.up.lead)?.role === 'aside' && w.things.get(t.up.id)?.up) { out.things.push(t.up.id); break; }
-    id = t.up.id;
+    if (lead.role === 'aside' && wayOut(w, id)) { out.things.push(id); break; }
   }
   return out;
 }
@@ -77,18 +73,11 @@ export type Stops = {
   words: string;
 };
 
-const isStreet = (w: Wiring, lead: Lead): boolean => w.things.get(lead.from.thing)?.kind === 'internet';
-/** Is this one of two internet cables into the same box? Then the other one carries on. The rest of Farend only keeps count of one for each box. */
-function oneOfTwo(w: Wiring, cable: string): boolean {
-  const lead = [...w.leads.values()].find((k) => isStreet(w, k) && k.cables.includes(cable));
-  return !!lead && (w.leadsOf.get(lead.to.thing) ?? []).some((id) => id !== lead.id && isStreet(w, w.leads.get(id) as Lead));
-}
-
 /** What stops if this stops. */
 export function whatStops(site: Site, w: Wiring, hit: Hit): Stops {
   const t = hit.type === 'thing' ? w.things.get(hit.id) : undefined;
   const cable = hit.type === 'lead' ? w.leads.get(hit.id)?.cables[0] : t?.cableId;
-  const lost = new Set((t?.device ? dependsOn(site, t.id) : cable && !oneOfTwo(w, cable) ? dependsOnCable(site, cable) : []).filter((id) => w.things.has(id)));
+  const lost = new Set((t?.device ? dependsOn(site, t.id) : cable ? dependsOnCable(site, cable) : []).filter((id) => w.things.has(id)));
   const off = new Set(t ? [...lost, t.id] : lost);
   const leads = new Set([...w.leads.values()].filter((k) => k.id === hit.id || off.has(k.from.thing) || off.has(k.to.thing)).map((k) => k.id));
   return { hit, things: lost, leads, words: sentence(site, w, t, lost.size) };

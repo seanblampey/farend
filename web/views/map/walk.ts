@@ -1,6 +1,6 @@
 // Walking the map with the arrow keys: left goes back towards the internet, right goes on to what hangs off it, up and down go along the list.
 import type { Plan } from './plan/flat.ts';
-import type { Thing, Wiring } from './plan/wiring.ts';
+import { streetLead, type Thing, type Wiring } from './plan/wiring.ts';
 
 export type Way = 'left' | 'right' | 'up' | 'down' | 'home' | 'end';
 
@@ -32,7 +32,7 @@ export function kidsInOrder(w: Wiring, plan: Plan, id: string): string[] {
   return [...t.kids].sort(byPlace(plan));
 }
 
-const firstWayIn = (w: Wiring, id: string): string | null => (w.leadsOf.get(id) ?? []).map((x) => w.leads.get(x)?.from.thing as string).find((x) => thingAt(w, x).kind === 'internet') ?? null;
+const firstWayIn = (w: Wiring, id: string): string | null => streetLead(w, id)?.from.thing ?? null;
 
 /** Where the internet comes in, then everything with no recorded way to it. */
 export function startsInOrder(w: Wiring, plan: Plan): string[] {

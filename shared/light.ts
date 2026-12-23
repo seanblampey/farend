@@ -2,13 +2,14 @@
 import { deviceLive, portLive } from './live.ts';
 import { isPanel, lookup } from './lookup.ts';
 import type { Site, SiteLive } from './schema.ts';
-import { networkMap, wholeRun, type Run } from './trace.ts';
+import { isNetworkRun, networkMap, wholeRun, type Run } from './trace.ts';
 import { DEVICE_KINDS, speedText, wattsText } from './words.ts';
 
 export type Light = 'good' | 'slow' | 'bad' | 'off';
 
-/** Whether a run of cable with no link is worth a red light: it is when whatever it feeds is on watch. Anything else may just be switched off. */
+/** Whether a run of cable with no link is worth a red light: it is when whatever it feeds is on watch. Anything else may just be switched off, and a console lead never has a link. */
 function isMissed(site: Site, run: Run): boolean {
+  if (!isNetworkRun(site, run)) return false;
   const l = lookup(site);
   const ids = new Set(run.steps.flatMap((s) => (s.type === 'port' ? [s.deviceId] : [])));
   const ends = [...ids].flatMap((id) => l.device.get(id) ?? []).filter((d) => !isPanel(d));

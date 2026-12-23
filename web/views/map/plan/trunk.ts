@@ -5,7 +5,7 @@ import { layField, passing, type Laid, type Top } from './field.ts';
 import { pack } from './pack.ts';
 import { at, type Block, type Part, type Point } from './parts.ts';
 import { NAME_GROWS, nameWidth, pitchFor, TAPE_GAP, tapeWidth } from './sizes.ts';
-import { sizeOf } from './wiring.ts';
+import { sizeOf, streetLead } from './wiring.ts';
 
 /** Another way in: an internet cable of its own, perhaps through a modem of its own, joining the main line part way along. */
 type Spare = { way: string | null; chain: string[]; lead: string; joins: string };
@@ -52,7 +52,7 @@ function findSpares(m: Making, root: string, line: string[], drawn: Set<string>)
   return spares;
 }
 
-const mainWay = (m: Making, root: string): string | null => (m.w.leadsOf.get(root) ?? []).find((x) => thing(m.w, leadOf(m.w, x).from.thing).kind === 'internet') ?? null;
+const mainWay = (m: Making, root: string): string | null => streetLead(m.w, root)?.id ?? null;
 
 /** About how wide an internet marker needs to be. */
 const markerWidth = (name: string): number => Math.min(268, Math.max(118, Math.ceil(nameWidth(name, 12.5) * NAME_GROWS) + 32));

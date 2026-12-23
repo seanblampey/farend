@@ -4,19 +4,21 @@ import { deviceLive, spareOn, spareWords } from '../../../shared/live.ts';
 import { portsOf, templateOf } from '../../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
 import { count, DEVICE_KINDS, isPowerPort } from '../../../shared/words.ts';
-import type { Lead, Role, Thing, Wiring } from './plan/wiring.ts';
+import { wayOut, type Lead, type Role, type Thing, type Wiring } from './plan/wiring.ts';
 
 export type Now = { light: Light; words: string };
 
 /** One light for a thing: red when it is being watched and has gone quiet, or else whatever the port it is plugged into says. */
 export function lightOf(site: Site, live: SiteLive, w: Wiring, t: Thing): Now {
-  const lead = t.up ? w.leads.get(t.up.lead) : (w.leadsOf.get(t.id) ?? []).map((x) => w.leads.get(x) as Lead).find((k) => k.role === 'feed');
   if (!t.device) {
+    // Where the internet comes in, or a wall jack: there is only ever one lead on it.
+    const lead = w.leads.get(w.leadsOf.get(t.id)?.[0] ?? '');
     const at = lead && (lead.from.thing === t.id ? lead.to : lead.from);
     return at?.portId ? portLight(site, live, at.thing, at.portId) : { light: 'off', words: '' };
   }
   const { state } = deviceLive(site, live, t.id);
   if (state === 'quiet' && t.device.watch) return { light: 'bad', words: 'Gone quiet' };
+  const lead = wayOut(w, t.id);
   const port = lead && (t.up ? lead.from : lead.to);
   const link = port?.portId ? portLight(site, live, port.thing, port.portId) : null;
   if (link && link.light !== 'off') return link;

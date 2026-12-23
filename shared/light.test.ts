@@ -66,6 +66,9 @@ describe('a cable with no link', () => {
     expect(at('sw/lan-1', DOWN, [watched(CORE)], [cord('sw/lan-1', 'The shed')]).light).toBe('off');
     expect(at('sw/lan-1', DOWN, [watched(CORE)], [])).toEqual({ light: 'off', words: 'Nothing plugged in' });
   });
+  it('is not wrong for a console lead, which never has one', () => {
+    for (const jack of ['sw/lan-1', 'pc/lan-1']) expect(at(jack, DOWN, [CORE, watched(PC)], [cord('sw/lan-1', 'pc/lan-1', { kind: 'console' })])).toEqual({ light: 'off', words: 'Cable recorded, no link right now' });
+  });
   it('is wrong when the internet comes in on it, and the gear it reaches is on watch', () => {
     const lead = [cord('Internet: fibre', 'sw/lan-1')];
     expect(at('sw/lan-1', DOWN, [watched(CORE)], lead).light).toBe('bad');

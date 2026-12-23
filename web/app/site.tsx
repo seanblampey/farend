@@ -16,6 +16,8 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
   const { backend } = useSession();
   const [store, setStore] = useState<SiteStore | null>(null);
   const [problem, setProblem] = useState<BackendError | null>(null);
+  /** What the site was called, once somebody has removed it from under us. */
+  const [gone, setGone] = useState('');
   const [tries, setTries] = useState(0);
   const at = new URLSearchParams(useSearch()).get('at');
   useEffect(() => {
@@ -23,9 +25,10 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
     let opened: SiteStore | null = null;
     setStore(null);
     setProblem(null);
+    setGone('');
     backend.site(id).then((bundle) => {
       if (!current) return;
-      opened = createSiteStore(backend, bundle);
+      opened = createSiteStore(backend, bundle, () => { if (current) setGone(opened?.getState().site.name ?? bundle.site.name); });
       setStore(() => opened);
     }, (e) => { if (current) setProblem(asBackendError(e)); });
     return () => { current = false; opened?.close(); };
@@ -33,6 +36,7 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
   // A link such as '?at=port.core.lan-17' selects that thing.
   useEffect(() => { const t = textToTarget(at); if (store && t) store.getState().select(t); }, [store, at]);
 
+  if (gone) return around(<Empty title={`${gone} has been removed`} actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>Somebody removed this site while you had it open. An admin can bring it back from a saved file or a backup.</Empty>);
   if (problem) {
     return around(problem.kind === 'not-found'
       ? <Empty title="That site isn’t here" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>It may have been removed, or the address may be wrong.</Empty>

@@ -54,7 +54,12 @@ export type SiteState = {
 };
 export type SiteStore = UseBoundStore<StoreApi<SiteState>> & { close: () => void };
 
-export function createSiteStore(backend: Backend, first: { site: Site; live: SiteLive; share: Share }): SiteStore {
+const FIRST_ASK = 500;
+const LONGEST_ASK = 60_000;
+const isSeen = (): boolean => typeof document === 'undefined' || document.visibilityState === 'visible';
+
+/** `onGone` is told once if the site turns out to have been removed. Nothing more is asked about it after that. */
+export function createSiteStore(backend: Backend, first: { site: Site; live: SiteLive; share: Share }, onGone: () => void = () => {}): SiteStore {
   const siteId = first.site.id;
   let queue: Promise<unknown> = Promise.resolve();
   /** Done when every change made so far has been saved or refused, and can be undone. */
@@ -130,7 +135,7 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
       },
       setShare: (share) => set({ share }),
       reload: async () => {
-        const fresh = await backend.site(siteId);
+        const fresh = await backend.site(siteId).catch((e) => { if (e instanceof BackendError && e.kind === 'not-found') gone(); throw e; });
         set((s) => (s.saving > 0 ? { live: fresh.live, share: fresh.share } : { ...fresh, ...keepSelection(fresh.site, s.selected) }));
       },
       patchLive: (fn) => set((s) => ({ live: fn(s.live) })),
@@ -149,13 +154,25 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
     }
   };
   let dropped = false;
+  let closed = false;
+  let asking: ReturnType<typeof setTimeout> | undefined;
+  /** While live updates can't get through, the page asks now and then instead. That also finds out why: the site may be gone, or the sign-in over. */
+  const askLater = (wait: number): void => {
+    clearTimeout(asking);
+    asking = setTimeout(async () => {
+      if (isSeen()) await store.getState().reload().catch(() => {});
+      if (dropped && !closed) askLater(Math.min(wait * 2, LONGEST_ASK));
+    }, wait);
+  };
   const stop = backend.listen(siteId, onEvent, (up) => {
     // A scan may have ended while we weren't listening. One that is still going says so again straight away.
     store.setState({ linked: up, ...(up && dropped ? { scan: null } : {}) });
-    if (up && dropped) void store.getState().reload().catch(() => {});
+    if (up) { clearTimeout(asking); if (dropped) void store.getState().reload().catch(() => {}); } else if (!dropped) askLater(FIRST_ASK);
     dropped = !up;
   });
-  return Object.assign(store, { close: stop });
+  const close = (): void => { closed = true; clearTimeout(asking); stop(); };
+  const gone = (): void => { if (!closed) { close(); onGone(); } };
+  return Object.assign(store, { close });
 }
 
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);

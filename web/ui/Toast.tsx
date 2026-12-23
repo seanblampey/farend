@@ -54,7 +54,12 @@ function Shelf({ idle = false }: { idle?: boolean }) {
   const items = idle ? NONE : all;
   const box = useRef<HTMLDivElement>(null);
   // The top layer keeps messages above everything else; re-opening moves them back to the top.
-  useEffect(() => { const el = box.current; if (!el) return; if (el.matches(':popover-open')) el.hidePopover(); if (items.length) el.showPopover(); }, [items]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el?.isConnected) return; // its window has just closed, and the one on the page takes over
+    if (el.matches(':popover-open')) el.hidePopover();
+    if (items.length) el.showPopover();
+  }, [items]);
   return (
     <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={hold} onBlur={letGo}>
       {items.map((t) => (

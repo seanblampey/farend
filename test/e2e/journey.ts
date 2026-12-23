@@ -64,6 +64,7 @@ const newcomer = async (name: string, o?: { phone?: boolean; still?: boolean }):
 
 await startFarend();
 const sam = await newcomer('Sam');
+let jo: Person;
 
 await step('A new Farend asks for its first person, and wants the code from the screen it was started on', async () => {
   await sam.page.goto('/');
@@ -102,14 +103,15 @@ await step('What was found goes into the rack, comes out with one Undo, and goes
   await sam.follows('Put the gear in its rack');
   await sam.sees('8 devices to put in a rack');
   await sam.presses('Put all 8 in Main rack');
-  await sam.sees('8 devices put in Main rack');
+  // Nobody has said how tall the rack is, so it grows until all eight are in.
+  await sam.sees(/^8 devices put in Main rack, which is now \d+ units tall$/);
   await sam.seesNo('Not in a rack yet');
   // The message about adding everything has gone by now, so there is only one Undo, and it is this one's.
   await sam.presses('Undo', sam.page.getByRole('status'));
   await sam.sees('Undone: put 8 devices in Main rack');
   await sam.sees('8 devices to put in a rack');
   await sam.presses('Put all 8 in Main rack');
-  await sam.sees('9 devices, full'); // the small box stands on a shelf, which counts as one
+  await sam.sees(/^10 devices, \d+ units? free$/); // the recorder and the storage each stand on a shelf, which counts as one
 });
 
 await step('They search for the access point in the taproom, and follow its cable to the switch', async () => {
@@ -133,11 +135,30 @@ await step('They unplug it by mistake, and one Undo plugs it back in', async () 
   await sam.sees('Blue Cat 6', panel);
 });
 
+await step('They run a new lead to a jack in the wall, and write it down', async () => {
+  await sam.follows('Cables');
+  await sam.sees('32 cables');
+  await sam.presses('Connect a cable');
+  const box = sam.page.getByRole('dialog', { name: 'Connect a cable' });
+  await sam.types('Find a device or a port', 'sbc-core', box);
+  await sam.page.keyboard.press('Enter');
+  await sam.sees(/^\d+ free ports, all with PoE/, box);
+  await sam.presses('24', box);
+  await box.getByRole('radio', { name: 'In words' }).check({ force: true });
+  await sam.types('Where is it?', 'Wall jack behind the bar', box);
+  await sam.presses('Use these words', box);
+  await sam.types('Label', 'BAR-1', box);
+  await sam.presses('Connect', box);
+  await sam.sees('sbc-core port 24 now goes to Wall jack behind the bar');
+  await sam.sees('33 cables');
+  await sam.sees('Written down by hand', sam.page.getByRole('complementary'));
+});
+
 await step('They look for the tills in the list of devices', async () => {
   await sam.follows('Devices');
   await sam.sees('35 devices on the network');
   await sam.types('Find a device', 'till');
-  await sam.sees('3 of 36 devices');
+  await sam.sees('3 of 37 devices');
 });
 
 await step('They add someone who can only look, who signs in on a phone', async () => {
@@ -152,7 +173,7 @@ await step('They add someone who can only look, who signs in on a phone', async 
   await sam.sees('Copied');
   await sam.presses('Done');
 
-  const jo = await newcomer('Jo', { phone: true });
+  jo = await newcomer('Jo', { phone: true });
   jo.expects(401); // asking who they are before signing in
   await jo.page.goto('/sites');
   await jo.types('Email', 'jo@example.com');
@@ -192,14 +213,22 @@ await step('A copy of the data folder brings back what was there', async () => {
   await sam.presses('More for Saltbush Brewing');
   await sam.page.getByRole('menuitem', { name: 'Remove this site' }).click();
   await sam.types('Type Saltbush Brewing to go ahead', 'saltbush brewing');
+  jo.expects(404); // their page has the site open, and asks why it was cut off
   await sam.presses('Remove it for good');
   await sam.sees('Welcome, Sam');
+  await jo.sees('Saltbush Brewing has been removed');
+  await jo.picture('removed-while-open');
   await stopFarend();
   rmSync(data, { recursive: true });
   renameSync(`${data}-copy`, data);
   await startFarend();
   await sam.page.goto('/sites');
   await sam.sees('Saltbush Brewing');
+  await jo.follows('See all sites');
+  await jo.follows('Saltbush Brewing');
+  await jo.follows('Devices');
+  await jo.sees('35 devices');
+  jo.expects();
 });
 
 await step('A site saved to a file can be brought back beside itself', async () => {
@@ -211,7 +240,7 @@ await step('A site saved to a file can be brought back beside itself', async () 
   await sam.presses('Bring back a saved site');
   await (await choosing).setFiles({ name: 'saltbush-brewing.farend.json', mimeType: 'application/json', buffer: readFileSync(file) });
   await sam.sees('Add a second Saltbush Brewing?');
-  await sam.sees(/36 devices, \d+ cables/);
+  await sam.sees(/37 devices, 33 cables/);
   await sam.presses('Add a second copy');
   await sam.sees('Saltbush Brewing is back');
   await sam.page.waitForURL('**/sites/*');

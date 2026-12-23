@@ -31,7 +31,8 @@ export function fromNothing(t: Checks, report: ScanReport, truth: Truth): Site {
 
 function compareSite(t: Checks, site: Site, live: SiteLive, truth: Truth): void {
   const at = (ip: string) => site.devices.find((d) => d.ip === ip);
-  t.none('Every device is in the record', Object.keys(truth.hosts).filter((ip) => !at(ip)));
+  t.none('Every device is in the record', Object.keys(truth.hosts).filter((ip) => !at(ip) && !truth.hosts[ip].visits));
+  t.none('Phones passing through are not', Object.keys(truth.hosts).filter((ip) => at(ip) && truth.hosts[ip].visits));
   const twice = site.devices.filter((d) => d.mac && site.devices.some((x) => x !== d && x.mac === d.mac));
   t.none('No device is in the record twice', twice.map((d) => d.name));
   const joined = networkMap(site).links;

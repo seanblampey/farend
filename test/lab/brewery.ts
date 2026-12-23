@@ -122,7 +122,7 @@ export function brewery(when: 'now' | typeof LATER = 'now'): Brewery {
   const names = Object.fromEntries(here.filter((d) => d.hostname).map((d) => [d.ip, `${d.hostname}.${DOMAIN}`]));
   const things = here.map((d): Thing => ({
     ip: d.ip, mac: macOf(d.id), ...(gone.includes(d.id) ? { away: true } : {}), ...role(d).is(d),
-    ...(d.kind === 'switch' ? { snmp: { box: { name: d.hostname, about: 'Aruba Instant On 1930 24G Class4 PoE 4SFP/SFP+ 195W Switch', objectId: '1.3.6.1.4.1.11.2.3.7.11.181.19', mac: macOf(d.id), vlans: { 1: 'default', 20: 'Tills', 30: 'Cameras' }, ports: switchPorts(d) } } } : {}),
+    ...(d.kind === 'switch' ? { snmp: { box: { name: d.hostname, about: `Aruba Instant On 1930 ${switchPorts(d).length > 28 ? '48G Class4 PoE 4SFP/SFP+ 370W' : '24G Class4 PoE 4SFP/SFP+ 195W'} Switch`, objectId: '1.3.6.1.4.1.11.2.3.7.11.181.19', mac: macOf(d.id), vlans: { 1: 'default', 20: 'Tills', 30: 'Cameras' }, ports: switchPorts(d) } } } : {}),
     ...(d.id === 'firewall' ? { names } : {}),
   }));
   const me = byId.get('server')!;
@@ -133,7 +133,7 @@ export function brewery(when: 'now' | typeof LATER = 'now'): Brewery {
       links,
       hosts: {
         ...Object.fromEntries(here.filter((d) => !gone.includes(d.id)).map((d) => [d.ip, { mac: macOf(d.id), kind: role(d).kind, ...(d.id === 'server' ? {} : { maker: role(d).maker }), ...(role(d).name || d.hostname ? { name: role(d).name ?? d.hostname } : {}) }])),
-        ...Object.fromEntries(VISITORS.map((v) => [v.thing.ip, { mac: v.thing.mac }])),
+        ...Object.fromEntries(VISITORS.map((v) => [v.thing.ip, { mac: v.thing.mac, visits: true as const }])),
       },
     },
   };

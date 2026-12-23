@@ -5,7 +5,7 @@ import type { Seen } from './things.ts';
 
 export type Truth = {
   /** Everything that should be found, by address. Whatever is left out is not checked. */
-  hosts: Record<string, { mac?: string; name?: string | RegExp; kind?: DeviceKind[]; maker?: string }>;
+  hosts: Record<string, { mac?: string; name?: string | RegExp; kind?: DeviceKind[]; maker?: string; /** Somebody's phone passing through: found, but not something to write down. */ visits?: true }>;
   /** [switch address, port number on the switch, address of what is on the end of it] */
   links?: [string, number, string][];
   /** Addresses that may turn up but don't have to. */

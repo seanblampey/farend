@@ -216,7 +216,7 @@ export const NETWORKS: Net[] = [
   {
     name: 'proxy-arp', about: 'A router that answers for every address, as some hotels and internet providers do',
     me: { plugs: [eth0('10.20.0.50/24')], gateway: '10.20.0.1' },
-    routers: [{ name: 'router', plugs: [{ wire: 'lan', as: 'eth0', ip: ['10.20.0.1/24'], mac: macBy('MikroTik', 1) }, { wire: 'void', as: 'eth1', ip: ['192.0.2.1/30'] }], settings: { 'net/ipv4/conf/eth0/proxy_arp': 1 }, routes: [['10.20.0.0/25', 'eth1'], ['10.20.0.128/25', 'eth1']] }],
+    routers: [{ name: 'router', plugs: [{ wire: 'lan', as: 'eth0', ip: ['10.20.0.1/24'], mac: macBy('MikroTik', 1) }, { wire: 'void', as: 'eth1', ip: ['192.0.2.1/30'] }], settings: { 'net/ipv4/conf/eth0/proxy_arp': 1, 'net/ipv4/conf/all/rp_filter': 0, 'net/ipv4/conf/eth0/rp_filter': 0 }, routes: [['10.20.0.0/25', 'eth1'], ['10.20.0.128/25', 'eth1']] }],
     crowds: [{ wire: 'lan', bits: 24, things: [nas('10.20.0.20', 2), pc('10.20.0.40', 4), printer('10.20.0.30', 3)] }],
     stayIn: [LAN], limit: 120,
     truth: { hosts: { '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: macBy('MikroTik', 1) }, '10.20.0.20': {}, '10.20.0.30': {}, '10.20.0.40': {} } },

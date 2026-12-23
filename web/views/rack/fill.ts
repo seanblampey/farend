@@ -1,8 +1,10 @@
 // Puts gear that was found on the network into a rack, in the order most people rack it. It is a start to put right, not a claim about where things are.
 import { lookup, templateOf } from '../../../shared/lookup.ts';
+import { FIRST_RACK } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
-import type { Device, DeviceKind, Op, Site } from '../../../shared/schema.ts';
+import type { Device, DeviceKind, Op, Rack, Site } from '../../../shared/schema.ts';
 import { shelfOps } from '../edit/gear/groundwork.ts';
+import { USUAL_SIZE } from '../edit/gear/rack.ts';
 import { bestSpot, inRackPlace, spotsIn } from '../edit/gear/spots.ts';
 
 /** From the top down as far as the recorder. The rest is heavy and goes in from the bottom up. */
@@ -18,7 +20,7 @@ export function unracked(site: Site): Device[] {
 }
 
 /** One change that puts all of these in the rack, with a shelf under anything small. What doesn't fit is left where it was. */
-export function fillRack(site: Site, rackId: string, gear: Device[]): { ops: Op[]; left: Device[] } {
+function pack(site: Site, rackId: string, gear: Device[]): { ops: Op[]; left: Device[] } {
   const ops: Op[] = [];
   const left: Device[] = [];
   let now = site;
@@ -33,3 +35,29 @@ export function fillRack(site: Site, rackId: string, gear: Device[]): { ops: Op[
   }
   return { ops, left };
 }
+
+/** The heights racks are sold in. Past the tallest that hangs on a wall they stand on the floor. */
+const HEIGHTS = [9, 12, 15, 18, 22, 24, 27, 32, 36, 42, 45, 48];
+const TALLEST_ON_A_WALL = 22;
+/** The rack a new site starts with, until somebody changes its size or puts something in it. */
+const isGuess = (site: Site, r: Rack): boolean => r.kind === FIRST_RACK.kind && r.units === FIRST_RACK.units && !lookup(site).inRack.get(r.id)?.length;
+
+export type Fill = { ops: Op[]; left: Device[]; /** How tall the rack is now, when it had to be taller than Farend had guessed. */ units?: number };
+
+/** Puts all of these in the rack. A rack somebody has measured stays as it is, but one that was only ever a guess grows until they fit. */
+export function fillRack(site: Site, rackId: string, gear: Device[]): Fill {
+  const rack = lookup(site).rack.get(rackId);
+  let best: Fill = pack(site, rackId, gear);
+  if (!rack || !isGuess(site, rack)) return best;
+  for (const units of HEIGHTS.filter((n) => n > rack.units)) {
+    if (!best.left.length) break;
+    const grow: Op = { op: 'rack.update', id: rackId, patch: units > TALLEST_ON_A_WALL ? { units, kind: 'floor', depth: USUAL_SIZE.floor.depth } : { units } };
+    const { ops, left } = pack(applyOps(site, [grow]).site, rackId, gear);
+    if (left.length < best.left.length) best = { ops: [grow, ...ops], left, units };
+  }
+  return best;
+}
+
+/** Whether none of these can go in any of the racks as they are. */
+export const nowhereToGo = (site: Site, gear: Device[]): boolean =>
+  gear.length > 0 && site.racks.every((r) => gear.every((d) => !spotsIn(site, r.id, templateOf(site, d)).length));

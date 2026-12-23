@@ -132,6 +132,9 @@ describe('changing a site', () => {
     // Many at once.
     expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2), into('office-switch', 'rack-pack', 4)])).toBe('Put 2 devices in Packaging cabinet');
     expect(say([into('core', 'rack-main', 10), into('office-switch', 'rack-main', 8)])).toBe('Moved 2 devices in Main rack');
+    expect(say([{ op: 'rack.update', id: 'rack-pack', patch: { units: 12 } }, into('core', 'rack-pack', 10), into('office-switch', 'rack-pack', 11)])).toBe('Put 2 devices in Packaging cabinet and made it 12 units tall');
+    expect(say([{ op: 'rack.update', id: 'rack-pack', patch: { units: 12 } }, into('core', 'rack-pack', 10)])).toBe('Moved Core switch to unit 10 of Packaging cabinet');
+    expect(say([{ op: 'rack.update', id: 'rack-main', patch: { units: 27 } }, into('core', 'rack-pack', 2)])).toBe('Changed 1 device and 1 rack');
     expect(say([into('core', 'rack-main', 10), { op: 'device.update', id: 'till-1', patch: { place: { type: 'room', roomId: null, spot: '' } } }])).toBe('Moved 2 devices');
     expect(say([{ op: 'device.update', id: 'core', patch: { status: 'confirmed' } }, { op: 'device.update', id: 'till-1', patch: { status: 'confirmed' } }])).toBe('Confirmed 2 devices');
     expect(say([{ op: 'device.update', id: 'core', patch: { status: 'flagged' } }, { op: 'cable.update', id: 'server-1', patch: { status: 'flagged' } }])).toBe('Flagged 1 device and 1 cable');

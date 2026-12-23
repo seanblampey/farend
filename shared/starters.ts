@@ -1,7 +1,7 @@
 // Ready-made starting points for a new site.
 import { demoSite } from './demo/site.ts';
 import { GENERIC } from './library/generic.ts';
-import { internetEnd, makeCable, makeDevice, makeRack, makeRoom, makeSite, newId, nowIso, portEnd } from './make.ts';
+import { FIRST_RACK, internetEnd, makeCable, makeDevice, makeRack, makeRoom, makeSite, newId, nowIso, portEnd } from './make.ts';
 import { applyOps } from './ops.ts';
 import type { Starter } from './routes.ts';
 import type { CableEnd, CableKind, Op, Place, Rack, Site, Template } from './schema.ts';
@@ -46,7 +46,7 @@ const STREET = internetEnd('Line from the street');
 
 function blank(): Op[] {
   const p = packing();
-  p.rack({ name: 'Main rack', roomId: p.room('Comms cupboard'), kind: 'wall', units: 12 });
+  p.rack({ ...FIRST_RACK, roomId: p.room('Comms cupboard') });
   return p.ops;
 }
 

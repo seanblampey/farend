@@ -31,6 +31,9 @@ export function makeSite(p: Partial<Site> & { name: string }): Site {
 
 export const makeRoom = (name: string, id = newId('r')): Room => ({ id, name });
 
+/** What a new site starts with. Nobody has measured it, so its size is only a guess. */
+export const FIRST_RACK = { name: 'Main rack', kind: 'wall', units: 12 } as const;
+
 export function makeRack(p: Partial<Rack> & { name: string }): Rack {
   return { id: newId('k'), roomId: null, kind: 'floor', units: 24, inches: 19, depth: 600, order: 0, notes: '', ...p };
 }

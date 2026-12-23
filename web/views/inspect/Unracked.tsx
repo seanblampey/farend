@@ -1,12 +1,12 @@
 // Gear that is in the record without a place, and one press to get it into a rack.
 import { useMemo, useState } from 'react';
-import { aboutDevice, templateOf } from '../../../shared/lookup.ts';
+import { aboutDevice } from '../../../shared/lookup.ts';
 import type { Device, Rack } from '../../../shared/schema.ts';
 import { count } from '../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { Button, Check, DeviceIcon, Menu, MenuItem, RackIcon, say } from '../../ui/index.ts';
-import { whyNowhere } from '../edit/gear/spots.ts';
-import { fillRack } from '../rack/fill.ts';
+import { openEditor } from '../edit/open.ts';
+import { fillRack, nowhereToGo } from '../rack/fill.ts';
 import { useFrame } from './Card.tsx';
 import s from './inspect.module.css';
 import { Section } from './parts.tsx';
@@ -24,15 +24,16 @@ export function Unracked({ gear }: { gear: Device[] }) {
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const racks = useMemo(() => [...site.racks].sort((a, b) => a.order - b.order), [site.racks]);
-  const chosen = gear.filter((d) => !skip.has(d.id));
+  const chosen = useMemo(() => gear.filter((d) => !skip.has(d.id)), [gear, skip]);
+  const full = useMemo(() => nowhereToGo(site, chosen), [site, chosen]);
   const words = putWords(chosen.length, gear.length);
 
   const put = async (rack: Rack) => {
-    const { ops, left } = fillRack(site, rack.id, chosen);
+    const { ops, left, units } = fillRack(site, rack.id, chosen);
     const went = chosen.filter((d) => !left.includes(d));
-    if (!went.length) { say(whyNowhere(site, rack, templateOf(site, chosen[0]), 'front') || `There is no room in ${rack.name}`, { tone: 'bad' }); return; }
+    if (!went.length) { say(`There is no room left in ${rack.name}. Try another rack`, { tone: 'bad' }); return; }
     setBusy(true);
-    const done = await store.getState().change(ops, `${went.length === 1 ? went[0].name : count(went.length, 'device')} put in ${rack.name}${left.length ? `. ${left.length} didn’t fit` : ''}`);
+    const done = await store.getState().change(ops, `${went.length === 1 ? went[0].name : count(went.length, 'device')} put in ${rack.name}${units ? `, which is now ${units} units tall` : ''}${left.length ? `. ${left.length} didn’t fit` : ''}`);
     setBusy(false);
     // Straight on to dragging them where they really are, where the picture allows it.
     if (done && zoomTo) store.getState().setMode('edit');
@@ -49,14 +50,17 @@ export function Unracked({ gear }: { gear: Device[] }) {
         ))}
       </ul>
       {!showAll && gear.length > FIRST && <Button size="small" look="plain" onClick={() => setShowAll(true)}>Show {gear.length - FIRST} more</Button>}
+      {full && <p>{racks.length === 1 ? `The record says ${racks[0].name} is ${count(racks[0].units, 'unit')} tall, and there’s no room left in it. If yours is taller, change its size. If not, add the rack ${chosen.length === 1 ? 'this is' : 'these are'} in.` : `There’s no room left in any of the racks. Make one taller if it really is, or add the rack ${chosen.length === 1 ? 'this is' : 'these are'} in.`}</p>}
       <div className={s.buttons}>
-        {racks.length === 1
-          ? <Button look="main" busy={busy} disabled={!chosen.length} onClick={() => void put(racks[0])}>{words} in {racks[0].name}</Button>
-          : (
-            <Menu label="Which rack" button={<Button look="main" busy={busy} disabled={!chosen.length}>{words} in a rack</Button>}>
-              {racks.map((r) => <MenuItem key={r.id} icon={<RackIcon size={17} />} onSelect={() => void put(r)}>{r.name}</MenuItem>)}
-            </Menu>
-          )}
+        {full
+          ? <>{racks.length === 1 && <Button look="main" onClick={() => openEditor({ type: 'rack', id: racks[0].id })}>Change its size</Button>}<Button look={racks.length === 1 ? 'line' : 'main'} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button></>
+          : racks.length === 1
+            ? <Button look="main" busy={busy} disabled={!chosen.length} onClick={() => void put(racks[0])}>{words} in {racks[0].name}</Button>
+            : (
+              <Menu label="Which rack" button={<Button look="main" busy={busy} disabled={!chosen.length}>{words} in a rack</Button>}>
+                {racks.map((r) => <MenuItem key={r.id} icon={<RackIcon size={17} />} onSelect={() => void put(r)}>{r.name}</MenuItem>)}
+              </Menu>
+            )}
       </div>
     </Section>
   );

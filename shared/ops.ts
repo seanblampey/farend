@@ -357,8 +357,11 @@ export function applyOps(site: Site, ops: Op[], at: string = nowIso()): Applied 
 
 /** One plain sentence for the history list. */
 export function describeOps(before: Site, after: Site, ops: Op[]): string {
+  /** Racks that gear went into, and how tall each one was made for it. */
+  const into = new Set(ops.map((o) => (o.op === 'device.update' && o.patch.place?.type === 'rack' ? o.patch.place.rackId : '')));
+  const grown = new Map(ops.flatMap((o) => (o.op === 'rack.update' && o.patch.units && into.has(o.id) ? [[o.id, o.patch.units] as const] : [])));
   // An equipment type or a shelf that comes along with something else goes without saying.
-  const main = ops.filter((o) => o.op !== 'template.put' && !(o.op === 'device.add' && o.device.kind === 'shelf'));
+  const main = ops.filter((o) => o.op !== 'template.put' && !(o.op === 'device.add' && o.device.kind === 'shelf') && !(o.op === 'rack.update' && grown.has(o.id)));
   const told = main.length ? main : ops;
   const one = told.length === 1 ? told[0] : null;
   const was = lookup(before);
@@ -414,7 +417,8 @@ export function describeOps(before: Site, after: Site, ops: Op[]): string {
     const rackNow = (o: (typeof ups)[number]): string => (o.patch.place?.type === 'rack' ? o.patch.place.rackId : '');
     const rackWas = (o: (typeof ups)[number]): string => { const p = was.device.get(o.id)?.place; return p?.type === 'rack' ? p.rackId : ''; };
     const rackId = rackNow(ups[0]);
-    if (rackId && ups.every((o) => rackNow(o) === rackId)) return `${ups.every((o) => rackWas(o) === rackId) ? 'Moved' : 'Put'} ${many} in ${now.rack.get(rackId)?.name ?? 'the rack'}`;
+    const tall = grown.get(rackId);
+    if (rackId && ups.every((o) => rackNow(o) === rackId)) return `${ups.every((o) => rackWas(o) === rackId) ? 'Moved' : 'Put'} ${many} in ${now.rack.get(rackId)?.name ?? 'the rack'}${tall ? ` and made it ${count(tall, 'unit')} tall` : ''}`;
     if (ups.every((o) => o.patch.place)) return `Moved ${many}`;
   }
   const marks = told.map((o) => (o.op === 'device.update' || o.op === 'cable.update' ? o.patch.status : undefined));

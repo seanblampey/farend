@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../../shared/demo/site.ts';
 import { lookup, templateOf } from '../../../shared/lookup.ts';
-import { makeDevice, makeRack, makeSite } from '../../../shared/make.ts';
+import { FIRST_RACK, makeDevice, makeRack, makeSite } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import { GENERIC } from '../../../shared/library/generic.ts';
 import type { Device, Site } from '../../../shared/schema.ts';
-import { fillRack, unracked } from './fill.ts';
+import { fillRack, nowhereToGo, unracked } from './fill.ts';
 
 const NOWHERE = { type: 'room', roomId: null, spot: '' } as const;
 const gear = (name: string, templateId: string): Device => {
@@ -53,6 +53,53 @@ describe('filling a rack', () => {
     const { ops, left } = fillRack(s, 'main', unracked(s));
     expect(left.map((d) => d.name)).toEqual(['Switch 4', 'Battery']);
     expect(topDown(applyOps(s, ops).site)).toEqual(['Switch 1', 'Switch 2', 'Switch 3']);
+  });
+  describe('that nobody has measured', () => {
+    const guessed = (devices: Device[], more: Partial<Site['racks'][number]> = {}): Site => ({ ...site(devices), racks: [makeRack({ id: 'main', ...FIRST_RACK, ...more })] });
+    const switches = (n: number): Device[] => Array.from({ length: n }, (_, i) => gear(`Switch ${i + 1}`, 'gen-switch-24-poe'));
+
+    it('keeps the height it started with while everything fits', () => {
+      const s = guessed(switches(12));
+      const { left, units, ops } = fillRack(s, 'main', unracked(s));
+      expect([left, units]).toEqual([[], undefined]);
+      expect(applyOps(s, ops).site.racks[0].units).toBe(12);
+    });
+    it('grows to the next height racks come in, as part of the same change', () => {
+      const s = guessed(switches(13));
+      const { left, units, ops } = fillRack(s, 'main', unracked(s));
+      expect([left, units]).toEqual([[], 15]);
+      const { site: after, undo } = applyOps(s, ops);
+      expect(after.racks[0]).toMatchObject({ units: 15, kind: 'wall' });
+      expect(topDown(after)).toHaveLength(13);
+      expect(applyOps(after, undo).site.racks).toEqual(s.racks);
+    });
+    it('stands on the floor once it is too tall for a wall', () => {
+      const s = guessed(switches(23));
+      expect(applyOps(s, fillRack(s, 'main', unracked(s)).ops).site.racks[0]).toMatchObject({ units: 24, kind: 'floor', depth: 800 });
+    });
+    it('fits as much as the tallest rack holds, and says what is left', () => {
+      const s = guessed(switches(50));
+      const { left, units } = fillRack(s, 'main', unracked(s));
+      expect([left.length, units]).toEqual([2, 48]);
+    });
+    it('stays as it is once somebody has changed its size, or put something in it', () => {
+      const measured = guessed(switches(13), { units: 9 });
+      expect(fillRack(measured, 'main', unracked(measured))).toMatchObject({ left: { length: 4 } });
+      expect(fillRack(measured, 'main', unracked(measured)).units).toBeUndefined();
+      const [first, ...rest] = switches(14);
+      const used = guessed([{ ...first, place: { type: 'rack', rackId: 'main', u: 12, offset: 0, side: 'front' } }, ...rest]);
+      expect(fillRack(used, 'main', unracked(used)).units).toBeUndefined();
+      expect(fillRack(used, 'main', unracked(used)).left).toHaveLength(2);
+    });
+  });
+  it('says when none of it can go anywhere', () => {
+    const s = site([gear('Switch', 'gen-switch-24-poe'), gear('Battery', 'gen-ups-2u'), gear('Second switch', 'gen-switch-24-poe')], 1);
+    expect(nowhereToGo(s, unracked(s))).toBe(false);
+    const after = applyOps(s, fillRack(s, 'main', unracked(s)).ops).site;
+    expect(unracked(after).map((d) => d.name)).toHaveLength(2);
+    expect(nowhereToGo(after, unracked(after))).toBe(true);
+    expect(nowhereToGo(after, [])).toBe(false);
+    expect(nowhereToGo({ ...after, racks: [...after.racks, makeRack({ id: 'second', name: 'Second rack', units: 2 })] }, unracked(after))).toBe(false);
   });
   it('never moves what is already there', () => {
     const demo = demoSite();

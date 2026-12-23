@@ -1,0 +1,55 @@
+/* Each group reads like a page of a notebook: what it is on the left, the things themselves on the right. No boxes. */
+.worth { display: grid; gap: var(--s5); }
+.worth > h2:focus, .head h3:focus { outline: none; }
+.nothing { color: var(--ink-2); }
+.group { display: grid; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--line-2); }
+.head { display: grid; gap: var(--s1); align-content: start; }
+.head p { color: var(--ink-2); font-size: 0.875rem; }
+.head button { justify-self: start; margin-top: var(--s3); }
+.away { visibility: hidden; }
+.items { display: grid; align-items: start; }
+.items > li:first-child { border-top: 0; padding-top: 0; }
+.items > li:last-child { padding-bottom: 0; }
+/* A 'no' with nothing beside it lines up with the words above. */
+.items > li > div > div:last-child > button:only-child { margin-left: calc(-1px - var(--s3)); }
+
+/* new things by kind */
+.kind + .kind { border-top: 1px solid var(--line); }
+.kindHead { display: flex; align-items: center; }
+.tick { flex: none; display: grid; place-items: center; width: max(34px, var(--touch)); height: max(40px, var(--touch)); margin-left: -8px; cursor: pointer; }
+.tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--solid); cursor: pointer; }
+.unfold {
+  flex: 1; display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; min-height: max(44px, var(--touch)); padding: 0 6px; border: 0; border-radius: var(--r-control);
+  background: none; text-align: left;
+}
+.unfold:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.unfold > svg { color: var(--ink-3); transition: transform var(--quick) var(--in); }
+.unfold[aria-expanded='true'] > :last-child { transform: rotate(180deg); }
+.unfold b { font-weight: 600; }
+.unfold .some { color: var(--ink-3); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.each { display: grid; padding: 0 0 var(--s3) 34px; }
+.each > li { display: flex; align-items: center; min-width: 0; font-size: 0.875rem; }
+.each > li > button:not([class]) { flex: 1; min-width: 0; min-height: max(32px, var(--touch)); padding: 4px 6px; border: 0; border-radius: 4px; background: none; text-align: left; overflow-wrap: anywhere; }
+.each > li > button:not([class]):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.each > li > span { flex: none; padding-right: 6px; color: var(--ink-3); }
+.each .tick { height: max(32px, var(--touch)); }
+
+/* changing your mind */
+.saidNo { border-top: 1px solid var(--line); }
+.saidNo > button { display: inline-flex; align-items: center; gap: 6px; min-height: max(44px, var(--touch)); padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 0.875rem; font-weight: 540; }
+.saidNo > button:hover { color: var(--ink); }
+.saidNo > button svg { transition: transform var(--quick) var(--in); }
+.saidNo > button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.saidNo li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.saidNo li span { min-width: 0; color: var(--ink-2); }
+
+@container network (min-width: 760px) {
+  /* The same two columns as the panels at the foot of the page. */
+  .group { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s7); padding-top: var(--s5); }
+  .head { position: sticky; top: calc(var(--stick) + var(--s4)); }
+  .kinds { margin-top: -10px; } /* so the first row is level with the heading beside it */
+}
+@container network (min-width: 1100px) {
+  .items:not(:has(> :only-child)) { grid-template-columns: 1fr 1fr; column-gap: var(--s6); }
+  .items > li:nth-child(2) { border-top: 0; padding-top: 0; }
+}

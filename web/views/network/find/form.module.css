@@ -1,0 +1,32 @@
+.form { display: grid; gap: var(--s3); scroll-margin-block: calc(var(--stick, 0px) + var(--s4)) calc(var(--below, 0px) + var(--s4)); }
+.open { display: grid; gap: var(--s2); }
+.form fieldset { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form legend { padding: 0; font-weight: 660; }
+.places { gap: 2px; }
+.places > legend { margin-bottom: var(--s1); }
+.places > :last-child { margin-top: var(--s3); }
+.more { justify-self: start; margin-left: 18px; }
+.bones { display: grid; gap: 7px; padding: 8px 0 8px 30px; }
+.trouble, .none { display: grid; justify-items: start; gap: var(--s2); color: var(--ink-2); }
+
+.options summary { display: inline-flex; align-items: center; gap: 6px; min-height: max(36px, var(--touch)); cursor: pointer; font-weight: 600; list-style: none; }
+.options summary::-webkit-details-marker { display: none; }
+.options summary svg { color: var(--ink-3); transition: transform var(--quick) var(--in); }
+.options[open] summary svg { transform: rotate(180deg); }
+.options > div { display: grid; gap: 2px; padding-bottom: var(--s2); }
+.options fieldset { margin-top: var(--s3); }
+.options legend { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.noLogins { display: grid; justify-items: start; gap: var(--s2); margin-top: var(--s2); color: var(--ink-2); font-size: 0.875rem; }
+
+.go { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.what, .slow { color: var(--ink-3); font-size: var(--t-small); overflow-wrap: anywhere; }
+.what:empty { display: none; }
+.slow { color: var(--slow); font-weight: 540; }
+.refusal { color: var(--bad); font-weight: 560; font-size: 0.875rem; scroll-margin-block: calc(var(--stick, 0px) + var(--s5)) calc(var(--below, 0px) + var(--s5)); }
+.away { padding: 10px 14px; border-radius: var(--r-control); background: var(--slow-wash); color: var(--ink); font-size: 0.875rem; }
+
+@container readout (max-width: 410px) {
+  /* One above the other, with their words and edges in line. */
+  .go[data-look='main'] { flex-direction: column; align-items: flex-start; gap: 0; }
+  .go[data-look='main'] > :nth-child(2) { margin-left: calc(-1px - var(--s4)); }
+}

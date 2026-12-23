@@ -1,0 +1,24 @@
+.found { display: grid; gap: var(--s4); min-width: 0; }
+.found > * { min-width: 0; }
+.found > h2:focus { outline: none; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--s4) var(--s6); }
+.notes[data-folded] { gap: 0; }
+.notes[data-folded] > * + * { border-top: 1px solid var(--line); }
+.about { color: var(--ink-2); font-size: 0.875rem; }
+.none { border-top: 1px solid var(--line); }
+.none > * { padding-left: 0; word-spacing: 0.04em; } /* the typeface leaves hardly any room after a 1 */
+.rest { justify-self: start; }
+/* The filters stand side by side where one row holds them all, and 'Show all' with them once something is left out. Elsewhere they go in one menu. */
+.apart { display: contents; }
+.folded { display: none; }
+/* One that is on stays dark under the pointer, so its words can still be read. */
+:is(.apart, .folded) > :is([aria-pressed='true'], [data-on]):hover:not(:disabled) { background: var(--solid-down); }
+@container network (max-width: 1189px) { .apart[data-many] { display: none; } .folded[data-many] { display: contents; } }
+@container network (max-width: 1079px) { .apart { display: none; } .folded { display: contents; } }
+
+/* one of them on a phone */
+.lines { display: grid; gap: 1px; min-width: 0; color: var(--ink-2); font-size: var(--t-small); }
+.top { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--ink); font-size: var(--t-body); font-weight: 600; }
+.top > svg { color: var(--ink-3); }
+.line { display: flex; align-items: center; gap: var(--s3); min-width: 0; white-space: nowrap; }
+.end { display: flex; align-items: center; margin-left: auto; padding-left: var(--s2); font-size: var(--t-small); font-weight: 420; white-space: nowrap; }

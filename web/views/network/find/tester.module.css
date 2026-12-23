@@ -1,0 +1,61 @@
+/* The instrument: what it says, and the eight wires it says it about. */
+.tester { display: grid; grid-template-areas: 'head' 'rest' 'wires'; gap: var(--s4); min-width: 0; scroll-margin-top: calc(var(--bar-h) + var(--s4)); }
+.tester > * { min-width: 0; }
+.head { grid-area: head; display: grid; gap: var(--s2); }
+.head h2:focus { outline: none; }
+.head p { color: var(--ink-2); max-width: 46ch; }
+.head p:empty { display: none; }
+.rest { grid-area: rest; container: readout / inline-size; display: grid; gap: var(--s4); align-content: start; }
+.wires { grid-area: wires; }
+
+.count { display: grid; font-size: var(--t-lead); font-weight: 560; line-height: 1.35; letter-spacing: 0; }
+/* The typeface puts a slash through a zero that is as wide as the other figures. That helps in an address, and only looks odd this big. */
+.count > b { font-size: clamp(4.25rem, 17cqi, 6.5rem); font-variant-numeric: normal; font-weight: 740; font-stretch: 112%; letter-spacing: -0.045em; line-height: 0.92; margin-left: -0.04em; }
+.count > [data-comma] { margin-bottom: 0.1em; }
+.count small { font-size: inherit; font-weight: 420; color: var(--ink-3); word-spacing: 0.06em; }
+.title { font-size: var(--t-big); font-stretch: var(--wide); font-weight: 680; letter-spacing: -0.015em; line-height: 1.12; }
+
+/* While it runs, a phone shows the wires before the names. */
+.tester[data-busy] { grid-template-areas: 'head' 'wires' 'rest'; }
+.tester[data-busy] .head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.names { height: 209px; overflow: hidden; border-top: 1px solid var(--line-2); padding-top: var(--s2); }
+.names li { line-height: 25px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.names li:nth-child(n + 5) { color: var(--ink-2); }
+.names li:nth-child(n + 7) { color: var(--ink-3); }
+
+/* what the scanner noticed */
+.advice { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; }
+.advice > :first-child { margin-top: 0.5em; }
+.advice p + p { margin-top: 2px; color: var(--ink-2); font-size: 0.875rem; }
+.advice b { font-weight: 620; }
+/* folded to its title */
+.folded summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: max(40px, var(--touch)); padding: 6px 0; cursor: pointer; list-style: none; line-height: 1.35; }
+.folded summary::-webkit-details-marker { display: none; }
+.folded summary b { font-weight: 560; }
+.folded summary > :last-child { color: var(--ink-3); transition: transform var(--quick) var(--in); }
+.folded[open] summary > :last-child { transform: rotate(180deg); }
+.folded > p { padding: 0 0 var(--s3) 25px; color: var(--ink-2); font-size: 0.875rem; }
+
+/* the wires, and what is at each end of them */
+.ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); max-width: none; margin-bottom: var(--s2); color: var(--ink-3); font-size: var(--t-small); }
+.ends > span { min-width: 0; overflow-wrap: anywhere; }
+.ends > :last-child { margin-left: auto; text-align: right; }
+.ends b { font-weight: 580; color: var(--ink-2); }
+.wires [data-state='waiting'] i { visibility: hidden; }
+:global([data-theme='dark']) .wires { --tester: var(--sunk); } /* its case, still darker than the wall with the lights off */
+/* A note too long for its wire takes a second line. The wire stays where it is, and from a tablet up the row has room for both. */
+@container network (max-width: 1099px) {
+  .wires li > :nth-child(2) { align-content: end; gap: 4px; padding: 0 0 7px; }
+  .wires li > :nth-child(2) > :first-child { line-height: 1.2; }
+  .wires li > :nth-child(2) > :first-child > :last-child { white-space: normal; text-wrap: balance; }
+}
+@container network (max-width: 759px) {
+  /* All eight fit on a phone's screen under the number. */
+  .wires li { min-height: 44px; }
+  .wires li > :nth-child(2) { padding: 3px 0 6px; }
+}
+
+@container network (min-width: 760px) {
+  .tester, .tester[data-busy] { grid-template: 'wires head' auto 'wires rest' 1fr / minmax(0, 1.32fr) minmax(300px, 1fr); gap: var(--s4) var(--s7); }
+}
+@container network (min-width: 760px) and (max-width: 940px) { .tester, .tester[data-busy] { column-gap: var(--s5); } }

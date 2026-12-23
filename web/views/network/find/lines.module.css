@@ -1,0 +1,12 @@
+/* Most lines start with a number, and the typeface leaves hardly any room after a 1. */
+.lines, .line button { word-spacing: 0.06em; }
+.lines { display: grid; }
+.lines:empty { display: none; }
+.line { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; align-items: start; border-top: 1px solid var(--line); padding: 0; line-height: 1.45; }
+.line > :first-child { margin-top: 18px; }
+.line > :last-child { padding: 10px 0; min-height: max(40px, var(--touch)); }
+.line:first-child { border-top-color: var(--line-2); }
+.line button, .line a { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.line > button { padding: 10px 0; font-weight: 560; }
+.line button:hover, .line a:hover { text-decoration-color: var(--jacket); text-decoration-thickness: 2px; }
+.line b { font-weight: 560; }

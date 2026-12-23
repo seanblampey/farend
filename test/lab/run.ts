@@ -9,7 +9,7 @@
 // Needs Linux with user namespaces, no admin rights. Nothing in here can reach a real network: every network is built inside
 // a namespace that has no cable to the outside, and `assertSealed` checks that before anything is sent.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -40,16 +40,20 @@ if (args.includes('--list')) {
 const unknown = wanted.filter((w) => !NETWORKS.some((n) => n.name === w));
 if (unknown.length) { console.error(`No network called ${unknown.join(', ')}. Try --list.`); process.exit(2); }
 
+const own = process.env.FAREND_LAB_OWN_KERNEL === '1';
 lab.assertSealed();
 spawnSync('hostname', ['sbc-vm1']);
 lab.openLab();
 const scratch = mkdtempSync(join(tmpdir(), 'farend-lab-'));
+chmodSync(scratch, 0o777);
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
 if (keep) mkdirSync(keep, { recursive: true });
 
+/** With a kernel of its own the lab is run by the real root, so programs that should be ordinary need an ordinary user. */
+const [uid, gid] = (process.env.FAREND_LAB_USER ?? '').split(':');
 /** Starts a program inside a box, as an ordinary user would have it: no special rights to the network. */
 const inside = (box: string, program: string[], plain: boolean): ChildProcess =>
-  spawn('ip', ['netns', 'exec', box, ...(plain ? ['setpriv', '--no-new-privs', '--inh-caps=-all', '--bounding-set=-all'] : []), ...program], { stdio: ['pipe', 'pipe', 'inherit'] });
+  spawn('ip', ['netns', 'exec', box, ...(plain ? ['setpriv', ...(uid ? ['--reuid', uid, '--regid', gid, '--clear-groups'] : []), '--no-new-privs', '--inh-caps=-all', '--bounding-set=-all'] : []), ...program], { stdio: ['pipe', 'pipe', 'inherit'] });
 
 async function play(box: string, things: Thing[]): Promise<() => Promise<Seen>> {
   const file = join(scratch, `${box}.json`);
@@ -64,8 +68,10 @@ const set = (list: string[]): string => `{ ${list.join(', ')} }`;
 
 async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boolean> {
   const stops: (() => Promise<Seen>)[] = [];
+  // Every box shares the kernel's one table of neighbours. Leave the crowd's own entries out of what the scanner has to live with.
+  if (own) for (const [k, v] of [[3, 1024], [2, 512]]) writeFileSync(`/proc/sys/net/ipv4/neigh/default/gc_thresh${k}`, String(v + net.crowds.reduce((n, c) => n + c.things.length, 0)));
   lab.addBox('me');
-  if (net.me.mayPing !== false) lab.setting('me', 'net/ipv4/ping_group_range', '"0 0"'); // most systems let everyone ping; a new network lets nobody
+  if (net.me.mayPing !== false) lab.setting('me', 'net/ipv4/ping_group_range', uid ? '"0 2147483647"' : '"0 0"'); // most systems let everyone ping; a new network lets nobody
   for (const p of net.me.plugs) { const port = lab.plugIn('me', p); if (net.me.keptApart) lab.isolate(port); }
   for (const [name, address] of net.me.idle ?? []) lab.addDummy('me', name, address);
   for (const r of net.routers ?? []) {
@@ -142,9 +148,8 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
 }
 
 let bad = 0;
-const own = process.env.FAREND_LAB_OWN_KERNEL === '1';
 for (const net of NETWORKS.filter((n) => (wanted.length ? wanted.includes(n.name) : !n.ownKernel || own))) {
-  if (net.ownKernel && !own) { console.log(`\n${net.name}: skipped, because it could crowd this computer's own connections. See test/lab/README.md.`); continue; }
+  if (net.ownKernel && !own) { console.log(`\n${net.name}: skipped, because it could crowd out this computer's own connections. Try: node test/lab/vm.ts ${net.name}`); continue; }
   console.log(`\n${net.name}: ${net.about}`);
   const done = await run(net);
   if (typeof done === 'boolean') { bad += done ? 0 : 1; continue; }

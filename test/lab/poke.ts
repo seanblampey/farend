@@ -17,5 +17,5 @@ const page = (ip: string, port: number): Promise<string> => new Promise((ok) => 
   get({ host: ip, port, timeout: 2000 }, (r) => { let text = ''; r.on('data', (d) => { text += d; if (text.length > 4000) r.destroy(); }).on('close', () => ok(text)); }).on('error', (e) => ok(e.message)).on('timeout', () => ok('nothing'));
 });
 for (const t of things.filter((x) => !x.away && !x.deaf)) for (const [port, w] of Object.entries(t.web ?? {})) if (!w.secure && w.title && !w.endless && /^[ -~]+$/.test(w.title) && !(await page(t.ip, Number(port))).includes(w.title)) bad.push(`${t.ip}:${port} should say '${w.title}'`);
-console.log(bad.length ? `  the lab is wrong: ${bad.join('; ')}` : `  the lab is right: ${table.size} neighbours answered`);
+console.log(bad.length ? `  the lab is wrong in ${bad.length} places: ${bad.slice(0, 8).join('; ')}` : `  the lab is right: ${table.size} neighbours answered`);
 process.exit(bad.length ? 1 : 0);

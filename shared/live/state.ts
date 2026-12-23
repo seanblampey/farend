@@ -3,7 +3,8 @@ import type { PortInfo } from '../faceplate.ts';
 import { endKey, isPanel, lookup, templateOf } from '../lookup.ts';
 import type { Device, Site, SiteLive, SwitchPort } from '../schema.ts';
 import { followFrom } from '../trace.ts';
-import { networkPorts, twinsOf } from './equipment.ts';
+import { count } from '../words.ts';
+import { CAGES, networkPorts, twinsOf } from './equipment.ts';
 import { matchHosts } from './match.ts';
 import { linksOn, seenThrough } from './network.ts';
 import { farSpeed, landsOn, portSpeed, recordedFarEnd, whereSeen, type Socket } from './paths.ts';
@@ -11,7 +12,7 @@ import { remember } from './remember.ts';
 import { answeringSwitches, type KnownSwitch } from './switches.ts';
 import type { PortLive } from './types.ts';
 
-const NOBODY_KNOWS: PortLive = { state: 'unknown', slow: false, powering: false, port: null, seen: [], link: null };
+const NOBODY_KNOWS: PortLive = { state: 'unknown', slow: false, powering: false, port: null, from: null, seen: [], link: null };
 
 type OnSwitch = { sw: KnownSwitch; portId: string; port: SwitchPort };
 
@@ -58,7 +59,7 @@ function lookAt(site: Site, live: SiteLive, at: Socket): PortLive {
     slow: isSlow(site, live, from),
     // The switch and the panel jack pass power along. The device on the end only takes it.
     powering: (own !== null || isPanel(device.get(at.deviceId))) && (port.watts ?? 0) > 0,
-    port, seen: seenThrough(live, sw.view, port), link: linksOn(live, sw.view, port)[0] ?? null,
+    port, from: { deviceId: sw.deviceId, portId: from.portId }, seen: seenThrough(live, sw.view, port), link: linksOn(live, sw.view, port)[0] ?? null,
   };
 }
 
@@ -73,12 +74,33 @@ export function portLive(site: Site, live: SiteLive, deviceId: string, portId: s
   return hit;
 }
 
-/** Everyday ports somebody could use right now: no cable in the record, nothing linked, and not turned off. Plug-in ones only count on gear that has no others. */
-export function freePorts(site: Site, live: SiteLive, d: Device): PortInfo[] {
+export type Spare = {
+  /** Everyday ports somebody could use right now: no cable in the record, nothing linked, and not turned off. */
+  ports: PortInfo[];
+  /** The same for sockets that take a plug-in module or a fibre, on gear that has everyday ports as well. */
+  slots: PortInfo[];
+};
+
+/** What could still be plugged in. Everything that counts free ports counts them here. */
+export function spareOn(site: Site, live: SiteLive, d: Device): Spare {
   const { cableAt } = lookup(site);
   const t = templateOf(site, d);
   const all = networkPorts(t);
-  const copper = all.filter((p) => p.kind === 'rj45');
-  const isTaken = (portId: string | undefined): boolean => portId !== undefined && (cableAt.has(endKey(d.id, portId)) || ['up', 'off'].includes(portLive(site, live, d.id, portId).state));
-  return (copper.length ? copper : all).filter((p) => !isTaken(p.id) && !isTaken(twinsOf(t).get(p.id)));
+  const hasBoth = all.some((p) => p.kind === 'rj45');
+  const hasCable = (portId: string): boolean => cableAt.has(endKey(d.id, portId)) || (isPanel(d) && cableAt.has(endKey(d.id, portId, 'back')));
+  const isTaken = (portId: string | undefined): boolean => portId !== undefined && (hasCable(portId) || ['up', 'off'].includes(portLive(site, live, d.id, portId).state));
+  const spare: Spare = { ports: [], slots: [] };
+  // Of two sockets that share one port, only one can be used.
+  for (const p of all) if (!isTaken(p.id) && !isTaken(twinsOf(t).get(p.id))) spare[hasBoth && CAGES.includes(p.kind) ? 'slots' : 'ports'].push(p);
+  return spare;
+}
+export const freePorts = (site: Site, live: SiteLive, d: Device): PortInfo[] => spareOn(site, live, d).ports;
+
+/** '25 free ports, all with PoE, and 2 free SFP slots'. '' when there are none. */
+export function spareWords({ ports, slots }: Spare): string {
+  const powered = ports.filter((p) => p.group.poe !== 'none').length;
+  const power = powered ? `, ${powered === ports.length ? (powered > 1 ? 'all ' : '') : `${powered} `}with PoE` : '';
+  const said = ports.length ? `${count(ports.length, 'free port')}${power}` : '';
+  const cages = slots.length ? count(slots.length, slots.every((p) => p.kind === 'fiber') ? 'free fibre port' : 'free SFP slot') : '';
+  return said && cages ? `${said}${power && ','} and ${cages}` : said || cages;
 }

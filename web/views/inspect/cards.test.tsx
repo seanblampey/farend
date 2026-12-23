@@ -13,10 +13,10 @@ import type { Op, Role, Site, SiteLive } from '../../../shared/schema.ts';
 import { Inspector } from './Inspector.tsx';
 
 const NOW = Date.parse('2026-12-01T09:30:00.000Z');
-const open = vi.hoisted(() => ({ site: null as unknown, live: null as unknown, selected: null as unknown, role: 'editor' as string }));
+const open = vi.hoisted(() => ({ site: null as unknown, live: null as unknown, selected: null as unknown, role: 'editor' as string, mode: 'server' as string }));
 vi.mock('../../app/wide.ts', () => ({ useWide: () => true, useNarrow: () => false }));
 vi.mock('../../app/time.ts', async (original) => ({ ...(await original<object>()), useNow: () => NOW }));
-vi.mock('../../app/session.tsx', () => ({ useSession: () => ({ backend: { photoUrl: () => 'photo.jpg', mode: 'server' }, can: () => open.role !== 'viewer' }), asBackendError: (e: unknown) => e }));
+vi.mock('../../app/session.tsx', () => ({ useSession: () => ({ backend: { photoUrl: () => 'photo.jpg', mode: open.mode }, can: () => open.role !== 'viewer' }), asBackendError: (e: unknown) => e }));
 vi.mock('../../app/site.tsx', () => ({
   useSite: (pick: (s: unknown) => unknown) => pick({ ...open, select: () => {}, change: async () => true, patchLive: () => {} }),
   useSiteStore: () => ({ getState: () => open }),
@@ -25,8 +25,8 @@ vi.mock('../../app/site.tsx', () => ({
   useSelectionInAddress: () => {},
 }));
 
-function draw(selected: Target | null, o: { site?: Site; live?: SiteLive; role?: Role } = {}): string {
-  Object.assign(open, { site: o.site ?? site, live: o.live ?? live, role: o.role ?? 'editor', selected });
+function draw(selected: Target | null, o: { site?: Site; live?: SiteLive; role?: Role; mode?: string } = {}): string {
+  Object.assign(open, { site: o.site ?? site, live: o.live ?? live, role: o.role ?? 'editor', mode: o.mode ?? 'server', selected });
   return renderToStaticMarkup(<Router ssrPath="/sites/x"><Inspector section="rack" size="half" onSize={() => {}} zoomTo={() => {}} /></Router>);
 }
 const words = (page: string): string => page.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<\/?(?:b|i|em|strong|span|a|button|svg|path|rect|g|line|circle|polyline|polygon|ellipse)\b[^>]*>/g, '').replace(/<[^>]+>/g, '\n').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
@@ -62,6 +62,51 @@ describe('the panel, for every single thing in the sample', () => {
   it('offers a viewer nothing that would be refused', () => {
     const offers = /Edit|Unplug|Connect a cable|Remove|It’s right|Sorted|Add to the record|Add equipment|Scan/;
     expect(everything.filter((t) => offers.test(draw(t, { role: 'viewer' }).match(/<button[\s\S]*?<\/button>|<a [\s\S]*?<\/a>/g)?.map(words).join('\n') ?? ''))).toEqual([]);
+  });
+});
+
+const at = (deviceId: string, portId: string): Target => ({ type: 'port', deviceId, portId });
+
+describe('a port nobody has recorded a cable for', () => {
+  it('names what the switch can see there, and never calls it free', () => {
+    const page = words(draw(at('office-switch', 'lan-7')));
+    expect(page).toContain('Office printer');
+    expect(page).toContain('The switch can see it here, but no cable is recorded.');
+    expect(page).not.toMatch(/A free port|Nothing plugged in/);
+  });
+  it('is not called free when it was turned off', () => {
+    const page = words(draw(at('core', 'lan-48')));
+    expect(page).toContain('Turned off on purpose');
+    expect(page).not.toMatch(/A free port|Nothing plugged in/);
+  });
+  it('says so once when it really is free', () => {
+    const page = words(draw(at('pack-switch', 'lan-6')));
+    expect(page.match(/Nothing plugged in/g)).toHaveLength(1);
+    expect(page).toContain('A free port with PoE+');
+  });
+  it('doesn’t tell a till that a till is on it', () => expect(words(draw(at('till-1', 'lan-1')))).not.toContain('On this port'));
+});
+
+describe('findings', () => {
+  const moved = 'Office printer has moved to Office switch port 7';
+  const lead = site.cables.find((c) => [c.a, c.b].some((e) => e.type === 'port' && e.deviceId === 'office-switch' && e.portId === 'lan-6'));
+  it.each<[string, Target]>([
+    ['the device itself', { type: 'device', id: 'printer' }], ['the port it is on now', at('office-switch', 'lan-7')], ['the port it was on', at('office-switch', 'lan-6')],
+    ['the lead that moved', { type: 'cable', id: lead?.id ?? '' }], ['its own jack', at('printer', 'lan-1')],
+  ])('about a moved lead show on %s', (_, t) => expect(draw(t)).toContain(moved));
+  it('about something that stopped show on its port at the switch', () => expect(draw(at('core', 'lan-3'))).toContain('Till 3'));
+  it('stay off everything they have nothing to do with', () => {
+    for (const t of [at('office-switch', 'lan-1'), at('core', 'lan-17'), { type: 'device', id: 'core' }, { type: 'device', id: 'server' }] as Target[]) expect(draw(t), JSON.stringify(t)).not.toContain('How we know');
+  });
+  it('are never shown to a visitor on a shared page', () => expect(draw({ type: 'device', id: 'printer' }, { mode: 'shared' })).not.toContain(moved));
+});
+
+describe('how old the lights are', () => {
+  const later = (switches: SiteLive['switches']): SiteLive => ({ ...live, switches });
+  it('is only said when a scan has finished since the switch was last asked', () => {
+    const said = 'Farend last asked it about its ports';
+    expect(words(draw({ type: 'device', id: 'core' }))).not.toContain(said);
+    expect(words(draw({ type: 'device', id: 'core' }, { live: later(live.switches.map((v) => ({ ...v, readAt: '2026-11-27T01:00:00.000Z' }))) }))).toMatch(/Farend last asked it about its ports on \w+day at [\d:]+ [ap]m, so the lights can be out of date\./);
   });
 });
 

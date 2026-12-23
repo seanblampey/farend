@@ -1,12 +1,11 @@
 import { Cable, Pencil, Tag, Unplug } from 'lucide-react';
 import { useState } from 'react';
-import { portLive } from '../../../shared/live.ts';
+import { bareJack, hostName, portLive } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, portInfo, portName } from '../../../shared/lookup.ts';
 import { dependsOnCable, farEnd, wholeRun } from '../../../shared/trace.ts';
 import { POE_WORDS, count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
-import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
-import { sameTarget } from '../../app/where.ts';
+import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Card, Checked, Find, MoreMenu } from './Card.tsx';
@@ -15,14 +14,13 @@ import { Jump, Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
 import { Jack, RunView } from './RunView.tsx';
 import { StopsList } from './StopsList.tsx';
-import { WorthItem } from './Worth.tsx';
+import { WorthOn } from './Worth.tsx';
 
 export function PortCard({ deviceId, portId }: { deviceId: string; portId: string }) {
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
   const change = useSite((x) => x.change);
   const canEdit = useCanEdit();
-  const worth = useSuggestions().filter((x) => sameTarget(x.about, { type: 'port', deviceId, portId }));
   const [flagging, setFlagging] = useState(false);
   const l = lookup(site);
   const d = l.device.get(deviceId);
@@ -42,10 +40,14 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: panel && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front' } });
   const speed = now.state === 'up' ? speedText(now.port?.speed ?? null) : '';
   const most = speedText(info.group.speed);
-  const seen = now.seen.map((h) => h.name || h.maker || h.ips[0] || h.mac);
+  const bare = cable || panel || power ? null : bareJack(site, live, of);
+  const title = other.title || (bare?.state === 'seen' ? bare.title : light.words);
+  // Only a switch can say what is on its own ports. At the far end of its cables it would be telling a till that a till is on it.
+  const isOwn = now.from?.deviceId === deviceId;
+  const seen = isOwn ? now.seen.map((h) => hostName(site, live, h)).filter((name, _, all) => all.length > 1 || name !== title) : [];
 
   return (
-    <Card subject={`${deviceId}/${portId}`} icon={<Jack plug={cable?.color ?? null} light={panel || power ? null : light.light} />} title={other.title || 'Nothing plugged in'}
+    <Card subject={`${deviceId}/${portId}`} icon={<Jack plug={cable?.color ?? null} light={panel || power ? null : light.light} />} title={title}
       sub={<><Tape look={cable?.status === 'flagged'}>{portName(site, deviceId, portId)}</Tape> on <Jump to={{ type: 'device', id: deviceId }}>{d.name}</Jump></>}
       menu={(
         <MoreMenu of={of} flagged={cable?.status === 'flagged'} onFlag={cable && (() => setFlagging(true))} onRemove={cable && (() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged'))} removeWords="Unplug it">
@@ -54,18 +56,19 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
         </MoreMenu>
       )}>
       {cable && <Checked status={cable.status} flag={cable.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id: cable.id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />}
-      {worth.length > 0 && <ul className={s.worthList}>{worth.map((x) => <WorthItem key={x.id} it={x} />)}</ul>}
-      {!panel && !power && <p className={s.light}><PortLight state={light.light} />{light.words}</p>}
+      <WorthOn targets={[of, ...(bare?.on ?? [])]} run={run} />
+      {!panel && !power && light.words !== title && <p className={s.light}><PortLight state={light.light} />{light.words}</p>}
       {run.cables.length > 0
         ? <Section><RunView run={run} /></Section>
-        : <Section><p className="quiet">{power ? 'Nothing is recorded on this outlet.' : info.group.poe !== 'none' ? `A free port with ${POE_WORDS[info.group.poe].replace(/, up to (.+)/, ', so it can power a phone, camera or access point up to $1')}.` : 'A free port.'}</p></Section>}
+        : bare?.detail ? <Section><p className="quiet">{bare.detail}</p></Section>
+          : bare?.state === 'free' && info.group.poe !== 'none' && <Section><p className="quiet">A free port with {POE_WORDS[info.group.poe].replace(/, up to (.+)/, ', so it can power a phone, camera or access point up to $1')}.</p></Section>}
       <Section>
         <Facts>
           <Fact name="Speed">{speed && most && speed !== most ? `${speed} now, up to ${most}` : speed || (most && `Up to ${most}`)}</Fact>
           <Fact name="Power">{now.powering ? `Giving ${wattsText(now.port?.watts ?? null) || 'power'}. ${POE_WORDS[info.group.poe]}` : info.group.poe !== 'none' && !panel ? POE_WORDS[info.group.poe] : ''}</Fact>
           <Fact name="VLAN">{now.port?.vlan || note?.vlan}</Fact>
           <Fact name="On this port">{seen.length > 0 && <>{listOf(seen, 4)}</>}</Fact>
-          <Fact name="The switch says">{now.port && [now.port.name, now.port.alias].filter(Boolean).join(', ')}</Fact>
+          <Fact name="The switch says">{isOwn && now.port && [now.port.name, now.port.alias].filter(Boolean).join(', ')}</Fact>
           <Fact name="Errors">{!!now.port?.errors && `${count(now.port.errors, 'error')} since the switch started`}</Fact>
           <Fact name="Note">{note?.note}</Fact>
         </Facts>

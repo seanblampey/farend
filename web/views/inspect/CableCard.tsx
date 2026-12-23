@@ -13,6 +13,7 @@ import { Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
 import { RunView } from './RunView.tsx';
 import { StopsList } from './StopsList.tsx';
+import { WorthOn } from './Worth.tsx';
 
 const ORIGIN = { person: 'Written down by hand', network: 'Found on the network', import: 'Came from a spreadsheet' };
 
@@ -25,6 +26,7 @@ export function CableCard({ id }: { id: string }) {
   const c = lookup(site).cable.get(id);
   if (!c) return null;
   const of = { type: 'cable', id } as const;
+  const run = wholeRun(site, { cableId: id });
   const stops = dependsOnCable(site, id);
   const now = [c.a, c.b].flatMap((e) => (e.type === 'port' ? [portLive(site, live, e.deviceId, e.portId)] : [])).find((p) => p.state === 'up');
   const speed = speedText(now?.port?.speed ?? null);
@@ -34,7 +36,8 @@ export function CableCard({ id }: { id: string }) {
     <Card subject={id} icon={<Swatch color={c.color} />} title={c.label ? `Cable ${c.label}` : `${jacketName(c.color)} ${CABLE_KINDS[c.kind]}`} sub={`${describeEnd(site, c.a)} to ${describeEnd(site, c.b)}`}
       menu={<MoreMenu of={of} flagged={c.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={remove} removeWords="Remove this cable"><MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'cable', id })}>Edit the cable</MenuItem></MoreMenu>}>
       <Checked status={c.status} flag={c.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
-      <Section title="The whole run"><RunView run={wholeRun(site, { cableId: id })} /></Section>
+      <WorthOn targets={[of]} run={run} />
+      <Section title="The whole run"><RunView run={run} /></Section>
       <Section>
         <Facts>
           <Fact name="Type">{CABLE_KINDS[c.kind]}</Fact>

@@ -129,7 +129,7 @@ describe('a pretend scan', () => {
     const after = mergeScan(live, report);
     expect(suggestions(site, after).map((s) => s.id)).toEqual(suggestions(site, live).map((s) => s.id));
     expect(after.hosts.map((h) => [h.key, h.online, h.firstSeen])).toEqual(live.hosts.map((h) => [h.key, h.online, h.firstSeen]));
-    expect(after.switches).toEqual(live.switches);
+    expect(after.switches).toEqual(live.switches.map((v) => ({ ...v, readAt: NOW })));
     expect(report.hosts.length).toBeGreaterThan(30);
   });
   it('takes no time at all when asked not to, but still goes through every step', async () => {

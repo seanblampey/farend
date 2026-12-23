@@ -210,7 +210,7 @@ export function demoLive(now: string): SiteLive {
     { ...before.get('lte')!, key: 'ip-192-168-8-1', mac: '', lastSeen: ago(2 * DAY + 310 * MINUTE) }, // beyond the firewall, where hardware addresses can't be seen
   ];
   return {
-    ...emptyLive(DEMO_SITE_ID), switches, links, lastScan,
+    ...emptyLive(DEMO_SITE_ID), switches: switches.map((v) => ({ ...v, readAt: lastScan.finishedAt })), links, lastScan,
     hosts: [...hosts.map((h) => ({ ...h, firstSeen: first[h.key] ?? began })), ...others].sort((a, b) => order(a) - order(b)),
     watch: { on: false, every: 15, request: { targets: [NETWORK], speed: 'normal', services: true, credentialIds: [] } },
   };

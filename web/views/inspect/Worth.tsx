@@ -1,7 +1,9 @@
 // Things worth a look: where the record and the network disagree, each with its fix.
-import type { Suggestion } from '../../../shared/live.ts';
+import type { Suggestion, Target } from '../../../shared/live.ts';
+import type { Run } from '../../../shared/trace.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
-import { useCanEdit, useSite, useSiteStore } from '../../app/site.tsx';
+import { useCanEdit, useSite, useSiteStore, useSuggestions } from '../../app/site.tsx';
+import { sameTarget } from '../../app/where.ts';
 import { Button, PortLight, say } from '../../ui/index.ts';
 import s from './inspect.module.css';
 
@@ -18,6 +20,21 @@ export function useDismiss(): (it: Suggestion) => Promise<void> {
     await set(true);
     say('Farend won’t mention that again', { action: { label: 'Undo', run: () => void set(false) } });
   };
+}
+
+/**
+ * The findings that belong on the card of one thing: about it, about the run of cable it is on, or with a fix that changes that run.
+ * Nothing on a shared page, where so much is left out that comparing would only turn up false alarms.
+ */
+export function WorthOn({ targets, run }: { targets: Target[]; run?: Run }) {
+  const all = useSuggestions();
+  if (useSession().backend.mode === 'shared') return null;
+  const about = [...targets, ...(run?.steps ?? []).map((x): Target => (x.type === 'cable' ? { type: 'cable', id: x.cableId } : { type: 'port', deviceId: x.deviceId, portId: x.portId }))];
+  const ends = new Set(run?.steps.flatMap((x) => (x.type === 'port' ? [x.deviceId] : [])));
+  const list = all.filter((x) => about.some((t) => sameTarget(x.about, t))
+    || (x.tone === 'fault' && x.about.type === 'device' && ends.has(x.about.id))
+    || (x.about.type !== 'site' && x.ops.some((op) => (op.op === 'cable.update' || op.op === 'cable.remove') && run?.cables.includes(op.id))));
+  return list.length > 0 && <ul className={s.worthList}>{list.map((x) => <WorthItem key={x.id} it={x} />)}</ul>;
 }
 
 export function WorthItem({ it, open = false }: { it: Suggestion; /** Show the reasons straight away. */ open?: boolean }) {

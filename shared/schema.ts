@@ -386,6 +386,8 @@ export const SwitchView = z.object({
   firmware: z.string().max(200),
   source: z.enum(['snmp', 'unifi']),
   ports: z.array(SwitchPort).max(1024),
+  /** When it said this. Set as a scan is folded in, because a switch nobody asked since keeps its last answer. */
+  readAt: iso.optional(),
 });
 export type SwitchView = z.infer<typeof SwitchView>;
 

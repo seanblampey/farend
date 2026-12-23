@@ -1,6 +1,6 @@
 // Every port on a device and what is on its far end. Free ports are counted, and listed when asked for.
 import { useMemo, useState } from 'react';
-import { portLive } from '../../../shared/live.ts';
+import { bareJack, portLive, spareOn, spareWords } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, portName, portsOf, templateOf } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
@@ -25,11 +25,10 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
       const cable = l.cableAt.get(endKey(d.id, p.id)) ?? (panel ? l.cableAt.get(endKey(d.id, p.id, 'back')) : undefined);
       const far = panel ? bothEnds(d.id, p.id) : farEnd(site, { deviceId: d.id, portId: p.id });
       const now = portLive(site, live, d.id, p.id);
-      const unknown = !cable && now.state === 'up';
+      const bare = cable ? null : bareJack(site, live, { deviceId: d.id, portId: p.id });
       return {
-        id: p.id, name: portName(site, d.id, p.id), poe: p.group.poe !== 'none', cable, used: !!cable || unknown,
-        title: far.title || (unknown ? now.seen[0]?.name || 'Something not in the record' : 'Free'),
-        detail: far.detail || (unknown ? 'The switch can see it, but nobody has written it down' : ''),
+        id: p.id, name: portName(site, d.id, p.id), cable, used: !!cable || bare?.state === 'seen',
+        title: far.title || bare?.title, detail: far.detail || (bare?.state === 'seen' ? 'No cable is recorded' : ''),
         light: panel || power ? null : portLight(site, live, d.id, p.id),
         speed: now.state === 'up' ? speedText(now.port?.speed ?? null) : '', watts: now.powering ? wattsText(now.port?.watts ?? null) : '',
       };
@@ -45,8 +44,8 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
     }
   }, [site, live, d, power]);
   const used = rows.filter((r) => r.used);
-  const free = rows.length - used.length;
-  const freePoe = rows.filter((r) => !r.used && r.poe).length;
+  const left = rows.length - used.length;
+  const free = power ? count(left, 'free outlet') : spareWords(spareOn(site, live, d)) || count(left, 'unused port');
   const shown = all || !used.length ? rows : used;
   return (
     <>
@@ -66,9 +65,9 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
           );
         })}
       </ul>
-      {free > 0 && used.length > 0 && (
+      {left > 0 && used.length > 0 && (
         <div className={s.free}>
-          <span className="quiet">{count(free, power ? 'free outlet' : 'free port')}{freePoe > 0 && `, ${freePoe === free ? 'all' : freePoe} with PoE`}</span>
+          <span className="quiet">{free}</span>
           <Button size="small" look="plain" onClick={() => setAll((x) => !x)}>{all ? 'Hide them' : 'Show them'}</Button>
         </div>
       )}

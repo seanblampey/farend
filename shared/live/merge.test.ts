@@ -143,6 +143,11 @@ describe('folding a scan into what we knew', () => {
       expect(next.switches.map((v) => [v.hostKey, v.model])).toEqual([[a.key, 'new'], [c.key, 'old']]);
       expect(next.links).toEqual([seenLink(a.key, 2, b.key), seenLink(c.key, 1, a.key)]);
     });
+    it('remembers when each of them was last asked', () => {
+      const first = mergeScan(before, report(seen, { finishedAt: BEFORE, switches: [view(a.key, [port(1)]), view(b.key, [port(1)])] }));
+      expect(mergeScan(first, report(seen)).switches.map((v) => [v.hostKey, v.readAt])).toEqual([[a.key, BEFORE], [b.key, BEFORE], [c.key, undefined]]);
+      expect(mergeScan(first, report(seen, { switches: [view(b.key, [port(1)])] })).switches.map((v) => [v.hostKey, v.readAt])).toEqual([[b.key, NOW], [c.key, undefined]]);
+    });
   });
 
   it('leaves the people’s choices alone and never changes what it was given', () => {

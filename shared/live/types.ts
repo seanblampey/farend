@@ -25,6 +25,8 @@ export type PortLive = {
   /** Delivering power over the cable right now. */
   powering: boolean;
   port: SwitchPort | null;
+  /** The recorded port that says all this: this one on a switch, or else the one that sees it. */
+  from: { deviceId: string; portId: string } | null;
   /** Hosts the switch can see through this port. */
   seen: Host[];
   link: SeenLink | null;

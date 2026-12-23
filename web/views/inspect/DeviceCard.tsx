@@ -1,6 +1,6 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { deviceLive } from '../../../shared/live.ts';
+import { deviceLive, switchFor } from '../../../shared/live.ts';
 import { endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
 import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
@@ -17,6 +17,7 @@ import { Photos } from './Photos.tsx';
 import { PortList } from './PortList.tsx';
 import { PathView, RunView } from './RunView.tsx';
 import { StopsList } from './StopsList.tsx';
+import { WorthOn } from './Worth.tsx';
 
 const NO_NETWORK = new Set<Device['kind']>(['patch-panel', 'cable-manager', 'shelf', 'blank', 'pdu']);
 
@@ -47,6 +48,8 @@ export function DeviceCard({ id }: { id: string }) {
   const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
   const kind = DEVICE_KINDS[d.kind].one;
   const maker = [t.maker, t.model].filter(Boolean).join(' ');
+  const read = switchFor(site, live, id)?.readAt;
+  const isOldNews = state === 'up' && !!read && !!live.lastScan && Date.parse(read) < Date.parse(live.lastScan.finishedAt);
   const said = [kind, d.name].some((x) => x.toLowerCase() === maker.toLowerCase());
   const remove = () => change([{ op: 'device.remove', id }], `${d.name} removed`);
 
@@ -59,6 +62,7 @@ export function DeviceCard({ id }: { id: string }) {
         </MoreMenu>
       )}>
       <Checked status={d.status} flag={d.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'device.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
+      <WorthOn targets={[of]} run={only ? followFrom(site, { deviceId: id, portId: only.id }) : undefined} />
       <Section>
         <Facts>
           {!NO_NETWORK.has(d.kind) && (
@@ -82,6 +86,7 @@ export function DeviceCard({ id }: { id: string }) {
         <Section title="Ports" end={<span className="quiet num">{inUse} of {network.length} in use</span>}>
           {t.form === 'rack' && network.length > 4 && <DeviceFace template={t} label={`The front of ${d.name}`} className={s.face} jack={(portId) => ({ plug: l.cableAt.get(endKey(id, portId))?.color ?? null, light: null })} />}
           <PortList d={d} />
+          {isOldNews && <p className="quiet">Farend last asked it about its ports {ago(read, now)}, so the lights can be out of date.</p>}
         </Section>
       )}
       {outlets.length > 0 && <Section title="Power outlets"><PortList d={d} power /></Section>}

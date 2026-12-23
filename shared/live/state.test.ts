@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cable, Device, Host, SeenLink, Site, SiteLive, SwitchPort } from '../schema.ts';
-import { freePorts, portLive } from './state.ts';
+import { freePorts, portLive, spareOn, spareWords } from './state.ts';
 import { switchFor } from './switches.ts';
 import { CORE, CORE_HOST, cord, device, host, live, mac, port, seenLink, siteOf, view } from './test-kit.ts';
 
@@ -32,8 +32,9 @@ describe('what a port is doing', () => {
   it('is up, down, off or unknown', () => {
     const { at } = bench({ ports: [port(1, { up: true }), port(2), port(3, { enabled: false }), port(4)], core: { ports: { 'lan-4': { label: '', vlan: '', note: '', off: true }, 'lan-9': { label: '', vlan: '', note: '', off: true } } } });
     expect(['lan-1', 'lan-2', 'lan-3', 'lan-4', 'lan-5', 'lan-9', 'no-such'].map((p) => at('sw', p).state)).toEqual(['up', 'down', 'off', 'off', 'unknown', 'off', 'unknown']);
-    expect(at('nobody', 'lan-1')).toEqual({ state: 'unknown', slow: false, powering: false, port: null, seen: [], link: null });
+    expect(at('nobody', 'lan-1')).toEqual({ state: 'unknown', slow: false, powering: false, port: null, from: null, seen: [], link: null });
     expect(at('sw', 'lan-1').port?.index).toBe(1);
+    expect(at('sw', 'lan-1').from).toEqual({ deviceId: 'sw', portId: 'lan-1' });
   });
   it('does not trust what a switch said before it went quiet', () => {
     const { at, site, now } = bench({ ports: [port(1, { up: true })], coreHost: { online: false } });
@@ -139,5 +140,21 @@ describe('ports somebody could use', () => {
     const fibre = siteOf([device('agg', 'switch', { templateId: 'only-sfp' })]);
     const template = { ...fibre.templates['gen-switch-8'], id: 'only-sfp', groups: [{ ...fibre.templates['gen-switch-8'].groups[0], id: 'sfp', kind: 'sfp' as const, count: 4 }] };
     expect(freePorts({ ...fibre, templates: { ...fibre.templates, 'only-sfp': template } }, live({}), fibre.devices[0])).toHaveLength(4);
+  });
+  it('counts a patch panel jack as used whichever side the cable is on', () => {
+    const { site, now } = bench({ devices: [device('panel', 'patch-panel')], cables: [cord('sw/lan-1', 'panel/p-1'), cord('panel/p-2/back', 'Shed')], ports: [] });
+    expect(freePorts(site, now, site.devices[1]).map((p) => p.id).slice(0, 2)).toEqual(['p-3', 'p-4']);
+  });
+  it.each<[Partial<Device>, Cable[], string]>([
+    [{}, [], '48 free ports, all with PoE, and 4 free SFP slots'],
+    [{ templateId: 'gen-switch-24' }, [cord('sw/sfp-1', 'Shed')], '24 free ports and 1 free SFP slot'],
+    [{ templateId: 'gen-switch-8-poe' }, [], '9 free ports, 8 with PoE'],
+    [{ templateId: 'gen-ap' }, [], '1 free port, with PoE'],
+    [{ templateId: 'gen-computer' }, [], '1 free port'],
+    [{ templateId: 'gen-computer' }, [cord('sw/lan-1', 'Shed')], ''],
+    [{ templateId: 'gen-modem-fiber' }, [], '4 free ports and 1 free fibre port'],
+  ])('says so in a few words: %o', (core, cables, said) => {
+    const { site, now } = bench({ core, cables, ports: [] });
+    expect(spareWords(spareOn(site, now, site.devices[0]))).toBe(said);
   });
 });

@@ -99,7 +99,7 @@ export function mergeScan(live: SiteLive, report: ScanReport): SiteLive {
 
   return {
     ...live, hosts, lastScan,
-    switches: [...report.switches.map(rename), ...kept],
+    switches: [...report.switches.map((v) => ({ ...rename(v), readAt: report.finishedAt })), ...kept],
     links: links.filter((k) => here.has(k.switchKey) && here.has(k.hostKey)),
     hidden: [...new Set(live.hidden.map(key))],
     // Ids of suggestions have host keys in them, so a 'no' has to follow the host to its new key.

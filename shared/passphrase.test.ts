@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Password } from '../../../shared/schema.ts';
+import { Password } from './schema.ts';
 import { bitsOfChoice, makePassphrase, pickBelow } from './passphrase.ts';
 import { WORDS } from './words-list.ts';
 

@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 4871,
       strictPort: true,
-      proxy: { '/api': { target: 'http://127.0.0.1:4870', changeOrigin: false } },
+      proxy: Object.fromEntries(['/api', '/probe.mjs'].map((path) => [path, { target: 'http://127.0.0.1:4870', changeOrigin: false }])),
     },
   };
 });

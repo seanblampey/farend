@@ -49,11 +49,11 @@ describe('where to go after signing in', () => {
 
 describe('the reset command', () => {
   it('fills in the address that was typed', () => {
-    expect(resetCommand(' Priya@Saltbush.example ')).toBe('node server/main.ts --reset-password priya@saltbush.example');
+    expect(resetCommand(' Priya@Saltbush.example ')).toBe('node dist/farend.mjs --reset-password priya@saltbush.example');
   });
   it('never puts anything a terminal would act on into it', () => {
     for (const email of ['', 'priya', 'a@b.example; rm -rf /', '$(x)@b.example', '`x`@b.example', '-x@b.example', 'a b@c.example', "o'hara@b.example"]) {
-      expect(resetCommand(email)).toBe('node server/main.ts --reset-password you@example.com');
+      expect(resetCommand(email)).toBe('node dist/farend.mjs --reset-password you@example.com');
     }
   });
 });

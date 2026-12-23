@@ -17,5 +17,5 @@
     "isolatedModules": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["shared", "discovery", "server", "web", "test", "scripts/*.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": ["shared", "discovery", "server", "probe", "web", "test", "scripts/*.ts", "vite.config.ts", "vitest.config.ts"]
 }

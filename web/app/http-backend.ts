@@ -14,6 +14,8 @@ const PATIENCE = 60_000;
 const PATIENCE_FOR_FILES = 15 * 60_000;
 const FIRST_WAIT = 500;
 const LONGEST_WAIT = 30_000;
+/** How long a page nobody can see keeps its connection. A browser allows only six to one server, and every tab shares them. */
+const KEEPS_FOR = 5000;
 
 const offline = (): BackendError => new BackendError('offline', 'Farend isn’t answering. Check that it is still running.');
 const notFarend = (): BackendError => new BackendError('unexpected', 'Something other than Farend answered. Check the address in your browser, and that you are on the right network.');
@@ -55,11 +57,13 @@ const asker = (base: string) => <N extends RouteName>(name: N, { params, body, q
 
 /**
  * Listens for live updates until the returned function is called. A dropped connection is tried again, soon at first and then
- * less and less often, and at once when the computer wakes up or gets its network back.
+ * less and less often, and at once when the computer wakes up or gets its network back. A page out of sight lets go of its
+ * connection, and picks it up again when someone looks at it.
  */
 function listenTo(url: string, onEvent: (e: SiteEvent) => void, onLink?: (up: boolean) => void): () => void {
   let source: EventSource | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let leaving: ReturnType<typeof setTimeout> | undefined;
   let wait = FIRST_WAIT;
   let isUp: boolean | null = null;
   const link = (up: boolean): void => { if (up !== isUp) { isUp = up; onLink?.(up); } };
@@ -81,15 +85,26 @@ function listenTo(url: string, onEvent: (e: SiteEvent) => void, onLink?: (up: bo
       link(false);
     };
   };
-  const hurry = (): void => { if (timer && document.visibilityState === 'visible') connect(); };
-  const inBrowser = typeof document !== 'undefined';
-  if (inBrowser) { addEventListener('online', hurry); document.addEventListener('visibilitychange', hurry); }
-  connect();
-  return () => {
+  const letGo = (): void => {
     clearTimeout(timer);
+    timer = undefined;
     source?.close();
     source = null;
-    if (inBrowser) { removeEventListener('online', hurry); document.removeEventListener('visibilitychange', hurry); }
+  };
+  const isSeen = (): boolean => document.visibilityState === 'visible';
+  const hurry = (): void => { if (isSeen() && (timer || !source)) connect(); };
+  const onSight = (): void => {
+    clearTimeout(leaving);
+    if (isSeen()) hurry();
+    else leaving = setTimeout(() => { letGo(); link(false); }, KEEPS_FOR);
+  };
+  const inBrowser = typeof document !== 'undefined';
+  if (inBrowser) { addEventListener('online', hurry); document.addEventListener('visibilitychange', onSight); }
+  connect();
+  return () => {
+    clearTimeout(leaving);
+    letGo();
+    if (inBrowser) { removeEventListener('online', hurry); document.removeEventListener('visibilitychange', onSight); }
   };
 }
 

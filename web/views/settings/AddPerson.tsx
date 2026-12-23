@@ -5,7 +5,7 @@ import { Button, Dialog, Field, TextInput } from '../../ui/index.ts';
 import { emailProblem, nameProblem, passwordProblem } from '../start/checks.ts';
 import { Notice } from '../start/Door.tsx';
 import { HandOver, HandOverFoot } from './HandOver.tsx';
-import { makePassphrase } from './passphrase.ts';
+import { makePassphrase } from '../../../shared/passphrase.ts';
 import { PassphraseField } from './PassphraseField.tsx';
 import { ROLES, ROLE_ORDER } from './roles.ts';
 import s from './settings.module.css';

@@ -65,7 +65,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
       bar={(
         <Bar left={<SiteSwitch name={site.name} current={site.id} />} onSearch={() => setSearching(true)} onHelp={() => setHelping(true)}
           middle={<nav aria-label="This site" className={s.tabs}>{SECTIONS.map((x) => link(x, s.tab, false))}</nav>}
-          right={!linked && <State tone="slow">Reconnecting</State>} />
+          right={!linked && <span className={s.reconnecting}><State tone="slow">Reconnecting</State></span>} />
       )}
       below={(
         <nav aria-label="This site" className={s.bottom}>

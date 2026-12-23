@@ -150,7 +150,8 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   };
   let dropped = false;
   const stop = backend.listen(siteId, onEvent, (up) => {
-    store.setState({ linked: up });
+    // A scan may have ended while we weren't listening. One that is still going says so again straight away.
+    store.setState({ linked: up, ...(up && dropped ? { scan: null } : {}) });
     if (up && dropped) void store.getState().reload().catch(() => {});
     dropped = !up;
   });

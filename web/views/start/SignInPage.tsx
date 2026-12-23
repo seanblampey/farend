@@ -67,8 +67,9 @@ export function SignInPage() {
           <summary>Forgotten your password?<ChevronDown size={16} aria-hidden="true" /></summary>
           <div>
             <p>Farend never sends mail, so it can’t send you a new one. An admin can set one for you in Settings, under People.</p>
-            <p>If you are the admin, open a terminal in Farend’s folder on the computer it runs on, and run this:</p>
+            <p>If you are the only admin, stop Farend on the computer it runs on. Then run this in its folder, and start it again:</p>
             <CopyLine text={resetCommand(email)} what="the command" />
+            <p>It prints a new password. For Docker, the command is in docs/RUNNING.md.</p>
           </div>
         </details>
         <p>No login? <Link to="~/demo">Look around the sample site</Link></p>

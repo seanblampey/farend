@@ -4,7 +4,7 @@ import { asBackendError, useSession } from '../../app/session.tsx';
 import { Button, Dialog } from '../../ui/index.ts';
 import { passwordProblem } from '../start/checks.ts';
 import { HandOver, HandOverFoot } from './HandOver.tsx';
-import { makePassphrase } from './passphrase.ts';
+import { makePassphrase } from '../../../shared/passphrase.ts';
 import { PassphraseField } from './PassphraseField.tsx';
 
 /** For someone who has forgotten theirs, or shouldn't have the old one any more. */

@@ -20,7 +20,7 @@ const iso = z.iso.datetime();
 
 export const MAC_RE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 /** Always lower case with colons, or '' when unknown. */
-export const Mac = z.union([z.literal(''), z.string().regex(MAC_RE, 'Use a hardware address like 0c:8d:db:10:0f:1b')]);
+export const Mac = z.union([z.literal(''), z.string().regex(MAC_RE, 'Use a hardware address like 00:00:5e:00:53:1b')]);
 /** IPv4 or IPv6, or '' when unknown. */
 export const Ip = z.union([z.literal(''), z.ipv4(), z.ipv6()]);
 export const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2563c9');
@@ -538,7 +538,7 @@ export const Share = z.object({
   on: z.boolean(),
   /** The full address to put in a QR code, or '' while sharing is off. */
   url: z.string(),
-  /** Show addresses and notes to people who only have the code. */
+  /** Show addresses to people who only have the code. Notes never leave Farend. */
   details: z.boolean(),
   views: z.int(),
 });

@@ -281,6 +281,71 @@ describe('live updates', () => {
   });
 });
 
+describe('a page nobody is looking at', () => {
+  type Pretend = { url: string; isOpen: boolean; onopen?: () => void; onerror?: () => void; onmessage?: (m: { data: string }) => void; close: () => void };
+  /** A browser tab that can be put behind another one. */
+  function tab() {
+    const opened: Pretend[] = [];
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const desk = new EventTarget();
+    vi.useFakeTimers();
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('addEventListener', desk.addEventListener.bind(desk));
+    vi.stubGlobal('removeEventListener', desk.removeEventListener.bind(desk));
+    vi.stubGlobal('EventSource', class { isOpen = true; url: string; constructor(url: string) { this.url = url; opened.push(this as Pretend); } close() { this.isOpen = false; } });
+    closing.push(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+    const links: boolean[] = [];
+    const stop = createHttpBackend('http://farend').listen(id, () => {}, (up) => links.push(up));
+    opened[0].onopen?.();
+    const look = (at: 'visible' | 'hidden') => { page.visibilityState = at; page.dispatchEvent(new Event('visibilitychange')); };
+    return { opened, links, stop, look, online: () => desk.dispatchEvent(new Event('online')) };
+  }
+
+  it('lets go of its connection, and picks it up as soon as someone comes back', () => {
+    const { opened, links, look } = tab();
+    look('hidden');
+    vi.advanceTimersByTime(4000);
+    expect(opened[0].isOpen).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expect(opened.map((o) => o.isOpen)).toEqual([false]);
+    vi.advanceTimersByTime(3_600_000);
+    expect(opened).toHaveLength(1); // no trying again while nobody is there
+    look('visible');
+    expect(opened.map((o) => o.isOpen)).toEqual([false, true]);
+    opened[1].onopen?.();
+    expect(links).toEqual([true, false, true]); // so the page knows to catch up
+  });
+  it('keeps it when they were only gone for a moment', () => {
+    const { opened, links, look } = tab();
+    look('hidden');
+    vi.advanceTimersByTime(3000);
+    look('visible');
+    vi.advanceTimersByTime(60_000);
+    expect(opened.map((o) => o.isOpen)).toEqual([true]);
+    expect(links).toEqual([true]);
+  });
+  it('waits for someone to look before trying again, even when the network comes back', () => {
+    const { opened, look, online } = tab();
+    look('hidden');
+    opened[0].onerror?.();
+    vi.advanceTimersByTime(60_000);
+    const tries = opened.length;
+    online();
+    expect(opened).toHaveLength(tries);
+    look('visible');
+    expect(opened).toHaveLength(tries + 1);
+  });
+  it('stays quiet once the page has moved on', () => {
+    const { opened, stop, look, online } = tab();
+    look('hidden');
+    stop();
+    vi.advanceTimersByTime(60_000);
+    look('visible');
+    online();
+    expect(opened.map((o) => o.isOpen)).toEqual([false]);
+  });
+});
+
 describe('the page behind a QR code', () => {
   it('shows the site and its photos without signing in', async () => {
     const { base, seen, demo } = await serveSample();

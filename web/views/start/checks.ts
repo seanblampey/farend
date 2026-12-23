@@ -34,7 +34,7 @@ export function lengthWords(password: string): { enough: boolean; words: string 
 /** Only ever somewhere inside Farend, matching what the app does once someone is in. */
 export const isInside = (path: string | null): path is string => /^\/(?!\/|\\)/.test(path ?? '');
 
-const RESET = 'node server/main.ts --reset-password';
+const RESET = 'node dist/farend.mjs --reset-password';
 /** What an admin who is locked out runs. An address goes in only when it is safe to paste into a terminal. */
 export const resetCommand = (email: string): string => {
   const typed = email.trim().toLowerCase();

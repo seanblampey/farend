@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import type { Ref } from 'react';
 import { Button, Field, TextInput } from '../../ui/index.ts';
-import { makePassphrase } from './passphrase.ts';
+import { makePassphrase } from '../../../shared/passphrase.ts';
 import s from './settings.module.css';
 
 /** A password for someone else, made up and ready to use. It is in plain sight because it is about to be read out or copied. */

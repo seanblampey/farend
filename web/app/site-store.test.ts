@@ -44,6 +44,7 @@ function pretendServer(first: Site) {
     /** Somebody else changes the record. */
     someoneElse: (ops: Op[], tell = true) => { site = applyOps(site, ops).site; if (tell) hear({ type: 'ops', version: site.version, ops, who: 'Jo', from: 'somewhere-else' }); },
     link: (up: boolean) => link(up),
+    scanning: () => hear({ type: 'scan', scanId: 'scan_1', stages: [], found: 3, recent: [] }),
   };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -165,5 +166,26 @@ describe('changes by somebody else', () => {
     now().select({ type: 'cable', id: cable.id });
     server.someoneElse([{ op: 'cable.remove', id: cable.id }]);
     expect(now().selected).toBeNull();
+  });
+});
+
+describe('losing the connection', () => {
+  it('catches up on everything once it is back', async () => {
+    server.link(false);
+    expect(now().linked).toBe(false);
+    server.someoneElse(rename(server.record(), 'Changed while away'), false);
+    server.link(true);
+    await settle();
+    expect(now().linked).toBe(true);
+    expect(firstName()).toBe('Changed while away');
+  });
+  it('doesn’t go on showing a scan that ended in the meantime', () => {
+    server.scanning();
+    server.link(false);
+    expect(now().scan?.found).toBe(3); // it may well still be going
+    server.link(true);
+    expect(now().scan).toBeNull();
+    server.scanning(); // what the server says first when one is
+    expect(now().scan?.found).toBe(3);
   });
 });

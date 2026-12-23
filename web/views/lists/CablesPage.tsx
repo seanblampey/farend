@@ -114,7 +114,7 @@ function Going({ rows }: { rows: CableRow[] }) {
   const canEdit = useCanEdit();
   const now = useNow();
   if (!rows.length) return null;
-  if (!live.lastScan || !live.switches.length) return canEdit ? <>These are the speeds written down. <Link to={siteLink(id, 'network')}>Ask the switches</Link> for the real ones.</> : <>These are the speeds written down, because no switch has been asked yet.</>;
+  if (!live.lastScan || !live.switches.length) return canEdit ? <>These are the speeds written down. <Link to={siteLink(id, 'network', null, 'ask-logins')}>Ask the switches</Link> for the real ones.</> : <>These are the speeds written down, because no switch has been asked yet.</>;
   const [linked, slow] = [rows.filter((r) => r.now?.light === 'good' || r.now?.light === 'slow').length, rows.filter((r) => r.now?.light === 'slow').length];
   return <>{count(linked, 'cable')} linked{slow > 0 && `, ${slow} slower than ${slow === 1 ? 'it' : 'they'} should be`}. Last scanned {ago(live.lastScan.finishedAt, now)}.</>;
 }

@@ -13,7 +13,7 @@ const BOXES: Record<string, string> = {
 };
 const boxName = (path: PropertyKey[] | undefined): string => {
   const last = path?.findLast((x) => typeof x === 'string') as string | undefined;
-  return last ? BOXES[last] ?? `“${last}”` : 'That';
+  return last ? (Object.hasOwn(BOXES, last) ? BOXES[last]! : `“${last}”`) : 'That';
 };
 const number = (n: number | bigint): string => n.toLocaleString('en-AU');
 const UNUSABLE = 'isn’t something Farend can use';

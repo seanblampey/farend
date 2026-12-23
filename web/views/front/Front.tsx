@@ -102,7 +102,7 @@ export function Front({ door = 'none' }: { door?: Door }) {
           {__DEMO_ONLY__ && (
             <dl className={s.commands}>
               <div><dt>With Docker</dt><dd><Copy text="docker compose up -d" what="command" /></dd></div>
-              <div><dt>With Node 22 or newer</dt><dd><Copy text="npm install && npm run build && npm start" what="command" /></dd></div>
+              <div><dt>With Node 22.18 or newer</dt><dd><Copy text="npm install && npm run build && npm start" what="command" /></dd></div>
             </dl>
           )}
         </section>

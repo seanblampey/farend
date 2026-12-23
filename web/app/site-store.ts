@@ -5,21 +5,20 @@ import type { Target } from '../../shared/live.ts';
 import { lookup, portInfo } from '../../shared/lookup.ts';
 import { newId } from '../../shared/make.ts';
 import { OpError, describeOps } from '../../shared/ops.ts';
-import { Ops, type Op, type Share, type Site, type SiteEvent, type SiteLive, type Stage } from '../../shared/schema.ts';
+import { Ops, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
 import { pathToInternet, wholeRun } from '../../shared/trace.ts';
 import { count } from '../../shared/words.ts';
 import { say, unsay } from '../ui/Toast.tsx';
 import { BackendError, type Backend } from './backend.ts';
+import { followScan, type ScanState } from './follow-scan.ts';
 import { openLine } from './line.ts';
 import { openRecord, type Mine } from './open-record.ts';
-import { sortStages } from './stages.ts';
 import { wayBack, wayBackWords, type Step } from './undo.ts';
 import { sameTarget } from './where.ts';
 
-export type ScanView = { id: string; /** Where it is looking. */ targets: string[]; stages: Stage[]; found: number; recent: string[] };
 export type Mode = 'look' | 'edit' | 'connect';
 
-export type SiteState = {
+export type SiteState = ScanState & {
   site: Site;
   live: SiteLive;
   share: Share;
@@ -29,8 +28,6 @@ export type SiteState = {
   saving: number;
   /** True while those can't get through. They are kept, and tried again until they do. */
   stuck: boolean;
-  scan: ScanView | null;
-  scanEnded: { ok: boolean; message: string; at: number } | null;
 
   selected: Target | null;
   /** Lights on shows the gear; lights off shows the traffic. */
@@ -55,6 +52,8 @@ export type SiteState = {
   undo: () => Promise<void>;
   redo: () => Promise<void>;
   setShare: (s: Share) => void;
+  /** Starts a scan of the network. Throws when it is turned down. */
+  startScan: (r: ScanRequest) => Promise<void>;
   /** Fetches everything again. */
   reload: () => Promise<void>;
   /** Shows a live change before the server confirms it, e.g. hiding a host. */
@@ -74,6 +73,7 @@ const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 export function createSiteStore(backend: Backend, first: { site: Site; live: SiteLive; share: Share }, onGone: () => void = () => {}): SiteStore {
   const siteId = first.site.id;
   const record = openRecord(first.site);
+  const scans = followScan(() => store.getState(), (s) => store.setState(s));
   let isClosed = false;
   let isUp = true;
   /** How often live updates have dropped out, and whether something may have been missed since. */
@@ -166,10 +166,11 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
       if (isLatest) { taken = mine; if (heldSince === drops) isStale = false; }
       // Whatever has come in or been set here since asking is newer than the copy.
       show(isLatest ? { ...(get().live === live ? { live: fresh.live } : {}), ...(get().share === share ? { share: fresh.share } : {}) } : {});
+      scans.caughtUp(isUp);
     };
 
     return {
-      ...first, linked: true, saving: 0, stuck: false, scan: null, scanEnded: null,
+      ...first, linked: true, saving: 0, stuck: false, scan: null, scanAsked: [], scanEnded: null,
       selected: null, lights: true, mode: 'look', rackId: null, undos: [], redos: [],
       select: (t) => { if (!sameTarget(t, get().selected)) set({ selected: t }); },
       setLights: (lights) => set({ lights, ...(lights ? {} : { mode: 'look' as const }) }),
@@ -198,6 +199,10 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
       undo: goBack('undos'),
       redo: goBack('redos'),
       setShare: (share) => set({ share }),
+      startScan: async (r) => {
+        scans.ask(r.targets);
+        try { await backend.startScan(siteId, r); } catch (e) { scans.turnedDown(); throw e; }
+      },
       reload,
       patchLive: (fn) => set((s) => ({ live: fn(s.live) })),
     };
@@ -228,8 +233,7 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   }
   const onEvent = (e: SiteEvent): void => {
     if (e.type === 'live') store.setState({ live: e.live });
-    else if (e.type === 'scan') store.setState({ scan: { id: e.scanId, targets: e.targets, stages: sortStages(e.stages), found: e.found, recent: e.recent }, scanEnded: null });
-    else if (e.type === 'scan-ended') store.setState({ scan: null, scanEnded: { ok: e.ok, message: e.message, at: Date.now() } });
+    else if (e.type === 'scan' || e.type === 'scan-ended') scans.hear(e);
     else {
       record.hear(e.version, e.ops, e.from);
       const site = record.site();
@@ -240,12 +244,11 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   const stop = backend.listen(siteId, onEvent, (up) => {
     const isBack = up && !isUp;
     isUp = up;
-    if (!up) { isStale = true; drops++; }
-    // A scan may have ended while we weren't listening. One that is still going says so again straight away.
-    store.setState({ linked: up, ...(isBack ? { scan: null } : {}) });
+    if (!up) { isStale = true; drops++; scans.dropped(); }
+    store.setState({ linked: up });
     if (isBack) catchUp(0); else if (!up) catchUp(WAITS.cutOff[0]);
   });
-  function close(): void { isClosed = true; clearTimeout(looking); stop(); }
+  function close(): void { isClosed = true; clearTimeout(looking); scans.close(); stop(); }
   function gone(): void { if (!isClosed) { close(); onGone(); } }
   return Object.assign(store, { close });
 }

@@ -13,7 +13,7 @@ import { needsOf, sizeOf, type Need } from './sites.ts';
 
 export type SiteDeed = 'rename' | 'save' | 'remove';
 /** Each need leads to the page where it can be dealt with. null when there is nothing to do. */
-const goesTo = (c: SiteCard, n: Need): string | null => (n.tone === 'bad' ? `${siteLink(c.id, 'devices')}?look=1` : n.tone === 'slow' || !c.lastScanAt ? siteLink(c.id, 'network') : null);
+const goesTo = (c: SiteCard, n: Need): string | null => (n.tone === 'bad' ? `${siteLink(c.id, 'devices')}?look=1` : n.tone === 'slow' ? siteLink(c.id, 'network', null, 'worth') : c.lastScanAt ? null : siteLink(c.id, 'network'));
 
 export const SiteRow = memo(function SiteRow({ card: c, now, onDo }: { card: SiteCard; now: number; onDo: (what: SiteDeed, c: SiteCard) => void }) {
   const { can } = useSession();

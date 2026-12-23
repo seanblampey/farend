@@ -47,7 +47,7 @@ export function HelperCommand({ probe, token, onClose }: NewHelper & { onClose: 
           : ['busy', 'Waiting to hear from it. The first look can take a few minutes, and you can close this once you have the command.'];
   return (
     <Dialog title={`Start the helper at “${probe.name}”`} width={640} keepOpen onClose={close} foot={<Button look={isSafe ? 'main' : 'line'} onClick={close}>{isAsking ? 'Close without copying' : 'Done'}</Button>}>
-      <p>On a computer there, open {system === 'unix' ? 'a terminal' : 'PowerShell'} and paste this. An ordinary account is enough. It needs Node 22.18 or newer, which is free from <a href="https://nodejs.org" target="_blank" rel="noreferrer" className={s.inText}>nodejs.org</a>.</p>
+      <p>On a computer there, open {system === 'unix' ? 'a terminal' : 'PowerShell'} and paste this. An ordinary account is enough. It needs Node 22.18 or newer, and if it has version 26, at least 26.15.1. Node is free from <a href="https://nodejs.org" target="_blank" rel="noreferrer" className={s.inText}>nodejs.org</a>.</p>
       <div className={s.command}>
         <Segments label="What that computer runs" value={system} onChange={change(setSystem)} options={[{ value: 'unix', label: 'Linux or Mac' }, { value: 'windows', label: 'Windows PowerShell' }]} />
         <p className={`${s.line} num`} tabIndex={0} aria-label="The command" onCopy={(e) => { e.clipboardData.setData('text/plain', command); e.preventDefault(); setCopied('before'); }}>

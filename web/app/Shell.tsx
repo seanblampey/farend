@@ -7,6 +7,7 @@ import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
 import { useKeepKeyboard } from './lost-keyboard.ts';
+import { useScanNews } from './scan-news.ts';
 import { SearchDialog } from './Search.tsx';
 import { useSession } from './session.tsx';
 import s from './shell.module.css';
@@ -49,6 +50,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const [helping, setHelping] = useState(false);
   const toCheck = useSuggestions().length;
   const editing = useEditor() !== null;
+  useScanNews(section);
   useKeys({
     'mod+k': () => setSearching(true), '/': () => setSearching(true), 'shift+?': () => setHelping(true), '?': () => setHelping(true),
     ...Object.fromEntries(SECTIONS.map((x, i) => [String(i + 1), () => go(siteLink(site.id, x.id))])),

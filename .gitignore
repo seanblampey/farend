@@ -1,7 +1,9 @@
 node_modules/
 dist/
 dist-demo/
-data/
+/data*/
+*.tar
+*.tar.gz
 *.log
 .DS_Store
 test/e2e/out/

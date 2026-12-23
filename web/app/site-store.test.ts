@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkShape } from '../../shared/checking.ts';
+import { demoLive } from '../../shared/demo/live.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { emptyLive } from '../../shared/make.ts';
 import { applyOps } from '../../shared/ops.ts';
-import { Ops, type Op, type Share, type Site, type SiteEvent } from '../../shared/schema.ts';
+import { Ops, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
 import { BackendError, type Backend } from './backend.ts';
 import { createSiteStore, stillThere, type SiteStore } from './site-store.ts';
 
@@ -16,6 +17,8 @@ vi.mock('../ui/Toast.tsx', () => ({
 
 const share: Share = { on: false, url: '', details: false, views: 0 };
 const live = emptyLive(demoSite().id);
+const LAST = demoLive('2026-03-02T01:00:00.000Z').lastScan!;
+const look: ScanRequest = { targets: ['10.20.0.0/24'], speed: 'normal', services: true, credentialIds: [] };
 const rename = (site: Site, name: string): Op[] => [{ op: 'device.update', id: site.devices[0].id, patch: { name } }];
 
 type Request = {
@@ -36,9 +39,11 @@ function pretendServer(first: Site) {
   let reloads = 0;
   let trouble: BackendError | null = null;
   let listening = false;
+  let known: SiteLive = live;
   const backend = {
     mode: 'server',
-    site: async () => { reloads++; if (trouble) throw trouble; return { site, live, share }; },
+    site: async () => { reloads++; if (trouble) throw trouble; return { site, live: known, share }; },
+    startScan: async () => { if (trouble) throw trouble; return { scanId: 'scan_1' }; },
     change: (_: string, ops: Op[], id = '') => new Promise<{ version: number }>((yes, no) => {
       const answer = (): void => { site = applyOps(site, ops).site; yes({ version: site.version }); };
       const loseAnswer = (): void => { answer(); hear({ type: 'ops', version: site.version, ops, who: 'Me', from: id }); };
@@ -64,6 +69,9 @@ function pretendServer(first: Site) {
     link: (up: boolean) => link(up),
     listening: () => listening,
     scanning: () => hear({ type: 'scan', scanId: 'scan_1', targets: ['10.20.0.0/24'], stages: [], found: 3, recent: [] }),
+    /** The scan has finished, but word of it doesn't get here. */
+    scanned: () => { known = { ...live, lastScan: { ...LAST, id: 'scan_1' } }; },
+    ended: () => hear({ type: 'scan-ended', scanId: 'scan_1', ok: true, message: 'Found 3 devices.' }),
   };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -489,14 +497,32 @@ describe('losing the connection', () => {
     expect(await done).toBe(false);
     expect(gone).toHaveBeenCalledTimes(1);
   });
-  it('doesn’t go on showing a scan that ended in the meantime', () => {
+  it('finds out how a scan ended in the meantime', async () => {
     server.scanning();
     server.link(false);
+    server.scanned();
     expect(now().scan?.found).toBe(3); // it may well still be going
     server.link(true);
-    expect(now().scan).toBeNull();
-    server.scanning(); // what the server says first when one is
-    expect(now().scan?.found).toBe(3);
+    await settle();
+    expect(now()).toMatchObject({ scan: null, scanEnded: { ok: true } });
+    expect(now().live.lastScan?.id).toBe('scan_1');
+  });
+});
+
+describe('a scan', () => {
+  it('is known to be the one that was asked for here', async () => {
+    await now().startScan(look);
+    server.scanning();
+    server.ended();
+    expect(now().scanEnded).toMatchObject({ ok: true, message: 'Found 3 devices.', mine: true });
+    server.scanning(); // Farend looking again by itself
+    server.ended();
+    expect(now().scanEnded?.mine).toBe(false);
+  });
+  it('that is turned down says why, and nobody is waiting for it', async () => {
+    server.failWith('already-scanning');
+    await expect(now().startScan(look)).rejects.toThrow('No.');
+    expect(now().scanAsked).toEqual([]);
   });
 });
 

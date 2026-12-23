@@ -174,7 +174,9 @@ stripped of control characters and treated as untrusted.
 
 ### Safety on the server
 
-Scrypt password hashes; random session ids in `HttpOnly; SameSite=Strict` cookies (`Secure` over HTTPS); sign-in rate
-limits; every route's access level enforced from `shared/routes.ts`; every body validated; strict Content-Security-Policy;
-share codes of 128 random bits that show only what a passer-by should see. It listens on this machine only until told
-otherwise (`FAREND_HOST`); setting up from another machine needs the code printed in the terminal.
+Scrypt password hashes; random session ids in `HttpOnly; SameSite=Strict` cookies (`Secure` over HTTPS); wrong passwords
+counted per place (one address, or one IPv6 /48) and per account, where a browser that has signed in before has tries of its
+own, so strangers can't lock its owner out; every route's access level enforced from `shared/routes.ts`; every body
+validated; strict Content-Security-Policy; share codes of 128 random bits that show only what a passer-by should see. It
+listens on this machine only until told otherwise (`FAREND_HOST`); setting up from another machine needs the code printed
+in the terminal.

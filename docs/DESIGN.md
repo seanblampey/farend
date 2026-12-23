@@ -1,0 +1,180 @@
+# Farend: design
+
+Farend draws a network closet in 3D, reads the network it sits on, and shows what is on the far end of every cable.
+
+It is our own take on the same job PatchTracks does. It has its own name, look, words and code. Nothing is copied from
+PatchTracks: not text, not artwork, not data, not code.
+
+## Who it is for
+
+People who look after networks: an IT technician with twenty client sites, or someone with a box of blinking lights in
+the hall cupboard. They are often standing in front of the rack with a phone in one hand. They know networks but they
+want plain answers: *what is this cable, what is on the end of it, and what stops working if I pull it out?*
+
+## What makes it different
+
+1. **It fills itself in.** PatchTracks is typed in by hand. Farend looks at the network, finds what is there, and (when
+   it can ask the switches) works out which port each thing is plugged into. People confirm rather than type.
+2. **It notices when the record is wrong.** The record and the network are compared after each scan. Differences become
+   suggestions with a one-click fix.
+3. **It works on any network, and it stays yours.** It runs on a computer on the site. No cloud, no account with us, no
+   internet connection needed. Every font, icon and script is served by Farend itself.
+
+## Goals for this version
+
+- A public front page, a full working sample site that needs no sign-in, and the real app behind a sign-in.
+- Sites, rooms, racks, devices, ports, cables, photos, notes, history, undo, roles (admin, editor, viewer).
+- 3D racks with real port layouts; a flat drawing of the same rack for printing and for machines without 3D.
+- Follow a cable; path back to the internet; "what stops if this stops".
+- Scan any network with an ordinary user account. Ask switches over SNMP. Ask a UniFi console with an API key.
+- Suggestions, change watching, a view-only page behind a QR code, printed labels and rack sheets, import and export.
+- An on-site helper for networks the server can't reach.
+
+## Not in this version
+
+Tickets and technician scheduling (people already have a system for that), billing, a hosted cloud version, changing
+settings on network gear. Farend only ever reads from the network.
+
+## Rules that must never be broken
+
+- **Never contact a real network while building or testing.** The owner has asked us to leave his network alone for now.
+  Tests use loopback (127.0.0.0/8), simulators in this repo, or a private Docker network made for the test and removed
+  after. Never run a scan with a target or an interface on the local LAN. Never read this machine's ARP table into a
+  file, fixture, screenshot or message.
+- **No real details in the repo.** Fixtures use the example ranges: hardware addresses `00:00:5e:00:53:xx`, IPs
+  `10.20.0.x`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, names from the sample brewery.
+- **Reads only.** The scanner never logs in to web pages, never guesses passwords, never writes over SNMP. The only
+  community it tries without being told is `public`.
+- **Gentle.** Never send bytes to printer ports (9100 to 9107) or to industrial control ports (102, 502, 1911, 4840,
+  9600, 20000, 44818, 47808). A connect check is the most that is allowed on 9100; the others are not touched.
+- **Private addresses only** unless the person running Farend set `FAREND_ALLOW_PUBLIC=1`.
+- **Secrets go in, never out.** SNMP and UniFi keys are encrypted on disk, never returned by the API, never logged.
+- **Everything works offline.** No request to any outside server, ever, from the page or the server.
+
+## Words
+
+Write the way you would explain it to a mate at the rack. Sentence case everywhere. Active voice.
+
+| Say | Not |
+|---|---|
+| far end | endpoint, termination |
+| cable, lead | link, connection object |
+| on the network | discovered host |
+| the record | documentation, CMDB |
+| gone quiet | offline, unreachable, down |
+| Scan this network | Run discovery |
+| hardware address (MAC) the first time, MAC after | physical address |
+| Internet box, Battery backup, Power strip | CPE, UPS (fine in brackets), PDU |
+| Lights off | X-ray |
+
+- Buttons say what happens: *Add to the record*, then the message says *Added to the record*.
+- Errors say what went wrong and what to do. They don't apologise and never show a code on its own.
+- Empty screens say what will be here and give the button that fills it.
+- Numbers get words around them: "9 free ports, 4 with PoE", not "9 / 4".
+- Names for kinds of device, cable, speed and colour come from `shared/words.ts`. Don't invent others.
+- Australian and British spelling: colour, grey, fibre, metre. Code identifiers may use American spelling.
+
+Never use: tracked-out capitals above headings, middle dots between facts, "Word — fragment" labels, arrows on the end
+of button text, one highlighted word in a headline, monospace type for small data. Use commas and sentences.
+
+## Look
+
+**The idea: a comms cupboard with the light on, and with the light off.** With the lights on you see what is there: pale
+wall, black rack, coloured leads. Turn them off and you see what is live: port lights, glass equipment, light running
+down the cables. The site's theme switch is a light switch.
+
+**Colour is reserved for things that are coloured in the real world**: cable jackets, port lights, label tape. The page
+itself is neutral. The one accent is **jacket yellow**, the colour of a cable tester and of the cable you are following.
+It marks the main action and the thing being followed, and nothing else.
+
+Tokens live in `web/styles/tokens.css`. Never write a raw colour in a view; use the token.
+
+| Token | Lights on | Lights off | For |
+|---|---|---|---|
+| `--wall` | `#e3e8e6` | `#1c2224` | the page |
+| `--panel` | `#eff3f1` | `#252c2f` | panels |
+| `--sheet` | `#fafcfb` | `#2f373a` | inputs, menus, cards that float |
+| `--ink` `--ink-2` `--ink-3` | dark to mid | light to mid | text: main, secondary, quiet |
+| `--line` `--line-2` | hairlines, control edges | | structure |
+| `--jacket` with `--on-jacket` | `#ffc61a` on `#1a2123` | same | main action, followed cable |
+| `--good` `--slow` `--bad` | text-safe | text-safe | states |
+| `--led-good` `--led-slow` `--led-bad` | bright | bright | the lights themselves |
+
+**Type: Mona Sans, one family in three widths**, the way a label maker has three widths. Wide (`--wide`) for headlines,
+normal for everything, narrow (`--narrow`) for label tape and dense port numbers. Numbers are tabular with a slashed
+zero wherever they line up or could be misread (`.num`). No other typeface.
+
+**Label tape** (`<Tape>`) is for text that is really printed on a label: cable labels and port names. White tape by
+default, yellow tape when it needs a look. Not a general badge.
+
+**Port lights**: green, linked at full speed. Orange, linked but slower than it should be. Red, should be working and is
+not. Dark, nothing plugged in or nobody has told us. A small bolt means it is powering something.
+
+**Eight wires.** A network cable has eight wires in a fixed colour order (T568B, `WIRES` in `shared/words.ts`). A scan
+has eight steps. The scan screen is a cable tester's wire map: each step finishing draws one wire across. The logo is
+the same eight wires.
+
+**Shape.** 2px corners on tape, 6px on controls, 10px on floating panels, square for things that fill an edge. Hairlines
+give structure. Shadows only on things that float over the 3D view: panels, menus, dialogs.
+
+**Motion.** 120 to 250 ms, ease-out in, ease-in out, only `transform` and `opacity`. Nothing loops except light in
+cables while the lights are off. `prefers-reduced-motion` gets the same information with no movement.
+
+No gradients, no glows (real LEDs in the 3D view excepted), no `transition: all`, no pure black or white, no raw
+z-index numbers outside a component that isolates itself (`--z-*` tokens for true overlays).
+
+**Quality floor.** Works at 360px wide and by touch (targets at least 40px on touch). Everything works from the keyboard
+with a visible focus ring. Text meets WCAG AA. 3D views always have a list or table that says the same thing. Every
+screen has designed loading, empty, error and no-permission states.
+
+## How it is built
+
+One TypeScript package. Node 22.18 or newer runs the server's `.ts` files directly, so: relative imports with the
+`.ts` ending, `import type` for types, no enums, no parameter properties, no path aliases, no decorators.
+
+| Folder | What | Runs in |
+|---|---|---|
+| `shared/` | data shapes, change operations, port geometry, tracing, comparing record and network, equipment, sample site | both |
+| `discovery/` | the scanner | Node |
+| `server/` | HTTP API, storage (`node:sqlite`), sign-in, scans, photos | Node |
+| `web/` | React 19 pages, the UI kit, the three.js rack | browser |
+| `test/` | simulators and end-to-end checks | Node |
+
+**A site is one document** (`Site` in `shared/schema.ts`). It only changes through `applyOps()` in `shared/ops.ts`. The
+server, the website and the sample site run the same function, which gives instant edits, undo and history for free.
+
+**What the network says is kept apart** (`SiteLive`). Nothing from a scan touches the record until a person says yes.
+
+**The website talks to a `Backend`** (`web/app/backend.ts`). `HttpBackend` calls the server through `shared/routes.ts`;
+`DemoBackend` keeps the sample site in memory and plays a pretend scan, so the front page demo needs no server.
+
+**The 3D rack is plain three.js** behind the `RackScene` interface (`web/three/types.ts`). React never reaches inside.
+
+**The scanner** has eight steps, matching the eight wires:
+
+1. `network`: which networks this machine is on
+2. `sweep`: call every address (a stray UDP packet makes even silent devices answer ARP; then ping; then a TCP knock)
+3. `addresses`: read hardware addresses from the operating system's table; look up makers
+4. `names`: DNS, mDNS, NetBIOS, UPnP, WS-Discovery, Ubiquiti and MikroTik discovery
+5. `services`: which common doors are open, and what is behind them
+6. `switches`: SNMP and UniFi: ports, speed, PoE, VLANs, learned addresses, neighbours
+7. `cables`: work out what is plugged into which port
+8. `kinds`: decide what each thing is, and say why
+
+Every step can fail or be skipped without stopping the next.
+
+### Networks it must cope with
+
+Any private range and any mask from /32 to /16 (bigger needs a smaller range chosen). Several adapters on one network.
+VPN, Docker, Hyper-V and WSL adapters. Networks reached through a router, where hardware addresses can't be seen.
+Routers that answer for every address (proxy ARP). Wi-Fi that keeps devices apart. No DNS, no gateway, no internet,
+link-local only. One device with several addresses. Virtual router addresses (VRRP, HSRP). Phones that change their
+hardware address. Non-English Windows. Slow, broken or hostile replies: every string from the network is trimmed,
+stripped of control characters and treated as untrusted.
+
+### Safety on the server
+
+Scrypt password hashes; random session ids in `HttpOnly; SameSite=Strict` cookies (`Secure` over HTTPS); sign-in rate
+limits; every route's access level enforced from `shared/routes.ts`; every body validated; strict Content-Security-Policy;
+share codes of 128 random bits that show only what a passer-by should see. It listens on this machine only until told
+otherwise (`FAREND_HOST`); setting up from another machine needs the code printed in the terminal.

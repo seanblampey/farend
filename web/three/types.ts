@@ -1,0 +1,79 @@
+// What the 3D rack can do. Pages talk to it only through this interface.
+import type { Side } from '../../shared/lookup.ts';
+import type { Site, SiteLive } from '../../shared/schema.ts';
+
+export type Pick3D =
+  | { type: 'rack'; rackId: string }
+  | { type: 'device'; deviceId: string }
+  | { type: 'port'; deviceId: string; portId: string; side: Side }
+  | { type: 'cable'; cableId: string }
+  /** An empty rack unit, only while editing. */
+  | { type: 'space'; rackId: string; u: number };
+
+export type View3D =
+  | { type: 'home' } // a three-quarter view of every rack shown
+  | { type: 'front' } // flat on, like a drawing
+  | { type: 'back' }
+  | { type: 'rack'; rackId: string }
+  | { type: 'device'; deviceId: string }
+  | { type: 'port'; deviceId: string; portId: string };
+
+export type Hover3D = { pick: Pick3D; /** Pixels from the canvas's top-left corner. */ x: number; y: number } | null;
+
+export type Events3D = {
+  hover: Hover3D;
+  /** A click or tap. null when it landed on nothing. */
+  pick: Pick3D | null;
+  /** Dragging a device while editing. `ok` says whether it can go there; `done` is true once, on letting go. */
+  move: { deviceId: string; rackId: string; u: number; offset: number; ok: boolean; done: boolean };
+  /** Dragging from one jack to another while connecting. */
+  connect: { from: { deviceId: string; portId: string; side: Side }; to: { deviceId: string; portId: string; side: Side } };
+  /** The first full picture is on screen. */
+  ready: null;
+  /** The graphics card gave up. Show the flat drawing instead. */
+  lost: null;
+};
+
+export type SceneOptions = {
+  canvas: HTMLCanvasElement;
+  /** Skip moves and pulses, and jump straight to each view. */
+  reducedMotion: boolean;
+  /** Leave the page showing behind the racks instead of drawing the wall. */
+  transparent?: boolean;
+  /** Ignore the mouse: the page is driving the camera. */
+  passive?: boolean;
+  /** 'low' for phones and old laptops. Worked out automatically when left out. */
+  quality?: 'high' | 'low';
+};
+
+export interface RackScene {
+  setSite(site: Site, rackIds?: string[]): void;
+  /** Lights on the ports: linked, slow, off, faulty. null for a record with no live information. */
+  setLive(live: SiteLive | null): void;
+  /** The colour of the room, to match the page. */
+  setTheme(theme: 'light' | 'dark'): void;
+  /** true: the room as it is. false: lights off, equipment turns to glass and the network's traffic shows. */
+  setLights(on: boolean, instant?: boolean): void;
+  /** For scroll-driven pages: 0 is lights on, 1 is lights off. */
+  setLightsMix(mix: number): void;
+  setView(view: View3D, instant?: boolean): void;
+  /** For scroll-driven pages: a point on the way from one view to another, 0 to 1. */
+  setViewBetween(from: View3D, to: View3D, t: number): void;
+  /** Lights up these cables (and the jacks and gear on them) and greys everything else. null to stop. */
+  follow(cableIds: string[] | null): void;
+  /** For scroll-driven pages: how much of the followed run is drawn in, 0 to 1. */
+  setFollowProgress(t: number): void;
+  select(pick: Pick3D | null): void;
+  setMode(mode: 'look' | 'edit' | 'connect'): void;
+  on<K extends keyof Events3D>(event: K, fn: (value: Events3D[K]) => void): () => void;
+  /** Where something is on the canvas, in CSS pixels. null when it is behind the camera or not shown. */
+  locate(pick: Pick3D): { x: number; y: number } | null;
+  /** A picture of the current view. */
+  picture(width: number, height: number): Promise<Blob>;
+  /** Pixels to keep clear on each side, where panels float over the canvas. Views frame the racks in what is left. */
+  setPadding(p: { top: number; right: number; bottom: number; left: number }): void;
+  resize(): void;
+  dispose(): void;
+}
+
+export type CreateScene = (options: SceneOptions) => RackScene;

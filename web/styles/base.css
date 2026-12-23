@@ -1,0 +1,57 @@
+@import '@fontsource-variable/mona-sans/wdth.css';
+@import './tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--line-2) transparent; }
+body {
+  min-height: 100dvh;
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  font-stretch: var(--normal);
+  font-weight: 420;
+  line-height: 1.5;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+#root { isolation: isolate; min-height: 100dvh; }
+h1, h2, h3, h4 { font-weight: 640; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: var(--t-big); font-stretch: var(--wide); letter-spacing: -0.015em; line-height: 1.12; }
+h2 { font-size: var(--t-title); letter-spacing: -0.008em; }
+h3 { font-size: var(--t-lead); }
+h4 { font-size: var(--t-body); }
+p { text-wrap: pretty; max-width: 68ch; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; text-decoration-color: var(--jacket); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+img, svg, canvas, video { display: block; max-width: 100%; }
+svg { flex: none; }
+table { border-collapse: collapse; width: 100%; }
+th { font-weight: 600; text-align: left; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+::selection { background: var(--jacket); color: var(--on-jacket); }
+[hidden] { display: none !important; }
+
+.num { font-variant-numeric: tabular-nums slashed-zero; }
+.quiet { color: var(--ink-3); }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.only-read-aloud {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.skip {
+  position: absolute; left: var(--s3); top: var(--s3); z-index: var(--z-toast); padding: var(--s2) var(--s4);
+  background: var(--jacket); color: var(--on-jacket); border-radius: var(--r-control); transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
+}

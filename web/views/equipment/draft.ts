@@ -44,7 +44,7 @@ export const setGroup = (t: Template, id: string, p: Partial<PortGroup>): Templa
 /** What is usually printed beside each sort of socket. '' for the ones that only get a number. */
 function usualName(kind: PortKind, speed: number | null): string {
   if (kind === 'sfp') return (speed ?? 0) >= 25_000 ? 'SFP28' : (speed ?? 0) >= 10_000 ? 'SFP+' : 'SFP';
-  return { qsfp: 'QSFP', usb: 'USB', console: 'Console', inlet: 'Power', coax: 'Cable', rj11: 'Phone', rj45: '', fiber: '', outlet: '' }[kind];
+  return { qsfp: 'QSFP', usb: 'USB', console: 'Console', inlet: 'Power', dc: 'Power', coax: 'Cable', rj11: 'Phone', rj45: '', fiber: '', outlet: '' }[kind];
 }
 /** One of something is just called that. Several of it are numbered. */
 const named = (word: string, count: number): Pick<PortGroup, 'prefix' | 'labels'> => (word && count === 1 ? { prefix: '', labels: [word] } : { prefix: word ? `${word} ` : '', labels: [] });
@@ -99,7 +99,7 @@ export function nextNumber(t: Template, g: Pick<PortGroup, 'id' | 'kind' | 'pref
 }
 /** A short id nothing else has: 'lan', then 'lan2'. Ids already in use never change, because cables remember them. */
 function freeId(t: Template, kind: PortKind): string {
-  const base = { rj45: 'lan', sfp: 'sfp', qsfp: 'qsfp', fiber: 'fiber', coax: 'coax', rj11: 'phone', usb: 'usb', console: 'con', outlet: 'out', inlet: 'in' }[kind];
+  const base = { rj45: 'lan', sfp: 'sfp', qsfp: 'qsfp', fiber: 'fiber', coax: 'coax', rj11: 'phone', usb: 'usb', console: 'con', outlet: 'out', inlet: 'in', dc: 'dc' }[kind];
   for (let n = 1; ; n++) { const id = n === 1 ? base : `${base}${n}`; if (!t.groups.some((g) => g.id === id)) return id; }
 }
 const USUAL_COUNT: Partial<Record<PortKind, number>> = { rj45: 4, sfp: 2, qsfp: 2, fiber: 2, outlet: 4 };

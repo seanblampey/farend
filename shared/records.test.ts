@@ -327,10 +327,10 @@ describe('reading spreadsheets', () => {
     expect(s.devices.map((d) => [d.name, d.kind])).toEqual([['SW1', 'switch'], ['PP-A', 'patch-panel'], ['Office AP', 'access-point'], ['NVR', 'recorder']]);
     expect(s.devices.every((d) => d.status === 'to-confirm')).toBe(true);
     expect(s.cables.map((c) => [c.label, c.color, c.status, c.origin])).toEqual([['L1', '#2563c9', 'to-confirm', 'import'], ['L2', '#f5b80c', 'to-confirm', 'import'], ['L3', '#8c9594', 'to-confirm', 'import'], ['L4', '#112233', 'to-confirm', 'import']]);
-    expect(wired(s)[2]).toBe('SW1 port 24 to Office AP port LAN');
+    expect(wired(s)[2]).toBe('SW1 port 24 to Office AP');
   });
   it('takes headings in any order and any sensible wording, whatever separates the cells', () => {
-    const want = ['Core port 7 to Printer port LAN'];
+    const want = ['Core port 7 to Printer'];
     const sheets = {
       semicolon: 'To device;From port;Label;From device\r\nPrinter;7;P-7;Core\r\n',
       tab: '\uFEFFDevice\tPort\tFar end\tLabel\nCore\t7\tPrinter\tP-7',
@@ -424,7 +424,7 @@ describe('reading spreadsheets', () => {
     expect(planCsv(s, text).ops).toEqual([]); // the same file again changes nothing
   });
   it('reads a schedule that names the switch, the panel and the thing on the end, in any order', () => {
-    const want = ['PP1 port 1 back to Phone 1 port LAN', 'PP1 port 2 back to Desk by the window', 'SW1 port 1 to PP1 port 1', 'SW1 port 2 to PP1 port 2', 'SW1 port 3 to Printer port LAN'];
+    const want = ['PP1 port 1 back to Phone 1 port LAN', 'PP1 port 2 back to Desk by the window', 'SW1 port 1 to PP1 port 1', 'SW1 port 2 to PP1 port 2', 'SW1 port 3 to Printer'];
     const sheets = [
       lines('Switch,Port,Patch panel,Port,Device,Room', 'SW1,1,PP1,1,Phone 1,Reception', 'SW1,2,PP1,2,,Desk by the window', 'SW1,3,,,Printer,Store'), // the printer has a lead of its own
       lines('Room,Device,Patch panel,Panel port,Switch,Switch port', 'Reception,Phone 1,PP1,1,SW1,1', 'Desk by the window,,PP1,2,SW1,2', 'Store,Printer,,,SW1,3'),
@@ -495,10 +495,10 @@ describe('reading spreadsheets', () => {
     // The rack counts as being in its room.
     expect(planCsv(site, 'Switch,Port,Room\nCore switch,47,Comms cupboard')).toMatchObject({ ops: [], problems: [] });
     // Another room is news. So is a room that only starts the same.
-    for (const room of ['Office,', 'Tap,']) expect(planCsv(site, schedule(room)).problems, room).toEqual([{ row: 2, message: 'Patch panel A port 17 already has a cable in it, going to Taproom access point port LAN.' }]);
+    for (const room of ['Office,', 'Tap,']) expect(planCsv(site, schedule(room)).problems, room).toEqual([{ row: 2, message: 'Patch panel A port 17 already has a cable in it, going to Taproom access point.' }]);
     // The panel being in that room doesn't make the far end be there.
     const { site: near } = load(empty, 'From device,From port,From place,To device,To place\nPanel,3 back,Store,Telly,Bar');
-    expect(planCsv(near, 'Patch panel,Port,To place\nPanel,3,Store')).toMatchObject({ ops: [], problems: [{ row: 2, message: 'Panel port 3 already has a cable in it, going to Telly port LAN.' }] });
+    expect(planCsv(near, 'Patch panel,Port,To place\nPanel,3,Store')).toMatchObject({ ops: [], problems: [{ row: 2, message: 'Panel port 3 already has a cable in it, going to Telly.' }] });
     expect(planCsv(near, 'Patch panel,Port,To place\nPanel,3,Bar')).toMatchObject({ ops: [], problems: [] });
   });
   it('picks the right side of a patch panel', () => {
@@ -508,25 +508,25 @@ describe('reading spreadsheets', () => {
     ));
     expect(wired(s)).toEqual([
       'Core switch port 1 to Patch panel A port 1', 'Core switch port 2 to Patch panel A port 2', 'Core switch port 3 to Patch panel A port 3',
-      'Patch panel A port 1 back to Till 1 port LAN', 'Patch panel A port 2 back to Wall jack by the door', 'Patch panel A port 3 back to Patch panel B port 3 back', 'Patch panel B port 3 to Reception PC port LAN',
+      'Patch panel A port 1 back to Till 1', 'Patch panel A port 2 back to Wall jack by the door', 'Patch panel A port 3 back to Patch panel B port 3 back', 'Patch panel B port 3 to Reception PC',
     ]);
     expect(plan.problems).toEqual([{ row: 9, message: 'Patch panel A port 1 is already used by rows 2 and 3.' }]);
     // Two far ends on one panel port is a slip in the sheet, unless it says there is one on each side.
     const twice = load(empty, lines('Panel,Port,Device,Room', 'PP1,3,Bar camera,', 'PP1,3,Store camera,', 'PP1,4,,Bar', 'PP1,4,,Store', 'PP1,5 back,Shed camera,', 'PP1,5 front,Yard camera,', 'PP1,3,SW1 port 3,'));
     expect(twice.plan.problems).toEqual([{ row: 3, message: 'PP1 port 3 is already used by row 2.' }, { row: 5, message: 'PP1 port 4 is already used by row 4.' }]);
-    expect(wired(twice.site)).toEqual(['PP1 port 3 back to Bar camera port LAN', 'PP1 port 3 to SW1 port 3', 'PP1 port 4 back to Bar', 'PP1 port 5 back to Shed camera port LAN', 'PP1 port 5 to Yard camera port LAN']);
+    expect(wired(twice.site)).toEqual(['PP1 port 3 back to Bar camera', 'PP1 port 3 to SW1 port 3', 'PP1 port 4 back to Bar', 'PP1 port 5 back to Shed camera', 'PP1 port 5 to Yard camera']);
     expect(planCsv(empty, 'Patch panel,Port,Far end,Far port\nPP1,1,PP1,1 back').problems).toEqual([{ row: 2, message: 'Both ends of this row are the same port.' }]);
   });
   it('fills in the device name where a merged cell left it blank', () => {
     const { site: s, plan } = load(empty, 'Switch,Port,Device\nSW1,1,Till 1\n,2,Till 2\n,3,Till 3\nSW2,1,Till 4\n,2,Till 5');
     expect(plan.problems).toEqual([]);
-    expect(wired(s)).toEqual(['SW1 port 1 to Till 1 port LAN', 'SW1 port 2 to Till 2 port LAN', 'SW1 port 3 to Till 3 port LAN', 'SW2 port 1 to Till 4 port LAN', 'SW2 port 2 to Till 5 port LAN']);
+    expect(wired(s)).toEqual(['SW1 port 1 to Till 1', 'SW1 port 2 to Till 2', 'SW1 port 3 to Till 3', 'SW2 port 1 to Till 4', 'SW2 port 2 to Till 5']);
     expect(wired(load(empty, 'Switch,Port,Patch panel,Panel port\nSW1,1,PP1,1\n,2,,2\n,3,,3').site)).toEqual(['SW1 port 1 to PP1 port 1', 'SW1 port 2 to PP1 port 2', 'SW1 port 3 to PP1 port 3']);
   });
   it('gives new gear enough ports for the highest one mentioned', () => {
     const { site: s, plan } = load(empty, lines('Device,Port,Far end', 'SW1,48,Till 1', 'SW2,5,Till 2', 'PP-A,40,Till 3', 'PP-B,2,Till 4', 'Mystery box,30,Till 5', 'SW3,26,Till 6', 'SW3,1,Till 7'));
     expect(plan.problems).toEqual([]);
-    expect(wired(s)).toContain('SW3 port SFP 2 to Till 6 port LAN'); // a 24-port switch with two slots, not a 48-port one
+    expect(wired(s)).toContain('SW3 port SFP 2 to Till 6'); // a 24-port switch with two slots, not a 48-port one
     const network = (name: string) => [...portsOf(templateOf(s, named(s, name))).values()].filter((p) => p.kind === 'rj45').length;
     expect(network('SW1')).toBeGreaterThanOrEqual(48);
     expect(network('PP-A')).toBeGreaterThanOrEqual(40);
@@ -537,7 +537,7 @@ describe('reading spreadsheets', () => {
     const text = lines('Device,Port,Far end,Far port', 'SW1,Uplink,Mystery box,WAN', 'SW1,2,Server,eth0', 'SW1,3,Server,eth1', 'SW1,4,PP1,PP1-07', 'SW1,Gi1/0/5,Till,LAN');
     const { site: s, plan } = load(empty, text);
     expect(plan.problems).toEqual([]);
-    expect(wired(s)).toEqual(['SW1 port 2 to Server port eth0', 'SW1 port 3 to Server port eth1', 'SW1 port 4 to PP1 port PP1-07', 'SW1 port 5 to Till port LAN', 'SW1 port Uplink to Mystery box port WAN']);
+    expect(wired(s)).toEqual(['SW1 port 2 to Server port eth0', 'SW1 port 3 to Server port eth1', 'SW1 port 4 to PP1 port PP1-07', 'SW1 port 5 to Till', 'SW1 port Uplink to Mystery box port WAN']);
     expect(Object.keys(named(s, 'PP1').ports)).toEqual(['p-7']);
     expect(Object.entries(named(s, 'Server').ports).map(([id, n]) => [id, n.label])).toEqual([['nic-1', 'eth0'], ['nic-2', 'eth1']]);
     const nought = load(empty, ['Switch,Port,Device', ...Array.from({ length: 48 }, (_, i) => `SW9,ge-0/0/${i},Till ${i}`)].join('\n')); // some makers count from nought
@@ -581,14 +581,14 @@ describe('reading spreadsheets', () => {
     ));
     expect(s.devices.map((d) => d.kind)).toEqual(['ups', 'pdu', 'server', 'switch']);
     expect(s.cables.map((c) => c.kind)).toEqual(['power', 'power', 'power', 'cat6']);
-    expect(wired(s)).toEqual(['Battery backup port 1 to PDU left port In', 'Core switch port 1 to Server port NIC 1', 'PDU left port 3 to Server port Power 1', 'PDU left port 4 to Server port Power 2']);
+    expect(wired(s)).toEqual(['Battery backup outlet 1 to PDU left', 'Core switch port 1 to Server port NIC 1', 'PDU left outlet 3 to Server Power 1', 'PDU left outlet 4 to Server Power 2']);
     expect(plan.problems).toEqual([{ row: 6, message: 'Core switch port 2 can’t be joined to PDU left port 5. One of those is for power and the other isn’t.' }]);
     const outlets = load(empty, 'Device,Port,Far end,Far port\nPDU,Outlet 3,Server,PSU 2\nPDU,Socket 4,Server,\nSwitch,1,Server,Port 1').site;
-    expect(wired(outlets)).toEqual(['PDU port 3 to Server port Power 2', 'PDU port 4 to Server port Power 1', 'Switch port 1 to Server port NIC 1']);
+    expect(wired(outlets)).toEqual(['PDU outlet 3 to Server Power 2', 'PDU outlet 4 to Server Power 1', 'Switch port 1 to Server port NIC 1']);
   });
   it('says so when the drawing of something has no power socket', () => {
-    const { plan } = load(site, 'Device,Port,Far end,Type\nPower strip,3,Core switch,Power\nPower strip,4,Brew server,Power');
-    expect(plan.problems).toEqual([{ row: 2, message: 'Core switch is drawn without anywhere to plug in power.' }]);
+    const { plan } = load(site, 'Device,Port,Far end,Type\nPower strip,3,Taproom access point,Power\nPower strip,4,Brew server,Power');
+    expect(plan.problems).toEqual([{ row: 2, message: 'Taproom access point is drawn without anywhere to plug in power.' }]);
     expect(plan.summary).toBe('1 cable');
   });
   it('picks the usual cable when the sheet does not say', () => {

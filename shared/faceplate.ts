@@ -34,7 +34,7 @@ export type Faceplate = {
 export const PORT_SIZE: Record<PortKind, { w: number; h: number }> = {
   rj45: { w: 13.2, h: 11.6 }, sfp: { w: 14, h: 9 }, qsfp: { w: 18.6, h: 9 }, fiber: { w: 13, h: 9.6 },
   coax: { w: 11, h: 11 }, rj11: { w: 11, h: 10 }, usb: { w: 13, h: 5.8 }, console: { w: 13.2, h: 11.6 },
-  outlet: { w: 26, h: 20 }, inlet: { w: 26, h: 20 },
+  outlet: { w: 26, h: 20 }, inlet: { w: 26, h: 20 }, dc: { w: 9, h: 9 },
 };
 
 const COL_GAP = 0.9;

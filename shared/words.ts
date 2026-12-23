@@ -52,9 +52,11 @@ export const RACK_KINDS: Record<RackKind, { name: string; about: string }> = {
 
 export const PORT_KINDS: Record<PortKind, string> = {
   rj45: 'Network', sfp: 'SFP', qsfp: 'QSFP', fiber: 'Fibre', coax: 'Coax', rj11: 'Phone',
-  usb: 'USB', console: 'Console', outlet: 'Power outlet', inlet: 'Power inlet',
+  usb: 'USB', console: 'Console', outlet: 'Power outlet', inlet: 'Power inlet', dc: 'Plug pack socket',
 };
-export const isPowerPort = (k: PortKind): boolean => k === 'outlet' || k === 'inlet';
+/** Where power comes in: a mains lead, or a plug pack or USB-C lead on small gear. */
+export const takesPower = (k: PortKind | undefined): boolean => k === 'inlet' || k === 'dc';
+export const isPowerPort = (k: PortKind): boolean => k === 'outlet' || takesPower(k);
 
 export const CABLE_KINDS: Record<CableKind, string> = {
   cat5e: 'Cat 5e', cat6: 'Cat 6', cat6a: 'Cat 6A', cat7: 'Cat 7', cat8: 'Cat 8',

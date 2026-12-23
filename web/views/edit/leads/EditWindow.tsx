@@ -2,12 +2,11 @@
 import { CircleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { portLive } from '../../../../shared/live.ts';
-import { lookup } from '../../../../shared/lookup.ts';
+import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import type { Cable, CableEnd, CablePatch, Site } from '../../../../shared/schema.ts';
 import { leadWords, speedText, wattsText } from '../../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from '../../../ui/index.ts';
-import { endWords } from '../../lists/ends.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
 import { misfit, troubleAt, usualBetween } from './ends.ts';
@@ -66,7 +65,7 @@ function Form({ first, onClose }: { first: Cable; onClose: () => void }) {
     if (!Object.keys(patch).length) { onClose(); return; }
     setBusy(true);
     const label = is.label.trim();
-    const done = await store.getState().change([{ op: 'cable.update', id: first.id, patch }], moved ? `${endWords(site, a)} now goes to ${endWords(site, b)}` : label ? `Cable ${label} changed` : 'Cable changed');
+    const done = await store.getState().change([{ op: 'cable.update', id: first.id, patch }], moved ? `${describeEnd(site, a)} now goes to ${describeEnd(site, b)}` : label ? `Cable ${label} changed` : 'Cable changed');
     setBusy(false);
     if (done && stillOpen()) onClose();
   };

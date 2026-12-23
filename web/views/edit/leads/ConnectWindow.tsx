@@ -2,12 +2,11 @@
 import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { usualColour } from '../../../../shared/joins.ts';
-import { lookup } from '../../../../shared/lookup.ts';
+import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import { makeCable } from '../../../../shared/make.ts';
 import type { CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
 import { Button, Check, Dialog } from '../../../ui/index.ts';
-import { endWords } from '../../lists/ends.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
 import { misfit, suits, troubleAt, usualBetween } from './ends.ts';
@@ -76,7 +75,7 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
   const connect = async () => {
     if (!ready || !a || !b || busy) return;
     const cable = makeCable({ a, b, kind, color, label: label.trim(), meters: meters.value, status: 'confirmed' });
-    const words = `${endWords(site, a)} now goes to ${endWords(site, b)}`;
+    const words = `${describeEnd(site, a)} now goes to ${describeEnd(site, b)}`;
     setHeld(site);
     // With another to come the message is shown in here, where its Undo can be reached.
     const done = await store.getState().change([{ op: 'cable.add', cable }], again ? undefined : words);

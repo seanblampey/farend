@@ -59,10 +59,12 @@ describe('both sides of a type', () => {
   });
 
   it('take the whole width once the front is folded, for then its height isn’t written beside it', () => {
-    const how = both('gen-switch-48-poe', 976);
+    const whole = lib('gen-switch-48-poe');
+    const bare = { ...whole, groups: whole.groups.filter((g) => g.face === 'front') };
+    const how = drawnBoth(bare, faceplate(bare), 976, 72, 40);
     expect(how.front.strips).toHaveLength(2);
-    expect(wide(lib('gen-switch-48-poe'), how.front)).toBeCloseTo(976, 1);
-    expect(wide(lib('gen-switch-48-poe'), how.rear)).toBeCloseTo(976, 1);
+    expect(wide(bare, how.front)).toBeCloseTo(976, 1);
+    expect(wide(bare, how.rear)).toBeCloseTo(976, 1);
   });
 
   it('stand beside each other when both can still be read, and under each other when not', () => {

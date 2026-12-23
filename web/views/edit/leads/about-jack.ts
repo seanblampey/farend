@@ -1,10 +1,9 @@
 // What to say about one jack while choosing where a cable goes: what is in it, what it leads to, or why it can't be used.
 import { bareJack, portLive, twinsOf } from '../../../../shared/live.ts';
-import { isPanel, otherEnd, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
+import { describeEnd, isPanel, otherEnd, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
 import type { Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { farEnd } from '../../../../shared/trace.ts';
 import { POE_WORDS, jacketName } from '../../../../shared/words.ts';
-import { endWords } from '../../lists/ends.ts';
 import type { Jack } from './ends.ts';
 
 /** How it stands, more about that for the line under the picture, and the same in brief for the list. */
@@ -37,7 +36,7 @@ export function aboutJack(site: Site, live: SiteLive, d: Device, side: Side, j: 
 function whatIsOn(site: Site, live: SiteLive, d: Device, side: Side, j: Jack, { sayPoe = false, shared = false }: More): About {
   if (j.other) return say('Can’t be used', 'The other end of this cable is already in it');
   if (j.cable) {
-    const to = endWords(site, otherEnd(j.cable, { deviceId: d.id, portId: j.id, side }));
+    const to = describeEnd(site, otherEnd(j.cable, { deviceId: d.id, portId: j.id, side }));
     const colour = jacketName(j.cable.color);
     return say('Taken', `${colour} lead${j.cable.label && ` ${j.cable.label}`}, going to ${to}`, `${j.cable.label || colour}, to ${to}`);
   }

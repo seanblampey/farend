@@ -85,7 +85,7 @@ describe('choosing quickly', () => {
 });
 
 describe('how much room there is', () => {
-  const line = (id: string, other: Parameters<typeof roomOn>[3] = core19) => roomLine(site, device(id), roomOn(site, live, device(id), other));
+  const line = (id: string, other: Parameters<typeof roomOn>[3] = core19) => roomLine(site, device(id), roomOn(site, live, device(id), other), other);
   const none: Room = { free: [], slots: [], rest: [], power: [], own: [], off: [], shared: [], seen: [] };
   const all = (id: string, on = site, mine = '') => sortOut(on, live, lookup(on).device.get(id)!, jacksOf(on, lookup(on).device.get(id)!, 'front', null, mine));
   const ids = (list: { id: string }[]) => list.map((j) => j.id);
@@ -101,7 +101,9 @@ describe('how much room there is', () => {
     expect(line('core', null)).toBe('25 free ports'); // its slots are mentioned once it is opened
     expect(roomLine(site, device('core'), { ...all('core'), free: [] })).toBe('2 free SFP slots');
     expect(line('pdu', null)).toMatch(/^\d free outlets$/);
-    expect(line('core', portEnd('pdu', 'out-3'))).toBe('Nothing free'); // its power lead is in already
+    expect(line('core', portEnd('pdu', 'out-3'))).toBe('Free'); // it has one place for power
+    expect([line('panel-a', portEnd('pdu', 'out-3')), line('panel-a', portEnd('till-1', 'dc-1')), line('till-1', portEnd('nbn', 'fiber-1'))]).toEqual(['No power socket', 'No power outlets', 'Nothing fits']);
+    expect([line('till-1', portEnd('pdu', 'out-3')), line('ups', portEnd('till-1', 'dc-1'))]).toEqual(['Free', '5 free outlets']);
   });
   it('keeps ports that are off, or in use without being in the record, out of the count', () => {
     expect(ids(all('core').off)).toEqual(['lan-48']);

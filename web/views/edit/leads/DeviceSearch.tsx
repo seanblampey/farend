@@ -37,7 +37,7 @@ export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd,
     const l = lookup(site);
     const deviceRow = (d: Device): Row => {
       const room = roomOn(site, live, d, other, mine);
-      return { key: d.id, icon: <DeviceIcon kind={d.kind} size={18} />, title: d.name, detail: whereIs(site, d), end: roomLine(site, d, room), full: isFull(room), pick: () => onDevice(d) };
+      return { key: d.id, icon: <DeviceIcon kind={d.kind} size={18} />, title: d.name, detail: whereIs(site, d), end: roomLine(site, d, room, other), full: isFull(room), pick: () => onDevice(d) };
     };
     // Something on the wall that is already wired back to a panel is reached through that jack.
     const wayRows = (d: Device, portIds: string[]): Row[] => portIds.flatMap((portId) => {

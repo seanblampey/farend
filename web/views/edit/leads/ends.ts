@@ -1,11 +1,11 @@
 // What can be plugged in where: the facts behind choosing each end of a cable.
 import { usualCable, whyNotJoin } from '../../../../shared/joins.ts';
 import { portLive, spareOn, spareWords } from '../../../../shared/live.ts';
-import { endKey, isPanel, lookup, portInfo, portName, portsOf, templateOf, type Side } from '../../../../shared/lookup.ts';
+import { endKey, isPanel, lookup, networkPorts, portInfo, portName, portsOf, templateOf, type Side } from '../../../../shared/lookup.ts';
 import { portEnd } from '../../../../shared/make.ts';
 import type { Cable, CableEnd, CableKind, Device, DeviceKind, PortKind, Site, SiteLive } from '../../../../shared/schema.ts';
 import { followFrom } from '../../../../shared/trace.ts';
-import { count, isPowerPort } from '../../../../shared/words.ts';
+import { count, isPowerPort, takesPower } from '../../../../shared/words.ts';
 
 type JackEnd = Extract<CableEnd, { type: 'port' }>;
 
@@ -91,7 +91,8 @@ export function wayTo(site: Site, d: Device, portId: string, other: CableEnd | n
 /** The first free jack after one that was just used, going round to the start if need be, so forty leads can go in one after another. */
 export function nextJack(jacks: Jack[], after: string, r: Room): string | null {
   const from = jacks.findIndex((j) => j.id === after) + 1;
-  const [easy, round] = [new Set(easyOnes(r)), [...jacks.slice(from), ...jacks.slice(0, from)]];
+  const power = isPowerPort(jacks[from - 1]?.kind ?? 'rj45');
+  const [easy, round] = [new Set(easyOnes(r)), [...jacks.slice(from), ...jacks.slice(0, from)].filter((j) => isPowerPort(j.kind) === power)];
   return (round.find((j) => easy.has(j)) ?? round.find(isOpen))?.id ?? null;
 }
 
@@ -153,11 +154,15 @@ export const isFull = (r: Room): boolean => !easyOnes(r).length && !r.own.length
 /** Whether the device this end is on has another jack for it. If not, the question is which device, not which jack. */
 export function hasOther(site: Site, live: SiteLive, at: JackEnd, other: CableEnd | null, mine = ''): boolean {
   const d = lookup(site).device.get(at.deviceId);
-  return !!d && (['front', 'back'] as const).some((side) => !isFull({ ...sortOut(site, live, d, jacksOf(site, d, side, other, mine)), own: [] }));
+  const power = isPowerPort(kindAt(site, at) ?? 'rj45');
+  return !!d && (['front', 'back'] as const).some((side) => !isFull({ ...sortOut(site, live, d, jacksOf(site, d, side, other, mine).filter((j) => isPowerPort(j.kind) === power)), own: [] }));
 }
-/** What to say about the room on a device, beside its name. */
-export function roomLine(site: Site, d: Device, r: Room): string {
-  const only = portsOf(templateOf(site, d)).size === 1;
+/** What to say about the room on a device, beside its name. `other` is what the lead is already plugged into. */
+export function roomLine(site: Site, d: Device, r: Room, other: CableEnd | null = null): string {
+  const [t, far] = [templateOf(site, d), kindAt(site, other)];
+  const fits = far ? [...portsOf(t).values()].filter((p) => !whyNotJoin(p.kind, far)) : networkPorts(t);
+  if (far && !fits.length) return far === 'outlet' ? 'No power socket' : takesPower(far) ? 'No power outlets' : 'Nothing fits';
+  const only = fits.length === 1;
   if (isFull(r)) return only ? 'Already plugged in' : 'Nothing free';
   if (only && easyOnes(r).length) return 'Free';
   return (r.free.length ? count(r.free.length, 'free port') : roomWords(site, d, r)) || inWords(r);

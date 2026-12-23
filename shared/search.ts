@@ -152,8 +152,7 @@ function describeRun(site: Site, run: Run): string {
   const l = lookup(site);
   const at = (deviceId: string, portId: string): { text: string; depth: number } => {
     const d = l.device.get(deviceId);
-    const only = d && portsOf(templateOf(site, d)).size === 1;
-    return { text: only ? d.name : describeEnd(site, { type: 'port', deviceId, portId, side: 'front' }), depth: isPanel(d) ? Infinity : networkMap(site).depth.get(deviceId) ?? 1e6 };
+    return { text: describeEnd(site, { type: 'port', deviceId, portId, side: 'front' }), depth: isPanel(d) ? Infinity : networkMap(site).depth.get(deviceId) ?? 1e6 };
   };
   const said = (e: { type: 'place' | 'internet'; text: string }) => ({ text: e.type === 'internet' ? `the internet: ${e.text}` : e.text, depth: Infinity });
   const start = run.steps[0];

@@ -1,11 +1,10 @@
 // What the devices page knows about each device: what is worth a look and why, how the filters count, and what choosing several can do.
 import { deviceLive, type Suggestion } from '../../../shared/live.ts';
-import { endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
+import { describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device, DeviceKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
 import { farEnd, networkMap } from '../../../shared/trace.ts';
-import { DEVICE_KINDS, count, isPowerPort } from '../../../shared/words.ts';
-import { endWords } from './ends.ts';
+import { DEVICE_KINDS, count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { byWords, sift, tally } from './lists.ts';
 
 /** Why something needs a look, most pressing first. */
@@ -48,12 +47,12 @@ export function pluggedInto(site: Site, d: Device): { main: string; more: string
     const network = ports.filter((p) => !isPowerPort(p.kind));
     const inUse = network.filter((p) => cableAt.has(endKey(d.id, p.id)));
     // With no way to the internet written down, nobody can say which of a switch's cables is the one feeding it.
-    portId = (!inUse.length ? ports.find((p) => p.kind === 'inlet') : inUse.length === 1 || !DEVICE_KINDS[d.kind].forwards ? inUse[0] : undefined)?.id;
+    portId = (!inUse.length ? ports.find((p) => takesPower(p.kind)) : inUse.length === 1 || !DEVICE_KINDS[d.kind].forwards ? inUse[0] : undefined)?.id;
   }
   if (!portId) return none;
   const { title, detail, run: { end } } = farEnd(site, { deviceId: d.id, portId });
   if (end.type === 'open') return { main: title, more: '' };
-  return { main: end.type === 'port' ? endWords(site, { ...end, side: 'front' }) : title, more: /through .*$/.exec(detail)?.[0] ?? '' };
+  return { main: end.type === 'port' ? describeEnd(site, { ...end, side: 'front' }) : title, more: /through .*$/.exec(detail)?.[0] ?? '' };
 }
 
 export function deviceRows(site: Site, live: SiteLive, findings: Suggestion[]): DeviceRow[] {

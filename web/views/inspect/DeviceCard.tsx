@@ -4,7 +4,7 @@ import { deviceLive, switchFor } from '../../../shared/live.ts';
 import { aboutDevice, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
 import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
-import { count, isPowerPort } from '../../../shared/words.ts';
+import { count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
@@ -44,7 +44,7 @@ export function DeviceCard({ id }: { id: string }) {
   const only = network.length === 1 ? network[0] : null;
   const path = pathToInternet(site, id);
   const stops = dependsOn(site, id);
-  const fedBy = ports.filter((p) => p.kind === 'inlet').map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
+  const fedBy = ports.filter((p) => takesPower(p.kind)).map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
   const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
   const read = switchFor(site, live, id)?.readAt;
   const isOldNews = state === 'up' && !!read && !!live.lastScan && Date.parse(read) < Date.parse(live.lastScan.finishedAt);

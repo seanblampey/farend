@@ -92,13 +92,15 @@ const JackBox = memo(function JackBox({ b, j, ink, onPort }: { b: PortBox; j: Ja
   const reach = Math.min(6.8, b.room);
   const copper = b.kind === 'rj45' || b.kind === 'console' || b.kind === 'rj11';
   const power = b.kind === 'outlet' || b.kind === 'inlet';
+  const round = b.kind === 'coax' || b.kind === 'dc';
   return (
     <g className={s.jack} data-state={j.state ?? undefined}>
-      {b.kind === 'coax' ? <circle cx={cx} cy={cy} r={b.h / 2} className={s.hole} /> : <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={power ? 3 : 0.9} className={s.hole} />}
+      {round ? <circle cx={cx} cy={cy} r={b.h / 2} className={s.hole} /> : <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={power ? 3 : 0.9} className={s.hole} />}
       {copper && <rect x={cx - b.w * 0.17} y={b.flip ? b.y - 0.1 : b.y + b.h - 1.5} width={b.w * 0.34} height={1.6} className={s.notch} />}
+      {b.kind === 'dc' && !j.plug && <circle cx={cx} cy={cy} r={b.h * 0.13} className={s.notch} />}
       {b.kind === 'fiber' && !j.plug && [-1, 1].map((d) => <circle key={d} cx={cx + d * b.w * 0.22} cy={cy} r={1.5} className={s.notch} />)}
       {power && !j.plug && [-1, 1].map((d) => <path key={d} d={`M${cx + d * 4.6} ${cy - 3.6}v5.400M${cx} ${cy + 3}v3.800`} className={s.slot} />)}
-      {j.plug && (b.kind === 'coax' ? <circle cx={cx} cy={cy} r={b.h * 0.34} fill={j.plug} className={s.plug} /> : <rect x={b.x + b.w * 0.13} y={b.y + b.h * 0.15} width={b.w * 0.74} height={b.h * 0.7} rx={1} fill={j.plug} className={s.plug} />)}
+      {j.plug && (round ? <circle cx={cx} cy={cy} r={b.h * 0.34} fill={j.plug} className={s.plug} /> : <rect x={b.x + b.w * 0.13} y={b.y + b.h * 0.15} width={b.w * 0.74} height={b.h * 0.7} rx={1} fill={j.plug} className={s.plug} />)}
       {j.light && <rect x={b.x + b.w - 3.4} y={above ? b.y - 2.2 : b.y + b.h + 0.7} width={3.4} height={1.5} rx={0.4} className={s.led} data-light={j.light} />}
       {size > 0 && (
         <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={above ? b.y - 2.6 : b.y + b.h + size + 1.4} className={s.number} fontSize={size} fill={ink} textLength={b.label.length > 3 ? Math.min(b.w - 0.6, b.label.length * size * 0.5) : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>

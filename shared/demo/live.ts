@@ -1,8 +1,7 @@
 // What the sample brewery's network "says". Most of it is worked out from the sample record, so the two agree except where there is a
 // story to tell: Till 3 has gone quiet, the Accounts computer is on a tired cable, somebody moved the Office printer's lead, the
 // Music player knows its own model and serial number, and two things have turned up that nobody wrote down.
-import { portsOf } from '../faceplate.ts';
-import { endKey, lookup, portInfo, templateOf } from '../lookup.ts';
+import { endKey, lookup, networkPorts, portInfo, templateOf } from '../lookup.ts';
 import { emptyLive, hostKey } from '../make.ts';
 import type { Advice, Device, DeviceKind, Host, NameSource, ScanReport, SeenLink, Service, Site, SiteLive, Stage, StageId, SwitchPort, SwitchView, Vantage } from '../schema.ts';
 import { followFrom, networkMap } from '../trace.ts';
@@ -123,7 +122,7 @@ function viewOf(site: Site, id: string, hosts: Map<string, Host>): SwitchView {
   const template = templateOf(site, d);
   const copper = template.groups[0].count;
 
-  const ports = [...portsOf(template).values()].map((p, i): SwitchPort => {
+  const ports = networkPorts(template).map((p, i): SwitchPort => {
     const end = followFrom(site, { deviceId: id, portId: p.id }).end;
     const recorded = end.type === 'port' ? end : null;
     const really = REALLY[id]?.[p.id];

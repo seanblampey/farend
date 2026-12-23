@@ -1,10 +1,10 @@
+import { describeEnd } from '../../../shared/lookup.ts';
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../../shared/demo/site.ts';
 import { emptyLive } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Site } from '../../../shared/schema.ts';
 import { EVERY_CABLE, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables } from './cables.ts';
-import { endWords } from './ends.ts';
 
 const site = demoSite();
 const live = emptyLive(site.id);
@@ -17,7 +17,7 @@ describe('both ends in words', () => {
   it('leaves out the port when there is only one', () => {
     expect(rows.find((r) => r.id === 'run-a-17')).toMatchObject({ from: 'Patch panel A port 17', to: 'Taproom access point', colour: 'Blue' });
     expect(rows.find((r) => r.id === 'power-1')).toMatchObject({ from: 'Battery backup outlet 1', to: 'Power strip' });
-    expect(endWords(site, { type: 'internet', text: '4G backup' })).toBe('4G backup');
+    expect(describeEnd(site, { type: 'internet', text: '4G backup' })).toBe('4G backup');
   });
 });
 

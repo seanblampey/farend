@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoSite } from './demo/site.ts';
 import { faceplate, portsOf } from './faceplate.ts';
 import { GENERIC } from './library/generic.ts';
-import { aboutDevice, freeSpace, lookup, templateOf, whereIs } from './lookup.ts';
+import { aboutDevice, describeEnd, freeSpace, lookup, templateOf, whereIs } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
 import { OpError, applyOps, describeOps } from './ops.ts';
 import { DevicePatch, Op, Site, Template } from './schema.ts';
@@ -221,6 +221,17 @@ describe('small helpers', () => {
     expect(about('core', { name: 'cisco c1200-48p' }, { maker: 'Cisco', model: 'C1200-48P' })).toBe('Switch');
     expect(about('core', { name: '48-port PoE switch' })).toBe('');
     expect(about('core', { kind: 'router' })).toBe('Router');
+  });
+  it('says which port a cable ends at, and only the name when there is just the one', () => {
+    const end = (deviceId: string, portId: string) => describeEnd(site, portEnd(deviceId, portId));
+    expect(end('core', 'lan-17')).toBe('Core switch port 17');
+    expect(end('till-1', 'lan-1')).toBe('Till 1');
+    expect(end('ups', 'out-1')).toBe('Battery backup outlet 1');
+    expect(end('pdu', 'in-1')).toBe('Power strip');
+    expect(end('server', 'psu-2')).toBe('Brew server Power 2');
+    expect(end('recorder', 'usb-1')).toBe('Camera recorder port USB');
+    expect(end('nobody', 'lan-1')).toBe('Unknown port');
+    expect(describeEnd(site, placeEnd('Wall jack behind the bar'))).toBe('Wall jack behind the bar');
   });
   it('says where things are in one breath, and keeps the capitals of names', () => {
     const where = (spot: string, roomId: string | null = 'room-taproom', asTyped = false): string => whereIs(site, { ...site.devices[0], place: { type: 'room', roomId, spot } }, asTyped);

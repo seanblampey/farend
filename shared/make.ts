@@ -63,7 +63,7 @@ export function makePhoto(p: Partial<Photo> & { on: PhotoOn; width: number; heig
 }
 
 export function makeGroup(p: Partial<PortGroup> & { id: string; kind: PortKind; count: number }): PortGroup {
-  const power = p.kind === 'outlet' || p.kind === 'inlet';
+  const power = p.kind === 'outlet' || p.kind === 'inlet' || p.kind === 'dc';
   const speed = power || ['console', 'usb', 'rj11', 'coax'].includes(p.kind) ? null : p.kind === 'rj45' ? 1000 : p.kind === 'qsfp' ? 40_000 : 10_000;
   return {
     rows: 1, order: 'down', start: 1, prefix: '', labels: [], block: 0, speed, poe: 'none',

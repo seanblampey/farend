@@ -1,13 +1,12 @@
 // What the cables page knows about each cable: both ends in words, how fast it is going, and whether its trail stops halfway.
 import { portLight, type Light } from '../../../shared/light.ts';
 import { portLive } from '../../../shared/live.ts';
-import { endKey, isPanel, lookup } from '../../../shared/lookup.ts';
+import { describeEnd, endKey, isPanel, lookup } from '../../../shared/lookup.ts';
 import type { Cable, CableKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
 import { wholeRun, type Run } from '../../../shared/trace.ts';
 import { CABLE_KINDS, JACKETS, count, jacketName, speedText } from '../../../shared/words.ts';
 import type { Bulk } from './devices.ts';
-import { endWords } from './ends.ts';
 import { byWords, sift, tally } from './lists.ts';
 
 /** What the network says about a cable: '1 Gb', and all of it in words for a screen reader. */
@@ -53,7 +52,7 @@ export function cableRows(site: Site, live: SiteLive): CableRow[] {
       about = { now: nowOn(site, live, run), stops: stopsAtPanel(site, run) };
       for (const id of run.cables) runs.set(id, about);
     }
-    return { id: c.id, c, from: endWords(site, c.a), to: endWords(site, c.b), colour: jacketName(c.color), ...about };
+    return { id: c.id, c, from: describeEnd(site, c.a), to: describeEnd(site, c.b), colour: jacketName(c.color), ...about };
   });
 }
 

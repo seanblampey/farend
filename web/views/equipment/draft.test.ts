@@ -133,7 +133,7 @@ describe('adding, copying and moving groups', () => {
   it('can put back a group that was taken away', () => {
     const [lan] = t.groups;
     const without = removeGroup(t, 'lan');
-    expect(without.groups.map((g) => g.id)).toEqual(['sfp']);
+    expect(without.groups.map((g) => g.id)).toEqual(['sfp', 'in']);
     expect(putBack(without, lan, 0).groups).toEqual(t.groups);
     expect(putBack(t, lan, 0)).toBe(t);
   });
@@ -154,10 +154,10 @@ describe('placing a group by hand', () => {
 
   it('lists them left to right again after one is pulled past another, and spaces them out that way', () => {
     const past = place(t, 'sfp', 30);
-    expect(past.groups.map((g) => g.id)).toEqual(['lan', 'sfp']);
-    expect(leftToRight(past, 'front').groups.map((g) => g.id)).toEqual(['sfp', 'lan']);
-    expect(spaceOut(past, 'front').groups.map((g) => [g.id, g.x])).toEqual([['sfp', null], ['lan', null]]);
-    expect(finished(past).groups.map((g) => g.id)).toEqual(['sfp', 'lan']);
+    expect(past.groups.map((g) => g.id)).toEqual(['lan', 'sfp', 'in']);
+    expect(leftToRight(past, 'front').groups.map((g) => g.id)).toEqual(['sfp', 'lan', 'in']);
+    expect(spaceOut(past, 'front').groups.map((g) => [g.id, g.x])).toEqual([['sfp', null], ['lan', null], ['in', null]]);
+    expect(finished(past).groups.map((g) => g.id)).toEqual(['sfp', 'lan', 'in']);
     expect(leftToRight(t, 'front')).toBe(t);
   });
 

@@ -1,10 +1,9 @@
 // Everything the import window shows about a spreadsheet before anything is saved.
 import { planCsv, sheetLayout, type Column } from '../../../../shared/csv.ts';
-import { lookup, portName, whereIs } from '../../../../shared/lookup.ts';
+import { describeEnd, lookup, portName, whereIs } from '../../../../shared/lookup.ts';
 import { applyOps } from '../../../../shared/ops.ts';
 import type { Cable, CableEnd, CablePatch, Device, DeviceKind, Op, Site } from '../../../../shared/schema.ts';
 import { CABLE_KINDS, STATUS_WORDS, count, jacketName, listOf, speedText, wattsText } from '../../../../shared/words.ts';
-import { endWords } from '../../lists/ends.ts';
 import { rowWords } from './columns.ts';
 
 export type EndWords = { type: CableEnd['type']; name: string; port: string; /** The back of a patch panel. */ back: boolean };
@@ -98,12 +97,12 @@ export function readSheet(site: Site, text: string): Reading {
   const change = (o: Op): Reading['changes'] => {
     if (o.op === 'cable.update') {
       const was = before.cable.get(o.id);
-      return was ? [{ name: was.label ? `Cable ${was.label}` : `${endWords(site, was.a)} to ${endWords(site, was.b)}`, what: changeWords(was, o.patch) }] : [];
+      return was ? [{ name: was.label ? `Cable ${was.label}` : `${describeEnd(site, was.a)} to ${describeEnd(site, was.b)}`, what: changeWords(was, o.patch) }] : [];
     }
     if (o.op === 'device.update') return [{ name: l.device.get(o.id)?.name ?? '', what: words(o.patch.ip ? `IP address ${o.patch.ip}` : '', o.patch.mac ? `MAC ${o.patch.mac}` : '') }];
     if (o.op !== 'port.update') return [];
     const was = before.device.get(o.deviceId)?.ports[o.portId]?.vlan;
-    return [{ name: endWords(after, { type: 'port', deviceId: o.deviceId, portId: o.portId, side: 'front' }), what: `VLAN ${o.patch.vlan}${was ? ` instead of ${was}` : ''}` }];
+    return [{ name: describeEnd(after, { type: 'port', deviceId: o.deviceId, portId: o.portId, side: 'front' }), what: `VLAN ${o.patch.vlan}${was ? ` instead of ${was}` : ''}` }];
   };
   const full = plan.problems.find((p) => /import the same file again/.test(p.message));
   return {

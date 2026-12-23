@@ -1,7 +1,7 @@
 // What matters about a type of equipment at a glance: its ports by socket and speed, its PoE, and its size.
 import { printedLabel } from '../../../shared/faceplate.ts';
 import type { DeviceKind, Poe, PortGroup, PortKind, Template } from '../../../shared/schema.ts';
-import { POE_WORDS, PORT_KINDS, count, speedText } from '../../../shared/words.ts';
+import { POE_WORDS, PORT_KINDS, count, isPowerPort, speedText } from '../../../shared/words.ts';
 
 /** 'PoE', 'PoE+' or 'PoE++'. */
 export const poeName = (p: Poe): string => POE_WORDS[p].split(',')[0];
@@ -19,7 +19,7 @@ export function socketName(kind: PortKind, speed: number | null): string {
 export function portWords(n: number, kind: PortKind, speed: number | null): string {
   if (kind === 'rj45') return count(n, 'port');
   if (kind === 'sfp' || kind === 'qsfp' || kind === 'usb') return count(n, `${socketName(kind, speed)} port`);
-  if (kind === 'outlet' || kind === 'inlet') return count(n, PORT_KINDS[kind].toLowerCase());
+  if (isPowerPort(kind)) return count(n, PORT_KINDS[kind].toLowerCase());
   return count(n, `${PORT_KINDS[kind].toLowerCase()} ${kind === 'coax' || kind === 'rj11' ? 'socket' : 'port'}`);
 }
 

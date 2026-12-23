@@ -1,5 +1,5 @@
 // Following cables: from a port to its far end, and from any device back to the internet.
-import { endKey, isPanel, lookup, otherEnd, portInfo, portName, type PortRef, type Side } from './lookup.ts';
+import { endKey, isPanel, lookup, otherEnd, portInfo, portName, whichPort, type PortRef, type Side } from './lookup.ts';
 import type { Cable, Site } from './schema.ts';
 import { DEVICE_KINDS, isPowerPort } from './words.ts';
 
@@ -93,8 +93,7 @@ export function farEnd(site: Site, ref: PortRef): FarEnd {
   const e = run.end;
   if (e.type === 'port') {
     const d = l.device.get(e.deviceId);
-    const only = d && portInfo(site, e.deviceId, e.portId)?.group.count === 1 && (site.templates[d.templateId]?.groups.length ?? 0) === 1;
-    return { title: d?.name ?? 'Unknown device', detail: [only ? '' : `port ${portName(site, e.deviceId, e.portId)}`, via].filter(Boolean).join(', '), deviceId: e.deviceId, portId: e.portId, run };
+    return { title: d?.name ?? 'Unknown device', detail: [whichPort(site, e.deviceId, e.portId), via].filter(Boolean).join(', '), deviceId: e.deviceId, portId: e.portId, run };
   }
   if (e.type === 'place') return { title: e.text, detail: via, deviceId: null, portId: null, run };
   if (e.type === 'internet') return { title: `Internet: ${e.text}`, detail: via, deviceId: null, portId: null, run };

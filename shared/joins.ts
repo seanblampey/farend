@@ -1,14 +1,15 @@
 // Which ports can sensibly be joined, and the cable that usually does it.
 import type { CableKind, PortKind } from './schema.ts';
-import { isPowerPort } from './words.ts';
+import { isPowerPort, takesPower } from './words.ts';
 
 const optical = (k: PortKind): boolean => k === 'sfp' || k === 'qsfp' || k === 'fiber';
 
 /** Why two ports can't be joined with one cable, or null when they can. */
 export function whyNotJoin(a: PortKind, b: PortKind): string | null {
   if (isPowerPort(a) !== isPowerPort(b)) return 'One of those is for power and the other isn’t.';
-  if (isPowerPort(a) && a === b) return a === 'outlet' ? 'Those are both power outlets. Pick the outlet and the thing it powers.' : 'Those are both power inlets. One end has to be an outlet.';
+  if (isPowerPort(a) && takesPower(a) === takesPower(b)) return a === 'outlet' ? 'Those are both power outlets. Pick the outlet and the thing it powers.' : 'Those are both power inlets. One end has to be an outlet.';
   if ((a === 'coax') !== (b === 'coax')) return 'A coax plug only fits another coax socket.';
+  if ([a, b].includes('fiber') && [a, b].some((k) => k === 'rj45' || k === 'rj11' || k === 'console')) return 'A fibre plug won’t go in a network port. Something has to turn one into the other in between.';
   if ((a === 'usb') !== (b === 'usb') && a !== 'console' && b !== 'console') return 'A USB plug won’t fit the other port.';
   return null;
 }

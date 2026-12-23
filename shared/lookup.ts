@@ -1,8 +1,8 @@
 // Fast answers to 'what is where' for one version of a site. Built once per version and remembered.
 import { faceplate, portsOf, type PortInfo } from './faceplate.ts';
 import { RACK_UNIT } from './make.ts';
-import type { Cable, CableEnd, Device, Rack, Room, Site, Template } from './schema.ts';
-import { DEVICE_KINDS } from './words.ts';
+import type { Cable, CableEnd, Device, PortKind, Rack, Room, Site, Template } from './schema.ts';
+import { DEVICE_KINDS, takesPower } from './words.ts';
 
 export type Side = 'front' | 'back';
 export type PortRef = { deviceId: string; portId: string; side?: Side };
@@ -115,10 +115,27 @@ export function whereIs(site: Site, d: Device, asTyped = false): string {
   return [room, spot].filter(Boolean).join(', ') || 'Not placed yet';
 }
 
+/** Nobody mixes up a network port with a power inlet, so each sort is counted by itself. */
+const sortOf = (k: PortKind): string => (k === 'outlet' ? k : takesPower(k) ? 'power' : k === 'usb' || k === 'console' ? 'other' : 'network');
+/** The ports that carry the network, leaving out power, USB and the console. */
+export const networkPorts = (t: Template): PortInfo[] => [...portsOf(t).values()].filter((p) => sortOf(p.kind) === 'network');
+
+/** Which port it is: 'port 17', 'outlet 1', 'Power 2', or '' when it is the only one of its sort and saying so would only be noise. */
+export function whichPort(site: Site, deviceId: string, portId: string): string {
+  const d = lookup(site).device.get(deviceId);
+  const ports = d ? [...portsOf(templateOf(site, d)).values()] : [];
+  const kind = ports.find((p) => p.id === portId)?.kind;
+  const sort = kind && sortOf(kind);
+  if ((sort === 'network' || sort === 'power') && ports.filter((p) => sortOf(p.kind) === sort).length === 1) return '';
+  const name = portName(site, deviceId, portId);
+  return sort === 'power' ? name : `${sort === 'outlet' ? 'outlet' : 'port'} ${name}`;
+}
+
+/** Where a cable ends: 'Core switch port 17', 'Battery backup outlet 1', or just 'Till 1' for something with a single port. */
 export function describeEnd(site: Site, e: CableEnd): string {
   if (e.type !== 'port') return e.text;
   const d = lookup(site).device.get(e.deviceId);
-  return d ? `${d.name} port ${portName(site, e.deviceId, e.portId)}` : 'Unknown port';
+  return d ? [d.name, whichPort(site, d.id, e.portId)].filter(Boolean).join(' ') : 'Unknown port';
 }
 
 /** Runs of empty rack units, top to bottom. */

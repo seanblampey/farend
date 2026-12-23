@@ -90,11 +90,11 @@ describe('cables nobody wrote down', () => {
     for (const cables of [[], [cord('panel/p-4/back', 'cam-1/lan-1')], [cord('cam-1/lan-1', 'Wall by the tanks')]]) {
       const [first, second, ...more] = find(siteOf([CORE, panel, cam(1)], { cables }), ...both);
       expect([more.length, first.ops.length, second.ops.length]).toEqual([0, 1, 0]);
-      expect(second.detail).toBe('The record has nothing in that port. The network also has a different cable in Camera 1 port LAN, so one of the two is out of date.');
+      expect(second.detail).toBe('The record has nothing in that port. The network also has a different cable in Camera 1, so one of the two is out of date.');
     }
     const elsewhere = siteOf([CORE, cam(1), device('files', 'storage', { templateId: 'gen-storage' })], { cables: [cord('files/lan-1', 'cam-1/lan-1')] });
     const [s] = find(elsewhere, ports({ 9: [1] }));
-    expect(s).toMatchObject({ ops: [], detail: 'The record has nothing in that port. It has a different cable in Camera 1 port LAN, so one of the two is out of date.' });
+    expect(s).toMatchObject({ ops: [], detail: 'The record has nothing in that port. It has a different cable in Camera 1, so one of the two is out of date.' });
   });
   it('reports a cable between two switches once, in the ports they both name', () => {
     const [shed, shedHost] = [device('shed', 'switch', { name: 'Shed switch', templateId: 'gen-switch-8', mac: mac(201) }), host({ mac: mac(201), kind: 'switch' })];

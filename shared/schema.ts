@@ -35,7 +35,7 @@ export const DeviceKind = z.enum([
 ]);
 export type DeviceKind = z.infer<typeof DeviceKind>;
 
-export const PortKind = z.enum(['rj45', 'sfp', 'qsfp', 'fiber', 'coax', 'rj11', 'usb', 'console', 'outlet', 'inlet']);
+export const PortKind = z.enum(['rj45', 'sfp', 'qsfp', 'fiber', 'coax', 'rj11', 'usb', 'console', 'outlet', 'inlet', 'dc']);
 export type PortKind = z.infer<typeof PortKind>;
 
 export const Poe = z.enum(['none', 'af', 'at', 'bt']);

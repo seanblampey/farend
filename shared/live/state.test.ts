@@ -48,6 +48,10 @@ describe('what a port is doing', () => {
     });
     expect([at('sw', 'lan-1').powering, at('panel', 'p-1').powering, at('ap', 'lan-1').powering, at('sw', 'lan-2').powering]).toEqual([true, true, false, false]);
   });
+  it('knows a port is powering something when the switch will not say how much', () => {
+    const { at } = bench({ ports: [port(1, { up: true, poe: 'at', watts: null }), port(2, { up: true, poe: 'at', watts: 0 }), port(3, { up: true })] });
+    expect(['lan-1', 'lan-2', 'lan-3'].map((p) => at('sw', p).powering)).toEqual([true, false, false]);
+  });
   it('lights the patch panel jack and the device on the far end of the same run', () => {
     const { at } = bench({
       devices: [device('a', 'patch-panel'), device('b', 'patch-panel'), device('till', 'till')],

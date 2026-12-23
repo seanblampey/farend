@@ -8,6 +8,8 @@ type Network = {
   byIp: Map<string, Host>;
   /** By switch and port, the surest first. */
   links: Map<string, SeenLink[]>;
+  /** Switches the scan has worked out the cables of. */
+  workedOut: Set<string>;
 };
 
 const portKey = (switchKey: string, index: number): string => `${switchKey}/${index}`;
@@ -17,7 +19,7 @@ const networks = new WeakMap<SiteLive, Network>();
 export function networkOf(live: SiteLive): Network {
   let net = networks.get(live);
   if (net) return net;
-  net = { host: new Map(), byMac: new Map(), byIp: new Map(), links: new Map() };
+  net = { host: new Map(), byMac: new Map(), byIp: new Map(), links: new Map(), workedOut: new Set(live.links.map((k) => k.switchKey)) };
   for (const h of live.hosts) {
     net.host.set(h.key, h);
     if (h.mac) net.byMac.set(h.mac, h);
@@ -58,15 +60,15 @@ export type Sight = { host: Host; sure: 'certain' | 'likely'; /** The far end's 
 export function sightOn(live: SiteLive, view: SwitchView, port: SwitchPort): Sight | null {
   if (!port.up) return null;
   const net = networkOf(live);
-  const all = linksOn(live, view, port);
-  const links = all.filter((k) => k.hostKey !== view.hostKey);
+  const links = linksOn(live, view, port).filter((k) => k.hostKey !== view.hostKey);
   for (const sure of ['certain', 'likely'] as const) {
     const proof = links.filter((k) => k.confidence === sure && net.host.has(k.hostKey));
     if (new Set(proof.map((k) => k.hostKey)).size > 1) return null; // two answers are no answer
     const [k] = proof;
     if (k) return { host: net.host.get(k.hostKey) as Host, sure, farPort: k.farPort, because: k.because };
   }
-  if (all.length) return null; // the scan has looked into this port, and could only guess
+  // The scan has looked into this switch. Where it can only guess, or says nothing, there is a reason for that.
+  if (net.workedOut.has(view.hostKey)) return null;
   const macs = port.macs.filter((m) => !isSharedMac(m));
   const only = macs.length === 1 ? net.byMac.get(macs[0]) : undefined;
   // Something on Wi-Fi comes in through an access point, which is what is really plugged in.

@@ -99,7 +99,7 @@ function office(): { things: Thing[]; links: NonNullable<Truth['links']> } {
     { ip: ip(117), mac: m.ap, ubiquiti: [[11, 'Hall access point'], [21, 'U6-Lite'], [22, '6.6.77']] }, { ip: ip(171), mac: m.tablet, quiet: true },
   ];
   const links: NonNullable<Truth['links']> = [
-    [ip(2), 101, ip(1)], [ip(2), 105, ip(50)], [ip(2), 123, ip(3)], [ip(2), 124, ip(4)],
+    [ip(2), 101, ip(1)], [ip(2), 102, ip(10)], [ip(2), 103, ip(10)], [ip(2), 105, ip(50)], [ip(2), 123, ip(3)], [ip(2), 124, ip(4)],
     [ip(3), 504, ip(81)], [ip(3), 507, ip(70)], [ip(3), 510, ip(117)], [ip(3), 524, ip(2)],
     [ip(4), 1, ip(2)], [ip(4), 3, ip(131)], [ip(4), 5, ip(201)],
   ];

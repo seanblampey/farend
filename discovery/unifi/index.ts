@@ -1,0 +1,150 @@
+// Asks UniFi consoles what is on the network and which port everything is plugged into. Reads only, with the key people made for it.
+import { isIP } from 'node:net';
+import type { Host, NewCredential } from '../../shared/schema.ts';
+import { count } from '../../shared/words.ts';
+import { checkStopped, eachLimit } from '../net/timing.ts';
+import { TOO_FAR } from '../snmp/allowed.ts';
+import type { HostHint, Told } from '../switches.ts';
+import { readPlace } from './address.ts';
+import { classicSites, readClassic } from './classic.ts';
+import { Client, UnifiProblem, type Why } from './client.ts';
+import { type Door, findDoor } from './door.ts';
+import { joinSite } from './join.ts';
+import type { SiteAnswer } from './model.ts';
+import { officialSites, readOfficial, type Site } from './official.ts';
+import { viewsOf } from './views.ts';
+
+export type UnifiLogin = Extract<NewCredential, { type: 'unifi' }>;
+export type UnifiAnswers = { found: Told[]; hints: HostHint[]; problems: string[] };
+
+const PACE = { normal: { finding: 5000, answer: 20_000, atOnce: 4 }, gentle: { finding: 10_000, answer: 40_000, atOnce: 2 } };
+type Pace = (typeof PACE)['normal'];
+
+export async function askUnifi(input: {
+  hosts: Host[]; credentials: NewCredential[]; speed: 'gentle' | 'normal'; signal?: AbortSignal; onProgress?: (progress: number, note: string) => void;
+}): Promise<UnifiAnswers> {
+  const { hosts, signal } = input;
+  const pace = PACE[input.speed];
+  const out: UnifiAnswers = { found: [], hints: [], problems: [] };
+  const logins = input.credentials.filter((c) => c.type === 'unifi');
+  for (const [i, login] of logins.entries()) {
+    input.onProgress?.(i / logins.length, 'Asking the UniFi console');
+    const place = readPlace(login.address);
+    const at = 'message' in place ? login.address : place.host;
+    try {
+      if ('message' in place) { out.problems.push(`The address on the saved login “${login.name}” can’t be used. ${place.message}`); continue; }
+      const client = open(login, place, pace.answer, signal);
+      try {
+        const door = await findDoor(client, place, pace.finding);
+        const sites = await sitesOn(door);
+        const here = await onThisNetwork(door, sites, hosts, pace, signal);
+        if (!here.length) out.problems.push(`The UniFi console at ${at} looks after ${count(sites.length, 'site')}, and none of them match what this scan found.`);
+        const missing = new Set<Why>();
+        for (const site of here) {
+          const { answer, noPorts } = await readSite(door, site, pace, signal);
+          if (noPorts) missing.add(noPorts);
+          const { found, hints } = viewsOf(answer, hosts, isIP(place.host) ? place.host : '');
+          out.found.push(...found);
+          out.hints.push(...hints);
+        }
+        if (missing.size) out.problems.push(`The UniFi console at ${at} listed its devices, but ${missing.has('refused') ? 'this key can’t see' : 'it didn’t say'} which port each device is on. ${HELP_WITH_PORTS}`);
+      } finally { client.close(); }
+    } catch (e) {
+      if (!(e instanceof UnifiProblem)) throw e;
+      out.problems.push(inWords(e.why, at, true));
+    }
+  }
+  checkStopped(signal);
+  return out;
+}
+
+function open(login: UnifiLogin, place: Exclude<ReturnType<typeof readPlace>, { message: string }>, timeout: number, signal?: AbortSignal): Client {
+  if (!/^[\x21-\x7e]+$/.test(login.apiKey)) throw new UnifiProblem('refused'); // no real key has these, and they can't be sent
+  return new Client(place, { apiKey: login.apiKey, allowSelfSigned: login.allowSelfSigned, timeout, signal });
+}
+
+async function sitesOn({ official, get }: Door): Promise<Site[]> {
+  const sites = await (official ? officialSites(get) : classicSites(get));
+  if (!sites.length) throw new UnifiProblem('broken');
+  return sites;
+}
+
+/** A console can look after places all over the country. Only the ones with something this scan found are here. */
+async function onThisNetwork({ official, get }: Door, sites: Site[], hosts: Host[], pace: Pace, signal?: AbortSignal): Promise<Site[]> {
+  if (sites.length === 1) return sites;
+  const macs = new Set(hosts.map((h) => h.mac).filter(Boolean));
+  const here = new Set<Site>();
+  await eachLimit(sites, pace.atOnce, signal, async (site) => {
+    const { gear, clients } = await (official ? readOfficial(get, site.id, false, 1, signal) : readClassic(get, site.ref));
+    if (gear.some((g) => g.own.some((mac) => macs.has(mac))) || clients.some((c) => macs.has(c.mac))) here.add(site);
+  });
+  return sites.filter((s) => here.has(s));
+}
+
+/** `noPorts` says why the older half wouldn't answer, when only the official half did. */
+async function readSite({ official, get }: Door, site: Site, pace: Pace, signal?: AbortSignal, details = true): Promise<{ answer: SiteAnswer; noPorts: Why | null }> {
+  const [first, second] = [official ? await attempt(readOfficial(get, site.id, details, pace.atOnce, signal)) : null, await attempt(readClassic(get, site.ref))];
+  if (second.problem && !first?.answer) throw first?.problem ?? second.problem;
+  return { answer: joinSite(first?.answer ?? null, second.answer), noPorts: second.problem?.why ?? null };
+}
+
+async function attempt(work: Promise<SiteAnswer>): Promise<{ answer: SiteAnswer | null; problem: UnifiProblem | null }> {
+  try { return { answer: await work, problem: null }; } catch (problem) {
+    if (problem instanceof UnifiProblem) return { answer: null, problem };
+    throw problem;
+  }
+}
+
+const HELP_WITH_PORTS = 'To fill that in, turn on SNMP for the switches and add an SNMP login.';
+
+/** `scanning` when it will be read after a scan, rather than next to the login that was just typed. */
+function inWords(why: Why, at: string, scanning: boolean): string {
+  const again = scanning ? 'then scan again' : 'then try again';
+  switch (why) {
+    // A key made in Site Manager, on Ubiquiti's website, is for their cloud and is refused here. Integrations has moved from Settings to the menu over the years.
+    case 'refused': return `The UniFi console at ${at} did not accept that key. Make a new one on the console itself, in the Network app under Integrations. If that isn’t in its menu, look in Settings, under Control Plane.`;
+    case 'certificate': return scanning
+      ? `The UniFi console at ${at} has a home-made certificate, and its saved login doesn’t allow that. Add the login again with “It has its own home-made certificate” ticked.`
+      : `The console at ${at} has a home-made certificate. Tick “It has its own home-made certificate”, then try again.`;
+    case 'not-unifi': return `Something answered at ${at}, but it isn’t a UniFi console. Check the address, ${again}.`;
+    case 'slow': return `The UniFi console at ${at} took too long to answer. Wait a minute, ${again}.`;
+    case 'busy': return `The UniFi console at ${at} is starting up or too busy to answer. Wait a minute, ${again}.`;
+    case 'unreachable': return `Nothing answered at ${at}. Check the address, and that the console is turned on, ${again}.`;
+    case 'too-far': return TOO_FAR;
+    default: return `The UniFi console at ${at} sent something Farend couldn’t read. Wait a minute, ${again}.`;
+  }
+}
+
+/* ------------------------------------------------------------------ trying one login */
+
+const TEST_PATIENCE = 20_000;
+const MOST_TO_COUNT = 10;
+
+export async function testUnifi(login: UnifiLogin): Promise<{ ok: boolean; message: string }> {
+  const place = readPlace(login.address);
+  if ('message' in place) return { ok: false, message: place.message };
+  const enough = AbortSignal.timeout(TEST_PATIENCE);
+  let client: Client | undefined;
+  try {
+    client = open(login, place, PACE.normal.answer, enough);
+    const door = await findDoor(client, place, PACE.normal.finding);
+    const sites = await sitesOn(door);
+    if (sites.length > MOST_TO_COUNT) return { ok: true, message: `Connected to UniFi Network, which looks after ${count(sites.length, 'site')}. Farend will use the ones that match what a scan finds.` };
+    const all: SiteAnswer = { gear: [], clients: [] };
+    let sees = true;
+    for (const site of sites) {
+      const { answer, noPorts } = await readSite(door, site, PACE.normal, enough, false);
+      all.gear.push(...answer.gear);
+      all.clients.push(...answer.clients);
+      sees &&= !noPorts;
+    }
+    const gateway = all.gear.find((g) => g.kind === 'router' || g.kind === 'firewall');
+    const what = sites.length > 1 ? `UniFi Network, ${count(sites.length, 'site')}` : gateway?.name || gateway?.model || 'the UniFi console';
+    const ports = sees ? 'It can see which port each device is on.' : `This key can’t see which port each device is on, so Farend will only get names from it. ${HELP_WITH_PORTS}`;
+    return { ok: true, message: `Connected to ${what}, ${count(all.gear.length, 'UniFi device')}, ${count(all.clients.length, 'client')}. ${ports}` };
+  } catch (e) {
+    if (enough.aborted) return { ok: false, message: inWords('slow', place.host, false) };
+    if (e instanceof UnifiProblem) return { ok: false, message: inWords(e.why, place.host, false) };
+    throw e;
+  } finally { client?.close(); }
+}

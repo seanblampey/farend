@@ -14,6 +14,9 @@ import type { PortLive } from './types.ts';
 
 const NOBODY_KNOWS: PortLive = { state: 'unknown', slow: false, powering: false, port: null, from: null, seen: [], link: null };
 
+/** Some switches say that a port is powering something, but not how much it takes. An idle one is always given as 0. */
+const givesPower = ({ poe, watts }: SwitchPort): boolean => (watts === null ? poe !== 'none' : watts > 0);
+
 type OnSwitch = { sw: KnownSwitch; portId: string; port: SwitchPort };
 
 function onSwitch(site: Site, live: SiteLive, at: Socket): OnSwitch | null {
@@ -58,7 +61,7 @@ function lookAt(site: Site, live: SiteLive, at: Socket): PortLive {
     state: port.up ? 'up' : isOnPurpose ? 'off' : 'down',
     slow: isSlow(site, live, from),
     // The switch and the panel jack pass power along. The device on the end only takes it.
-    powering: (own !== null || isPanel(device.get(at.deviceId))) && (port.watts ?? 0) > 0,
+    powering: (own !== null || isPanel(device.get(at.deviceId))) && givesPower(port),
     port, from: { deviceId: sw.deviceId, portId: from.portId }, seen: seenThrough(live, sw.view, port), link: linksOn(live, sw.view, port)[0] ?? null,
   };
 }

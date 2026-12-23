@@ -366,7 +366,7 @@ export const SwitchPort = z.object({
   /** Mb/s, or null when down or unknown. */
   speed: z.int().nullable(),
   maxSpeed: z.int().nullable(),
-  /** Watts being delivered, or null when it is not a PoE port. */
+  /** Watts being delivered: 0 when it powers nothing. null when it is not a PoE port, or is powering something and the switch won't say how much. */
   watts: z.number().nullable(),
   poe: Poe,
   vlan: z.string().max(80),

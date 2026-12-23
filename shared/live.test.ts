@@ -7,6 +7,7 @@ import { recordedFarEnd } from './live/paths.ts';
 import { looseEnd } from './live/suggest/leads.ts';
 import { AT, sayYes } from './live/test-kit.ts';
 import { lookup, portsOf, templateOf } from './lookup.ts';
+import { hostKey } from './make.ts';
 import { applyOps } from './ops.ts';
 import type { Cable, Device, Op, Site, SiteLive } from './schema.ts';
 
@@ -152,9 +153,11 @@ describe('when somebody re-patches the rack', () => {
     const start = applyOps(known, known.cables.filter(isUnclear).map((c): Op => ({ op: 'cable.remove', id: c.id }))).site;
     const l = lookup(start);
     const till = l.device.get('till-3') as Device;
+    const core = switchFor(start, network, 'core')!;
     const calm: SiteLive = {
       ...network, hosts: network.hosts.map((h) => ({ ...h, online: true })),
-      switches: network.switches.map((v) => (v.name === switchFor(start, network, 'core')?.name ? { ...v, ports: v.ports.map((p) => (p.number === 3 ? { ...p, up: true, speed: 1000, macs: [till.mac] } : p)) } : v)),
+      links: [...network.links, { switchKey: core.hostKey, portIndex: core.ports.find((p) => p.number === 3)!.index, hostKey: hostKey(till.mac, ''), farPort: '', confidence: 'likely', because: 'It is the only thing heard there' }],
+      switches: network.switches.map((v) => (v.hostKey === core.hostKey ? { ...v, ports: v.ports.map((p) => (p.number === 3 ? { ...p, up: true, speed: 1000, macs: [till.mac] } : p)) } : v)),
     };
     let moves = 0;
     for (let seed = 0; seed < Number(process.env.MUDDLES ?? 150); seed++) {

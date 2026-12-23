@@ -35,6 +35,12 @@ describe('cables nobody wrote down', () => {
     const [s] = find(siteOf([CORE, cam(1)]), ports({ 9: [1, 2, 3] }), { links: [sees(9, 1)] });
     expect(s).toMatchObject({ confidence: 'certain', because: ['The switch hears it announce itself on port 9'] });
   });
+  it('leaves a port alone when the scan has worked out that switch and says nothing about it', () => {
+    const site = siteOf([CORE, cam(1), cam(2)]);
+    const both = ports({ 8: [1], 9: [2] });
+    expect(find(site, both).map((s) => s.about)).toEqual([{ type: 'port', deviceId: 'sw', portId: 'lan-8' }, { type: 'port', deviceId: 'sw', portId: 'lan-9' }]);
+    expect(find(site, both, { links: [sees(8, 1)] }).map((s) => s.about)).toEqual([{ type: 'port', deviceId: 'sw', portId: 'lan-8' }]);
+  });
   it('joins up runs that both stop at a patch panel or at words', () => {
     const panel = device('panel', 'patch-panel', { name: 'Panel 1' });
     const oneSide = siteOf([CORE, panel, cam(1)], { cables: [cord('sw/lan-9', 'panel/p-4')] });

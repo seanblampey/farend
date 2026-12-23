@@ -37,11 +37,15 @@ type Draft = Site & { jacks: Map<string, string> };
 const pick = <T extends object>(from: T, keys: object): Partial<T> =>
   Object.fromEntries(Object.keys(keys).map((k) => [k, from[k as keyof T]])) as Partial<T>;
 
+const gone = (what: string): OpError => new OpError('missing', `That ${what} is no longer there. Someone may have removed it.`);
+
 function find<T extends { id: string }>(list: T[], id: string, what: string): number {
   const i = list.findIndex((x) => x.id === id);
-  if (i < 0) throw new OpError('missing', `That ${what} is no longer there. Someone may have removed it.`);
+  if (i < 0) throw gone(what);
   return i;
 }
+
+const insert = <T>(list: T[], x: T, at = list.length): void => { list.splice(at, 0, x); };
 
 function mustBeNew(list: { id: string }[], id: string, what: string): void {
   if (list.some((x) => x.id === id)) throw new OpError('exists', `That ${what} has already been added.`);
@@ -79,7 +83,12 @@ export function whyNot(site: Pick<Site, 'racks' | 'devices' | 'templates'>, d: D
   return null;
 }
 
+function checkRoom(s: Draft, id: string | null | undefined): void {
+  if (id && !s.rooms.some((r) => r.id === id)) throw gone('room');
+}
+
 function checkPlace(s: Draft, d: Device): void {
+  if (d.place.type === 'room') checkRoom(s, d.place.roomId);
   const problem = whyNot(s, d);
   if (problem) throw problem;
 }
@@ -106,29 +115,53 @@ const plug = (s: Draft, c: Cable): void => { for (const e of [c.a, c.b]) if (e.t
 const unplug = (s: Draft, c: Cable): void => { for (const e of [c.a, c.b]) if (e.type === 'port') s.jacks.delete(endKey(e.deviceId, e.portId, e.side)); };
 const touches = (e: CableEnd, deviceId: string): boolean => e.type === 'port' && e.deviceId === deviceId;
 
-function photoIsOn(on: PhotoOn, gone: { deviceId?: string; rackId?: string; cables: Set<string> }): boolean {
-  if (on.type === 'device' || on.type === 'port') return on.deviceId === gone.deviceId;
-  if (on.type === 'rack') return on.rackId === gone.rackId;
-  return on.type === 'cable' && gone.cables.has(on.cableId);
+/** Is the thing a photo is of really there? */
+function checkSubject(s: Draft, on: PhotoOn): void {
+  const device = on.type === 'device' || on.type === 'port' ? s.devices.find((d) => d.id === on.deviceId) : undefined;
+  const there = on.type === 'site' || (on.type === 'rack' && s.racks.some((r) => r.id === on.rackId)) || (on.type === 'cable' && s.cables.some((c) => c.id === on.cableId))
+    || (device && (on.type === 'device' || (on.type === 'port' && portsOf(s.templates[device.templateId]).has(on.portId))));
+  if (!there) throw new OpError('missing', 'What that photo is of is no longer there. Someone may have removed it.');
 }
 
-function dropPhotos(s: Draft, gone: { deviceId?: string; rackId?: string; cables: Set<string> }): Op[] {
-  const dropped = s.photos.filter((p) => photoIsOn(p.on, gone));
-  if (dropped.length) s.photos = s.photos.filter((p) => !dropped.includes(p));
-  return dropped.map((photo) => ({ op: 'photo.add', photo }));
+type Removed = { deviceId?: string; rackId?: string; cables?: Set<string> };
+
+function photoIsOn(on: PhotoOn, removed: Removed): boolean {
+  if (on.type === 'device' || on.type === 'port') return on.deviceId === removed.deviceId;
+  if (on.type === 'rack') return on.rackId === removed.rackId;
+  return on.type === 'cable' && !!removed.cables?.has(on.cableId);
 }
 
-/** Ports that must keep existing because a cable, a note or a photo depends on them. */
-function portsNeeded(s: Draft, deviceId: string): Set<string> {
-  const need = new Set<string>();
-  for (const c of s.cables) for (const e of [c.a, c.b]) if (e.type === 'port' && e.deviceId === deviceId) need.add(e.portId);
-  return need;
+function dropPhotos(s: Draft, removed: Removed): Op[] {
+  const undo: Op[] = s.photos.flatMap((photo, at) => (photoIsOn(photo.on, removed) ? [{ op: 'photo.add', photo, at }] : []));
+  if (undo.length) s.photos = s.photos.filter((p) => !photoIsOn(p.on, removed));
+  return undo;
 }
 
-function checkTemplateStillFits(s: Draft, d: Device, t: Template): void {
+/** The device without notes on ports its type does not have. */
+function withoutStrayNotes(d: Device, t: Template): Device {
   const have = portsOf(t);
-  const lost = [...portsNeeded(s, d.id)].filter((p) => !have.has(p));
-  if (lost.length) throw new OpError('ports-in-use', `${count(lost.length, 'cable')} on ${d.name} would have nowhere to plug in. Unplug them first.`);
+  const notes = Object.entries(d.ports);
+  return notes.every(([p]) => have.has(p)) ? d : { ...d, ports: Object.fromEntries(notes.filter(([p]) => have.has(p))) };
+}
+
+/**
+ * Settles a device in after its equipment type changes. Cables must still have somewhere to plug in. Notes on ports
+ * it no longer has are dropped, and photos of those ports become photos of the device.
+ */
+function settle(s: Draft, i: number): Op[] {
+  const old = s.devices[i];
+  const t = s.templates[old.templateId];
+  const have = portsOf(t);
+  const lost = s.cables.filter((c) => [c.a, c.b].some((e) => e.type === 'port' && e.deviceId === old.id && !have.has(e.portId)));
+  if (lost.length) throw new OpError('ports-in-use', `${count(lost.length, 'cable')} on ${old.name} would have nowhere to plug in. Unplug them first.`);
+  s.devices[i] = withoutStrayNotes(old, t);
+  const undo: Op[] = Object.entries(old.ports).flatMap(([portId, patch]) => (have.has(portId) ? [] : [{ op: 'port.update', deviceId: old.id, portId, patch }]));
+  s.photos = s.photos.map((p) => {
+    if (p.on.type !== 'port' || p.on.deviceId !== old.id || have.has(p.on.portId)) return p;
+    undo.push({ op: 'photo.update', id: p.id, patch: { on: p.on } });
+    return { ...p, on: { type: 'device', deviceId: old.id } };
+  });
+  return undo;
 }
 
 /** Applies one operation to the draft and returns what would undo it. */
@@ -141,7 +174,7 @@ function step(s: Draft, op: Op): Op[] {
     }
     case 'room.add': {
       mustBeNew(s.rooms, op.room.id, 'room');
-      s.rooms.push(op.room);
+      insert(s.rooms, op.room, op.at);
       return [{ op: 'room.remove', id: op.room.id }];
     }
     case 'room.update': {
@@ -153,7 +186,7 @@ function step(s: Draft, op: Op): Op[] {
     case 'room.remove': {
       const i = find(s.rooms, op.id, 'room');
       const [room] = s.rooms.splice(i, 1);
-      const undo: Op[] = [{ op: 'room.add', room }];
+      const undo: Op[] = [{ op: 'room.add', room, at: i }];
       s.racks = s.racks.map((r) => {
         if (r.roomId !== op.id) return r;
         undo.push({ op: 'rack.update', id: r.id, patch: { roomId: op.id } });
@@ -168,12 +201,14 @@ function step(s: Draft, op: Op): Op[] {
     }
     case 'rack.add': {
       mustBeNew(s.racks, op.rack.id, 'rack');
-      s.racks.push(op.rack);
+      checkRoom(s, op.rack.roomId);
+      insert(s.racks, op.rack, op.at);
       return [{ op: 'rack.remove', id: op.rack.id }];
     }
     case 'rack.update': {
       const i = find(s.racks, op.id, 'rack');
       const old = s.racks[i];
+      checkRoom(s, op.patch.roomId);
       s.racks[i] = { ...old, ...op.patch };
       if (op.patch.units != null || op.patch.inches != null) {
         for (const d of s.devices) if (d.place.type === 'rack' && d.place.rackId === op.id) checkPlace(s, d);
@@ -183,59 +218,59 @@ function step(s: Draft, op: Op): Op[] {
     case 'rack.remove': {
       const i = find(s.racks, op.id, 'rack');
       const [rack] = s.racks.splice(i, 1);
-      const undo: Op[] = [{ op: 'rack.add', rack }];
+      const undo: Op[] = [{ op: 'rack.add', rack, at: i }];
       s.devices = s.devices.map((d) => {
         if (d.place.type !== 'rack' || d.place.rackId !== op.id) return d;
         undo.push({ op: 'device.update', id: d.id, patch: { place: d.place } });
         return { ...d, place: { type: 'room', roomId: rack.roomId, spot: `Was in ${rack.name}`.slice(0, 160) } };
       });
-      undo.push(...dropPhotos(s, { rackId: op.id, cables: new Set() }));
+      undo.push(...dropPhotos(s, { rackId: op.id }));
       return undo;
     }
     case 'template.put': {
       const old = s.templates[op.template.id];
       s.templates[op.template.id] = op.template;
       if (!old) return [];
-      for (const d of s.devices) {
-        if (d.templateId !== op.template.id) continue;
-        checkTemplateStillFits(s, d, op.template);
+      const undo: Op[] = [{ op: 'template.put', template: old }];
+      s.devices.forEach((d, i) => {
+        if (d.templateId !== op.template.id) return;
+        undo.push(...settle(s, i));
         checkPlace(s, d);
-      }
-      return [{ op: 'template.put', template: old }];
+      });
+      return undo;
     }
     case 'device.add': {
       mustBeNew(s.devices, op.device.id, 'device');
       checkPlace(s, op.device);
-      s.devices.push(op.device);
+      insert(s.devices, withoutStrayNotes(op.device, s.templates[op.device.templateId]), op.at);
       return [{ op: 'device.remove', id: op.device.id }];
     }
     case 'device.update': {
       const i = find(s.devices, op.id, 'device');
       const old = s.devices[i];
-      const next = { ...old, ...op.patch };
-      if (op.patch.templateId && op.patch.templateId !== old.templateId) {
-        const t = s.templates[op.patch.templateId];
-        if (!t) throw new OpError('missing', 'That type of equipment is not in this site yet.');
-        checkTemplateStillFits(s, old, t);
-      }
+      const undo: Op[] = [{ op: 'device.update', id: op.id, patch: pick(old, op.patch) }];
       if (op.patch.kind && op.patch.kind !== old.kind && isPanel(old)) {
         const backs = s.cables.some((c) => [c.a, c.b].some((e) => e.type === 'port' && e.deviceId === op.id && e.side === 'back'));
         if (backs) throw new OpError('ports-in-use', `${old.name} still has cables punched down on the back. Unplug them first.`);
       }
-      s.devices[i] = next;
-      if (op.patch.place || op.patch.templateId) checkPlace(s, next);
-      return [{ op: 'device.update', id: op.id, patch: pick(old, op.patch) }];
+      s.devices[i] = { ...old, ...op.patch };
+      if (op.patch.place || op.patch.templateId) checkPlace(s, s.devices[i]);
+      if (op.patch.templateId && op.patch.templateId !== old.templateId) undo.push(...settle(s, i));
+      return undo;
     }
     case 'device.remove': {
       const i = find(s.devices, op.id, 'device');
       const [device] = s.devices.splice(i, 1);
-      const undo: Op[] = [{ op: 'device.add', device }];
-      const gone = s.cables.filter((c) => touches(c.a, op.id) || touches(c.b, op.id));
-      if (gone.length) {
-        s.cables = s.cables.filter((c) => !gone.includes(c));
-        for (const cable of gone) { unplug(s, cable); undo.push({ op: 'cable.add', cable }); }
-      }
-      undo.push(...dropPhotos(s, { deviceId: op.id, cables: new Set(gone.map((c) => c.id)) }));
+      const undo: Op[] = [{ op: 'device.add', device, at: i }];
+      const cables = new Set<string>();
+      s.cables.forEach((cable, at) => {
+        if (!touches(cable.a, op.id) && !touches(cable.b, op.id)) return;
+        unplug(s, cable);
+        cables.add(cable.id);
+        undo.push({ op: 'cable.add', cable, at });
+      });
+      if (cables.size) s.cables = s.cables.filter((c) => !cables.has(c.id));
+      undo.push(...dropPhotos(s, { deviceId: op.id, cables }));
       return undo;
     }
     case 'port.update': {
@@ -254,7 +289,7 @@ function step(s: Draft, op: Op): Op[] {
     case 'cable.add': {
       mustBeNew(s.cables, op.cable.id, 'cable');
       checkEnds(s, op.cable);
-      s.cables.push(op.cable);
+      insert(s.cables, op.cable, op.at);
       plug(s, op.cable);
       return [{ op: 'cable.remove', id: op.cable.id }];
     }
@@ -274,23 +309,25 @@ function step(s: Draft, op: Op): Op[] {
       const i = find(s.cables, op.id, 'cable');
       const [cable] = s.cables.splice(i, 1);
       unplug(s, cable);
-      return [{ op: 'cable.add', cable }, ...dropPhotos(s, { cables: new Set([op.id]) })];
+      return [{ op: 'cable.add', cable, at: i }, ...dropPhotos(s, { cables: new Set([op.id]) })];
     }
     case 'photo.add': {
       mustBeNew(s.photos, op.photo.id, 'photo');
-      s.photos.push(op.photo);
+      checkSubject(s, op.photo.on);
+      insert(s.photos, op.photo, op.at);
       return [{ op: 'photo.remove', id: op.photo.id }];
     }
     case 'photo.update': {
       const i = find(s.photos, op.id, 'photo');
       const old = s.photos[i];
+      if (op.patch.on) checkSubject(s, op.patch.on);
       s.photos[i] = { ...old, ...op.patch };
       return [{ op: 'photo.update', id: op.id, patch: pick(old, op.patch) }];
     }
     case 'photo.remove': {
       const i = find(s.photos, op.id, 'photo');
       const [photo] = s.photos.splice(i, 1);
-      return [{ op: 'photo.add', photo }];
+      return [{ op: 'photo.add', photo, at: i }];
     }
   }
 }

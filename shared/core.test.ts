@@ -5,7 +5,7 @@ import { GENERIC } from './library/generic.ts';
 import { freeSpace, lookup, templateOf } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
 import { OpError, applyOps, describeOps } from './ops.ts';
-import { DevicePatch, Site, Template } from './schema.ts';
+import { DevicePatch, Op, Site, Template } from './schema.ts';
 import { dependsOn, dependsOnCable, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
 
 const site = demoSite();
@@ -93,6 +93,24 @@ describe('changing a site', () => {
   it('never lets a patch invent fields it was not given', () => {
     expect(DevicePatch.parse({ name: 'New name' })).toEqual({ name: 'New name' });
     expect(DevicePatch.safeParse({ id: 'x' }).success).toBe(false);
+  });
+  it('frees the jacks at both ends when a device goes, in the same step', () => {
+    const spare = makeCable({ a: portEnd('panel-a', 'p-17'), b: placeEnd('Bench') });
+    expect(refused(() => applyOps(site, [{ op: 'cable.add', cable: spare }]))).toBe('port-busy');
+    expect(refused(() => applyOps(site, [{ op: 'device.remove', id: 'core' }, { op: 'cable.add', cable: spare }]))).toBe('allowed');
+  });
+  it('drops notes about ports a device does not have', () => {
+    const note = { label: 'Bar', vlan: '', note: '', off: false };
+    const device = makeDevice({ id: 'x', name: 'New', kind: 'switch', templateId: 'gen-switch-24-poe', place: { type: 'room', roomId: null, spot: '' }, ports: { 'lan-2': note, 'lan-99': note } });
+    expect(lookup(applyOps(site, [{ op: 'device.add', device }]).site).device.get('x')!.ports).toEqual({ 'lan-2': note });
+  });
+  it('refuses ids that already mean something to JavaScript', () => {
+    const device = makeDevice({ name: 'New', kind: 'switch', templateId: 'gen-switch-24-poe', place: { type: 'room', roomId: null, spot: '' } });
+    for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(Op.safeParse({ op: 'device.add', device: { ...device, templateId: id } }).success, id).toBe(false);
+      const read = Site.safeParse({ ...site, templates: JSON.parse(`{"${id}":${JSON.stringify(GENERIC[0])}}`) });
+      expect(read.success ? Object.keys(read.data.templates) : [], id).toEqual([]);
+    }
   });
   it('writes history in plain sentences', () => {
     const say = (ops: Parameters<typeof applyOps>[1]) => describeOps(site, applyOps(site, ops).site, ops);

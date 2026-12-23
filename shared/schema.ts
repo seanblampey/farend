@@ -11,7 +11,8 @@ export const SCHEMA_VERSION = 1;
 
 /* ------------------------------------------------------------------ small pieces */
 
-export const Id = z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/, 'Not a valid id');
+export const Id = z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/, 'Not a valid id')
+  .refine((id) => !(id in Object.prototype), 'Not a valid id'); // 'constructor' and friends already mean something in a plain object
 const name = z.string().trim().min(1, 'Give it a name').max(120);
 const line = z.string().trim().max(160);
 const note = z.string().max(4000);
@@ -265,25 +266,28 @@ export const SitePatch = z.object({
 
 /* ------------------------------------------------------------------ changes to a site */
 
+/** Where in its list to put something. Undo uses it, so things go back where they were; otherwise they go at the end. */
+const at = z.int().min(0).optional();
+
 export const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('site.update'), patch: SitePatch }),
-  z.object({ op: z.literal('room.add'), room: Room }),
+  z.object({ op: z.literal('room.add'), room: Room, at }),
   z.object({ op: z.literal('room.update'), id: Id, patch: Room.omit({ id: true }).partial().strict() }),
   z.object({ op: z.literal('room.remove'), id: Id }),
-  z.object({ op: z.literal('rack.add'), rack: Rack }),
+  z.object({ op: z.literal('rack.add'), rack: Rack, at }),
   z.object({ op: z.literal('rack.update'), id: Id, patch: RackPatch }),
   /** Whatever was in the rack moves to its room rather than disappearing. */
   z.object({ op: z.literal('rack.remove'), id: Id }),
   z.object({ op: z.literal('template.put'), template: Template }),
-  z.object({ op: z.literal('device.add'), device: Device }),
+  z.object({ op: z.literal('device.add'), device: Device, at }),
   z.object({ op: z.literal('device.update'), id: Id, patch: DevicePatch }),
   /** Its cables and photos go with it. */
   z.object({ op: z.literal('device.remove'), id: Id }),
   z.object({ op: z.literal('port.update'), deviceId: Id, portId: Id, patch: PortNotePatch }),
-  z.object({ op: z.literal('cable.add'), cable: Cable }),
+  z.object({ op: z.literal('cable.add'), cable: Cable, at }),
   z.object({ op: z.literal('cable.update'), id: Id, patch: CablePatch }),
   z.object({ op: z.literal('cable.remove'), id: Id }),
-  z.object({ op: z.literal('photo.add'), photo: Photo }),
+  z.object({ op: z.literal('photo.add'), photo: Photo, at }),
   z.object({ op: z.literal('photo.update'), id: Id, patch: PhotoPatch }),
   z.object({ op: z.literal('photo.remove'), id: Id }),
 ]);

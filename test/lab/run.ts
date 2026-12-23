@@ -5,6 +5,7 @@
 //   --show     print what the scan said as well
 //   --keep DIR save each scan's report as JSON
 //   --itself   check the lab rather than the scanner
+//   --with X   run the program X on the Farend computer instead of one scan, with the network up around it
 //
 // Needs Linux with user namespaces, no admin rights. Nothing in here can reach a real network: every network is built inside
 // a namespace that has no cable to the outside, and `assertSealed` checks that before anything is sent.
@@ -33,7 +34,8 @@ if (process.env.FAREND_LAB !== 'sealed') {
 const { NETWORKS } = await import('./networks.ts');
 const args = process.argv.slice(2);
 const keep = args.includes('--keep') ? args[args.indexOf('--keep') + 1] : '';
-const wanted = args.filter((a) => !a.startsWith('--') && a !== keep);
+const instead = args.includes('--with') ? args[args.indexOf('--with') + 1] : '';
+const wanted = args.filter((a) => !a.startsWith('--') && a !== keep && a !== instead);
 if (args.includes('--list')) {
   for (const n of NETWORKS) console.log(`${n.name.padEnd(16)} ${n.about}${n.ownKernel ? ' (needs a kernel of its own)' : ''}`);
   process.exit(0);
@@ -124,6 +126,16 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
     lab.unplugAll();
     for (const e of seen.flatMap((s) => s.errors)) console.log(`  could not start: ${e}`);
     return code === 0 && !seen.some((s) => s.errors.length);
+  }
+
+  if (instead) {
+    const program = spawn('ip', ['netns', 'exec', 'me', ...NODE, instead], { stdio: 'inherit', env: { ...process.env, FAREND_LAB_NET: net.name } });
+    const code = await new Promise<number>((ok) => { program.on('exit', (c) => ok(c ?? 1)); });
+    await Promise.all(stops.map((s) => s()));
+    const outside = lab.counters('me').outside ?? 0;
+    lab.unplugAll();
+    if (outside) console.log(`  FAIL  It stayed inside the addresses it was given: ${outside} packets went elsewhere`);
+    return code === 0 && !outside;
   }
 
   const before = lab.sent('me');

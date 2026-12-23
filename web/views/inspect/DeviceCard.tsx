@@ -1,8 +1,7 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { deviceLive, switchFor } from '../../../shared/live.ts';
-import { aboutDevice, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
-import type { Device } from '../../../shared/schema.ts';
+import { aboutDevice, canAnswer, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
@@ -18,8 +17,6 @@ import { PortList } from './PortList.tsx';
 import { PathView, RunView } from './RunView.tsx';
 import { StopsList } from './StopsList.tsx';
 import { WorthOn } from './Worth.tsx';
-
-const NO_NETWORK = new Set<Device['kind']>(['patch-panel', 'cable-manager', 'shelf', 'blank', 'pdu']);
 
 export function DeviceCard({ id }: { id: string }) {
   const site = useSite((x) => x.site);
@@ -64,7 +61,7 @@ export function DeviceCard({ id }: { id: string }) {
       <WorthOn targets={[of]} run={only ? followFrom(site, { deviceId: id, portId: only.id }) : undefined} />
       <Section>
         <Facts>
-          {!NO_NETWORK.has(d.kind) && (
+          {canAnswer(d, t) && (
             <Fact name="Right now">
               {state === 'up' ? <State tone="good">On the network</State>
                 : state === 'quiet' ? <><State tone={d.watch ? 'bad' : 'plain'}>Gone quiet</State>{host && <span className="quiet">, last answered {ago(host.lastSeen, now)}</span>}</>

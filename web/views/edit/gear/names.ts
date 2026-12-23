@@ -1,12 +1,11 @@
 // Suggests what to call a new device, in the style of the names a site already has: after Till 3 comes Till 4.
 import { lookup } from '../../../../shared/lookup.ts';
 import type { DeviceKind, Place, Site, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS, midSentence } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, isRackBit, midSentence } from '../../../../shared/words.ts';
 
 /** Kinds whose everyday word is too long to sit inside a name. */
 const SHORT: Partial<Record<DeviceKind, string>> = { 'access-point': 'access point', tv: 'screen', mobile: 'phone', phone: 'phone', door: 'door reader', recorder: 'recorder', other: 'device' };
 /** Things that hold or tidy other things. Nobody gives these names of their own. */
-const PLAIN = new Set<DeviceKind>(['cable-manager', 'shelf', 'blank']);
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -34,7 +33,7 @@ export function suggestName(site: Site, t: Template, place: Place, kind: DeviceK
   const l = lookup(site);
   const taken = site.devices.map((d) => d.name);
   const free = (name: string): string => (taken.some((x) => same(x, name)) ? nextName(name, taken) : name);
-  if (PLAIN.has(kind)) return DEVICE_KINDS[kind].one;
+  if (isRackBit(kind)) return DEVICE_KINDS[kind].one;
 
   // A row of things already counted off, such as Till 1 to Till 3 or Patch panel A to C.
   const alike = site.devices.filter((d) => d.kind === kind);

@@ -2,7 +2,8 @@
 import { useMemo, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { endKey, lookup, templateOf, unitsHigh } from '../../../../shared/lookup.ts';
 import { RACK_UNIT, RACK_WIDTH } from '../../../../shared/make.ts';
-import type { DeviceKind, Rack, Site, Template } from '../../../../shared/schema.ts';
+import type { Rack, Site, Template } from '../../../../shared/schema.ts';
+import { isRackBit } from '../../../../shared/words.ts';
 import { Face } from '../../../draw/Face.tsx';
 import s from './slim.module.css';
 import type { RackSide } from './spots.ts';
@@ -107,8 +108,6 @@ function boardsOf(site: Site, rack: Rack): number[] {
   return [...new Set([1, ...(held.length ? held : Array.from({ length: Math.floor(rack.units / 4) }, (_, i) => (i + 1) * 4 + 1).filter((u) => u <= rack.units))])];
 }
 
-const PLAIN = new Set<DeviceKind>(['cable-manager', 'shelf', 'blank']);
-
 /** The names of what is in a rack, level with each thing. Goes to the right of a SlimRack in a row, and takes its height from it. */
 export function RackNames({ site, rack, side = 'front', without = '', chosen }: Pick<SlimRackProps, 'site' | 'rack' | 'side' | 'without'> & { chosen?: { name: string; u: number; high: number } | null }) {
   const { top } = drawingOf(rack);
@@ -116,7 +115,7 @@ export function RackNames({ site, rack, side = 'front', without = '', chosen }: 
   const rows = useMemo(() => {
     const at = new Map<string, { u: number; high: number; names: string[] }>();
     for (const d of lookup(site).inRack.get(rack.id) ?? []) {
-      if (d.id === without || d.place.type !== 'rack' || d.place.side !== side || PLAIN.has(d.kind)) continue;
+      if (d.id === without || d.place.type !== 'rack' || d.place.side !== side || isRackBit(d.kind)) continue;
       const high = unitsHigh(templateOf(site, d));
       const key = `${d.place.u}/${high}`;
       const row = at.get(key) ?? { u: d.place.u, high, names: [] };

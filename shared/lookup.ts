@@ -2,7 +2,7 @@
 import { faceplate, portsOf, type PortInfo } from './faceplate.ts';
 import { RACK_UNIT } from './make.ts';
 import type { Cable, CableEnd, Device, DeviceKind, PortGroup, PortKind, Rack, Room, Site, Template } from './schema.ts';
-import { DEVICE_KINDS, POE_WORDS, takesPower } from './words.ts';
+import { DEVICE_KINDS, POE_WORDS, isRackBit, takesPower } from './words.ts';
 
 export type Side = 'front' | 'back';
 export type PortRef = { deviceId: string; portId: string; side?: Side };
@@ -92,6 +92,13 @@ export function portName(site: Site, deviceId: string, portId: string): string {
 export const unitsHigh = (t: Template): number => (t.form === 'rack' ? Math.max(1, t.units) : Math.max(1, Math.ceil((t.height - 1) / RACK_UNIT)));
 
 export const isPanel = (d: { kind: DeviceKind } | undefined): boolean => d?.kind === 'patch-panel';
+
+/**
+ * Whether it can answer on the network, so there is something to say about it right now and something to watch. Patch panels and bits of rack
+ * never do. A power strip or a battery backup does when it has a network socket, or when somebody has written down its address.
+ */
+export const canAnswer = (d: Pick<Device, 'kind' | 'ip' | 'mac'>, t: Template): boolean =>
+  !isPanel(d) && !isRackBit(d.kind) && ((d.kind !== 'pdu' && d.kind !== 'ups') || !!d.ip || !!d.mac || t.groups.some((g) => g.kind === 'rj45'));
 
 /** The other end of a cable, seen from one of its jacks. */
 export function otherEnd(c: Cable, from: { deviceId: string; portId: string; side?: Side }): CableEnd {

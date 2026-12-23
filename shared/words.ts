@@ -42,6 +42,8 @@ export const DEVICE_KINDS: Record<DeviceKind, KindWords> = {
   blank: kind('Blank panel', 'Blank panels'),
   other: kind('Device', 'Devices', true),
 };
+/** The bits that make up a rack. They have no ports and no power, so there is nothing to say about them. */
+export const isRackBit = (k: DeviceKind): boolean => k === 'cable-manager' || k === 'shelf' || k === 'blank';
 /** As it is written inside a sentence: 'patch panel' and 'desk phones', while 'Wi-Fi access point' and 'TV or streamer' keep their capitals. */
 export const midSentence = (s: string): string => (/^[A-Z][a-z]+\b(?!-)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 /** 'a patch panel', 'an internet box', and plain 'storage'. */

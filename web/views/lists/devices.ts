@@ -1,6 +1,6 @@
 // What the devices page knows about each device: what is worth a look and why, how the filters count, and what choosing several can do.
 import { deviceLive, type Suggestion } from '../../../shared/live.ts';
-import { describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
+import { canAnswer, describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device, DeviceKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
 import { farEnd, networkMap } from '../../../shared/trace.ts';
@@ -29,10 +29,6 @@ export type DeviceRow = {
   now: 'up' | 'quiet' | 'unknown' | null;
   look: Look | null;
 };
-
-const SILENT = new Set<DeviceKind>(['patch-panel', 'cable-manager', 'shelf', 'blank']);
-/** Shelves and patch panels never answer, and a power strip only does when it has a network port. */
-const canAnswer = (site: Site, d: Device): boolean => !SILENT.has(d.kind) && (d.kind !== 'pdu' || templateOf(site, d).groups.some((g) => g.kind === 'rj45'));
 
 /** What a device is plugged into: its way to the internet if it has one, otherwise the only port it has, otherwise where its power comes from. */
 export function pluggedInto(site: Site, d: Device): { main: string; more: string } {
@@ -71,7 +67,7 @@ export function deviceRows(site: Site, live: SiteLive, findings: Suggestion[]): 
           : d.status === 'to-confirm' ? { why: 'unchecked' } : null;
     return {
       id: d.id, d, where: whereIs(site, d), roomId: d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId ?? null,
-      ip: d.ip || host?.ips[0] || '', ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(site, d) ? state : null, look,
+      ip: d.ip || host?.ips[0] || '', ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(d, templateOf(site, d)) ? state : null, look,
     };
   });
 }

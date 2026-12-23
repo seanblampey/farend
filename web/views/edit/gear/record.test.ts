@@ -5,7 +5,7 @@ import { applyOps } from '../../../../shared/ops.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { makeCable, makeRoom, portEnd } from '../../../../shared/make.ts';
 import type { Template } from '../../../../shared/schema.ts';
-import { draftOf, newDraft, onNetwork, readDraft, readField } from './draft.ts';
+import { draftOf, newDraft, readDraft, readField, watchFrom } from './draft.ts';
 import { placeNow, startPlace } from './place.ts';
 import { toAdd, toEdit, without, type Form } from './record.ts';
 
@@ -88,8 +88,6 @@ test('fields are tidied as they are left, and notes are left alone', () => {
   expect(readDraft(draftOf(device('core'))).slips).toEqual({});
 });
 
-test('panels and tidies have no address, a power strip only with a socket', () => {
-  expect(onNetwork('patch-panel', type('gen-panel-24'))).toBe(false);
-  expect(onNetwork('pdu', type('gen-pdu-1u'))).toBe(false);
-  expect(onNetwork('laptop', type('gen-laptop'))).toBe(true);
+test('gear that should always be on is watched from the start, if it can answer at all', () => {
+  expect([watchFrom('switch', type('gen-switch-24')), watchFrom('laptop', type('gen-laptop')), watchFrom('pdu', type('gen-pdu-1u'))]).toEqual([true, false, false]);
 });

@@ -1,11 +1,12 @@
 // The details of one device. Adding asks for the few that matter most, editing shows them all.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { canAnswer } from '../../../../shared/lookup.ts';
 import type { DeviceKind, Site, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS } from '../../../../shared/words.ts';
 import { Check, Field, Select, TextArea, TextInput, startHere } from '../../../ui/index.ts';
 import { FAMILIES } from './catalogue.ts';
 import { alsoHas } from './checks.ts';
-import { onNetwork, readField, type Draft, type Slips } from './draft.ts';
+import { readField, type Draft, type Slips } from './draft.ts';
 import s from './gear.module.css';
 
 type DeviceFieldsProps = {
@@ -34,7 +35,9 @@ export const KindSelect = ({ value, onChange, ...wired }: { value: DeviceKind; o
 
 export function DeviceFields({ site, template, draft: d, onChange, slips, onSlips, self = '', show, after }: DeviceFieldsProps) {
   const all = show === 'all';
-  const networked = onNetwork(d.kind, template);
+  const [atFirst] = useState(d);
+  // An address that was there when the window opened still counts while someone empties the field, or the field would go from under their hands.
+  const networked = canAnswer({ kind: d.kind, ip: d.ip || atFirst.ip, mac: d.mac || atFirst.mac }, template);
   const text = (key: TextKey) => ({
     value: d[key],
     onChange: (e: { target: { value: string } }) => { onChange({ [key]: e.target.value }); if (slips[key]) onSlips({ ...slips, [key]: undefined }); },

@@ -3,7 +3,7 @@ import { PORT_SIZE, leastHeight } from '../../../../shared/faceplate.ts';
 import { standIn } from '../../../../shared/library/index.ts';
 import { RACK_UNIT, RACK_WIDTH, makeGroup, makeTemplate } from '../../../../shared/make.ts';
 import type { DeviceKind, Poe, PortGroup, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS, count, midSentence, takesPower } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, count, isRackBit, midSentence, takesPower } from '../../../../shared/words.ts';
 import { networkGroups } from './catalogue.ts';
 
 export type Form = Template['form'];
@@ -33,8 +33,7 @@ export const LINES: Record<Line, { name: string; kind: PortGroup['kind']; label:
   rj11: { name: 'Phone line', kind: 'rj11', label: 'Line' }, aerial: { name: '4G or 5G', kind: 'coax', label: 'Aerial' },
 };
 
-const NOTHING_TO_PLUG = new Set<DeviceKind>(['cable-manager', 'shelf', 'blank']);
-const ONLY_IN_RACKS = new Set<DeviceKind>(['patch-panel', 'cable-manager', 'shelf', 'blank']);
+const onlyInRacks = (kind: DeviceKind): boolean => kind === 'patch-panel' || isRackBit(kind);
 const GIVES_POWER = new Set<DeviceKind>(['switch', 'router', 'firewall', 'modem', 'recorder']);
 const TAKES_POWER = new Set<DeviceKind>(['access-point', 'camera', 'phone', 'speaker', 'sensor', 'door', 'controller', 'iot', 'tv', 'till']);
 const TAKES_FIBRE = new Set<DeviceKind>(['switch', 'router', 'firewall', 'server', 'storage']);
@@ -48,13 +47,13 @@ const STANDING: Partial<Record<DeviceKind, Pick<Template, 'width' | 'height' | '
 
 /** Which questions make sense for a kind of thing. */
 export const asks = (kind: DeviceKind) => ({
-  ports: !NOTHING_TO_PLUG.has(kind),
-  speed: !NOTHING_TO_PLUG.has(kind) && kind !== 'patch-panel' && kind !== 'pdu' && kind !== 'ups',
+  ports: !isRackBit(kind),
+  speed: !onlyInRacks(kind) && kind !== 'pdu' && kind !== 'ups',
   poe: GIVES_POWER.has(kind) ? 'gives' as const : TAKES_POWER.has(kind) ? 'takes' as const : null,
   slots: TAKES_FIBRE.has(kind),
   outlets: kind === 'ups' || kind === 'pdu',
   line: kind === 'modem',
-  forms: ONLY_IN_RACKS.has(kind) ? ['rack' as const] : ['rack' as const, 'desktop' as const, 'wall' as const, 'ceiling' as const],
+  forms: onlyInRacks(kind) ? ['rack' as const] : ['rack' as const, 'desktop' as const, 'wall' as const, 'ceiling' as const],
 });
 
 const sum = (t: Template, kind: PortGroup['kind']): number => t.groups.filter((g) => g.kind === kind).reduce((n, g) => n + g.count, 0);
@@ -108,7 +107,7 @@ export function describedName(a: Answers): string {
 
 /** Where its power comes in, as on the everyday ones: a mains lead, a plug pack, or neither when it runs on PoE or needs none. */
 function powerIn(a: Answers, form: Form): PortGroup[] {
-  if (ONLY_IN_RACKS.has(a.kind) || (asks(a.kind).poe === 'takes' && a.poe !== 'none')) return [];
+  if (onlyInRacks(a.kind) || (asks(a.kind).poe === 'takes' && a.poe !== 'none')) return [];
   const everyday = standIn(a.kind);
   const same = everyday.groups.filter((g) => takesPower(g.kind));
   if (same.length && (everyday.form === 'rack') === (form === 'rack')) return same;

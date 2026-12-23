@@ -1,12 +1,12 @@
 // Turns a filled-in window into changes to the record, or says what has to be fixed first and beside which field.
-import { lookup } from '../../../../shared/lookup.ts';
+import { canAnswer, lookup } from '../../../../shared/lookup.ts';
 import { makeDevice } from '../../../../shared/make.ts';
 import { applyOps, describeOps } from '../../../../shared/ops.ts';
 import type { Cable, Device, Op, Site, Template } from '../../../../shared/schema.ts';
 import { movesTo, swapOps } from './carry.ts';
 import { fullName } from './catalogue.ts';
 import { changes, tryOut } from './checks.ts';
-import { draftOf, onNetwork, readDraft, type Draft, type Slips } from './draft.ts';
+import { draftOf, readDraft, type Draft, type Slips } from './draft.ts';
 import { templateOps } from './groundwork.ts';
 import { placeOps, toPlace, type Choice } from './place.ts';
 
@@ -32,7 +32,7 @@ export function toAdd(site: Site, form: Form, id: string, cable: Cable | null = 
   const { values, slips, place } = read(site, form);
   if (!place || Object.keys(slips).length) return { slips };
   const { t, choice } = form;
-  const device = makeDevice({ ...values, id, templateId: t.id, place, status: 'confirmed', watch: values.watch && onNetwork(values.kind, t) });
+  const device = makeDevice({ ...values, id, templateId: t.id, place, status: 'confirmed', watch: values.watch && canAnswer(values, t) });
   const ops: Op[] = [...templateOps(site, t), ...placeOps(site, choice, t), { op: 'device.add', device }, ...(cable ? [{ op: 'cable.add' as const, cable }] : [])];
   const no = tryOut(site, ops);
   if (no?.problem === 'port-busy' || no?.problem === 'no-such-port') return toAdd(site, form, id); // the socket has gone in the meantime, which is no reason to stop

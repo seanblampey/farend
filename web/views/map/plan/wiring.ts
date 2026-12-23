@@ -1,5 +1,5 @@
 // What the map has to draw, before anything has a position: the things, the leads between them, and which thing hangs off which.
-import { lookup, portInfo, portName, portsOf, templateOf } from '../../../../shared/lookup.ts';
+import { canAnswer, lookup, portInfo, portName, portsOf, templateOf } from '../../../../shared/lookup.ts';
 import type { Cable, Device, DeviceKind, Site } from '../../../../shared/schema.ts';
 import { followFrom, isNetworkRun, networkMap, type Link } from '../../../../shared/trace.ts';
 import { DEVICE_KINDS } from '../../../../shared/words.ts';
@@ -62,7 +62,6 @@ export type Wiring = {
 export const NO_ROOM: Room = { id: '-', name: 'No room yet' };
 /** Far ends known only in words are not in a room, so they are listed together. */
 const PLACES: Room = { id: 'places', name: 'Wall jacks and other places' };
-const NOT_ON_A_NETWORK = new Set<DeviceKind>(['patch-panel', 'cable-manager', 'shelf', 'blank']);
 const FIRST_IN_LINE: DeviceKind[] = ['modem', 'router', 'firewall', 'switch'];
 const passesOn = (kind: ThingKind): boolean => kind === 'internet' || (kind !== 'place' && FIRST_IN_LINE.includes(kind));
 
@@ -88,7 +87,7 @@ function read(site: Site): Wiring {
     return thing;
   };
   for (const d of site.devices) {
-    if (NOT_ON_A_NETWORK.has(d.kind) || (d.kind === 'pdu' && ![...portsOf(templateOf(site, d)).values()].some((p) => p.kind === 'rj45'))) continue;
+    if (!canAnswer(d, templateOf(site, d))) continue;
     add({ id: d.id, name: d.name, kind: d.kind, device: d, cableId: null, room: rooms.of(d) });
   }
   const connect = (id: string, role: Role, from: End, to: End, cables: string[]): Lead => {

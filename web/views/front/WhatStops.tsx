@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
-import { lookup } from '../../../shared/lookup.ts';
-import type { Device, Site } from '../../../shared/schema.ts';
+import { canAnswer, lookup, templateOf } from '../../../shared/lookup.ts';
+import type { Site } from '../../../shared/schema.ts';
 import { dependsOn } from '../../../shared/trace.ts';
 import { count, listOf } from '../../../shared/words.ts';
 import { DeviceIcon, PortLight } from '../../ui/index.ts';
 import s from './front.module.css';
 
 const CHOICES = ['nbn', 'firewall', 'core', 'office-switch', 'pack-switch', 'phone-front'];
-const PASSIVE = new Set<Device['kind']>(['patch-panel', 'cable-manager', 'shelf', 'blank', 'pdu']);
 
 /** Choose something to unplug, and watch the lights go out room by room. */
 export function WhatStops({ site }: { site: Site }) {
@@ -17,7 +16,7 @@ export function WhatStops({ site }: { site: Site }) {
   const out = lost.get(pick) ?? [];
   const gone = new Set([pick, ...out]);
   const rooms = useMemo(() => site.rooms.map((room) => ({
-    room, devices: site.devices.filter((d) => !PASSIVE.has(d.kind) && (d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId) === room.id),
+    room, devices: site.devices.filter((d) => canAnswer(d, templateOf(site, d)) && (d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId) === room.id),
   })).filter((x) => x.devices.length), [site, l]);
   const name = (id: string) => l.device.get(id)?.name ?? '';
   const sentence = out.length

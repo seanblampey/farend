@@ -1,4 +1,5 @@
 // The details of one device while someone is typing them.
+import { canAnswer } from '../../../../shared/lookup.ts';
 import { makeDevice } from '../../../../shared/make.ts';
 import type { Device, DeviceKind, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS } from '../../../../shared/words.ts';
@@ -11,13 +12,8 @@ export type Slips = Partial<Record<keyof Draft | 'place' | 'equipment', string>>
 
 export const draftOf = (d: Device): Draft => Object.fromEntries(FIELDS.map((k) => [k, d[k]])) as Draft;
 
-const NO_ADDRESS = new Set<DeviceKind>(['patch-panel', 'cable-manager', 'shelf', 'blank']);
-/** Whether an address and a MAC make sense for it. Phones and laptops may have no sockets but still have both. */
-export const onNetwork = (kind: DeviceKind, t: Template): boolean =>
-  !NO_ADDRESS.has(kind) && (kind !== 'pdu' || t.groups.some((g) => g.kind === 'rj45'));
-
 /** Gear that should be on day and night is watched from the start. */
-export const watchFrom = (kind: DeviceKind, t: Template): boolean => DEVICE_KINDS[kind].steady && onNetwork(kind, t);
+export const watchFrom = (kind: DeviceKind, t: Template): boolean => DEVICE_KINDS[kind].steady && canAnswer({ kind, ip: '', mac: '' }, t);
 
 export const newDraft = (t: Template): Draft =>
   ({ ...draftOf(makeDevice({ name: '', kind: t.kind, templateId: t.id, place: { type: 'room', roomId: null, spot: '' } })), watch: watchFrom(t.kind, t) });

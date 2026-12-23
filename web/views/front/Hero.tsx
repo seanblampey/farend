@@ -1,5 +1,5 @@
 // The opening: a rack you walk up to by scrolling. First the whole thing, then one port and its far end, then the lights go off.
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { portLight } from '../../../shared/light.ts';
 import { lookup, whereIs } from '../../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
@@ -8,7 +8,7 @@ import { useLightsOff, useReducedMotion } from '../../app/theme.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, type Padding } from '../../draw/RackView.tsx';
 import type { RackScene, View3D } from '../../three/types.ts';
-import { ButtonLink, LightSwitch, Logo, PortLight, Tape } from '../../ui/index.ts';
+import { LightSwitch, Logo, PortLight, Tape } from '../../ui/index.ts';
 import s from './hero.module.css';
 import { between, smooth, useOnScroll } from './scroll.ts';
 
@@ -19,7 +19,7 @@ const CLOSE: View3D = { type: 'port', ...PORT };
 /** 0 the whole rack, 1 one port, 2 lights off, 3 scrolled past. */
 type Step = 0 | 1 | 2 | 3;
 
-export function Hero({ site, live, children }: { site: Site; live: SiteLive; children?: ReactNode }) {
+export function Hero({ site, live, buttons }: { site: Site; live: SiteLive; /** What to do next, main one first. */ buttons: ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const opening = useRef<HTMLDivElement>(null);
   const callout = useRef<HTMLDivElement>(null);
@@ -41,22 +41,24 @@ export function Hero({ site, live, children }: { site: Site; live: SiteLive; chi
     return { ...far, meters, place: end ? whereIs(site, end) : '', light: portLight(site, live, PORT.deviceId, PORT.portId) };
   }, [site, live]);
 
-  /** Points a thin line from the note to the port it is about. */
+  /** Draws a thin line from the card to the port it is about. */
   const pointAt = () => {
-    const to = step === 1 ? scene.current?.locate({ type: 'port', ...PORT, side: 'front' }) : null;
-    const from = callout.current;
-    if (!to || !from) { line.current?.setAttribute('d', ''); return; }
-    const above = from.offsetTop > to.y;
-    const [x, y] = above ? [from.offsetLeft + 28, from.offsetTop] : [from.offsetLeft + from.offsetWidth, from.offsetTop + 34];
-    line.current?.setAttribute('d', above ? `M${x} ${y}V${to.y + 26}L${to.x - 9} ${to.y + 9}` : `M${x} ${y}H${Math.max(x, to.x - Math.abs(to.y - y) - 12)}L${to.x - 9} ${to.y - 6}`);
+    const to = scene.current?.locate({ type: 'port', ...PORT, side: 'front' });
+    const [card, stage] = [callout.current?.getBoundingClientRect(), track.current?.firstElementChild?.getBoundingClientRect()];
+    line.current?.setAttribute('d', to && card && stage ? leaderTo(to, { left: card.left - stage.left, right: card.right - stage.left, top: card.top - stage.top, bottom: card.bottom - stage.top }) : '');
   };
+  // The camera eases after the scrolling, so the line follows it picture by picture for as long as it shows.
+  useEffect(() => {
+    if (step !== 1) return;
+    let next = requestAnimationFrame(function follow() { pointAt(); next = requestAnimationFrame(follow); });
+    return () => cancelAnimationFrame(next);
+  }, [step]);
   const place = (t: number) => {
     const sc = scene.current;
     if (!sc) return;
     if (t < 0.5) sc.setViewBetween(HOME, CLOSE, still ? Number(t > 0.18) : smooth(between(t, 0.06, 0.3)));
     else sc.setViewBetween(CLOSE, HOME, still ? Number(t > 0.58) : smooth(between(t, 0.56, 0.76)));
     sc.setFollowProgress(still ? 1 : between(t, 0.26, 0.42));
-    pointAt();
   };
   useOnScroll(track, (box, viewport) => {
     const t = between(-box.top, 0, box.height - viewport);
@@ -81,15 +83,12 @@ export function Hero({ site, live, children }: { site: Site; live: SiteLive; chi
         <svg className={s.leader} data-on={step === 1 || undefined} aria-hidden="true"><path ref={line} /></svg>
         <header className={s.top}>
           <Logo />
-          <nav aria-label="Farend">{children}<LightSwitch on={!off} onChange={() => setFlipped((f) => !f)} /></nav>
+          <LightSwitch on={!off} onChange={() => setFlipped((f) => !f)} />
         </header>
         <div {...shows(0)} ref={opening}>
           <h1>Follow any cable to its far end</h1>
           <p>Farend draws your network closet in 3D, reads the network it sits on, and shows what is plugged into what.</p>
-          <div className={s.buttons}>
-            <ButtonLink look="main" size="large" to="/demo">Open the sample site</ButtonLink>
-            <ButtonLink look="line" size="large" href="#yours" onClick={(e) => { e.preventDefault(); document.getElementById('yours')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }}>Put it on your network</ButtonLink>
-          </div>
+          <div className={s.buttons}>{buttons}</div>
         </div>
         <div {...shows(1)}>
           <div ref={callout} className={s.callout}>
@@ -109,3 +108,14 @@ export function Hero({ site, live, children }: { site: Site; live: SiteLive; chi
 }
 
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** From the side of the card to a port beside it, or from its lower edge to one below, with one 45 degree bend and a gap before the port. */
+function leaderTo(to: { x: number; y: number }, card: { left: number; right: number; top: number; bottom: number }): string {
+  const gap = 24;
+  if (to.x > card.right + gap * 2) {
+    const y = card.top + 40; // level with the name of the port
+    return `M${card.right} ${y}H${Math.max(card.right + 12, to.x - gap - Math.abs(to.y - y))}L${to.x - gap} ${to.y}`;
+  }
+  const x = Math.min(card.right - 20, Math.max(card.left + 20, to.x - 30));
+  return `M${x} ${card.bottom}V${Math.max(card.bottom + 10, to.y - gap - Math.abs(to.x - x))}L${to.x} ${to.y - gap}`;
+}

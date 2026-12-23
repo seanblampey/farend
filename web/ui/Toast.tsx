@@ -25,6 +25,15 @@ export function say(text: string, o: { tone?: Toast['tone']; action?: Toast['act
 /** Takes away a message that is no longer true. */
 export function unsay(about: string): void { for (const t of list) if (t.about === about) drop(t.id); }
 
+/** The `ref` of a bar floating at the bottom of a page: messages sit above it for as long as it is there. */
+export function messagesAbove(bar: HTMLElement | null) {
+  if (!bar) return;
+  const root = document.documentElement.style;
+  const sized = new ResizeObserver(() => root.setProperty('--dock', `${Math.round(innerHeight - bar.getBoundingClientRect().top)}px`));
+  sized.observe(bar);
+  return () => { sized.disconnect(); root.removeProperty('--dock'); };
+}
+
 /** Nothing leaves while someone is pointing at it or has the keyboard on it. */
 const hold = () => { for (const t of timers.values()) clearTimeout(t); };
 const letGo = () => { for (const t of list) dropIn(t.id, 3000); };

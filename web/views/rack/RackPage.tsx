@@ -13,7 +13,7 @@ import { useWide } from '../../app/wide.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
-import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, say, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, say, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
 import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
@@ -140,7 +140,7 @@ function Workspace() {
           onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
       )}
       {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
-      <div className={s.controls}>
+      <div ref={messagesAbove} className={s.controls}>
         {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar from={joining.from} color={joining.color} onColor={joining.setColor} />
           : <LookBar angle={flat && angle === 'home' ? 'front' : angle} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
       </div>

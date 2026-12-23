@@ -67,7 +67,8 @@ const sam = await newcomer('Sam');
 
 await step('A new Farend asks for its first person, and wants the code from the screen it was started on', async () => {
   await sam.page.goto('/');
-  await sam.page.goto('/sites');
+  await sam.sees('Follow any cable to its far end');
+  await sam.follows('Set up Farend');
   await sam.sees('You’re the first one in');
   const code = /the code is (\S+)/.exec(said)?.[1] ?? '';
   await sam.types('Setup code', code);
@@ -196,10 +197,15 @@ await step('A site saved to a file can be brought back beside itself', async () 
 });
 
 await step('They sign out, and the door is shut', async () => {
-  sam.expects(401);
   const inside = sam.page.url();
+  await sam.page.goto('/');
+  await sam.page.waitForURL('**/sites'); // no front page for someone who is already in
+  sam.expects(401);
   await sam.presses('You and Farend');
   await sam.page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await sam.page.waitForURL('**/sign-in');
+  await sam.page.goto('/');
+  await sam.follows('Sign in');
   await sam.page.waitForURL('**/sign-in');
   await sam.page.goto(inside);
   await sam.types('Email', 'sam@example.com');

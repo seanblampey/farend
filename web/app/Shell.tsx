@@ -1,5 +1,5 @@
 // The frame around every page: which site, which part of it, search, and who you are.
-import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
+import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { useEditor } from '../views/edit/open.ts';
@@ -31,7 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [searching, setSearching] = useState(false);
   useKeys({ 'mod+k': () => setSearching(true), '/': () => setSearching(true) });
   return (
-    <Frame bar={<Bar left={<SiteSwitch name="All sites" />} middle={<AppLinks />} onSearch={() => setSearching(true)} />}>
+    <Frame bar={<Bar left={<SiteSwitch name="All sites" />} middle={<AppLinks className={s.tabs} link={s.tab} />} onSearch={() => setSearching(true)} />} below={<AppLinks className={s.bottom} link={s.bottomTab} withIcons />}>
       {children}
       {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </Frame>
@@ -125,7 +125,7 @@ function Bar({ left, middle, right, onSearch, onHelp }: { left: ReactNode; middl
   const { backend } = useSession();
   return (
     <header className={s.bar}>
-      <Tip text={backend.mode === 'sample' ? 'Leave the sample' : 'Front page'}><Link to="~/" className={s.home} aria-label="Farend, front page"><Mark size={26} /></Link></Tip>
+      <Tip text={backend.mode === 'sample' ? 'Leave the sample' : 'All sites'}><Link to={backend.mode === 'sample' ? '~/' : '/sites'} className={s.home} aria-label={backend.mode === 'sample' ? 'Farend, leave the sample' : 'Farend, all sites'}><Mark size={26} /></Link></Tip>
       {left}
       {middle}
       <div className={s.end}>
@@ -153,15 +153,15 @@ function SiteSwitch({ name, current }: { name: string; current?: string }) {
   );
 }
 
-function AppLinks() {
+const APP_LINKS = [{ to: '/sites', name: 'Sites', Icon: Boxes }, { to: '/equipment', name: 'Equipment', Icon: Server }, { to: '/settings', name: 'Settings', Icon: Settings }];
+function AppLinks({ className, link, withIcons }: { className: string; link: string; withIcons?: boolean }) {
   const [path] = useLocation();
-  const links = [['/sites', 'Sites'], ['/equipment', 'Equipment'], ['/settings', 'Settings']] as const;
-  return <nav aria-label="Farend" className={s.tabs} data-stay>{links.map(([to, text]) => <Link key={to} to={to} className={s.tab} aria-current={path === to ? 'page' : undefined}><span>{text}</span></Link>)}</nav>;
+  return <nav aria-label="Farend" className={className}>{APP_LINKS.map(({ to, name, Icon }) => <Link key={to} to={to} className={link} aria-current={path === to ? 'page' : undefined}>{withIcons && <Icon size={20} aria-hidden="true" />}<span>{name}</span></Link>)}</nav>;
 }
 
 function SampleNote() {
   return (
-    <Menu label="About the sample" align="end" button={<button type="button" className={s.sample}><FlaskConical size={15} aria-hidden="true" />Sample site</button>}>
+    <Menu label="About the sample" align="end" button={<button type="button" className={s.sample} aria-label="Sample site"><FlaskConical size={15} aria-hidden="true" /><span>Sample site</span></button>}>
       <p className={s.sampleText}>Change anything you like. It all lives in this browser tab and goes back to the start when you reload.</p>
       <MenuRule />
       <MenuItem icon={<RotateCcw size={17} />} onSelect={() => location.reload()}>Start again</MenuItem>

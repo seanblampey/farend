@@ -8,7 +8,7 @@
 }
 .button:active:not(:disabled) { transform: translateY(1px); }
 .button:disabled { cursor: not-allowed; color: var(--ink-3); background: var(--sunk); border-color: transparent; }
-.small { min-height: max(30px, calc(var(--touch) - 6px)); padding: 0 var(--s3); font-size: var(--t-small); gap: 6px; }
+.small { min-height: max(30px, calc(var(--touch) - 4px)); padding: 0 var(--s3); font-size: var(--t-small); gap: 6px; }
 .large { min-height: 48px; padding: 0 var(--s5); font-size: 1.0625rem; }
 .wide { width: 100%; }
 .main { background: var(--jacket); color: var(--on-jacket); }
@@ -20,7 +20,7 @@
 .danger { color: var(--bad); border-color: currentColor; }
 .danger:hover:not(:disabled) { background: var(--bad-wash); }
 .icon { padding: 0; width: max(36px, var(--touch)); }
-.icon.small { width: max(30px, calc(var(--touch) - 6px)); }
+.icon.small { width: max(30px, calc(var(--touch) - 4px)); }
 .button[aria-pressed='true'], .button[data-on='true'] { background: var(--solid); color: var(--on-solid); }
 
 /* ---------------------------------------------------------------- fields */
@@ -33,10 +33,12 @@
   background: var(--sheet); color: var(--ink); transition: border-color var(--quick) ease;
 }
 .input::placeholder { color: var(--ink-3); opacity: 1; }
-.input:hover:not(:disabled) { border-color: var(--ink-3); }
+.input:hover:not(:disabled, [aria-invalid='true']) { border-color: var(--ink-3); }
 .input:focus-visible { outline-offset: 0; }
 .input:disabled { background: var(--sunk); color: var(--ink-3); }
 .input[aria-invalid='true'] { border-color: var(--bad); }
+/* An iPhone zooms the whole page in when the text in a box is any smaller. */
+@media (pointer: coarse) { .input { font-size: 1rem; } }
 textarea.input { min-height: 84px; resize: vertical; line-height: 1.45; }
 select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23808d89' stroke-width='1.8'%3E%3Cpath d='M3 5.300l4 4 4-4'/%3E%3C/svg%3E"); }
@@ -111,6 +113,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .dialog::backdrop { background: var(--veil); }
 @starting-style { .dialog[open] { opacity: 0; transform: translateY(10px); } }
 .dialogHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--s5) var(--s3); }
+.dialogHead > button { flex: none; }
 .dialogBody { padding: 2px var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s4); align-content: start; overscroll-behavior: contain; }
 .dialogFoot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
 .dialogFoot:empty { display: none; }
@@ -121,7 +124,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 }
 
 .toasts {
-  position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom)) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);
+  position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s3))) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);
   pointer-events: none; padding: 0 var(--s4); border: 0; background: none; margin: 0; width: auto; overflow: visible;
 }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
@@ -227,12 +230,12 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .rowButton { padding: 2px 0; border: 0; background: none; font-weight: inherit; text-align: left; border-radius: 3px; }
 @media (max-width: 720px) {
   .table, .table tbody { display: block; }
-  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table thead { display: none; } /* every value carries its own title here */
   .table tbody tr { display: flex; flex-wrap: wrap; gap: 2px var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
   .table tbody tr[data-click]:hover > * { background: none; }
   .table tbody tr[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
   .table tbody tr[data-on] > * { background: none; }
-  .table tbody tr > th, .table tbody tr > td { padding: 0; border: 0; text-align: left; }
+  .table tbody tr > :nth-child(n) { padding: 0; border: 0; text-align: left; }
   .table tbody th { flex: 1 0 100%; font-size: var(--t-body); }
   .table tbody td { color: var(--ink-2); max-width: 100%; }
   .table tbody td[data-title]::before { content: attr(data-title) ' '; color: var(--ink-3); }

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { DEMO_SITE_ID, demoSite } from '../../../shared/demo/site.ts';
 import { demoLive } from '../../../shared/demo/live.ts';
 import { count } from '../../../shared/words.ts';
+import { useReducedMotion } from '../../app/theme.ts';
 import { siteLink } from '../../app/where.ts';
 import { DoorSign } from '../../draw/DoorSign.tsx';
 import { ButtonLink, Copy, Logo, PortLight, Tape, useTitle } from '../../ui/index.ts';
@@ -21,16 +22,31 @@ const READS = [
   ['A spreadsheet', 'The file', 'Every device and cable in it, checked before anything is saved.'],
 ];
 
-export function Front() {
+/** What the person at the door needs next: to set up a new Farend, to sign in, or neither, when this is only for looking around. */
+export type Door = 'setup' | 'sign-in' | 'none';
+const NEXT = { setup: { to: '/setup', words: 'Set up Farend' }, 'sign-in': { to: '/sign-in', words: 'Sign in' } };
+
+export function Front({ door = 'none' }: { door?: Door }) {
   useTitle('Follow any cable to its far end');
   const site = useMemo(demoSite, []);
   const live = useMemo(() => demoLive(new Date().toISOString()), []);
   const rest = useRef<HTMLDivElement>(null);
   const [plugged, setPlugged] = useState(false);
+  const still = useReducedMotion();
   const sample = `${location.origin}${location.pathname.replace(/\/$/, '')}${__DEMO_ONLY__ ? '/#' : ''}/demo${siteLink(DEMO_SITE_ID)}`;
   return (
     <div className={s.front}>
-      <Hero site={site} live={live}>{!__DEMO_ONLY__ && <ButtonLink look="plain" to="/sites">Sign in</ButtonLink>}</Hero>
+      <Hero site={site} live={live} buttons={door === 'none' ? (
+        <>
+          <ButtonLink look="main" size="large" to="/demo">Open the sample site</ButtonLink>
+          {__DEMO_ONLY__ && <ButtonLink look="line" size="large" href="#yours" onClick={(e) => { e.preventDefault(); document.getElementById('yours')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }}>Put it on your network</ButtonLink>}
+        </>
+      ) : (
+        <>
+          <ButtonLink look="main" size="large" to={NEXT[door].to}>{NEXT[door].words}</ButtonLink>
+          <ButtonLink look="line" size="large" to="/demo">{door === 'setup' ? 'Look around a sample first' : 'Open the sample site'}</ButtonLink>
+        </>
+      )} />
       <main ref={rest} className={s.rest}>
         <CableLine within={rest} onPlugged={setPlugged} />
         <i data-cable="" className={s.right} style={{ top: 0 }} />
@@ -83,10 +99,12 @@ export function Front() {
             <p><b>It keeps to itself.</b> No cloud and no account. Pull the internet out and it carries on.</p>
             <p><b>It is small.</b> One program and one folder, on a PC, a NAS or a Raspberry Pi.</p>
           </div>
-          <dl className={s.commands}>
-            <div><dt>With Docker</dt><dd><Copy text="docker compose up -d" what="command" /></dd></div>
-            <div><dt>With Node 22 or newer</dt><dd><Copy text="npm install && npm run build && npm start" what="command" /></dd></div>
-          </dl>
+          {__DEMO_ONLY__ && (
+            <dl className={s.commands}>
+              <div><dt>With Docker</dt><dd><Copy text="docker compose up -d" what="command" /></dd></div>
+              <div><dt>With Node 22 or newer</dt><dd><Copy text="npm install && npm run build && npm start" what="command" /></dd></div>
+            </dl>
+          )}
         </section>
 
         <section className={`${s.part} ${s.end}`}>

@@ -11,7 +11,7 @@ import { siteLink, useWhere, type Section } from './where.ts';
 
 const page = <T extends string>(load: () => Promise<Record<T, ComponentType>>, name: T) => lazy(() => load().then((m) => ({ default: m[name] })));
 
-const Front = page(() => import('../views/front/Front.tsx'), 'Front');
+const Front = lazy(() => import('../views/front/Front.tsx').then((m) => ({ default: m.Front })));
 const SetupPage = page(() => import('../views/start/SetupPage.tsx'), 'SetupPage');
 const SignInPage = page(() => import('../views/start/SignInPage.tsx'), 'SignInPage');
 const SharedPage = page(() => import('../views/shared/SharedPage.tsx'), 'SharedPage');
@@ -37,7 +37,8 @@ export function App() {
       <Fence>
         <Suspense fallback={<Waiting>Opening</Waiting>}>
           <Switch>
-            <Route path="/"><Front /></Route>
+            <Route path="/">{__DEMO_ONLY__ ? <Front /> : <Home />}</Route>
+            <Route path="/welcome"><Front /></Route>
             {Kit && <Route path="/kit"><Kit /></Route>}
             <Route path="/demo" nest><Sample /></Route>
             {!__DEMO_ONLY__ && <Route path="/s/:token">{(p) => <SharedDoor token={p.token} />}</Route>}
@@ -56,6 +57,18 @@ const Sample = lazy(async () => {
   const demo = createDemoBackend({ reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   return { default: () => <SessionProvider backend={demo}><Pages home={siteLink(DEMO_SITE_ID)} /></SessionProvider> };
 });
+
+/** The plain address. People who are signed in go straight to their sites. Anyone else gets the front page, with their next step on it. */
+function Home() {
+  http ??= createHttpBackend();
+  return <SessionProvider backend={http}><FrontDoor /></SessionProvider>;
+}
+function FrontDoor() {
+  const { app, problem } = useSession();
+  if (app?.user) return <Redirect to="/sites" replace />;
+  if (!app && !problem) return <Waiting>Opening Farend</Waiting>;
+  return <Front door={app?.setupNeeded ? 'setup' : 'sign-in'} />;
+}
 
 function Real() {
   http ??= createHttpBackend();

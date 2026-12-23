@@ -1,0 +1,43 @@
+.model { font-size: 4.6px; font-stretch: var(--narrow); font-weight: 480; }
+.tape { fill: #fbfdfc; }
+.tapeText { fill: #15191a; font-stretch: var(--narrow); font-weight: 660; }
+.number { font-stretch: var(--narrow); font-weight: 560; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.hole { fill: #15191a; stroke: #8f9b98; stroke-width: 0.35; }
+.notch { fill: #3e484b; }
+.slot { stroke: #6f7b7e; stroke-width: 1.4; fill: none; stroke-linecap: round; }
+.plug { stroke: rgb(10 14 15 / 0.45); stroke-width: 0.5; }
+.led { fill: #59655f; }
+.led[data-light='good'] { fill: #35d877; }
+.led[data-light='slow'] { fill: #ff9a3a; }
+.led[data-light='bad'] { fill: #ff5a4d; }
+.hit { fill: transparent; }
+.hit[data-click] { cursor: pointer; }
+.hit[data-click]:hover { stroke: var(--jacket); stroke-width: 1.4; }
+.jack[data-state='followed'] .hit { stroke: var(--jacket); stroke-width: 1.5; }
+.jack[data-state='selected'] .hit { stroke: var(--jacket); stroke-width: 2.4; }
+.jack[data-state='dim'] .plug { opacity: 0.28; }
+
+.rack { display: block; width: 100%; height: auto; font-family: var(--font); user-select: none; }
+.post { fill: #353d40; }
+.hollow { fill: #2a3134; }
+.back { fill: var(--sunk); }
+.unit { font-size: 9px; font-stretch: var(--narrow); font-weight: 560; fill: #a9b4b1; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.gap { stroke: var(--line); stroke-width: 0.6; }
+.device { outline: none; }
+.device[data-click] { cursor: pointer; }
+.frame { fill: none; stroke: transparent; stroke-width: 2.6; pointer-events: none; }
+.device[data-click]:hover .frame { stroke: color-mix(in srgb, var(--jacket) 70%, transparent); }
+.device[data-on] .frame { stroke: var(--jacket); stroke-width: 3.4; }
+.device:focus-visible .frame { stroke: var(--ring); stroke-width: 3.4; }
+.device[data-dim] { opacity: 0.4; }
+.lead { fill: none; stroke-linecap: round; }
+.leadEdge { fill: none; stroke: rgb(16 21 22 / 0.55); stroke-linecap: round; }
+.names { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+.namesMore { font-size: 10px; font-weight: 440; fill: var(--ink-3); }
+.pointer { stroke: var(--line-2); stroke-width: 0.8; fill: none; }
+.watchBad { fill: var(--led-bad); }
+@media print {
+  .back { fill: #ffffff; }
+  .names { fill: #000000; }
+  .namesMore { fill: #333333; }
+}

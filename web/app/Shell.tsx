@@ -1,0 +1,195 @@
+// The frame around every page: which site, which part of it, search, and who you are.
+import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Plus, QrCode, Radar, RotateCcw, Search, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'wouter';
+import { suggestions } from '../../shared/live.ts';
+import type { SiteCard } from '../../shared/schema.ts';
+import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip } from '../ui/index.ts';
+import { keyText, useKeys } from './keys.ts';
+import { SearchDialog } from './Search.tsx';
+import { useSession } from './session.tsx';
+import s from './shell.module.css';
+import { useCanEdit, useSite, useSiteStore } from './site.tsx';
+import { chooseTheme, useThemeChoice } from './theme.ts';
+import { siteLink, type Section } from './where.ts';
+
+const SECTIONS: { id: Section; name: string; Icon: (p: { size?: number }) => ReactNode }[] = [
+  { id: 'rack', name: 'Racks', Icon: RackIcon },
+  { id: 'map', name: 'Map', Icon: MapIcon },
+  { id: 'devices', name: 'Devices', Icon: List },
+  { id: 'cables', name: 'Cables', Icon: CableIcon },
+  { id: 'network', name: 'Network', Icon: Radar },
+  { id: 'history', name: 'History', Icon: History },
+  { id: 'share', name: 'Share and print', Icon: QrCode },
+];
+const ON_PHONE: Section[] = ['rack', 'devices', 'network'];
+
+/** For pages that belong to no one site: the list of sites, equipment, settings. */
+export function Shell({ children }: { children: ReactNode }) {
+  const [searching, setSearching] = useState(false);
+  useKeys({ 'mod+k': () => setSearching(true), '/': () => setSearching(true) });
+  return (
+    <Frame bar={<Bar left={<SiteSwitch name="All sites" />} middle={<AppLinks />} onSearch={() => setSearching(true)} />}>
+      {children}
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
+    </Frame>
+  );
+}
+
+/** For the pages of one open site. */
+export function SiteShell({ section, children }: { section: Section; children: ReactNode }) {
+  const store = useSiteStore();
+  const site = useSite((x) => x.site);
+  const live = useSite((x) => x.live);
+  const linked = useSite((x) => x.linked);
+  const canEdit = useCanEdit();
+  const [, go] = useLocation();
+  const [searching, setSearching] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const toCheck = useMemo(() => suggestions(site, live).length, [site, live]);
+  useKeys({
+    'mod+k': () => setSearching(true), '/': () => setSearching(true), 'shift+?': () => setHelping(true), '?': () => setHelping(true),
+    ...Object.fromEntries(SECTIONS.map((x, i) => [String(i + 1), () => go(siteLink(site.id, x.id))])),
+  });
+  useKeys({ 'mod+z': () => void store.getState().undo(), 'mod+shift+z': () => void store.getState().redo(), 'mod+y': () => void store.getState().redo() }, canEdit);
+  const link = (x: (typeof SECTIONS)[number], className: string, withIcon: boolean) => (
+    <Link key={x.id} to={siteLink(site.id, x.id)} className={className} aria-current={x.id === section ? 'page' : undefined}>
+      {withIcon && <x.Icon size={20} />}<span>{x.name}</span>
+      {x.id === 'network' && toCheck > 0 && <span className={s.count}>{toCheck}<span className="only-read-aloud"> to look at</span></span>}
+    </Link>
+  );
+  return (
+    <Frame
+      bar={(
+        <Bar left={<SiteSwitch name={site.name} current={site.id} />} onSearch={() => setSearching(true)} onHelp={() => setHelping(true)}
+          middle={<nav aria-label="This site" className={s.tabs}>{SECTIONS.map((x) => link(x, s.tab, false))}</nav>}
+          right={!linked && <State tone="slow">Reconnecting</State>} />
+      )}
+      below={(
+        <nav aria-label="This site" className={s.bottom}>
+          {SECTIONS.filter((x) => ON_PHONE.includes(x.id)).map((x) => link(x, s.bottomTab, true))}
+          <Menu label="More of this site" align="end" button={<button type="button" className={s.bottomTab} data-on={!ON_PHONE.includes(section) || undefined}><EllipsisVertical size={20} aria-hidden="true" /><span>More</span></button>}>
+            {SECTIONS.filter((x) => !ON_PHONE.includes(x.id)).map((x) => <MenuItem key={x.id} icon={<x.Icon size={18} />} to={siteLink(site.id, x.id)}>{x.name}</MenuItem>)}
+          </Menu>
+        </nav>
+      )}>
+      {children}
+      {searching && <SearchDialog siteId={site.id} onClose={() => setSearching(false)} />}
+      {helping && <Shortcuts onClose={() => setHelping(false)} />}
+    </Frame>
+  );
+}
+
+function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; children: ReactNode }) {
+  const main = useRef<HTMLElement>(null);
+  const [path] = useLocation();
+  const first = useRef(true);
+  // After moving to another page, start reading (and scrolling) from its top.
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    scrollTo({ top: 0, behavior: 'instant' });
+    main.current?.focus({ preventScroll: true });
+  }, [path]);
+  return (
+    <div className={s.app} data-below={below ? true : undefined}>
+      <button type="button" className={`skip ${s.skip}`} onClick={() => main.current?.focus()}>Skip to the page</button>
+      {bar}
+      <main ref={main} tabIndex={-1} className={s.main}>{children}</main>
+      {below}
+    </div>
+  );
+}
+
+function Bar({ left, middle, right, onSearch, onHelp }: { left: ReactNode; middle?: ReactNode; right?: ReactNode; onSearch: () => void; onHelp?: () => void }) {
+  const { backend } = useSession();
+  return (
+    <header className={s.bar}>
+      <Tip text={backend.mode === 'sample' ? 'Leave the sample' : 'Front page'}><Link to="~/" className={s.home} aria-label="Farend, front page"><Mark size={26} /></Link></Tip>
+      {left}
+      {middle}
+      <div className={s.end}>
+        {right}
+        {backend.mode === 'sample' && <SampleNote />}
+        <button type="button" className={s.find} onClick={onSearch}><Search size={16} aria-hidden="true" /><span>Find anything</span><Key>{keyText('mod+k')}</Key></button>
+        <span className={s.findSmall}><IconButton icon={<Search size={20} />} label="Find anything" onClick={onSearch} /></span>
+        <Account onHelp={onHelp} />
+      </div>
+    </header>
+  );
+}
+
+function SiteSwitch({ name, current }: { name: string; current?: string }) {
+  const { backend, can } = useSession();
+  const [sites, setSites] = useState<SiteCard[] | null>(null);
+  const load = () => { backend.sites().then(setSites, () => setSites([])); };
+  return (
+    <Menu label="Sites" button={<button type="button" className={s.site} onPointerEnter={load} onFocus={load}><span className="clip">{name}</span><ChevronsUpDown size={15} aria-hidden="true" /></button>}>
+      {sites?.slice(0, 12).map((x) => <MenuItem key={x.id} checked={x.id === current} to={siteLink(x.id)} end={x.quiet > 0 ? <State tone="bad">{x.quiet} quiet</State> : undefined}>{x.name}</MenuItem>)}
+      {!!sites?.length && <MenuRule />}
+      <MenuItem icon={<Boxes size={17} />} to="/sites">All sites</MenuItem>
+      {can('editor') && <MenuItem icon={<Plus size={17} />} to="/sites?new=1">Add a site</MenuItem>}
+    </Menu>
+  );
+}
+
+function AppLinks() {
+  const [path] = useLocation();
+  const links = [['/sites', 'Sites'], ['/equipment', 'Equipment'], ['/settings', 'Settings']] as const;
+  return <nav aria-label="Farend" className={s.tabs} data-stay>{links.map(([to, text]) => <Link key={to} to={to} className={s.tab} aria-current={path === to ? 'page' : undefined}><span>{text}</span></Link>)}</nav>;
+}
+
+function SampleNote() {
+  return (
+    <Menu label="About the sample" align="end" button={<button type="button" className={s.sample}><FlaskConical size={15} aria-hidden="true" />Sample site</button>}>
+      <p className={s.sampleText}>Change anything you like. It all lives in this browser tab and goes back to the start when you reload.</p>
+      <MenuRule />
+      <MenuItem icon={<RotateCcw size={17} />} onSelect={() => location.reload()}>Start again</MenuItem>
+      {!__DEMO_ONLY__ && <MenuItem icon={<RackIcon size={17} />} to="~/sites">Open your own sites</MenuItem>}
+    </Menu>
+  );
+}
+
+function Account({ onHelp }: { onHelp?: () => void }) {
+  const { backend, user, refresh } = useSession();
+  const [, go] = useLocation();
+  const theme = useThemeChoice();
+  const leave = async () => { await backend.signOut().catch(() => {}); await refresh(); go('/sign-in'); };
+  return (
+    <Menu label="You and Farend" align="end" button={<IconButton icon={<UserRound size={19} />} label="You and Farend" />}>
+      {user && <MenuTitle>{user.name}{user.email ? `, ${user.email}` : ''}</MenuTitle>}
+      <MenuItem icon={<Sun size={17} />} checked={theme === 'light'} onSelect={() => chooseTheme('light')}>Light</MenuItem>
+      <MenuItem icon={<Moon size={17} />} checked={theme === 'dark'} onSelect={() => chooseTheme('dark')}>Dark</MenuItem>
+      <MenuItem icon={<SunMoon size={17} />} checked={theme === 'device'} onSelect={() => chooseTheme('device')}>Same as this device</MenuItem>
+      <MenuRule />
+      <MenuItem icon={<Boxes size={17} />} to="/equipment">Equipment</MenuItem>
+      <MenuItem icon={<Settings size={17} />} to="/settings">Settings and people</MenuItem>
+      {onHelp && <MenuItem icon={<CircleHelp size={17} />} onSelect={onHelp} end={<Key>?</Key>}>Keyboard shortcuts</MenuItem>}
+      {backend.mode === 'server' && <><MenuRule /><MenuItem icon={<LogOut size={17} />} onSelect={() => void leave()}>Sign out</MenuItem></>}
+    </Menu>
+  );
+}
+
+const SHORTCUTS: [string, string[]][] = [
+  ['Find anything', ['mod+k', '/']],
+  ['Turn the lights on or off', ['l']],
+  ['Edit the rack', ['e']],
+  ['Connect two ports', ['c']],
+  ['Let go of what is selected', ['escape']],
+  ['Undo', ['mod+z']],
+  ['Do it again', ['mod+shift+z']],
+  ['Go to a part of the site', ['1', '7']],
+];
+function Shortcuts({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Keyboard shortcuts" onClose={onClose} foot={<Button onClick={onClose}>Close</Button>}>
+      <dl className={s.shortcuts}>
+        {SHORTCUTS.map(([what, keys]) => <div key={what}><dt>{what}</dt><dd>{keys.map((k, i) => <span key={k}>{i > 0 && (k === '7' ? ' to ' : ' or ')}<Key>{keyText(k)}</Key></span>)}</dd></div>)}
+      </dl>
+    </Dialog>
+  );
+}
+
+/** Centred on its own with the logo: setting up, signing in. */
+export function Doorway({ children }: { children: ReactNode }) {
+  return <div className={s.doorway}><Logo to="~/" /><main className={s.doorwayBody}>{children}</main></div>;
+}

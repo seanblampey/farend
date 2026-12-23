@@ -1,0 +1,56 @@
+// Opens a site and hands it to everything inside.
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useSearch } from 'wouter';
+import { Button, ButtonLink, Empty, Waiting } from '../ui/index.ts';
+import type { BackendError } from './backend.ts';
+import { asBackendError, useSession } from './session.tsx';
+import { createSiteStore, type SiteState, type SiteStore } from './site-store.ts';
+import { textToTarget } from './where.ts';
+
+const Context = createContext<SiteStore | null>(null);
+
+/** `around` frames the messages shown while the site is opening or could not be opened. */
+export function SiteProvider({ id, around = (x) => x, children }: { id: string; around?: (content: ReactNode) => ReactNode; children: ReactNode }) {
+  const { backend } = useSession();
+  const [store, setStore] = useState<SiteStore | null>(null);
+  const [problem, setProblem] = useState<BackendError | null>(null);
+  const [tries, setTries] = useState(0);
+  const at = new URLSearchParams(useSearch()).get('at');
+  useEffect(() => {
+    let current = true;
+    let opened: SiteStore | null = null;
+    setStore(null);
+    setProblem(null);
+    backend.site(id).then((bundle) => {
+      if (!current) return;
+      opened = createSiteStore(backend, bundle);
+      setStore(() => opened);
+    }, (e) => { if (current) setProblem(asBackendError(e)); });
+    return () => { current = false; opened?.close(); };
+  }, [backend, id, tries]);
+  // A link such as '?at=port.core.lan-17' selects that thing.
+  useEffect(() => { const t = textToTarget(at); if (store && t) store.getState().select(t); }, [store, at]);
+
+  if (problem) {
+    return around(problem.kind === 'not-found'
+      ? <Empty title="That site isn’t here" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>It may have been removed, or the address may be wrong.</Empty>
+      : <Empty title="The site didn’t open" actions={<Button look="main" onClick={() => setTries((n) => n + 1)}>Try again</Button>}>{problem.message}</Empty>);
+  }
+  if (!store) return around(<Waiting>Opening the site</Waiting>);
+  return <Context value={store}>{children}</Context>;
+}
+
+/** Reads from the open site: `const site = useSite((s) => s.site)`. Pick small pieces so pages redraw only when they need to. */
+export function useSite<T>(pick: (s: SiteState) => T): T {
+  const store = useContext(Context);
+  if (!store) throw new Error('useSite needs a SiteProvider above it');
+  return store(pick);
+}
+/** The store itself, for reading or acting outside a render. */
+export function useSiteStore(): SiteStore {
+  const store = useContext(Context);
+  if (!store) throw new Error('useSiteStore needs a SiteProvider above it');
+  return store;
+}
+/** Can this person change the open site? */
+export const useCanEdit = (): boolean => useSession().can('editor');

@@ -1,0 +1,6 @@
+.view { position: relative; overflow: hidden; min-height: 0; isolation: isolate; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; opacity: 0; transition: opacity 320ms var(--in); outline: none; }
+.view[data-state='ready'] .canvas { opacity: 1; }
+.view[data-state='flat'] .canvas { display: none; }
+.cover { position: absolute; inset: 0; display: grid; place-items: center; }
+.flat { position: absolute; inset: 0; overflow: auto; }

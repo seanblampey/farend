@@ -95,8 +95,8 @@ describe('a torn edge', () => {
 describe('names a face has no room for', () => {
   it('finds the ports of thin boxes, and none on a rack switch', () => {
     const mini = lib('ubnt-usw-flex-mini');
-    expect(unprinted(faceplate(mini).front, mini.height)).toHaveLength(5);
+    expect(unprinted(faceplate(mini).front)).toHaveLength(5);
     const rack = lib('gen-switch-48-poe');
-    expect(unprinted(faceplate(rack).front, rack.height)).toEqual([]);
+    expect(unprinted(faceplate(rack).front)).toEqual([]);
   });
 });

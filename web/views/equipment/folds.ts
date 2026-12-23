@@ -1,5 +1,6 @@
 // Drawing a wide face large on a narrow screen: it is folded into strips, always between two ports and never through one.
 import type { PortBox } from '../../../shared/faceplate.ts';
+import { nameSize } from '../../draw/print.ts';
 
 export type Strip = { from: number; to: number };
 type Span = Pick<PortBox, 'x' | 'w'>;
@@ -79,12 +80,5 @@ export function drawnBoth(t: { width: number; height: number }, { front, rear }:
   return { front: fit(a, !front.length), rear: fit(b, !rear.length), beside };
 }
 
-/** Space for a port's name that its own face has no room to print. Thin boxes have ports almost to the edge. */
-export function unprinted(boxes: PortBox[], height: number): PortBox[] {
-  // The same sum the drawing makes in web/draw/Face.tsx before it prints a name.
-  return boxes.filter((b) => {
-    const size = Math.min(4.6, b.w * 0.36);
-    const y = b.labelAt === 'above' ? b.y - 2.6 : b.y + b.h + size + 1.4;
-    return !(y - size > 0.6 && y < height - 0.6);
-  });
-}
+/** Ports whose names have no room on the face itself. Thin boxes have ports almost to the edge. */
+export const unprinted = (boxes: PortBox[]): PortBox[] => boxes.filter((b) => !nameSize(b));

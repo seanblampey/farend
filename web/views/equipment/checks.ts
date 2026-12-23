@@ -39,10 +39,10 @@ const many = (g: PortGroup): boolean => g.count > 1;
 /** What each control is called, on the page and in a message about it. */
 export const CALLED = {
   model: 'Name', maker: 'Maker', kind: 'What it is', form: 'Where it goes', units: 'Units high', width: 'Width', height: 'Height', depth: 'Depth', finish: 'Paint', source: 'Where you checked', groups: 'Ports',
-  count: 'How many', rows: 'Rows', order: 'Numbered', start: 'First number', prefix: 'Before the number', labels: 'Names', block: 'Gap after every', speed: 'Speed', poe: 'PoE', role: 'Used for', face: 'Side', x: 'From the left edge',
+  count: 'How many', rows: 'Rows', order: 'Numbered', start: 'First number', prefix: 'Before the number', labels: 'Names', block: 'Gap after every', speed: 'Speed', poe: 'PoE', role: 'Used for', face: 'Side', x: 'From the left edge', y: 'From the top edge',
 } as const;
 
-const MM = new Set(['width', 'height', 'depth', 'x']);
+const MM = new Set(['width', 'height', 'depth', 'x', 'y']);
 const TEXT: Record<string, string> = {
   maker: 'Keep the maker to 160 letters', model: 'Keep the name to 120 letters', prefix: 'Keep this to 12 letters', labels: 'Keep each name to 16 letters, so it fits beside a port',
   source: 'Paste the whole web address, starting with https://', groups: 'That is as many groups of ports as one piece of equipment can have',
@@ -129,7 +129,7 @@ function offTheEdge(t: Template, all: Span[]): Problem[] {
 function inMoreRows(t: Template, g: PortGroup): Problem['fix'] {
   const { left, right } = usable(t);
   const others = spans(t, g.face).filter((s) => s.g !== g && s.g.x == null).reduce((sum, s) => sum + sizeOf(s.g).w + 11, 0);
-  for (let rows = g.rows + 1; rows <= 4; rows++) {
+  for (let rows = g.rows + 1; rows <= 6; rows++) {
     const size = sizeOf({ ...g, rows });
     if (size.w + others <= right - left - 16 && size.h <= t.height - 3) return { words: `Use ${rows} rows`, to: (now) => setGroup(now, g.id, { rows }) };
   }
@@ -151,9 +151,14 @@ function squashed(t: Template, side: Side, on: string, all: Span[]): Problem[] {
   }
   for (const { g } of all) {
     const { h } = sizeOf(g);
+    if (g.y != null && g.y + h > t.height + 0.5 && h <= t.height) {
+      const past = `${whole(g.y + h - t.height)} mm off the bottom edge`;
+      out.push({ group: g.id, field: 'y', words: `Runs ${past}`, aloud: `${upper(callIt(g))} run${many(g) ? '' : 's'} ${past}`, stops: false, fix: { words: 'Bring it back', to: (now) => setGroup(now, g.id, { y: Math.max(0, Math.floor(t.height - h)) }) } });
+      continue;
+    }
     if ((t.height - 3) / h >= SQUASHED) continue;
     const words = `${g.rows === 1 ? 'These need' : `${g.rows} rows need`} ${whole(h + 3)} mm, and the case is ${whole(t.height)} mm high`;
-    const fits = [3, 2, 1].find((rows) => rows < g.rows && (t.height - 3) / sizeOf({ ...g, rows }).h >= SQUASHED);
+    const fits = [5, 4, 3, 2, 1].find((rows) => rows < g.rows && (t.height - 3) / sizeOf({ ...g, rows }).h >= SQUASHED);
     out.push({ group: g.id, field: 'rows', words, aloud: `${upper(callIt(g))}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`, stops: false, fix: fits ? { words: fits === 1 ? 'Use one row' : `Use ${fits} rows`, to: (now) => setGroup(now, g.id, { rows: fits }) } : undefined });
   }
   return out;

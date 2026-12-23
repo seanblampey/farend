@@ -51,7 +51,7 @@ const PortGroupShape = {
   id: Id, // 'lan', 'sfp', 'wan'. A port's id is `${group.id}-${n}`, n counting from 1.
   kind: PortKind,
   count: z.int().min(1).max(96),
-  rows: z.int().min(1).max(4),
+  rows: z.int().min(1).max(6),
   /** 'down': 1 above 2, 3 above 4 (most switches). 'across': the top row fills first (most patch panels). */
   order: z.enum(['down', 'across']),
   /** The first printed number. */
@@ -69,6 +69,8 @@ const PortGroupShape = {
   face: z.enum(['front', 'rear']),
   /** Left edge in mm from the left of the face, or null to be laid out automatically. */
   x: z.number().min(0).max(1200).nullable(),
+  /** Top edge of the first row in mm from the top of the face, or null for halfway up. */
+  y: z.number().min(0).max(1200).nullable().default(null),
 };
 export const PortGroup = z.object(PortGroupShape);
 export type PortGroup = z.infer<typeof PortGroup>;
@@ -89,7 +91,7 @@ const TemplateShape = {
   finish: z.enum(['black', 'graphite', 'silver', 'white', 'blue', 'red', 'beige']),
   groups: z.array(PortGroup).max(24),
   /** Where the port layout was checked, or ''. */
-  source: z.union([z.literal(''), z.url()]),
+  source: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]),
   custom: z.boolean(),
 };
 export const Template = z.object(TemplateShape);

@@ -120,3 +120,15 @@ it('calls a group what is printed on it', () => {
   expect(g({ labels: ['WAN', 'DMZ', 'Office', 'Shop'] })).toBe('WAN, DMZ and 2 more');
   expect(makeTemplate({ id: 'x', maker: '', model: 'x', kind: 'other' }).groups).toEqual([]);
 });
+
+it('lets sockets stand above one another, and brings back one that is past the bottom', () => {
+  const stacked = {
+    ...startFrom(lib('gen-switch-16')), model: 'Mine', groups: [
+      makeGroup({ id: 'con', kind: 'console', count: 1, labels: ['Console'], x: 40, y: 3 }), makeGroup({ id: 'usb', kind: 'usb', count: 1, labels: ['USB'], x: 40, y: 24 })],
+  };
+  expect(problems(stacked)).toEqual([]);
+  const low = setGroup(stacked, 'usb', { y: 41 });
+  const p = one(problems(low));
+  expect(p).toMatchObject({ group: 'usb', field: 'y', stops: false, words: 'Runs 3 mm off the bottom edge' });
+  expect(problems(p.fix!.to(low))).toEqual([]);
+});

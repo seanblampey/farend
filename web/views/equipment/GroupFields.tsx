@@ -58,7 +58,7 @@ export function GroupFields({ bench, id, onOpen }: { bench: Bench; id: string; o
         </Menu>
       </Labelled>
       {field('count', <NumberBox value={g.count} min={1} max={96} buttons={{ less: 'One less', more: 'One more' }} onChange={(n) => change((t) => withCount(t, id, n ?? NaN), `${id} count`)} />)}
-      {drawn.count > 1 && <Labelled label={CALLED.rows} long><Segments label={CALLED.rows} value={String(drawn.rows)} onChange={(v) => change((t) => setGroup(t, id, { rows: Number(v) }))} options={['1', '2', '3', '4'].map((v) => ({ value: v, label: v }))} /></Labelled>}
+      {drawn.count > 1 && <Labelled label={CALLED.rows} long><Segments label={CALLED.rows} value={String(drawn.rows)} onChange={(v) => change((t) => setGroup(t, id, { rows: Number(v) }))} options={['1', '2', '3', '4', ...(drawn.count > 4 || drawn.rows > 4 ? ['5', '6'] : [])].map((v) => ({ value: v, label: v }))} /></Labelled>}
       {drawn.count > 1 && drawn.rows > 1 && <Labelled label={CALLED.order} long><Segments label="Which way the numbers run" value={g.order} onChange={(order) => change((t) => setGroup(t, id, { order }))} options={[{ value: 'down', label: '1 above 2' }, { value: 'across', label: '1 beside 2' }]} /></Labelled>}
 
       {CARRIES.has(g.kind) && !passesOn(bench.t) && (
@@ -90,6 +90,7 @@ export function GroupFields({ bench, id, onOpen }: { bench: Bench; id: string; o
       <Labelled label={CALLED.face}><Segments label={CALLED.face} value={g.face} onChange={(face) => change((t) => withSide(t, id, face))} options={[{ value: 'front', label: 'Front' }, { value: 'rear', label: 'Back' }]} /></Labelled>
       {field('x', <NumberBox value={g.x} min={0} max={Math.round(bench.shown.width)} unit="mm" mayBeEmpty placeholder={here ? `Spaced for you: ${Math.round(here.from)}` : ''}
         onChange={(x) => change((t) => (x == null ? setGroup(t, id, { x: null }) : place(t, id, x)), `${id} x`)} onDone={() => change((t) => leftToRight(t, g.face), `${id} x`)} />)}
+      {field('y', <NumberBox value={g.y} min={0} max={Math.round(bench.shown.height)} unit="mm" mayBeEmpty placeholder="Halfway up" onChange={(y) => change((t) => setGroup(t, id, { y }), `${id} y`)} />)}
       {across > 2 && field('block', <NumberBox value={g.block || null} min={0} max={48} unit="ports" mayBeEmpty placeholder="No gaps" onChange={(n) => change((t) => setGroup(t, id, { block: n ?? 0 }), `${id} block`)} />)}
 
       <div className={s.groupDo}>

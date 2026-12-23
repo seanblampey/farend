@@ -67,7 +67,7 @@ export function makeGroup(p: Partial<PortGroup> & { id: string; kind: PortKind; 
   const speed = power || ['console', 'usb', 'rj11', 'coax'].includes(p.kind) ? null : p.kind === 'rj45' ? 1000 : p.kind === 'qsfp' ? 40_000 : 10_000;
   return {
     rows: 1, order: 'down', start: 1, prefix: '', labels: [], block: 0, speed, poe: 'none',
-    role: power ? 'power' : 'lan', face: 'front', x: null, ...p,
+    role: power ? 'power' : 'lan', face: 'front', x: null, y: null, ...p,
   };
 }
 

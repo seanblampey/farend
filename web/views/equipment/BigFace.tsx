@@ -24,12 +24,16 @@ type Props = {
   over?: (strip: Strip & { first: boolean; last: boolean; top: number }) => ReactNode;
 };
 
+/** A name outside the face goes over it for sockets in its upper half, and under it for the rest. */
+const goesOver = (b: PortBox, height: number): boolean => b.y + b.h / 2 < height / 2 - 1;
+
 /** The names a face has no room to print, how large to write them outside it, and the space that takes above and below. In millimetres. */
 function outside(t: Template, side: Side, scale: number): { out: PortBox[]; names: number; top: number; bottom: number } {
-  const out = unprinted(boxesOf(t, side), t.height);
+  // Out there a name only makes sense beside a socket near that edge.
+  const out = unprinted(boxesOf(t, side)).filter((b) => Math.min(b.y, t.height - b.y - b.h) < 12);
   const names = Math.max(4.2, Math.min(5.4, 11 / scale)); // about what the face prints, and never under 11 pixels while there is room
-  const above = out.some((b) => b.labelAt === 'above' && b.group.rows > 1);
-  const below = out.some((b) => b.labelAt === 'below' || b.group.rows === 1);
+  const above = out.some((b) => goesOver(b, t.height));
+  const below = out.some((b) => !goesOver(b, t.height));
   return { out, names, top: above ? names + 2 : 0, bottom: below ? names + 2.5 : 0 };
 }
 /** How far down its picture a face starts, in pixels. */
@@ -58,10 +62,9 @@ export function BigFace({ t, side, how, label, jack, onPort, onOver, head = 0, o
 }
 
 function Name({ b, height, size }: { b: PortBox; height: number; size: number }) {
-  const above = b.labelAt === 'above' && b.group.rows > 1;
   // Kept a little narrower than its port, so it never runs into the name beside it.
   const most = b.w - 0.4;
-  return <text x={b.x + b.w / 2} y={above ? -1.8 : height + size + 0.6} fontSize={size} className={s.name} textLength={b.label.length * size * 0.5 > most ? most : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>;
+  return <text x={b.x + b.w / 2} y={goesOver(b, height) ? -1.8 : height + size + 0.6} fontSize={size} className={s.name} textLength={b.label.length * size * 0.5 > most ? most : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>;
 }
 
 /** One strip of a folded face, with torn edges where it carries on in the next. */

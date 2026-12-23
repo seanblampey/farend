@@ -16,6 +16,8 @@ export type PortBox = {
   /** Upper-row jacks are mounted upside down, with the clip on top. */
   flip: boolean;
   labelAt: 'above' | 'below';
+  /** Bare metal on that side of it, in millimetres, for its name and its light. */
+  room: number;
 };
 
 export type Faceplate = {
@@ -37,6 +39,8 @@ export const PORT_SIZE: Record<PortKind, { w: number; h: number }> = {
 
 const COL_GAP = 0.9;
 const ROW_GAP = 2.4;
+/** Enough metal beside a socket to print its name on. */
+const NAME_ROOM = 7.4;
 const BLOCK_GAP = 4.6;
 const GROUP_GAP = 11;
 
@@ -62,7 +66,29 @@ function naturalWidth(g: PortGroup): number {
   return cols * PORT_SIZE[g.kind].w + (cols - 1) * COL_GAP + blocksBefore(g, cols - 1) * BLOCK_GAP;
 }
 
-function layFace(t: Template, groups: PortGroup[], left: number, right: number, spread: boolean): PortBox[] {
+/** The space between rows. Three or more rows are spread out so each number has room, as far as the height allows. */
+function rowGap(g: PortGroup, height: number): number {
+  if (g.rows < 3) return ROW_GAP;
+  const spare = height - (g.y == null ? 2 * NAME_ROOM : g.y + 3) - g.rows * PORT_SIZE[g.kind].h;
+  return Math.min(NAME_ROOM, Math.max(ROW_GAP, spare / (g.rows - 1)));
+}
+/** How tall a group is with its rows as close together as they go. */
+export const leastHeight = (g: PortGroup): number => g.rows * PORT_SIZE[g.kind].h + (g.rows - 1) * ROW_GAP;
+
+type Placed = Omit<PortBox, 'labelAt' | 'room'>;
+
+/** Prints each name above its socket, or below when that is where the bare metal is. */
+function named(boxes: Placed[], height: number): PortBox[] {
+  return boxes.map((b) => {
+    const near = boxes.filter((o) => o !== b && o.x < b.x + b.w - 0.1 && b.x < o.x + o.w - 0.1);
+    const above = Math.min(b.y, ...near.filter((o) => o.y < b.y).map((o) => b.y - o.y - o.h));
+    const below = Math.min(height - b.y - b.h, ...near.filter((o) => o.y > b.y).map((o) => o.y - b.y - b.h));
+    const up = b.group.rows === 2 ? b.row === 0 : above >= NAME_ROOM - 0.01 || above >= below - 0.01;
+    return { ...b, labelAt: up ? 'above' : 'below', room: Math.max(0, up ? above : below) };
+  });
+}
+
+function layFace(t: Template, groups: PortGroup[], left: number, right: number, spread: boolean): Placed[] {
   const flowing = groups.filter((g) => g.x == null);
   const room = right - left;
   const natural = flowing.reduce((sum, g) => sum + naturalWidth(g), 0) + Math.max(0, flowing.length - 1) * GROUP_GAP;
@@ -73,7 +99,7 @@ function layFace(t: Template, groups: PortGroup[], left: number, right: number, 
   const extraCol = spread && cols > 1 ? Math.min(spare / (cols - 1), 6.5) : 0;
   const extraGroup = !spread && flowing.length > 1 ? Math.min(spare / (flowing.length - 1), 34) : 0;
 
-  const boxes: PortBox[] = [];
+  const boxes: Placed[] = [];
   let cursor = left;
   for (const g of groups) {
     const size = PORT_SIZE[g.kind];
@@ -82,19 +108,19 @@ function layFace(t: Template, groups: PortGroup[], left: number, right: number, 
     const w = size.w * s;
     const pitch = (size.w + COL_GAP) * s + (g.x == null ? extraCol : 0);
     const startX = g.x ?? cursor;
-    const tall = g.rows * size.h + (g.rows - 1) * ROW_GAP;
-    const v = Math.min(1, (t.height - 3) / tall);
+    const gap = rowGap(g, t.height);
+    const tall = g.rows * size.h + (g.rows - 1) * gap;
+    const v = Math.min(1, (t.height - (g.y == null ? 3 : Math.min(g.y, t.height - 1))) / tall);
     const h = size.h * v;
-    const top = (t.height - tall * v) / 2;
+    const top = g.y == null ? (t.height - tall * v) / 2 : Math.min(g.y, t.height - tall * v);
     for (let i = 0; i < g.count; i++) {
       const { row, col } = grid.cell(i);
       boxes.push({
         id: portId(g.id, i + 1), label: printedLabel(g, i), kind: g.kind, group: g, index: i,
         x: startX + col * pitch + blocksBefore(g, col) * BLOCK_GAP * s,
-        y: top + row * (h + ROW_GAP * v),
+        y: top + row * (h + gap * v),
         w, h, row, col,
         flip: g.rows > 1 && row === 0,
-        labelAt: g.rows > 1 && row > 0 ? 'below' : 'above',
       });
     }
     if (g.x == null) {
@@ -120,7 +146,9 @@ export function faceplate(t: Template): Faceplate {
 
   const natural = front.filter((g) => g.x == null).reduce((s, g) => s + naturalWidth(g) + GROUP_GAP, 0) - GROUP_GAP;
   const wanted = spread ? 0 : t.form === 'rack' ? 66 : 0;
-  const plateW = front.length === 0 ? Math.min(150, right - left) : Math.max(0, Math.min(wanted, right - left - natural - GROUP_GAP));
+  /** Ports placed by hand can start anywhere, and the names have to stop short of them. */
+  const firstPlaced = Math.min(right, ...front.flatMap((g) => g.x ?? []));
+  const plateW = front.length === 0 ? Math.min(150, right - left) : Math.max(0, Math.min(wanted, right - left - natural - GROUP_GAP, firstPlaced - left - GROUP_GAP * 0.6));
   const start = left + (plateW > 0 ? plateW + (front.length ? GROUP_GAP * 0.6 : 0) : 0);
 
   let frontBoxes = layFace(t, front, start, right, spread);
@@ -133,8 +161,8 @@ export function faceplate(t: Template): Faceplate {
   }
   const plate: Faceplate = {
     width: t.width, height: t.height, ear,
-    front: frontBoxes,
-    rear: layFace(t, rear, left, right, false),
+    front: named(frontBoxes, t.height),
+    rear: named(layFace(t, rear, left, right, false), t.height),
     plate: { x: left, y: t.height * 0.18, w: plateW, h: t.height * 0.64 },
   };
   cache.set(t, plate);

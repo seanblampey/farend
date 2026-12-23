@@ -180,7 +180,7 @@ export const spaceOut = (t: Template, side: Side): Template => ({ ...t, groups: 
 export const withSide = (t: Template, id: string, face: Side): Template => {
   const g = groupOf(t, id);
   if (!g || g.face === face) return t;
-  return insert(removeGroup(t, id), { ...g, face, x: null });
+  return insert(removeGroup(t, id), { ...g, face, x: null, y: null });
 };
 
 /* ------------------------------------------------------------------ keeping it drawable, and finishing it */
@@ -200,8 +200,8 @@ export function drawable(t: Template, before: Template | null = null): Template 
     groups: t.groups.slice(0, 24).map((g) => {
       const old = before && groupOf(before, g.id);
       return {
-        ...g, count: number(g.count, [1, 96, old?.count ?? 1]), rows: number(g.rows, [1, 4, old?.rows ?? 1]), start: number(g.start, [0, 9999, old?.start ?? 1]), block: number(g.block, [0, 48, 0]),
-        prefix: g.prefix.slice(0, 12), labels: g.labels.slice(0, 96).map((l) => l.slice(0, 16)), x: g.x == null ? null : number(g.x, [0, 1200, old?.x ?? 0], false),
+        ...g, count: number(g.count, [1, 96, old?.count ?? 1]), rows: number(g.rows, [1, 6, old?.rows ?? 1]), start: number(g.start, [0, 9999, old?.start ?? 1]), block: number(g.block, [0, 48, 0]),
+        prefix: g.prefix.slice(0, 12), labels: g.labels.slice(0, 96).map((l) => l.slice(0, 16)), x: g.x == null ? null : number(g.x, [0, 1200, old?.x ?? 0], false), y: g.y == null ? null : number(g.y, [0, 1200, old?.y ?? 0], false),
         speed: g.speed == null ? null : number(g.speed, [1, 800_000, 1000]),
       };
     }),

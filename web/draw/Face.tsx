@@ -5,6 +5,7 @@ import type { Light } from '../../shared/light.ts';
 import type { Template } from '../../shared/schema.ts';
 import s from './draw.module.css';
 import { FINISH } from './finish.ts';
+import { nameSize } from './print.ts';
 
 /** What to show in one jack. */
 export type Jack = {
@@ -55,7 +56,7 @@ export const Face = memo(function Face({ template: t, side = 'front', jack = () 
           <text x={plate.x + 0.6} y={h / 2 + (name ? 8.6 : 1.6)} className={s.model} fill={paint.quiet} textLength={fit(t.model, 4.6, plate.w)} lengthAdjust="spacingAndGlyphs">{t.model}</text>
         </g>
       )}
-      {boxes.map((b) => <JackBox key={b.id} b={b} j={jack(b.id)} ink={paint.quiet} h={h} onPort={onPort} />)}
+      {boxes.map((b) => <JackBox key={b.id} b={b} j={jack(b.id)} ink={paint.quiet} onPort={onPort} />)}
     </g>
   );
 });
@@ -82,12 +83,13 @@ function Bays({ w, h, ear, paint, wide }: { w: number; h: number; ear: number; p
   return <>{Array.from({ length: cols * rows }, (_, i) => <rect key={i} x={left + (i % cols) * cw + 1.2} y={4 + Math.floor(i / cols) * rh + 1.2} width={cw - 2.4} height={rh - 2.4} rx={1} fill="none" stroke={paint.quiet} strokeOpacity={0.5} strokeWidth={0.7} />)}</>;
 }
 
-const JackBox = memo(function JackBox({ b, j, ink, h, onPort }: { b: PortBox; j: Jack; ink: string; h: number; onPort?: (id: string) => void }) {
+const JackBox = memo(function JackBox({ b, j, ink, onPort }: { b: PortBox; j: Jack; ink: string; onPort?: (id: string) => void }) {
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
   const above = b.labelAt === 'above';
-  const size = Math.min(4.6, b.w * 0.36);
-  const labelY = above ? b.y - 2.6 : b.y + b.h + size + 1.4;
+  const size = nameSize(b);
+  /** Its name is part of what can be pressed, but never the socket next to it. */
+  const reach = Math.min(6.8, b.room);
   const copper = b.kind === 'rj45' || b.kind === 'console' || b.kind === 'rj11';
   const power = b.kind === 'outlet' || b.kind === 'inlet';
   return (
@@ -98,10 +100,10 @@ const JackBox = memo(function JackBox({ b, j, ink, h, onPort }: { b: PortBox; j:
       {power && !j.plug && [-1, 1].map((d) => <path key={d} d={`M${cx + d * 4.6} ${cy - 3.6}v5.400M${cx} ${cy + 3}v3.800`} className={s.slot} />)}
       {j.plug && (b.kind === 'coax' ? <circle cx={cx} cy={cy} r={b.h * 0.34} fill={j.plug} className={s.plug} /> : <rect x={b.x + b.w * 0.13} y={b.y + b.h * 0.15} width={b.w * 0.74} height={b.h * 0.7} rx={1} fill={j.plug} className={s.plug} />)}
       {j.light && <rect x={b.x + b.w - 3.4} y={above ? b.y - 2.2 : b.y + b.h + 0.7} width={3.4} height={1.5} rx={0.4} className={s.led} data-light={j.light} />}
-      {labelY - size > 0.6 && labelY < h - 0.6 && (
-        <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={labelY} className={s.number} fontSize={size} fill={ink} textLength={b.label.length > 3 ? Math.min(b.w - 0.6, b.label.length * size * 0.5) : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>
+      {size > 0 && (
+        <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={above ? b.y - 2.6 : b.y + b.h + size + 1.4} className={s.number} fontSize={size} fill={ink} textLength={b.label.length > 3 ? Math.min(b.w - 0.6, b.label.length * size * 0.5) : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>
       )}
-      <rect x={b.x - 0.45} y={b.y - (above ? 6.8 : 0.8)} width={b.w + 0.9} height={b.h + 7.6} rx={1.4} className={s.hit} data-port={b.id} onClick={onPort && ((e) => { e.stopPropagation(); onPort(b.id); })} data-click={onPort ? true : undefined} />
+      <rect x={b.x - 0.45} y={b.y - (above ? reach : 0.8)} width={b.w + 0.9} height={b.h + reach + 0.8} rx={1.4} className={s.hit} data-port={b.id} onClick={onPort && ((e) => { e.stopPropagation(); onPort(b.id); })} data-click={onPort ? true : undefined} />
     </g>
   );
 });

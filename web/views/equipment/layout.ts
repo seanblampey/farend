@@ -1,5 +1,5 @@
 // Where groups of ports sit across a face, in millimetres: how wide each really is, where there is room, and what a drag should settle on.
-import { faceplate } from '../../../shared/faceplate.ts';
+import { faceplate, leastHeight } from '../../../shared/faceplate.ts';
 import { makeTemplate } from '../../../shared/make.ts';
 import type { PortGroup, Template } from '../../../shared/schema.ts';
 
@@ -11,9 +11,8 @@ const sizes = new WeakMap<PortGroup, { w: number; h: number }>();
 export function sizeOf(g: PortGroup): { w: number; h: number } {
   const hit = sizes.get(g);
   if (hit) return hit;
-  const probe = makeTemplate({ id: 'probe', maker: '', model: '', kind: 'other', form: 'desktop', width: 100_000, height: 10_000, groups: [{ ...g, x: 0, face: 'front' }] });
-  const boxes = faceplate(probe).front;
-  const size = { w: Math.max(...boxes.map((b) => b.x + b.w)), h: Math.max(...boxes.map((b) => b.y + b.h)) - Math.min(...boxes.map((b) => b.y)) };
+  const probe = makeTemplate({ id: 'probe', maker: '', model: '', kind: 'other', form: 'desktop', width: 100_000, height: 10_000, groups: [{ ...g, x: 0, y: null, face: 'front' }] });
+  const size = { w: Math.max(...faceplate(probe).front.map((b) => b.x + b.w)), h: leastHeight(g) };
   sizes.set(g, size);
   return size;
 }

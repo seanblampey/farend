@@ -34,8 +34,9 @@ export function HostCard({ hostKey }: { hostKey: string }) {
     } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); }
   };
   const via = live.hosts.find((x) => x.key === h.wifiVia);
+  const title = h.name || h.model || h.maker || h.ips[0] || 'Something with no name';
   return (
-    <Card subject={h.key} icon={<DeviceIcon kind={h.kind} size={21} />} title={h.name || h.model || h.maker || h.ips[0] || 'Something with no name'} sub={[DEVICE_KINDS[h.kind].one, h.maker].filter(Boolean).join(', ')}>
+    <Card subject={h.key} icon={<DeviceIcon kind={h.kind} size={21} />} title={title} sub={[DEVICE_KINDS[h.kind].one, h.maker].filter((x) => x && x !== title).join(', ')}>
       <Section>
         <Facts>
           <Fact name="Right now">{h.online ? <State tone="good">On the network</State> : <><State tone="plain">Gone quiet</State><span className="quiet">, last answered {ago(h.lastSeen, now)}</span></>}</Fact>

@@ -1,10 +1,10 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { deviceLive, switchFor } from '../../../shared/live.ts';
-import { endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
+import { aboutDevice, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
 import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
-import { DEVICE_KINDS, count, isPowerPort } from '../../../shared/words.ts';
+import { count, isPowerPort } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
@@ -46,15 +46,12 @@ export function DeviceCard({ id }: { id: string }) {
   const stops = dependsOn(site, id);
   const fedBy = ports.filter((p) => p.kind === 'inlet').map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
   const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
-  const kind = DEVICE_KINDS[d.kind].one;
-  const maker = [t.maker, t.model].filter(Boolean).join(' ');
   const read = switchFor(site, live, id)?.readAt;
   const isOldNews = state === 'up' && !!read && !!live.lastScan && Date.parse(read) < Date.parse(live.lastScan.finishedAt);
-  const said = [kind, d.name].some((x) => x.toLowerCase() === maker.toLowerCase());
   const remove = () => change([{ op: 'device.remove', id }], `${d.name} removed`);
 
   return (
-    <Card subject={id} icon={<DeviceIcon kind={d.kind} size={21} />} title={d.name} sub={[kind !== d.name && kind, !said && maker].filter(Boolean).join(', ')}
+    <Card subject={id} icon={<DeviceIcon kind={d.kind} size={21} />} title={d.name} sub={aboutDevice(site, d)}
       menu={(
         <MoreMenu of={of} flagged={d.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={() => (cables.length ? setRemoving(true) : void remove())} removeWords="Remove from the record">
           <MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'device', id })}>Edit the details</MenuItem>

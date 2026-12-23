@@ -2,10 +2,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { bareJack, deviceLive } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
-import { describeEnd, endKey, isPanel, lookup, portInfo, portName, templateOf } from '../../../shared/lookup.ts';
+import { aboutDevice, describeEnd, endKey, isPanel, lookup, portInfo, portName } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
 import { farEnd } from '../../../shared/trace.ts';
-import { DEVICE_KINDS, isPowerPort } from '../../../shared/words.ts';
+import { isPowerPort } from '../../../shared/words.ts';
 import { useSite } from '../../app/site.tsx';
 import type { Hover3D } from '../../three/types.ts';
 import { DeviceIcon, PortLight, State, Swatch, Tape } from '../../ui/index.ts';
@@ -42,12 +42,11 @@ export function HoverCard({ hover, width, height, connecting }: { hover: NonNull
   } else if (p.type === 'device') {
     const d = l.device.get(p.deviceId);
     if (!d) return null;
-    const t = templateOf(site, d);
     const { state } = deviceLive(site, live, d.id);
     inside = (
       <>
         <strong className={s.tipName}><DeviceIcon kind={d.kind} size={16} />{d.name}</strong>
-        <span className={s.tipLine}>{[DEVICE_KINDS[d.kind].one, [t.maker, t.model].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</span>
+        <span className={s.tipLine}>{aboutDevice(site, d)}</span>
         {state === 'up' && <State tone="good">On the network</State>}
         {state === 'quiet' && <State tone={d.watch ? 'bad' : 'plain'}>Gone quiet</State>}
         {d.status === 'flagged' && <span className={s.tipLine}><Tape look>{d.flag || 'Flagged for a look'}</Tape></span>}

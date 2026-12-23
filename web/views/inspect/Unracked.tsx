@@ -1,8 +1,8 @@
 // Gear that is in the record without a place, and one press to get it into a rack.
 import { useMemo, useState } from 'react';
-import { templateOf } from '../../../shared/lookup.ts';
+import { aboutDevice, templateOf } from '../../../shared/lookup.ts';
 import type { Device, Rack } from '../../../shared/schema.ts';
-import { DEVICE_KINDS, count } from '../../../shared/words.ts';
+import { count } from '../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { Button, Check, DeviceIcon, Menu, MenuItem, RackIcon, say } from '../../ui/index.ts';
 import { whyNowhere } from '../edit/gear/spots.ts';
@@ -44,7 +44,7 @@ export function Unracked({ gear }: { gear: Device[] }) {
         {(showAll ? gear : gear.slice(0, FIRST)).map((d) => (
           <li key={d.id}>
             <Check checked={!skip.has(d.id)} onChange={(e) => setSkip((now) => { const next = new Set(now); if (e.target.checked) next.delete(d.id); else next.add(d.id); return next; })}
-              label={<span className={s.waitingOne}><DeviceIcon kind={d.kind} size={18} /><span className={s.rowText}><span className={s.rowTitle}>{d.name}</span><span className={s.rowDetail}>{[templateOf(site, d).maker, templateOf(site, d).model].filter(Boolean).join(' ') || DEVICE_KINDS[d.kind].one}</span></span></span>} />
+              label={<span className={s.waitingOne}><DeviceIcon kind={d.kind} size={18} /><span className={s.rowText}><span className={s.rowTitle}>{d.name}</span><span className={s.rowDetail}>{aboutDevice(site, d)}</span></span></span>} />
           </li>
         ))}
       </ul>

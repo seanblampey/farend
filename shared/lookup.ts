@@ -2,6 +2,7 @@
 import { faceplate, portsOf, type PortInfo } from './faceplate.ts';
 import { RACK_UNIT } from './make.ts';
 import type { Cable, CableEnd, Device, Rack, Room, Site, Template } from './schema.ts';
+import { DEVICE_KINDS } from './words.ts';
 
 export type Side = 'front' | 'back';
 export type PortRef = { deviceId: string; portId: string; side?: Side };
@@ -64,6 +65,17 @@ const UNKNOWN: Template = {
 };
 
 export const templateOf = (site: Site, d: Device): Template => site.templates[d.templateId] ?? UNKNOWN;
+
+/** What a device is, for the line under its name: 'Wi-Fi access point, Ubiquiti U7-Pro'. It says nothing twice, and nothing the name says already. */
+export function aboutDevice(site: Site, d: Device): string {
+  const t = templateOf(site, d);
+  const kind = DEVICE_KINDS[d.kind].one;
+  const model = `${t.maker} ${t.model}`.trim();
+  const plain = (text: string): string => text.trim().toLowerCase();
+  // A general type is named after what it is, such as '24-port switch'.
+  const parts = !t.maker && !t.custom ? [d.kind === t.kind ? model : kind] : plain(model).includes(plain(kind)) ? [model] : [kind, model];
+  return parts.filter((x) => x && plain(x) !== plain(d.name)).join(', ');
+}
 
 export function portInfo(site: Site, deviceId: string, portId: string): PortInfo | undefined {
   const d = lookup(site).device.get(deviceId);

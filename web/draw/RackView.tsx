@@ -1,5 +1,5 @@
 // Puts the 3D rack on a page. The 3D code is only fetched when a page needs it, and a flat drawing takes over where 3D won't run.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Target } from '../../shared/live.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
 import { useReducedMotion, useTheme } from '../app/theme.ts';
@@ -60,6 +60,7 @@ export function RackView(p: RackViewProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>('loading');
   const latest = useRef(p);
   latest.current = p;
+  const onBreak = useRef<(why: unknown) => void>(() => {});
   const theme = useTheme();
   const still = useReducedMotion();
 
@@ -73,19 +74,36 @@ export function RackView(p: RackViewProps) {
     canvas.className = s.canvas;
     canvas.setAttribute('aria-hidden', 'true');
     const resized = new ResizeObserver(() => made?.resize());
-    const giveUp = () => { setState('flat'); latest.current.onFlat?.(); };
+    const putAway = () => {
+      const was = made;
+      made = null;
+      resized.disconnect();
+      if (was) { latest.current.onScene?.(null); setScene(null); }
+      try { was?.dispose(); } catch (e) { console.warn('The 3D view did not close cleanly.', e); }
+      canvas.remove();
+    };
+    // Graphics cards and their drivers fail in ways nobody can plan for. Whatever goes wrong, the flat drawing takes over.
+    const giveUp = (why?: unknown) => {
+      if (gone) return;
+      if (why) console.warn('The 3D view isn’t working, so the flat drawing is showing.', why);
+      putAway();
+      setState('flat');
+      latest.current.onFlat?.();
+    };
+    onBreak.current = giveUp;
     import('../three/scene.ts').then(({ createScene }) => {
       if (gone) return;
       box.append(canvas);
       const now = latest.current;
-      made = createScene({ canvas, reducedMotion: still, ...now.options });
-      const scene = made;
-      scene.on('ready', () => setState('ready'));
-      scene.on('lost', giveUp);
-      scene.on('pick', (x) => latest.current.onPick?.(x));
-      scene.on('hover', (x) => { canvas.style.cursor = x ? 'pointer' : ''; latest.current.onHover?.(x); });
-      scene.on('move', (x) => latest.current.onMove?.(x));
-      scene.on('connect', (x) => latest.current.onConnect?.(x));
+      const scene = (made = createScene({ canvas, reducedMotion: still, ...now.options }));
+      /** A scene that has been put away may still have something to say. Nobody is listening. */
+      const hear = <K extends keyof Events3D>(event: K, fn: (x: Events3D[K]) => void) => scene.on(event, (x) => { if (made === scene) fn(x); });
+      hear('ready', () => setState('ready'));
+      hear('lost', () => giveUp());
+      hear('pick', (x) => latest.current.onPick?.(x));
+      hear('hover', (x) => { canvas.style.cursor = x ? 'pointer' : ''; latest.current.onHover?.(x); });
+      hear('move', (x) => latest.current.onMove?.(x));
+      hear('connect', (x) => latest.current.onConnect?.(x));
       if (now.padding) scene.setPadding(now.padding);
       scene.setTheme(theme);
       scene.setLights(now.lights ?? true, true);
@@ -95,30 +113,26 @@ export function RackView(p: RackViewProps) {
       resized.observe(box);
       setScene(scene);
       now.onScene?.(scene);
-    }).catch((e) => { console.warn('The 3D view could not start, so the flat drawing is showing.', e); if (!gone) giveUp(); });
-    return () => {
-      gone = true;
-      resized.disconnect();
-      latest.current.onScene?.(null);
-      made?.dispose();
-      canvas.remove();
-      setScene(null);
-      setState('loading');
-    };
+    }).catch(giveUp);
+    return () => { putAway(); gone = true; setState('loading'); };
     // Only a change to the motion setting needs a new scene; everything else is passed along below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still]);
 
   const racks = rackIds?.join(',');
-  useEffect(() => { scene?.setSite(site, racks?.split(',')); }, [scene, site, racks]);
-  useEffect(() => { scene?.setLive(live); }, [scene, live]);
-  useEffect(() => { scene?.setTheme(theme); }, [scene, theme]);
-  useEffect(() => { scene?.setLights(lights); }, [scene, lights]);
-  useEffect(() => { scene?.setMode(mode); }, [scene, mode]);
-  useEffect(() => { if (padding) scene?.setPadding(padding); }, [scene, padding?.top, padding?.right, padding?.bottom, padding?.left]);
-  useEffect(() => { scene?.follow(followed); }, [scene, followed]);
-  useEffect(() => { scene?.select(targetToPick(selected)); }, [scene, selected]);
-  useEffect(() => { if (view) scene?.setView(view); }, [scene, view]);
+  const tell = useCallback((say: (x: RackScene) => void) => {
+    if (!scene) return;
+    try { say(scene); } catch (e) { onBreak.current(e); }
+  }, [scene]);
+  useEffect(() => tell((x) => x.setSite(site, racks?.split(','))), [tell, site, racks]);
+  useEffect(() => tell((x) => x.setLive(live)), [tell, live]);
+  useEffect(() => tell((x) => x.setTheme(theme)), [tell, theme]);
+  useEffect(() => tell((x) => x.setLights(lights)), [tell, lights]);
+  useEffect(() => tell((x) => x.setMode(mode)), [tell, mode]);
+  useEffect(() => { if (padding) tell((x) => x.setPadding(padding)); }, [tell, padding?.top, padding?.right, padding?.bottom, padding?.left]);
+  useEffect(() => tell((x) => x.follow(followed)), [tell, followed]);
+  useEffect(() => tell((x) => x.select(targetToPick(selected))), [tell, selected]);
+  useEffect(() => { if (view) tell((x) => x.setView(view)); }, [tell, view]);
 
   return (
     <div ref={holder} className={`${s.view} ${className ?? ''}`} data-state={state} role={state === 'flat' ? undefined : 'img'} aria-label={state === 'flat' ? undefined : label}>

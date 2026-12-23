@@ -111,14 +111,16 @@ function SitePages({ id, section }: { id: string; section: string }) {
 
 const Nowhere = () => <Empty title="There is nothing at this address" actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>The page may have moved, or the address may have a typing mistake in it.</Empty>;
 
-/** Catches a page that breaks, so the rest of Farend keeps working. */
-class Fence extends Component<{ children: ReactNode }, { broken: Error | null }> {
+/** Catches a page that breaks, so the rest of Farend keeps working. Going somewhere else clears it. */
+function Fence({ children }: { children: ReactNode }) {
+  const [path] = useLocation();
+  return <Catcher path={path}>{children}</Catcher>;
+}
+class Catcher extends Component<{ path: string; children: ReactNode }, { broken: Error | null }> {
   override state: { broken: Error | null } = { broken: null };
   static getDerivedStateFromError(broken: Error) { return { broken }; }
-  override render() {
-    if (!this.state.broken) return this.props.children;
-    return <Broken error={this.state.broken} />;
-  }
+  override componentDidUpdate(before: { path: string }) { if (this.state.broken && before.path !== this.props.path) this.setState({ broken: null }); }
+  override render() { return this.state.broken ? <Broken error={this.state.broken} /> : this.props.children; }
 }
 function Broken({ error }: { error: Error }) {
   // After an update the old page may ask for files that are gone. One reload fetches the new ones.

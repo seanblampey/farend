@@ -1,0 +1,13 @@
+/* Sized by its own width, so it looks the same on screen and on an A5 sheet. */
+.sheet {
+  container-type: inline-size; position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; aspect-ratio: 148 / 210; padding: 8% 8% 0; overflow: hidden;
+  background: #fdfefd; color: #15191a; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.name { justify-self: stretch; display: grid; gap: 1cqw; font-weight: 780; font-stretch: var(--wide); font-size: 11cqw; line-height: 1; letter-spacing: -0.03em; text-align: left; overflow-wrap: anywhere; }
+.name small { font-size: 5cqw; font-weight: 520; font-stretch: var(--normal); letter-spacing: 0; color: #46524f; }
+.code { width: 80cqw; margin: 2cqw 0; }
+.how { font-size: 5.7cqw; font-weight: 620; line-height: 1.24; max-width: 24ch; }
+.small { margin-top: 3cqw; font-size: 3.7cqw; color: #46524f; }
+.wires { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(8, 1fr); height: 3.4cqw; }
+.wires i { background: var(--wire); }
+.wires i[data-striped] { background: repeating-linear-gradient(118deg, #e4eae8 0 2.4cqw, var(--wire) 2.4cqw 4.2cqw); }

@@ -1,0 +1,116 @@
+.front { --gutter: max(84px, calc((100vw - 1180px) / 2)); background: var(--wall); transition: background-color 320ms ease, color 320ms ease; }
+.rest { position: relative; isolation: isolate; }
+.part { position: relative; padding: 0 var(--gutter); margin-top: clamp(140px, 21vw, 300px); }
+.part > :not(i) { position: relative; z-index: 1; }
+.part h2 { font-size: clamp(2.125rem, 4.4vw, 4rem); font-weight: 720; font-stretch: 112%; letter-spacing: -0.032em; line-height: 1; max-width: 17ch; }
+.lead { margin-top: var(--s5); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); line-height: 1.5; color: var(--ink-2); max-width: 54ch; }
+
+/* Where the yellow cable passes. */
+.left, .right { position: absolute; width: 0; height: 0; }
+.left { left: calc(var(--gutter) / 2 - 6px); }
+.right { right: calc(var(--gutter) / 2 - 6px); }
+
+/* what stops */
+.stops { display: grid; grid-template-columns: minmax(280px, 4fr) 7fr; gap: var(--s6) var(--s8); margin-top: var(--s7); align-items: start; }
+.choices { border: 0; padding: 0; margin: 0; display: grid; min-width: 0; }
+.choice {
+  position: relative; display: flex; align-items: center; gap: var(--s3); min-height: 58px; padding: 0 var(--s4); border-top: 1px solid var(--line-2); font-weight: 600; font-size: 1.125rem; cursor: pointer;
+  transition: background-color var(--quick) ease, color var(--quick) ease;
+}
+.choice:last-child { border-bottom: 1px solid var(--line-2); }
+.choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.choice:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.choice:has(input:checked) { background: var(--solid); color: var(--on-solid); border-color: transparent; border-radius: var(--r-control); }
+.choice:has(input:checked) + .choice { border-color: transparent; }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.howMany { margin-left: auto; font-size: var(--t-small); font-weight: 520; opacity: 0.78; white-space: nowrap; }
+.rooms { columns: 3 180px; column-gap: var(--s6); }
+.room { break-inside: avoid; padding-bottom: var(--s5); }
+.room h3 { font-size: var(--t-small); font-weight: 560; color: var(--ink-3); padding-bottom: 6px; }
+.room li { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-weight: 540; transition: color var(--steady) ease calc(var(--i) * 26ms); }
+.room li > :first-child { width: 13px; height: 8px; transition: background-color var(--steady) ease calc(var(--i) * 26ms); }
+.room li[data-out] { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1.5px; font-weight: 440; }
+.sentence { grid-column: 1 / -1; font-size: var(--t-lead); max-width: 74ch; min-height: 3.2em; }
+
+/* the scan */
+.scan { display: grid; grid-template-columns: minmax(0, 8fr) minmax(230px, 3fr); gap: var(--s7); margin-top: var(--s7); align-items: start; }
+.found { display: grid; gap: var(--s4); align-content: start; }
+.foundCount { display: grid; font-weight: 560; color: var(--ink-2); }
+.foundCount span { font-size: clamp(3.5rem, 6vw, 5.25rem); font-weight: 740; font-stretch: 112%; letter-spacing: -0.045em; line-height: 0.95; color: var(--ink); }
+.found ul { height: 232px; overflow: hidden; border-top: 1px solid var(--line-2); padding-top: var(--s2); }
+.found li { line-height: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found li:nth-child(n + 5) { color: var(--ink-2); }
+.found li:nth-child(n + 7) { color: var(--ink-3); }
+.scanFoot { display: grid; gap: var(--s3); justify-items: start; }
+.scanFoot p { font-size: var(--t-small); color: var(--ink-2); min-height: 3em; }
+
+/* record against network */
+.disagree { margin-top: var(--s7); border-bottom: 1px solid var(--line-2); }
+.disagree li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(190px, auto); gap: var(--s5); align-items: center; padding: var(--s5) 0; border-top: 1px solid var(--line-2); }
+.disagree h3 { font-size: clamp(1.125rem, 1.7vw, 1.5rem); font-weight: 640; }
+.disagree p { color: var(--ink-2); }
+.disagree li > :last-child { justify-self: end; }
+.disagree li[data-done] h3 { color: var(--ink-3); }
+
+/* what it reads */
+.reads { margin-top: var(--s7); font-size: 1.0625rem; }
+.reads th, .reads td { padding: var(--s4) var(--s5) var(--s4) 0; vertical-align: top; border-top: 1px solid var(--line-2); }
+.reads thead th { border: 0; padding-bottom: var(--s2); color: var(--ink-3); font-size: var(--t-small); font-weight: 560; }
+.reads tbody th { width: 26%; font-weight: 640; }
+.reads td:nth-child(2) { width: 24%; }
+.reads td { color: var(--ink-2); }
+
+/* the sign on the door */
+.door { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--s8); align-items: center; }
+.door p + p { margin-top: var(--s4); color: var(--ink-2); max-width: 48ch; }
+.steel {
+  display: grid; place-items: center; padding: 11% 0; border-radius: var(--r-panel); background-color: #2b3234;
+  background-image: radial-gradient(circle at 50% 50%, #171c1d 0 2.8px, transparent 3.2px), radial-gradient(circle at 50% 50%, #171c1d 0 2.8px, transparent 3.2px); background-size: 14px 24px; background-position: 0 0, 7px 12px;
+}
+.sign { width: 54%; transform: rotate(-1.6deg); box-shadow: 0 2px 3px rgb(8 11 12 / 0.5), 0 14px 30px rgb(8 11 12 / 0.42); }
+
+/* yours */
+.yours { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s6); margin-top: var(--s7); font-size: 1.0625rem; color: var(--ink-2); }
+.yours b { display: block; margin-bottom: 6px; color: var(--ink); font-size: 1.25rem; font-weight: 660; }
+.commands { display: grid; margin-top: var(--s7); border-bottom: 1px solid var(--line-2); }
+.commands > div { display: grid; grid-template-columns: 220px 1fr; align-items: center; min-height: 56px; border-top: 1px solid var(--line-2); }
+.commands dt { color: var(--ink-3); }
+.commands dd { margin: 0; font-weight: 600; font-size: 1.0625rem; }
+
+/* the far end */
+.end { display: grid; grid-template-columns: 240px 1fr; gap: var(--s8); align-items: center; padding-bottom: var(--s9); margin-top: clamp(200px, 24vw, 340px); }
+.end a { margin-top: var(--s5); }
+/* A wall plate in its real proportions. It sits behind the cable, so the plug goes in from the front. */
+.part > .jack { position: relative; z-index: -1; width: 216px; height: 330px; border-radius: 12px; background: #fbfcfb; border: 1px solid #b4bfbb; box-shadow: var(--float); }
+.jack > :first-child { position: absolute; left: 50%; bottom: 13%; translate: -50% 0; font-size: 1rem; }
+.hole { position: absolute; left: 50%; top: 50%; width: 46px; height: 42px; translate: -50% -50%; border-radius: 4px; background: #1a2022; box-shadow: 0 0 0 9px #e9eeec, 0 0 0 10px #b4bfbb; }
+.jack i { position: absolute; left: 50%; top: calc(50% - 30px); width: 0; height: 0; }
+.jack > :last-child { position: absolute; left: 50%; top: 66%; translate: -50% 0; width: 22px; height: 11px; transition: background-color var(--quick) ease; }
+.foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--gutter) var(--s6); color: var(--ink-3); font-size: var(--t-small); }
+
+@media (max-width: 1000px) {
+  .stops, .scan { grid-template-columns: 1fr; }
+  .found { grid-template-columns: 1fr 1fr; align-items: end; }
+  .found ul { grid-row: span 2; height: 158px; }
+  .disagree li { grid-template-columns: 1fr; gap: var(--s3); }
+  .disagree li > :last-child { justify-self: start; }
+}
+@media (max-width: 860px) {
+  .front { --gutter: 40px; }
+  .part, .foot { padding-right: var(--s4); }
+  .part { margin-top: 120px; }
+  .left, .right { left: 16px; right: auto; }
+  .rooms { columns: 2 140px; column-gap: var(--s4); }
+  .choice { padding: 0 var(--s3); font-size: var(--t-body); min-height: 50px; }
+  .reads thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .reads, .reads tbody, .reads tr, .reads th, .reads td { display: block; width: auto !important; }
+  .reads tbody tr { border-top: 1px solid var(--line-2); padding: var(--s4) 0; }
+  .reads tbody th, .reads tbody td { border: 0; padding: 0 0 4px; }
+  .reads td:nth-child(2)::before { content: 'Give it: '; color: var(--ink-3); }
+  .door, .yours { grid-template-columns: 1fr; gap: var(--s6); }
+  .commands > div { grid-template-columns: 1fr; padding: var(--s3) 0; }
+  .end { grid-template-columns: 1fr; gap: var(--s6); }
+  .part > .jack { width: 150px; height: 230px; }
+  .hole { width: 32px; height: 29px; box-shadow: 0 0 0 6px #e9eeec, 0 0 0 7px #b4bfbb; }
+  .jack i { top: calc(50% - 20px); }
+}

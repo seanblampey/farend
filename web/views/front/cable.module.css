@@ -1,0 +1,11 @@
+.cable { --thick: 14px; position: absolute; inset: 0 auto auto 0; z-index: 0; pointer-events: none; max-width: none; overflow: visible; }
+.jacket, .edge { fill: none; stroke-linecap: butt; }
+.jacket { stroke: var(--jacket); stroke-width: var(--thick); }
+.edge { stroke: #a87c00; stroke-width: calc(var(--thick) + 2px); }
+.print { font-family: var(--font); font-stretch: var(--narrow); font-size: 8.5px; font-weight: 600; letter-spacing: 0.06em; fill: #5c4500; }
+.boot { fill: #1a2123; }
+.plug { fill: #dfe7e4; stroke: #7d8a86; stroke-width: 1.2; }
+.clip { fill: #c3cecb; stroke: #7d8a86; stroke-width: 0.8; }
+.contact { stroke: #b88a1c; stroke-width: 1.3; }
+.head { transform: scale(1.36); }
+@media (max-width: 860px) { .cable { --thick: 9px; } .print { font-size: 6px; } .head { transform: scale(0.9); } }

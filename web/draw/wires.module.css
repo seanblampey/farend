@@ -1,0 +1,33 @@
+.map { display: grid; font-size: 0.9375rem; }
+.row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; min-height: 54px; }
+/* The two halves of the tester: solid blocks the wires run between. */
+.near, .far {
+  display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: var(--tester, #232b2d); color: #eef3f1; font-weight: 640; font-variant-numeric: tabular-nums;
+}
+.row:first-child .near { border-radius: 8px 0 0 0; }
+.row:last-child .near { border-radius: 0 0 0 8px; }
+.row:first-child .far { border-radius: 0 8px 0 0; }
+.row:last-child .far { border-radius: 0 0 8px 0; }
+.near > :last-child, .far > :first-child { --led-off: #56635f; --led-good: #3ddc7f; --led-slow: #ff9a3a; --led-bad: #ff5a4d; width: 13px; height: 8px; }
+.lane { display: grid; align-content: center; gap: 5px; padding: 6px 0 9px; min-width: 0; }
+.words { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: 0 var(--s4); min-width: 0; }
+.words b { font-weight: 620; white-space: nowrap; }
+.note { color: var(--ink-2); font-size: var(--t-small); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.groove { position: relative; display: block; height: 9px; overflow: hidden; }
+.groove::before { content: ''; position: absolute; inset: 4px 0 auto; height: 1px; background: var(--line-2); opacity: 0.55; }
+.wire {
+  position: absolute; inset: 0; background: var(--wire); border-radius: 0 5px 5px 0; box-shadow: inset 0 0 0 1px rgb(16 21 22 / 0.22);
+  transform: translateX(calc((var(--through) - 1) * 100%)); transition: transform 420ms var(--in);
+}
+/* A striped wire is white with a band of colour wound round it. */
+.wire[data-striped] { background: repeating-linear-gradient(118deg, #f4f7f6 0 15px, var(--wire) 15px 24px); }
+.row[data-state='waiting'] .words { color: var(--ink-3); }
+.row[data-state='waiting'] .words b { font-weight: 520; }
+.row[data-state='failed'] .note { color: var(--bad); }
+.row[data-state='skipped'] .groove::before { background: none; border-top: 1px dashed var(--line-2); }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 46px minmax(0, 1fr) 46px; min-height: 58px; }
+  .near, .far { padding: 0 8px; font-size: var(--t-small); }
+  .words { padding: 0 10px; gap: var(--s2); }
+  .note { font-size: 0.75rem; }
+}

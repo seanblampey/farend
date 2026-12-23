@@ -1,0 +1,20 @@
+/* Words only for screen readers sit on their own layer. Held in here they scroll with the step, instead of making the whole window scroll. */
+.step { position: relative; min-width: 0; }
+/* The steps in a window are different heights. Its top edge stays where it is, so only the bottom moves. */
+dialog:has(.step) { margin-top: 5dvh; max-height: calc(95dvh - 12px); }
+@media (max-width: 560px) { dialog:has(.step) { margin-top: auto; height: 92dvh; max-height: 92dvh; } }
+.details { display: grid; gap: var(--s4); min-width: 0; }
+.again { margin-right: auto; }
+.aside { margin-right: auto; align-self: center; font-size: var(--t-small); color: var(--ink-3); }
+.wrong { display: flex; gap: var(--s2); padding: 10px 12px; border-radius: var(--r-control); background: var(--bad-wash); color: var(--bad); font-weight: 560; max-width: none; }
+.wrong svg { margin-top: 3px; }
+.made { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; max-width: none; padding: 6px 6px 6px 12px; border-radius: var(--r-control); background: var(--good-wash); }
+.made svg { color: var(--good); }
+.made[data-out] { padding-block: 9px; background: var(--sunk); }
+.made[data-out] svg { color: var(--ink-3); }
+@media (max-width: 560px) {
+  .again.again { flex: 1 0 100%; }
+  .aside.aside { flex: 1 1 0; }
+  .aside.aside + * { flex: none; }
+  .again[data-early] { display: none; }
+}

@@ -1,0 +1,79 @@
+/* The lead runs across the window with an end at each side. On a phone the ends stack and it runs down between them. */
+.picture {
+  --plate: 80px; --thick: 11px; --edge: color-mix(in srgb, var(--ink) 48%, var(--c));
+  position: relative; display: grid; grid-template-columns: var(--plate) minmax(0, 1fr) minmax(0, 1fr) var(--plate); gap: 0;
+  grid-template-areas: 'plate-a lead lead plate-b' 'words-a words-a words-b words-b'; padding-bottom: var(--s4); border-bottom: 1px solid var(--line);
+}
+.socket { width: var(--plate); height: var(--plate); overflow: visible; }
+.socket[data-which='a'] { grid-area: plate-a; }
+.socket[data-which='b'] { grid-area: plate-b; }
+.socket[data-which='a'] .turn { transform: rotate(90deg); }
+.socket[data-which='b'] .turn { transform: rotate(-90deg); }
+.across { grid-area: lead; width: 100%; height: 104px; overflow: visible; }
+.jacket, .edge { fill: none; stroke-linecap: butt; }
+.jacket { stroke: var(--c); stroke-width: var(--thick); }
+.edge { stroke: var(--edge); stroke-width: calc(var(--thick) + 2px); }
+.down { display: none; }
+
+/* what sort of lead it is sits in the dip, and its label is wrapped round the lowest point */
+.facts { grid-area: lead; position: relative; display: grid; justify-items: center; align-content: start; height: 104px; max-width: none; padding: 14px var(--s7) 0; font-size: var(--t-small); color: var(--ink-2); text-align: center; }
+.facts > :last-child:not(:first-child) { position: absolute; top: 76px; max-width: 46%; }
+
+.end { min-width: 0; }
+.end[data-which='a'] { grid-area: words-a; padding-right: var(--s4); }
+.end[data-which='b'] { grid-area: words-b; padding-left: var(--s4); }
+.what { display: flex; align-items: flex-start; gap: var(--s4); }
+.what > button { flex: none; }
+.end[data-which='b'] .what { flex-direction: row-reverse; text-align: right; }
+.words { min-width: 0; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-height: 26px; font-weight: 620; line-height: 1.35; overflow-wrap: anywhere; }
+.end[data-which='b'] .name { justify-content: flex-end; }
+.words[data-empty] .name { color: var(--ink-3); font-weight: 520; }
+.end[data-on] .words[data-empty] .name { color: var(--ink); font-weight: 620; }
+.detail { font-size: var(--t-small); color: var(--ink-3); overflow-wrap: anywhere; }
+.trouble { display: flex; gap: 6px; margin-top: var(--s2); max-width: none; font-size: var(--t-small); font-weight: 560; color: var(--bad); }
+.end[data-which='b'] .trouble { justify-content: flex-end; }
+.trouble svg { margin-top: 2px; }
+
+/* the jack, and the plug that goes in and out of it */
+.plate { stroke-width: 1.2; }
+.socket[data-empty] .plate { fill: none; stroke: var(--line-2); }
+.hole { fill: #15191a; stroke: #8f9b98; stroke-width: 1; }
+.socket[data-empty] .hole { fill: none; stroke: var(--line-2); }
+.plug { transform: translateY(-40px); transition: transform var(--steady) var(--in); }
+.plug[data-in] { transform: none; }
+.stub, .stubEdge { fill: none; }
+.stub { stroke: var(--c); stroke-width: 11; }
+.stubEdge { stroke: var(--edge); stroke-width: 13; }
+.boot { fill: var(--c); stroke: var(--edge); stroke-width: 1; }
+.clear { fill: #dfe7e4; stroke: #7d8a86; stroke-width: 1.4; }
+.clip { fill: #c3cecb; stroke: #7d8a86; stroke-width: 1; }
+.contact { stroke: #b88a1c; stroke-width: 1.7; }
+.body { stroke: rgb(10 14 15 / 0.5); stroke-width: 1; }
+.lever { fill: rgb(255 255 255 / 0.35); }
+.tip { fill: #f4f7f6; stroke: #7d8a86; stroke-width: 0.8; }
+.metal { fill: #b9c3c0; stroke: #6b7774; stroke-width: 1.2; }
+.press { fill: none; stroke: #8b9693; stroke-width: 1.2; }
+.pin { stroke: #b88a1c; stroke-width: 2.6; }
+.rubber { fill: #2b3032; stroke: #6b7774; stroke-width: 1; }
+.slot { stroke: #8b9693; stroke-width: 2.4; }
+
+@media (max-width: 560px) {
+  .picture {
+    --plate: 60px; --thick: 8.25px; grid-template-columns: var(--plate) minmax(0, 1fr); column-gap: 14px;
+    grid-template-areas: 'plate-a words-a' 'lead facts' 'plate-b words-b'; align-items: center;
+  }
+  /* the plates stay against the lead when the words beside them are taller */
+  .socket[data-which='a'] { align-self: end; }
+  .socket[data-which='b'] { align-self: start; }
+  .socket[data-which='a'] .turn { transform: rotate(180deg); }
+  .socket[data-which='b'] .turn { transform: none; }
+  .across { display: none; }
+  .down { display: block; grid-area: lead; justify-self: center; align-self: stretch; width: calc(var(--thick) + 2px); min-height: 58px; background: var(--c); border-inline: 1px solid var(--edge); }
+  .facts, .facts > :last-child:not(:first-child) { position: static; max-width: 100%; }
+  .facts { grid-area: facts; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; height: auto; padding: var(--s2) 0; text-align: left; }
+  .end[data-which='b'] .name { justify-content: flex-start; }
+  .end[data-which='a'], .end[data-which='b'] { padding: 0; }
+  .end[data-which] .what { flex-direction: row; justify-content: space-between; align-items: center; gap: var(--s3); text-align: left; }
+  .end[data-which='b'] .trouble { justify-content: flex-start; }
+}

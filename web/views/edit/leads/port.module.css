@@ -1,0 +1,16 @@
+.form { position: relative; display: grid; gap: var(--s4); min-width: 0; }
+.picture { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--wall); }
+.picture:focus-visible { outline: none; }
+.picture svg { display: block; width: 100%; height: auto; font-family: var(--font); }
+.wall { fill: var(--wall); }
+.pointer { fill: none; stroke: var(--jacket); stroke-width: 1.3; }
+.tape { fill: #fbfdfc; stroke: #aeb9b6; stroke-width: 0.3; }
+.tape[data-empty] { fill: none; stroke: var(--line-2); stroke-width: 0.5; stroke-dasharray: 2 1.6; }
+.words { fill: #15191a; font-stretch: var(--narrow); font-weight: 660; text-anchor: middle; }
+
+.fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
+.fields > [data-wide] { grid-column: 1 / -1; }
+.label { display: grid; gap: 6px; min-width: 0; }
+@media (max-width: 560px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+}

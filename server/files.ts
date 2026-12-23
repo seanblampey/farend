@@ -1,8 +1,9 @@
 // A whole site in one file, photos and all: saved from one Farend and opened in another.
-import { OpError, applyOps } from '../shared/ops.ts';
+import { OpError } from '../shared/ops.ts';
 import type { SiteFile } from '../shared/routes.ts';
 import { newId } from '../shared/make.ts';
-import type { Op, Photo, Site } from '../shared/schema.ts';
+import type { Photo, Site } from '../shared/schema.ts';
+import { rebuildSite } from '../shared/starters.ts';
 import { MIME, cleanPicture } from './images.ts';
 import type { PhotoRow, Photos } from './photos.ts';
 import { Refusal, badRequest } from './problems.ts';
@@ -81,17 +82,8 @@ function fromDataUrl(url: string | undefined): Buffer {
 }
 
 function rebuild(from: Site, photos: Photo[], at: string): Site {
-  const empty: Site = { ...from, rooms: [], racks: [], templates: {}, devices: [], cables: [], photos: [] };
-  const ops: Op[] = [
-    ...Object.values(from.templates).map((template) => ({ op: 'template.put' as const, template })),
-    ...from.rooms.map((room) => ({ op: 'room.add' as const, room })),
-    ...from.racks.map((rack) => ({ op: 'rack.add' as const, rack })),
-    ...from.devices.map((device) => ({ op: 'device.add' as const, device })),
-    ...from.cables.map((cable) => ({ op: 'cable.add' as const, cable })),
-    ...photos.map((photo) => ({ op: 'photo.add' as const, photo })),
-  ];
   try {
-    return { ...applyOps(empty, ops, at).site, version: 1 };
+    return rebuildSite({ ...from, photos }, at);
   } catch (e) {
     if (e instanceof OpError) throw badRequest(`This file doesn’t add up, so it wasn’t used. ${e.message}`);
     throw e;

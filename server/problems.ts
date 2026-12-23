@@ -1,5 +1,6 @@
 // Turns anything that goes wrong into a short code for the website and a plain sentence for the person.
 import type { z } from 'zod';
+import { checkShape } from '../shared/checking.ts';
 import { OpError } from '../shared/ops.ts';
 import type { Problem } from '../shared/routes.ts';
 
@@ -27,54 +28,11 @@ export const siteGone = (): Refusal => notFound('That site isn’t here. It may 
 
 /* ------------------------------------------------------------------ things typed in wrongly */
 
-const FIELDS: Record<string, string> = {
-  name: 'The name', email: 'The email address', password: 'The password', next: 'The new password', current: 'The current password',
-  code: 'The code', address: 'The address', notes: 'The notes', note: 'The note', label: 'The label', caption: 'The caption', vlan: 'The VLAN',
-  ip: 'The IP address', mac: 'The hardware address (MAC)', hostname: 'The network name', serial: 'The serial number', firmware: 'The firmware version',
-  asset: 'The asset tag', link: 'The web address', publicUrl: 'The web address', text: 'The name of that end', spot: 'The place', model: 'The model',
-  maker: 'The maker', color: 'The colour', meters: 'The length', watts: 'The power', speed: 'The speed', units: 'The height', every: 'The time between looks',
-  targets: 'The networks to scan', community: 'The community', user: 'The user name', apiKey: 'The API key', q: 'The search',
-};
-const fieldName = (path: PropertyKey[] | undefined): string => {
-  const last = path?.findLast((x) => typeof x === 'string') as string | undefined;
-  return last ? FIELDS[last] ?? `“${last}”` : 'That';
-};
-
-type RawIssue = Parameters<z.core.$ZodErrorMap>[0];
-
-/** Words for problems the shared shapes have no wording of their own for. */
-function plainIssue(issue: RawIssue): string {
-  const what = fieldName(issue.path);
-  switch (issue.code) {
-    case 'invalid_type': return issue.input === undefined ? `${what} is missing.` : `${what} isn’t something Farend can use.`;
-    case 'too_big':
-      if (issue.origin === 'string') return `${what} is too long. The most is ${issue.maximum} characters.`;
-      if (issue.origin === 'array') return `${what} has too many entries. The most is ${issue.maximum}.`;
-      return `${what} has to be ${issue.maximum} or less.`;
-    case 'too_small':
-      if (issue.origin === 'string' || issue.origin === 'array') return `${what} is missing.`;
-      return `${what} has to be ${issue.minimum} or more.`;
-    case 'invalid_value': return `${what} isn’t one of the choices.`;
-    case 'invalid_format': return `${what} isn’t written the right way.`;
-    case 'unrecognized_keys': return `Farend doesn’t know what “${issue.keys[0]}” means here.`;
-    case 'invalid_union': {
-      // Each shape it could have been has its own complaint. The last one is the real shape; the first is usually 'left empty'.
-      const closest = issue.errors.at(-1)?.[0]?.message;
-      return closest ? closest.replace(/^That(?= )/, what) : `${what} isn’t something Farend can use.`;
-    }
-    default: return `${what} isn’t something Farend can use.`;
-  }
-}
-
 /** Checks something sent to us. Returns it tidied, or refuses with the first problem in plain words. */
-export function check<T>(schema: z.ZodType<T>, value: unknown): T {
-  const read = schema.safeParse(value, { error: plainIssue });
-  if (read.success) return read.data;
-  const [issue] = read.error.issues;
-  const [list, position] = issue.path;
-  // Messages written in the shared shapes have no full stop, because the website also shows them beside a field.
-  const message = /[.!?]$/.test(issue.message) ? issue.message : `${issue.message}.`;
-  throw badRequest(message, list === 'ops' && typeof position === 'number' ? position : undefined);
+export function check<T>(shape: z.ZodType<T>, value: unknown): T {
+  const read = checkShape(shape, value);
+  if (read.ok) return read.value;
+  throw badRequest(read.message, read.index);
 }
 
 /* ------------------------------------------------------------------ from any error to a reply */

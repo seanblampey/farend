@@ -62,7 +62,7 @@ describe('scanning', () => {
     expect([r.status, r.body]).toEqual([400, { error: 'bad-request', message: '“10.20.0.0/99” isn’t a network. Try 10.20.0.0/24.' }]);
     kit.scanner.answer = () => report();
     expect((await scan()).status).toBe(200);
-    expect((await scan({ targets: [] })).body.message).toBe('The networks to scan is missing.');
+    expect((await scan({ targets: [] })).body.message).toBe('Choose a network to scan.');
   });
 
   it('can be stopped, and keeps nothing from it', async () => {

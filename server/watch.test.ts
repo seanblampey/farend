@@ -134,6 +134,6 @@ describe('watching a site', () => {
   it('refuses waits that are too short or too long', async () => {
     const site = await addSite(kit);
     expect((await watch(site, { every: 1 })).body.message).toBe('The time between looks has to be 5 or more.');
-    expect((await watch(site, { every: 2000 })).body.message).toBe('The time between looks has to be 1440 or less.');
+    expect((await watch(site, { every: 2000 })).body.message).toBe('The time between looks has to be 1,440 or less.');
   });
 });

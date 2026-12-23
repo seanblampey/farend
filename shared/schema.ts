@@ -454,7 +454,7 @@ export type ScanReport = z.infer<typeof ScanReport>;
 export const ScanSpeed = z.enum(['gentle', 'normal']);
 export const ScanRequest = z.object({
   /** Networks, ranges or single addresses: '10.0.0.0/24', '10.0.0.10-50', '10.0.0.5'. */
-  targets: z.array(z.string().trim().min(1).max(80)).min(1).max(64),
+  targets: z.array(z.string().trim().min(1).max(80)).min(1, 'Choose a network to scan').max(64),
   speed: ScanSpeed,
   /** Look for open doors (web pages, file sharing, printers) to help name things. */
   services: z.boolean(),

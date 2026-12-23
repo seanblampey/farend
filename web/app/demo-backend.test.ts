@@ -128,7 +128,7 @@ describe('changing the record', () => {
       [{ serial: 'x'.repeat(200) }, 'The serial number is too long. The most is 160 characters.'],
       [{ notes: 'x'.repeat(5000) }, 'The note is too long. The most is 4,000 characters.'],
       [{ place: { type: 'rack', rackId: 'rack-pack', u: 0, side: 'front', offset: 0 } }, 'The rack unit has to be 1 or more.'],
-      [{ colour: 'red' }, 'Something there isn’t written the right way.'],
+      [{ colour: 'red' }, 'Farend doesn’t know what “colour” means here.'],
     ] as [object, string][]) expect(await update(patch), message).toMatchObject({ kind: 'bad-request', index: 1, message });
     expect(await refused(b.addCredential({ type: 'snmp-community', name: 'Switches', community: '' }))).toMatchObject({ message: 'The community is missing.' });
     expect(await refused(b.saveSettings({ publicUrl: 'nonsense' }))).toMatchObject({ message: 'The web address isn’t written the right way.' });

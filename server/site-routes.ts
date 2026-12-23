@@ -1,11 +1,11 @@
 // Sites: listing, adding, changing, finding things in them, their photos, and saving them to a file.
 import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { deviceLive, suggestions } from '../shared/live.ts';
 import { makePhoto } from '../shared/make.ts';
 import { PhotoUpload, type SiteFile } from '../shared/routes.ts';
-import type { Photo, Site, SiteCard, SiteLive } from '../shared/schema.ts';
+import type { Photo, Site } from '../shared/schema.ts';
 import { searchSites } from '../shared/search.ts';
+import { siteCard } from '../shared/site-card.ts';
 import { starterSite } from '../shared/starters.ts';
 import { MOST_PHOTO, checkFits, fileName, readSiteFile, writeSiteFile } from './files.ts';
 import { checkParams, type Handlers } from './http.ts';
@@ -25,7 +25,7 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
   const iso = (): string => new Date(now()).toISOString();
   let importing = false;
   return {
-    sites: () => sites.all().map((s) => cardFor(s, live.get(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true })),
+    sites: () => sites.all().map((s) => siteCard(s, live.get(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true })),
 
     addSite: ({ body, user }) => {
       const { starter, ...about } = body;
@@ -60,23 +60,6 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
 
     search: ({ query }) => searchSites(sites.all().map((site) => ({ site, live: live.get(site.id) })), query.q, MOST_HITS),
   };
-}
-
-const cards = new WeakMap<Site, { live: SiteLive; card: SiteCard }>();
-
-/** The numbers on a site's card. Remembered until the site or its network changes, because comparing the two takes real work. */
-function cardFor(site: Site, live: SiteLive): SiteCard {
-  const had = cards.get(site);
-  if (had?.live === live) return had.card;
-  const card: SiteCard = {
-    id: site.id, name: site.name, code: site.code, address: site.address, updatedAt: site.updatedAt,
-    racks: site.racks.length, devices: site.devices.length, cables: site.cables.length,
-    toCheck: suggestions(site, live).filter((s) => s.kind !== 'quiet').length,
-    quiet: site.devices.filter((d) => d.watch && deviceLive(site, live, d.id).state === 'quiet').length,
-    lastScanAt: live.lastScan?.finishedAt ?? null,
-  };
-  cards.set(site, { live, card });
-  return card;
 }
 
 /** Takes one photo and its details, whichever order they arrive in, and puts it on the site. */

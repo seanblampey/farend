@@ -2,19 +2,21 @@
 // browser tab and it all goes back to the start on a reload.
 import type { z } from 'zod';
 import { version } from '../../package.json';
+import { checkShape } from '../../shared/checking.ts';
 import { demoLive } from '../../shared/demo/live.ts';
 import { playScan } from '../../shared/demo/scan.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
-import { deviceLive, mergeScan, suggestions } from '../../shared/live.ts';
+import { mergeScan } from '../../shared/live.ts';
 import { emptyLive, makePhoto, newId, nowIso } from '../../shared/make.ts';
 import { OpError, applyOps, describeOps } from '../../shared/ops.ts';
 import { PhotoUpload, SiteFile, routes } from '../../shared/routes.ts';
 import {
   NewCredential, NewUser, Ops, ScanRequest, Settings, Template, Watch, type Activity, type Credential, type NetworkChoice, type Op, type Probe,
-  type ScanReport, type Share, type Site, type SiteCard, type SiteEvent, type SiteLive, type User,
+  type ScanReport, type Share, type Site, type SiteEvent, type SiteLive, type User,
 } from '../../shared/schema.ts';
 import { searchSites } from '../../shared/search.ts';
+import { siteCard } from '../../shared/site-card.ts';
 import { rebuildSite, starterSite } from '../../shared/starters.ts';
 import { count } from '../../shared/words.ts';
 import { BackendError, type Backend } from './backend.ts';
@@ -48,30 +50,11 @@ const answer = <A extends unknown[], T>(work: (...given: A) => T | Promise<T>) =
   }
 };
 
-/** What people call the boxes they fill in, so that a refusal can say which one is wrong. */
-const BOXES = new Map(Object.entries({
-  name: 'name', code: 'code', address: 'address', notes: 'note', note: 'note', label: 'label', caption: 'caption', spot: 'place', text: 'name of that end', email: 'email address',
-  ip: 'IP address', hostname: 'network name', serial: 'serial number', asset: 'asset tag', firmware: 'firmware version', link: 'web address', publicUrl: 'web address',
-  vlan: 'VLAN', meters: 'length', speed: 'speed', watts: 'power', units: 'height', u: 'rack unit', community: 'community', user: 'user name', apiKey: 'API key', every: 'time between looks',
-}));
-
-/** Turns away anything filled in wrongly, as a server does. The shared shapes have their own words for the likely mistakes. */
+/** Turns away anything filled in wrongly, as a server does. */
 function check<T>(shape: z.ZodType<T>, value: unknown): T {
-  const read = shape.safeParse(value, {
-    error: (issue) => {
-      const box = BOXES.get(String(issue.path?.findLast((x) => typeof x === 'string')));
-      const what = box ? `The ${box}` : 'Something there';
-      if (issue.code === 'too_big') {
-        const most = issue.maximum.toLocaleString('en-AU');
-        return issue.origin === 'number' ? `${what} has to be ${most} or less` : `${what} is too long. The most is ${most}${issue.origin === 'string' ? ' characters' : ''}`;
-      }
-      if (issue.code === 'too_small') return issue.origin === 'number' ? `${what} has to be ${issue.minimum} or more` : `${what} is missing`;
-      return `${what} isn’t written the right way`;
-    },
-  });
-  if (read.success) return read.data;
-  const [{ message, path }] = read.error.issues;
-  throw bad(`${message}.`, typeof path[0] === 'number' ? path[0] : undefined);
+  const read = checkShape(shape, value);
+  if (read.ok) return read.value;
+  throw bad(read.message, read.index);
 }
 
 export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend {
@@ -127,13 +110,6 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     note(entry, describeOps(before, entry.site, ops));
     tell(entry, { type: 'ops', ops, version: entry.site.version, who: you().name, from: tab });
   };
-  const card = ({ site, live }: Entry): SiteCard => ({
-    id: site.id, name: site.name, code: site.code, address: site.address, updatedAt: site.updatedAt,
-    racks: site.racks.length, devices: site.devices.length, cables: site.cables.length,
-    toCheck: suggestions(site, live).filter((s) => s.kind !== 'quiet').length,
-    quiet: site.devices.filter((d) => d.watch && deviceLive(site, live, d.id).state === 'quiet').length,
-    lastScanAt: live.lastScan?.finishedAt ?? null,
-  });
   /** `.example` can never be a real address, so nobody can mistake this code for one that works. */
   const shareOf = ({ share }: Entry): Share => ({ on: share.on, url: share.on ? `https://farend.example/s/${share.code}` : '', details: share.details, views: 0 });
 
@@ -218,7 +194,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
       if (!people.delete(id)) throw gone('That person isn’t here any more.');
     }),
 
-    sites: answer(() => [...sites.values()].map(card).sort(byName)),
+    sites: answer(() => [...sites.values()].map((s) => siteCard(s.site, s.live)).sort(byName)),
     addSite: answer((p) => {
       const { starter, ...about } = check(routes.addSite.body!, p);
       const site = starterSite(starter, about);

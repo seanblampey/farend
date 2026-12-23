@@ -3,6 +3,7 @@ import { useId, useRef, useState, type CSSProperties, type FormEvent, type React
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
 import { useModal } from './modal.ts';
+import { messagesAbove } from './Toast.tsx';
 
 type DialogProps = {
   title: ReactNode;
@@ -26,7 +27,7 @@ export function Dialog({ title, onClose, children, foot, width, onSubmit, keepOp
     <>
       <div className={s.dialogHead}><h2 id={id}>{title}</h2><IconButton icon={<X size={18} />} label="Close" size="small" onClick={onClose} /></div>
       <div className={s.dialogBody}>{children}</div>
-      <div className={s.dialogFoot}>{foot}</div>
+      <div ref={messagesAbove} className={s.dialogFoot}>{foot}</div>
     </>
   );
   const style = width ? ({ '--dialog-width': `${width}px` } as CSSProperties) : undefined;

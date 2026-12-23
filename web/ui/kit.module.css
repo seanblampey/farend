@@ -136,9 +136,9 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
 @media (max-width: 940px) { :global(:root:has([data-below])) .toasts { bottom: calc(58px + env(safe-area-inset-bottom) + var(--s3)); } }
-/* Inside a window there is no bar to stay above. On a phone the window's buttons are at the bottom, so messages go to the top. */
-dialog > .toasts:nth-child(n) { bottom: max(var(--s5), env(safe-area-inset-bottom)); }
-@media (max-width: 560px) { dialog > .toasts:nth-child(n) { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
+/* Inside a window they stay above its buttons. On a phone there is no room for that, so they go to the top. */
+dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s2))); }
+@media (max-width: 560px) { dialog > .toasts.toasts.toasts { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
 .toast {
   display: flex; align-items: center; gap: var(--s3); max-width: min(560px, 100%); padding: 8px 8px 8px var(--s4); border-radius: 8px; pointer-events: auto;
   background: var(--solid); color: var(--on-solid); box-shadow: var(--float-high); font-weight: 520; min-height: 44px;

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
@@ -27,39 +27,48 @@ export function say(text: string, o: { tone?: Toast['tone']; action?: Toast['act
 /** Takes away a message that is no longer true. */
 export function unsay(about: string): void { for (const t of list) if (t.about === about) drop(t.id); }
 
-/** The `ref` of a bar floating at the bottom of a page: messages sit above it for as long as it is there. */
+/** The `ref` of a bar along the bottom of a page or a window: messages sit above it for as long as it is there. */
 export function messagesAbove(bar: HTMLElement | null) {
   if (!bar) return;
-  const root = document.documentElement.style;
-  const sized = new ResizeObserver(() => root.setProperty('--dock', `${Math.round(innerHeight - bar.getBoundingClientRect().top)}px`));
+  const dialog = bar.closest('dialog');
+  const on = (dialog ?? document.documentElement).style;
+  const place = () => on.setProperty('--dock', `${bar.offsetHeight ? Math.round(innerHeight - bar.getBoundingClientRect().top) : 0}px`);
+  const sized = new ResizeObserver(place);
   sized.observe(bar);
-  return () => { sized.disconnect(); root.removeProperty('--dock'); };
+  if (dialog) { sized.observe(dialog); addEventListener('resize', place); } // it sits in the middle, so its bar moves with either
+  return () => { sized.disconnect(); removeEventListener('resize', place); on.removeProperty('--dock'); };
 }
 
 /** Nothing leaves while someone is pointing at it or has the keyboard on it. */
 const hold = () => { for (const t of timers.values()) clearTimeout(t); };
 const letGo = () => { for (const t of list) dropIn(t.id, 3000); };
 
-const NONE: Toast[] = [];
+const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+/** The first message to come after each window opened. Older ones belong to the page behind it. */
+const since = new WeakMap<HTMLDialogElement, number>();
 
-/** Messages sit at the bottom of the page, or inside the window that covers it, because nothing outside that can be pressed. */
+/** Messages sit at the bottom of the page, or inside the window that was open when they came, because nothing outside that can be pressed. */
 export function Toasts() {
+  const all = useSyncExternalStore(watch, () => list, () => list);
   const inside = useTopModal();
-  return <><Shelf idle={!!inside} />{inside && createPortal(<Shelf />, inside)}</>;
+  if (inside && !since.has(inside)) since.set(inside, next);
+  const from = inside ? since.get(inside)! : Infinity;
+  const [behind, within] = useMemo(() => [all.filter((t) => t.id < from), all.filter((t) => t.id >= from)], [all, from]);
+  return <><Shelf items={behind} covered={!!inside} />{inside && createPortal(<Shelf items={within} />, inside)}</>;
 }
 
 /** Always on the page, even when empty: a screen reader only reads out what is added to something it already knows. */
-function Shelf({ idle = false }: { idle?: boolean }) {
-  const all = useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => list, () => list);
-  const items = idle ? NONE : all;
+function Shelf({ items, covered = false }: { items: Toast[]; /** A window is open in front of it. */ covered?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   // The top layer keeps messages above everything else; re-opening moves them back to the top.
   useEffect(() => {
     const el = box.current;
     if (!el?.isConnected) return; // its window has just closed, and the one on the page takes over
-    if (el.matches(':popover-open')) el.hidePopover();
-    if (items.length) el.showPopover();
-  }, [items]);
+    const isOpen = el.matches(':popover-open');
+    if (covered && isOpen && items.length) return; // at the top it would be in front of the window
+    if (isOpen) el.hidePopover();
+    if (items.length && !covered) el.showPopover();
+  }, [items, covered]);
   return (
     <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={hold} onBlur={letGo}>
       {items.map((t) => (

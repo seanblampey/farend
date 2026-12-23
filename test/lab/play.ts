@@ -11,6 +11,7 @@ import {
   address, announced, mdnsReply, mikrotikReply, netbiosReply, pointer, ubiquitiAddress, ubiquitiReply, upnpDescription, upnpReply, wsdDescription, wsdReply,
 } from '../../discovery/net/testing/packets.ts';
 import { startSnmp, switchDevice } from '../sim/snmp-switch.ts';
+import { startUnifi } from '../sim/unifi-console.ts';
 import { readThings, type Seen, type Thing, type Web } from './things.ts';
 
 type Mail = (data: Buffer, from: RemoteInfo, socket: Udp) => void;
@@ -36,7 +37,8 @@ const hear = (ip: string, port: number, mail: Mail, join?: { group: string; on: 
 const description = ({ port: _p, server: _s, ...rest }: NonNullable<Thing['upnp']>): string => upnpDescription(rest);
 
 const website = (t: Thing, port: number, w: Web): RequestListener => (q, r) => {
-  seen.requests.push(`${q.method} ${t.ip}:${port}${q.url}`);
+  // A key is for the console it was made for. Anyone else who gets it shows up as something other than a plain GET.
+  seen.requests.push(`${q.headers['x-api-key'] || q.headers.authorization ? 'WITH A KEY ' : ''}${q.method} ${t.ip}:${port}${q.url}`);
   if (w.never) return;
   if (t.upnp?.port === port && q.url === '/description.xml') { r.end(description(t.upnp)); return; }
   r.writeHead(w.status ?? 200, { ...(w.server ? { server: w.server } : {}), ...w.headers });
@@ -99,6 +101,10 @@ async function relay(ip: string, port: number, to: string, toPort: number): Prom
   });
 }
 
+/** The same for TCP. */
+const passOn = (ip: string, port: number, to: number): Promise<void> =>
+  listen(createServer((s) => { const on = connect(to, '127.0.0.1').on('error', () => s.destroy()); s.pipe(on).pipe(s); s.on('close', () => on.destroy()); }), ip, port);
+
 function nameServer(zone: Record<string, string>): Mail {
   const byName = new Map(Object.entries(zone).map(([ip, name]) => [`${ip.split('.').reverse().join('.')}.in-addr.arpa`, name]));
   return (data, from, socket) => {
@@ -137,9 +143,12 @@ async function start(t: Thing): Promise<void> {
     atEnd.push(() => { seen.writes += agent.writes(); });
     await relay(t.ip, 161, agent.address, agent.port);
   }
-  for (const r of t.relay ?? []) {
-    await listen(createServer((s) => { const on = connect(r.to, '127.0.0.1').on('error', () => s.destroy()); s.pipe(on).pipe(s); s.on('close', () => on.destroy()); }), t.ip, r.port);
+  if (t.unifi) {
+    const console = await startUnifi(t.unifi);
+    atEnd.push(() => { seen.requests.push(...console.asked.map((a) => `${a.method} ${t.ip}:443${a.path}`)); });
+    await passOn(t.ip, 443, console.port);
   }
+  for (const r of t.relay ?? []) await passOn(t.ip, r.port, r.to);
   if (t.names) await hear(t.ip, 53, nameServer(t.names));
 }
 

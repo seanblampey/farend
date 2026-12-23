@@ -1,5 +1,6 @@
 // The networks the scanner is tried on. Each says what is really there, so the answer can be marked.
 import { macBytes, type SimPort, type SimSwitch } from '../sim/snmp-switch.ts';
+import type { SimGearPort, SimSite } from '../sim/unifi-console.ts';
 import { brewery, LATER, NOTICED } from './brewery.ts';
 import type { Checks, Outcome, Truth } from './check.ts';
 import { macBy, privateMac } from './makers.ts';
@@ -105,6 +106,43 @@ function office(): { things: Thing[]; links: NonNullable<Truth['links']> } {
   return { things, links };
 }
 
+/* ------------------------------------------------------------------ a house full of UniFi */
+
+/** Its switches keep SNMP turned off, as they come out of the box, so only the console knows what is plugged in where. */
+function unifiHome(): { things: Thing[]; site: SimSite; links: NonNullable<Truth['links']> } {
+  const ip = (n: number): string => `10.20.0.${n}`;
+  const ui = (n: number): string => macBy('Ubiquiti', n);
+  const m = { gateway: ui(1), study: ui(2), garage: ui(3), lounge: ui(4), upstairs: ui(5), files: macBy('Synology', 2), tv: macBy('Sony', 3), printer: macBy('Brother', 4), games: macBy('Nintendo', 5), tablet: privateMac(6), laptop: macBy('Intel', 7) };
+  const ports = (n: number, used: Record<number, SimGearPort>): SimGearPort[] => Array.from({ length: n }, (_, i) => ({ speed: 0, ...used[i + 1] }));
+  const up = (speed = 1000): SimGearPort => ({ speed });
+  const site: SimSite = {
+    ref: 'default', name: 'Home',
+    gear: [
+      { mac: m.gateway, ip: '203.0.113.9', name: 'Gateway', code: 'UDRULT', type: 'udm', version: '5.1.33.34087', ports: ports(5, { 1: up(), 5: up() }) },
+      { mac: m.study, ip: ip(2), name: 'Study switch', code: 'USL16LP', type: 'usw', version: '7.1.26.15869', uplink: { mac: m.gateway, port: 1, from: 16 }, ports: ports(16, { 1: up(), 2: up(), 3: up(), 5: up(100), 7: up(), 12: up(), 16: up() }) },
+      { mac: m.garage, ip: ip(3), name: 'Garage switch', code: 'USMINI', type: 'usw', version: '2.1.6.762', uplink: { mac: m.study, port: 12, from: 1 }, ports: ports(5, { 1: up(), 2: up(100), 3: up() }) },
+      { mac: m.lounge, ip: ip(4), name: 'Lounge access point', code: 'U7PRO', type: 'uap', version: '8.0.19.16632', uplink: { mac: m.study, port: 1, from: 1 }, ports: [{ speed: 1000, name: 'Main' }] },
+      { mac: m.upstairs, ip: ip(5), name: 'Upstairs access point', code: 'UAL6', type: 'uap', version: '6.6.77.15402', uplink: { mac: m.study, port: 2, from: 1 }, ports: [{ speed: 1000, name: 'Main' }] },
+    ],
+    clients: [
+      { mac: m.files, ip: ip(20), hostname: 'files', on: { mac: m.study, port: 3 } }, { mac: m.tv, ip: ip(30), name: 'Lounge TV', on: { mac: m.study, port: 5 } }, { mac: ME, ip: ip(50), hostname: 'desk', on: { mac: m.study, port: 7 } },
+      { mac: m.printer, ip: ip(31), hostname: 'BRW0053', on: { mac: m.garage, port: 2 } }, { mac: m.games, ip: ip(32), name: 'Games console', on: { mac: m.garage, port: 3 } },
+      { mac: m.tablet, ip: ip(60), name: 'Kitchen tablet', on: { mac: m.lounge } }, { mac: m.laptop, ip: ip(61), hostname: 'laptop', on: { mac: m.upstairs } },
+    ],
+  };
+  const things: Thing[] = [
+    { ip: ip(1), mac: m.gateway, ubiquiti: [[11, 'Gateway'], [21, 'UDRULT']], says: { 22: 'SSH-2.0-OpenSSH_9.6\r\n' }, web: { 80: { status: 301, headers: { location: `https://${ip(1)}/` } } }, unifi: { sites: [site] } },
+    { ip: ip(2), mac: m.study, ubiquiti: [[11, 'Study switch'], [21, 'USL16LP']], says: { 22: 'SSH-2.0-dropbear\r\n' } }, { ip: ip(3), mac: m.garage },
+    { ip: ip(4), mac: m.lounge, ubiquiti: [[11, 'Lounge access point'], [21, 'U7PRO']] }, { ip: ip(5), mac: m.upstairs, ubiquiti: [[11, 'Upstairs access point'], [21, 'UAL6']] },
+    nas(ip(20), 2), { ip: ip(30), mac: m.tv, mdns: [{ type: '_googlecast._tcp', label: 'BRAVIA', port: 8009, text: ['md=BRAVIA 4K', 'fn=Lounge TV'] }] },
+    { ip: ip(31), mac: m.printer, open: [9100], web: { 80: { title: 'Brother HL-L2350DW series' } } }, { ip: ip(32), mac: m.games, deaf: true }, { ip: ip(60), mac: m.tablet, quiet: true }, { ip: ip(61), mac: m.laptop, deaf: true },
+  ];
+  const links: NonNullable<Truth['links']> = [
+    [ip(1), 1, ip(2)], [ip(2), 16, ip(1)], [ip(2), 1, ip(4)], [ip(2), 2, ip(5)], [ip(2), 3, ip(20)], [ip(2), 5, ip(30)], [ip(2), 7, ip(50)], [ip(2), 12, ip(3)], [ip(3), 1, ip(2)], [ip(3), 2, ip(31)], [ip(3), 3, ip(32)],
+  ];
+  return { things, site, links };
+}
+
 /* ------------------------------------------------------------------ the list */
 
 const [beer, later] = [brewery(), brewery(LATER)];
@@ -139,6 +177,26 @@ export const NETWORKS: Net[] = [
         t.ok('The server on two leads is found on at least one of them', both.some((l) => [102, 103].includes(l.portIndex)), JSON.stringify(both));
       },
     });
+  })(),
+  ...(() => {
+    const { things, site, links } = unifiHome();
+    const key = 'a-key-made-for-the-lab';
+    const login = { credentials: [{ type: 'unifi' as const, name: 'Console', address: '10.20.0.1', apiKey: key, allowSelfSigned: true }] };
+    const withConsole = (mode: 'full' | 'official-only'): Thing[] => things.map((t) => (t.unifi ? { ...t, unifi: { sites: [site], mode, key } } : t));
+    const hosts = all(things, {
+      '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: things[0].mac, name: 'Gateway', kind: ['router', 'firewall'] }, '10.20.0.2': { mac: things[1].mac, name: 'Study switch', kind: ['switch'] }, '10.20.0.3': { mac: things[2].mac, name: 'Garage switch', kind: ['switch'] },
+      '10.20.0.4': { mac: things[3].mac, name: 'Lounge access point', kind: ['access-point'] }, '10.20.0.32': { mac: things[8].mac, name: 'Games console' }, '10.20.0.60': { mac: things[9].mac, name: 'Kitchen tablet' },
+    });
+    const onWifi = (o: Outcome, t: Checks): void => {
+      const via = (at: string): string => o.answer.report?.hosts.find((h) => h.ips.includes(at))?.wifiVia ?? '';
+      t.ok('It knows what is on Wi-Fi, and through which access point', via('10.20.0.60') === things[3].mac.replaceAll(':', '-') && via('10.20.0.61') === things[4].mac.replaceAll(':', '-') && !via('10.20.0.20'), `${via('10.20.0.60')} and ${via('10.20.0.61')}`);
+    };
+    return [
+      lan('unifi', 'A house full of UniFi. Its switches keep SNMP off, so only the console knows what is plugged in where', withConsole('full'), { order: login, truth: { hosts, links }, also: onWifi }),
+      lan('unifi-names-only', 'The same house, with a key that can read names but not ports', withConsole('official-only'), {
+        order: login, truth: { hosts }, also: (o, t) => { onWifi(o, t); advises(t, o, 'It says that the ports are missing, and what would help', /which port/i); },
+      }),
+    ];
   })(),
   lan('no-ping', 'A computer that is not allowed to ping', small('10.20.0'), { me: { plugs: [eth0('10.20.0.50/24')], mayPing: false } }),
   lan('locked-doors', 'Every device has a firewall that lets nothing in', Array.from({ length: 12 }, (_, i) => locked(`10.20.0.${100 + i}`, i + 1)), {

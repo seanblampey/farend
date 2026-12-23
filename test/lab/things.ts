@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import type { Announcement, Description, Fact } from '../../discovery/net/testing/packets.ts';
 import type { SimSwitch, SnmpOptions } from '../sim/snmp-switch.ts';
+import type { UnifiOptions } from '../sim/unifi-console.ts';
 
 export type Web = {
   title?: string; server?: string; secure?: boolean; status?: number; headers?: Record<string, string>; body?: string; certificate?: string;
@@ -35,6 +36,8 @@ export type Thing = {
   ubiquiti?: Fact[];
   mikrotik?: Fact[];
   snmp?: { box: SimSwitch } & Pick<SnmpOptions, 'communities' | 'users' | 'versions' | 'quirks'>;
+  /** Runs UniFi Network, on port 443. */
+  unifi?: Pick<UnifiOptions, 'mode' | 'sites' | 'key'>;
   /** Passes a TCP port on to something listening on the lab's own loopback. */
   relay?: { port: number; to: number }[];
   /** Is a name server that knows these addresses: { '10.20.0.2': 'sbc-core.example' }. */

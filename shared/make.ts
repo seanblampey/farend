@@ -85,7 +85,7 @@ export const emptyLive = (siteId: string): SiteLive => ({
   watch: { on: false, every: 15, request: null },
 });
 
-/** '0C-8D-DB-10-0F-1B', '0c8d.db10.0f1b' or '0:c:…' to '0c:8d:db:10:0f:1b'. Returns '' when it is not a hardware address. */
+/** '00-00-5E-00-53-1B', '0000.5e00.531b' or '0:0:5e:…' to '00:00:5e:00:53:1b'. Returns '' when it is not a hardware address. */
 export function tidyMac(input: string): string {
   const s = input.trim().toLowerCase();
   const parts = s.split(/[:-]/);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoSite } from './demo/site.ts';
 import { faceplate, portsOf } from './faceplate.ts';
 import { GENERIC } from './library/generic.ts';
-import { freeSpace, lookup, templateOf } from './lookup.ts';
+import { freeSpace, lookup, templateOf, whereIs } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
 import { OpError, applyOps, describeOps } from './ops.ts';
 import { DevicePatch, Op, Site, Template } from './schema.ts';
@@ -205,8 +205,18 @@ describe('following cables', () => {
 });
 
 describe('small helpers', () => {
+  it('says where things are in one breath, and keeps the capitals of names', () => {
+    const where = (spot: string, roomId: string | null = 'room-taproom', asTyped = false): string => whereIs(site, { ...site.devices[0], place: { type: 'room', roomId, spot } }, asTyped);
+    expect(where('Ceiling, above the bar')).toBe('Taproom, ceiling, above the bar');
+    expect(where('Ceiling, above the bar', null)).toBe('Ceiling, above the bar');
+    expect(where('Ceiling, above the bar', 'room-taproom', true)).toBe('Taproom, Ceiling, above the bar');
+    expect(where('Ceiling')).toBe('Taproom, ceiling');
+    for (const name of ['Truss 3', 'Kev’s desk', 'Front Row', 'Overhead door', 'TV wall']) expect(where(name)).toBe(`Taproom, ${name}`);
+    expect(where('')).toBe('Taproom');
+    expect(where('', null)).toBe('Not placed yet');
+  });
   it('reads hardware addresses however they are written', () => {
-    expect(['0C-8D-DB-10-0F-1B', '0c8d.db10.0f1b', '0c:8d:db:10:f:1b', '0C8DDB100F1B', 'nope', '0c:8d:db:10:0f'].map(tidyMac)).toEqual(['0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '0c:8d:db:10:0f:1b', '', '']);
+    expect(['00-00-5E-00-53-0B', '0000.5e00.530b', '0:0:5e:0:53:b', '00005E00530B', 'nope', '00:00:5e:00:53'].map(tidyMac)).toEqual([...Array(4).fill('00:00:5e:00:53:0b'), '', '']);
   });
   it('makes ids that do not repeat', () => {
     expect(new Set(Array.from({ length: 5000 }, () => newId('d'))).size).toBe(5000);

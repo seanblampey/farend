@@ -88,15 +88,19 @@ export function otherEnd(c: Cable, from: { deviceId: string; portId: string; sid
   return same ? c.b : c.a;
 }
 
-/** Where a device is, in words: 'Main rack, unit 22' or 'Taproom, above the bar'. */
-export function whereIs(site: Site, d: Device): string {
+/** Words a spot can start with that aren't anybody's name. After the room's name they read on, without their capital. */
+const ORDINARY = /^(Above|Against|Along|At|Back|Behind|Below|Beside|Between|Bottom|By|Cabinet|Ceiling|Corner|Counter|Cupboard|Desk|East|End|Floor|Front|Hanging|High|In|Inside|Left|Low|Middle|Near|Next|North|On|Opposite|Outside|Over|Rear|Right|Shelf|Side|South|Top|Under|Underneath|Up|Upstairs|Wall|West|Window)(?= [^\p{Lu}]|,|$)/u;
+
+/** Where a device is, in words: 'Main rack, unit 22' or 'Taproom, above the bar'. `asTyped` leaves the spot just as somebody wrote it. */
+export function whereIs(site: Site, d: Device, asTyped = false): string {
   const l = lookup(site);
   if (d.place.type === 'rack') {
     const r = l.rack.get(d.place.rackId);
     return r ? `${r.name}, unit ${d.place.u}` : 'Not placed yet';
   }
   const room = d.place.roomId ? l.room.get(d.place.roomId)?.name : '';
-  return [room, d.place.spot].filter(Boolean).join(', ') || 'Not placed yet';
+  const spot = room && !asTyped ? d.place.spot.replace(ORDINARY, (word) => word.toLowerCase()) : d.place.spot;
+  return [room, spot].filter(Boolean).join(', ') || 'Not placed yet';
 }
 
 export function describeEnd(site: Site, e: CableEnd): string {

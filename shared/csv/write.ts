@@ -41,7 +41,7 @@ export function cablesToCsv(site: Site): string {
     if (e.type !== 'port') return { device: e.type === 'internet' ? 'Internet' : '', port: '', place: e.text, vlan: '', kind: null };
     const d = l.device.get(e.deviceId);
     if (!d) return { device: 'Unknown device', port: e.portId, place: '', vlan: '', kind: null };
-    return { device: d.name, port: `${portCell(templateOf(site, d), e.portId)}${e.side === 'back' ? ' back' : ''}`, place: whereIs(site, d), vlan: d.ports[e.portId]?.vlan ?? '', kind: d.kind };
+    return { device: d.name, port: `${portCell(templateOf(site, d), e.portId)}${e.side === 'back' ? ' back' : ''}`, place: whereIs(site, d, true), vlan: d.ports[e.portId]?.vlan ?? '', kind: d.kind };
   };
   const heads = ['From device', 'From port', 'To device', 'To port', 'Label', 'Type', 'Colour', 'Length (m)', 'Speed', 'Power (W)', 'VLAN', 'Status', 'Flagged because', 'Notes', 'From place', 'To place'];
   return write([heads, ...site.cables.map((c) => {
@@ -55,6 +55,6 @@ export function devicesToCsv(site: Site): string {
   const heads = ['Name', 'Kind', 'Maker', 'Model', 'Place', 'Status', 'Flagged because', 'IP', 'Hardware address (MAC)', 'Hostname', 'Serial number', 'Asset tag', 'Firmware', 'Web page', 'Notes'];
   return write([heads, ...site.devices.map((d) => {
     const t = templateOf(site, d);
-    return [d.name, DEVICE_KINDS[d.kind].one, t.maker, t.model, whereIs(site, d), STATUS_WORDS[d.status], d.flag, d.ip, d.mac, d.hostname, d.serial, d.asset, d.firmware, d.link, d.notes];
+    return [d.name, DEVICE_KINDS[d.kind].one, t.maker, t.model, whereIs(site, d, true), STATUS_WORDS[d.status], d.flag, d.ip, d.mac, d.hostname, d.serial, d.asset, d.firmware, d.link, d.notes];
   })]);
 }

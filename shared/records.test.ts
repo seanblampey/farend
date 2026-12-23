@@ -93,7 +93,7 @@ describe('finding things', () => {
       { op: 'device.update', id: 'printer', patch: { asset: 'SB 0042' } },
       { op: 'port.update', deviceId: 'core', portId: 'lan-30', patch: { label: 'Stage box', vlan: 'Guests 40' } },
     ]).site;
-    expect(first('sb0042', changed)).toMatchObject({ id: 'printer', detail: 'Office, By the kitchenette. Asset tag SB 0042' });
+    expect(first('sb0042', changed)).toMatchObject({ id: 'printer', detail: 'Office, by the kitchenette. Asset tag SB 0042' });
     expect(first('stage box', changed)).toMatchObject({ type: 'port', portId: 'lan-30', title: 'Core switch port 30', detail: 'Labelled Stage box. Nothing plugged in' });
     expect(first('vlan 40', changed)).toMatchObject({ type: 'port', portId: 'lan-30' });
   });
@@ -171,13 +171,13 @@ describe('finding things', () => {
   });
   it('leads to the recorded device when the network knows it by another name or address', () => {
     const live: SiteLive = { ...emptyLive(site.id), hosts: [host({ key: 'p1', mac: '00:00:5e:00:53:1b', ips: ['10.20.0.177'], name: 'BRW0042', names: [{ source: 'mdns', name: 'BRW0042.local' }], kind: 'printer' })] };
-    expect(searchSite(site, live, 'brw0042')[0]).toMatchObject({ type: 'device', id: 'printer', title: 'Office printer', detail: 'Office, By the kitchenette. Called BRW0042 on the network' });
+    expect(searchSite(site, live, 'brw0042')[0]).toMatchObject({ type: 'device', id: 'printer', title: 'Office printer', detail: 'Office, by the kitchenette. Called BRW0042 on the network' });
     expect(searchSite(site, live, '10.20.0.177').map(say)).toEqual(['device printer']);
   });
   it('finds a recorded device by the maker and model the network knows', () => {
     const [known, partly] = [host({ key: 'p1', mac: '00:00:5e:00:53:1b', maker: 'Example Print', model: 'Jet 9' }), host({ key: 'p1', mac: '00:00:5e:00:53:1b', maker: 'Example Print' })];
-    expect(searchSite(site, { ...emptyLive(site.id), hosts: [known] }, 'jet 9')[0]).toMatchObject({ type: 'device', id: 'printer', detail: 'Office, By the kitchenette. Seen on the network as Example Print Jet 9' });
-    expect(searchSite(site, { ...emptyLive(site.id), hosts: [partly] }, 'example print')[0]).toMatchObject({ id: 'printer', detail: 'Office, By the kitchenette. Made by Example Print' });
+    expect(searchSite(site, { ...emptyLive(site.id), hosts: [known] }, 'jet 9')[0]).toMatchObject({ type: 'device', id: 'printer', detail: 'Office, by the kitchenette. Seen on the network as Example Print Jet 9' });
+    expect(searchSite(site, { ...emptyLive(site.id), hosts: [partly] }, 'example print')[0]).toMatchObject({ id: 'printer', detail: 'Office, by the kitchenette. Made by Example Print' });
   });
   it('lists what is flagged, and says why', () => {
     const camera = 'Car park, Light pole. Flagged: Drops out when it rains. Check the pole joint.';
@@ -186,7 +186,7 @@ describe('finding things', () => {
     ]);
     expect(searchSite(site, null, 'flagged rains')[0].detail).toBe(camera);
     const silent: Site = { ...site, devices: site.devices.map((d) => (d.id === 'printer' ? { ...d, status: 'flagged' as const } : d)) };
-    expect(searchSite(silent, null, 'flagged printer')[0]).toMatchObject({ id: 'printer', detail: 'Office, By the kitchenette. Flagged' });
+    expect(searchSite(silent, null, 'flagged printer')[0]).toMatchObject({ id: 'printer', detail: 'Office, by the kitchenette. Flagged' });
   });
   it('gives well-formed answers and merges several sites by how good the match is', () => {
     for (const q of ['till', 'core 17', 'A-17', 'fibre', 'main', '10.20', 'a', '1']) for (const h of searchSite(site, null, q, 200)) {

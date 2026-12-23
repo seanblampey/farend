@@ -21,8 +21,8 @@ const iso = z.iso.datetime();
 export const MAC_RE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 /** Always lower case with colons, or '' when unknown. */
 export const Mac = z.union([z.literal(''), z.string().regex(MAC_RE, 'Use a hardware address like 00:00:5e:00:53:1b')]);
-/** IPv4 or IPv6, or '' when unknown. */
-export const Ip = z.union([z.literal(''), z.ipv4(), z.ipv6()]);
+/** IPv4 or IPv6, or '' when unknown. IPv6 is kept in small letters; records from before that can still have capitals. */
+export const Ip = z.union([z.literal(''), z.ipv4(), z.ipv6().toLowerCase()]);
 export const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2563c9');
 
 export const DeviceKind = z.enum([
@@ -560,6 +560,8 @@ export const SiteCard = z.object({
   racks: z.int(), devices: z.int(), cables: z.int(),
   /** Things worth a look, and devices on watch that have gone quiet. */
   toCheck: z.int(), quiet: z.int(), lastScanAt: iso.nullable(),
+  /** How many of each type of equipment are in it, by type id. */
+  uses: z.record(z.string(), z.int()),
 });
 export type SiteCard = z.infer<typeof SiteCard>;
 

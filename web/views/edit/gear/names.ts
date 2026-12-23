@@ -1,7 +1,7 @@
 // Suggests what to call a new device, in the style of the names a site already has: after Till 3 comes Till 4.
 import { lookup } from '../../../../shared/lookup.ts';
 import type { DeviceKind, Place, Site, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, midSentence } from '../../../../shared/words.ts';
 
 /** Kinds whose everyday word is too long to sit inside a name. */
 const SHORT: Partial<Record<DeviceKind, string>> = { 'access-point': 'access point', tv: 'screen', mobile: 'phone', phone: 'phone', door: 'door reader', recorder: 'recorder', other: 'device' };
@@ -56,7 +56,7 @@ export function suggestName(site: Site, t: Template, place: Place, kind: DeviceK
   if (twin) return nextName(twin.name, taken);
 
   const word = kind === 'modem' && !t.maker && !t.custom ? t.model : DEVICE_KINDS[kind].one;
-  const noun = SHORT[kind] ?? word.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+  const noun = SHORT[kind] ?? midSentence(word);
   const where = place.type === 'rack' ? placeWord(l.rack.get(place.rackId)?.name ?? '') : l.room.get(place.roomId ?? '')?.name ?? '';
   return free(upper(where ? `${where} ${noun}` : noun));
 }

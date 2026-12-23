@@ -1,4 +1,5 @@
-.map { display: grid; font-size: 0.9375rem; }
+.map { display: grid; font-size: 0.9375rem; container: wires / inline-size; }
+:global([data-theme='dark']) .map { --tester: var(--sunk); } /* its case, still darker than the wall with the lights off */
 .row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; min-height: 54px; }
 /* The two halves of the tester: solid blocks the wires run between. */
 .near, .far {
@@ -23,11 +24,20 @@
 .wire[data-striped] { background: repeating-linear-gradient(118deg, #f4f7f6 0 15px, var(--wire) 15px 24px); }
 .row[data-state='waiting'] .words { color: var(--ink-3); }
 .row[data-state='waiting'] .words b { font-weight: 520; }
+.row[data-state='waiting'] .wire { visibility: hidden; }
 .row[data-state='failed'] .note { color: var(--bad); }
 .row[data-state='skipped'] .groove::before { background: none; border-top: 1px dashed var(--line-2); }
-@media (max-width: 640px) {
-  .row { grid-template-columns: 46px minmax(0, 1fr) 46px; min-height: 58px; }
+/* A note too long for its wire takes a second line. The wire stays where it is. */
+@container wires (max-width: 620px) {
+  .lane { align-content: end; gap: 4px; padding: 0 0 7px; }
+  .words { line-height: 1.2; }
+  .note { white-space: normal; text-wrap: balance; }
+}
+/* All eight fit on a phone's screen. */
+@container wires (max-width: 460px) {
+  .row { grid-template-columns: 46px minmax(0, 1fr) 46px; min-height: 44px; }
   .near, .far { padding: 0 8px; font-size: var(--t-small); }
+  .lane { padding: 3px 0 6px; }
   .words { padding: 0 10px; gap: var(--s2); }
   .note { font-size: 0.75rem; }
 }

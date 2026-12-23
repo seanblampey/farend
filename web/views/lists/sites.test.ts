@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SiteCard } from '../../../shared/schema.ts';
 import { byNeed, codeFrom, findSites, needsOf, sizeOf, summary } from './sites.ts';
 
-const card = (name: string, p: Partial<SiteCard> = {}): SiteCard => ({ id: name.toLowerCase().replace(/\W+/g, '-'), name, code: '', address: '', updatedAt: '2026-12-01T01:00:00.000Z', racks: 1, devices: 12, cables: 20, toCheck: 0, quiet: 0, lastScanAt: '2026-12-20T01:00:00.000Z', ...p });
+const card = (name: string, p: Partial<SiteCard> = {}): SiteCard => ({ id: name.toLowerCase().replace(/\W+/g, '-'), name, code: '', address: '', updatedAt: '2026-12-01T01:00:00.000Z', racks: 1, devices: 12, cables: 20, toCheck: 0, quiet: 0, lastScanAt: '2026-12-20T01:00:00.000Z', uses: {}, ...p });
 
 describe('which one needs me today', () => {
   const list = [card('Depot'), card('Cellar 10', { toCheck: 1 }), card('Cellar 9', { toCheck: 1 }), card('Brewery', { quiet: 2, toCheck: 1 }), card('Annexe', { toCheck: 5 })];

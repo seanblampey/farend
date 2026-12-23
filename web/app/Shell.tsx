@@ -6,6 +6,7 @@ import { openEditor, useEditor } from '../views/edit/open.ts';
 import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
+import { useKeepKeyboard } from './lost-keyboard.ts';
 import { SearchDialog } from './Search.tsx';
 import { useSession } from './session.tsx';
 import s from './shell.module.css';
@@ -106,6 +107,7 @@ function Frame({ bar, below, children }: { bar: ReactNode; /** The tabs along th
     scrollTo({ top: 0, behavior: 'instant' });
     main.current?.focus({ preventScroll: true });
   }, [path, see]);
+  useKeepKeyboard(main);
   // On the page itself, because messages are outside this frame and have to stay clear of the tabs too.
   useLayoutEffect(() => { document.documentElement.toggleAttribute('data-below', true); return () => document.documentElement.removeAttribute('data-below'); }, []);
   return (

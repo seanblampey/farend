@@ -41,19 +41,6 @@
 .ends > span { min-width: 0; overflow-wrap: anywhere; }
 .ends > :last-child { margin-left: auto; text-align: right; }
 .ends b { font-weight: 580; color: var(--ink-2); }
-.wires [data-state='waiting'] i { visibility: hidden; }
-:global([data-theme='dark']) .wires { --tester: var(--sunk); } /* its case, still darker than the wall with the lights off */
-/* A note too long for its wire takes a second line. The wire stays where it is, and from a tablet up the row has room for both. */
-@container network (max-width: 1099px) {
-  .wires li > :nth-child(2) { align-content: end; gap: 4px; padding: 0 0 7px; }
-  .wires li > :nth-child(2) > :first-child { line-height: 1.2; }
-  .wires li > :nth-child(2) > :first-child > :last-child { white-space: normal; text-wrap: balance; }
-}
-@container network (max-width: 759px) {
-  /* All eight fit on a phone's screen under the number. */
-  .wires li { min-height: 44px; }
-  .wires li > :nth-child(2) { padding: 3px 0 6px; }
-}
 
 @container network (min-width: 760px) {
   .tester, .tester[data-busy] { grid-template: 'wires head' auto 'wires rest' 1fr / minmax(0, 1.32fr) minmax(300px, 1fr); gap: var(--s4) var(--s7); }

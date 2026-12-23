@@ -2,14 +2,14 @@
 import { ListFilter } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { DeviceKind, Site, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS, count } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, count, midSentence } from '../../../../shared/words.ts';
 import { useLoad, useSession } from '../../../app/session.tsx';
 import { useWide } from '../../../app/wide.ts';
 import { DeviceFace } from '../../../draw/Face.tsx';
 import { Button, DeviceIcon, Empty, Key, Menu, MenuItem, MenuRule, SearchInput, Waiting, canTypeAtOnce, startHere } from '../../../ui/index.ts';
 import { useSteps, useWatcher, type Watch } from './bench.ts';
 import { FAMILIES, catalogue, firstOf, kindCounts, shelves, type Group, type Piece } from './catalogue.ts';
-import { midSentence, sideToShow } from './describe.ts';
+import { sideToShow } from './describe.ts';
 import { soon } from './focus.ts';
 import s from './picker.module.css';
 import { inQuotes, nearly, search } from './search.ts';

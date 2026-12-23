@@ -26,10 +26,13 @@ import { gearView, viewOf } from './views.ts';
 const canHover = matchMedia('(hover: hover)');
 
 export function RackPage() {
+  return useSite((x) => x.site.racks.length > 0) ? <Workspace /> : <NoRacks />;
+}
+
+function NoRacks() {
   const site = useSite((x) => x.site);
   const canEdit = useCanEdit();
   useTitle(`Racks, ${site.name}`);
-  if (site.racks.length) return <Workspace />;
   return (
     <Empty alone title="No racks yet" actions={canEdit && <><Button look="main" icon={<RackIcon size={17} />} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>}>
       Your racks will stand here in 3D, with every port and every cable. Start by adding one, or let Farend look at the network and find what is there.
@@ -57,6 +60,7 @@ function Workspace() {
   const [view, setView] = useState<View3D>({ type: 'home' });
   const [hover, setHover] = useState<Hover3D>(null);
   const [moving, setMoving] = useState<Events3D['move'] | null>(null);
+  useTitle(`Racks, ${site.name}`);
   useLightsOff(!lights);
   useSelectionInAddress('rack');
   const flat = wantFlat || !can3d;
@@ -136,6 +140,7 @@ function Workspace() {
   const room = box.current?.getBoundingClientRect();
   return (
     <div ref={box} className={s.room} data-mode={mode} style={{ '--low': `${wide ? 0 : size === 'full' ? 86 : sheetHeights()[size]}px` } as React.CSSProperties}>
+      <h1 className="only-read-aloud">The racks at {site.name}</h1>
       {racks.length > 1 && <RackPicker racks={racks} current={rackId} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
       {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
         <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}

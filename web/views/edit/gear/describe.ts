@@ -3,7 +3,7 @@ import { PORT_SIZE, leastHeight } from '../../../../shared/faceplate.ts';
 import { standIn } from '../../../../shared/library/index.ts';
 import { RACK_UNIT, RACK_WIDTH, makeGroup, makeTemplate } from '../../../../shared/make.ts';
 import type { DeviceKind, Poe, PortGroup, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS, count, takesPower } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, count, midSentence, takesPower } from '../../../../shared/words.ts';
 import { networkGroups } from './catalogue.ts';
 
 export type Form = Template['form'];
@@ -91,9 +91,6 @@ export function fromTyped(typed: string, kind: DeviceKind | null, makers: string
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(n) || 0));
 const columnsApart = (cols: number): number => (cols >= 24 ? 12 : cols >= 12 ? 6 : cols >= 8 ? 4 : 0);
-
-/** 'Router' to 'router', but 'TV or streamer' and 'Wi-Fi access point' stay as they are. */
-export const midSentence = (s: string): string => (/^[A-Z][a-z]+\b(?!-)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 /** Kinds people tell apart by how many ports they have. A server is just a server. */
 const COUNTED = new Set<DeviceKind>(['switch', 'patch-panel', 'router', 'firewall', 'modem']);

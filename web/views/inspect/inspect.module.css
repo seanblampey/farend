@@ -96,6 +96,7 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .worthTitle { justify-self: start; text-wrap: balance; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; line-height: 1.4; }
 .worthTitle:hover { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--jacket); text-underline-offset: 3px; }
 .worth details { font-size: var(--t-small); color: var(--ink-3); }
+.worth .buttons > button:only-child { margin-left: calc(-1px - var(--s3)); } /* its words line up with those above */
 .worth summary { cursor: pointer; width: fit-content; padding: 2px 0; }
 .worth summary:hover { color: var(--ink); }
 .worth details ul { display: grid; gap: 3px; padding: 4px 0 2px 14px; }
@@ -106,3 +107,9 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .photos img { width: 100%; height: 100%; object-fit: cover; }
 .photos button:hover img { opacity: 0.86; }
 .bigPhoto { width: auto; height: auto; max-height: 62vh; margin: 0 auto; border-radius: 4px; }
+
+/* With a finger, the room above and below the words counts too. Nothing moves. */
+@media (pointer: coarse) {
+  .jump { padding-block: 6px; }
+  .out, .worthTitle, .worth summary { margin-block: -10px; padding-block: 10px; }
+}

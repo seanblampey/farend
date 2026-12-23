@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Status } from '../../shared/schema.ts';
 import { STATUS_WORDS, jacketName } from '../../shared/words.ts';
 import s from './kit.module.css';
+import { useTitle } from './Page.tsx';
 
 /** Text that is really printed on a label: cable labels and port names. Yellow tape means 'look at this'. */
 export const Tape = ({ children, look = false }: { children: ReactNode; look?: boolean }) => <span className={`${s.tape} ${look ? s.tapeLook : ''}`}>{children}</span>;
@@ -31,6 +32,8 @@ export const Key = ({ children }: { children: ReactNode }) => <kbd className={s.
 
 /** What to show when there is nothing yet: say what will be here, and give the button that fills it. `alone` is for when it has the whole page to itself. */
 export function Empty({ title, children, actions, alone = false }: { title: string; children?: ReactNode; actions?: ReactNode; alone?: boolean }) {
-  const words = <div className={s.empty}><h2>{title}</h2>{children && <p>{children}</p>}{actions && <div className={s.emptyActions}>{actions}</div>}</div>;
-  return alone ? <div className={s.alone}>{words}</div> : words;
+  const Title = alone ? 'h1' : 'h2';
+  const words = <div className={s.empty}><Title>{title}</Title>{children && <p>{children}</p>}{actions && <div className={s.emptyActions}>{actions}</div>}</div>;
+  return alone ? <div className={s.alone}><TabTitle>{title}</TabTitle>{words}</div> : words;
 }
+const TabTitle = ({ children }: { children: string }) => { useTitle(children); return null; };

@@ -5,7 +5,7 @@ import { useLocation, useSearch } from 'wouter';
 import { LIBRARY } from '../../../shared/library/index.ts';
 import type { Template } from '../../../shared/schema.ts';
 import { useSession } from '../../app/session.tsx';
-import { Button, ButtonLink, Empty, Page, Waiting } from '../../ui/index.ts';
+import { Button, ButtonLink, Empty, Page, Waiting, useTitle } from '../../ui/index.ts';
 import { readAddress, writeAddress, type At, type Browse } from './address.ts';
 import { BringIn } from './BringIn.tsx';
 import { LeftOnBench } from './LeftOnBench.tsx';
@@ -51,6 +51,7 @@ function Guide({ types, browse, mine }: { types: Template[]; browse: Browse; min
   const { can } = useSession();
   const [, go] = useLocation();
   const maker = can('editor');
+  useTitle('Equipment');
   return (
     <Page title="Equipment" width="full" intro={maker ? 'Every type Farend can draw. Pick one to see its ports up close, or make your own.' : 'Every type Farend can draw. Pick one to see its ports up close.'}
       actions={maker && <><BringIn mine={mine} onIn={(t) => go(writeAddress(browse, { at: 'see', id: t.id }))} /><ButtonLink look="main" icon={<Plus size={17} />} to={writeAddress(browse, { at: 'start' })}>Make your own</ButtonLink></>}>

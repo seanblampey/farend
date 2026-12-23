@@ -37,6 +37,7 @@ table { border-collapse: collapse; width: 100%; }
 th { font-weight: 600; text-align: left; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
+:is(h1, h2, h3, h4):focus { outline: none; } /* a title is only ever a place to carry on from, so it needs no ring */
 ::selection { background: var(--jacket); color: var(--on-jacket); }
 [hidden] { display: none !important; }
 

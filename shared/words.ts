@@ -42,6 +42,13 @@ export const DEVICE_KINDS: Record<DeviceKind, KindWords> = {
   blank: kind('Blank panel', 'Blank panels'),
   other: kind('Device', 'Devices', true),
 };
+/** As it is written inside a sentence: 'patch panel' and 'desk phones', while 'Wi-Fi access point' and 'TV or streamer' keep their capitals. */
+export const midSentence = (s: string): string => (/^[A-Z][a-z]+\b(?!-)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/** 'a patch panel', 'an internet box', and plain 'storage'. */
+export function aKind(k: DeviceKind): string {
+  const { one, many } = DEVICE_KINDS[k];
+  return one === many ? midSentence(one) : `${/^[aeiou]/i.test(one) ? 'an' : 'a'} ${midSentence(one)}`;
+}
 
 export const RACK_KINDS: Record<RackKind, { name: string; about: string }> = {
   floor: { name: 'Floor rack', about: 'A full cabinet that stands on the floor' },
@@ -84,6 +91,9 @@ export const JACKETS = [
   { name: 'Brown', hex: '#7b5537' },
 ] as const;
 
+/** Whether leads are sold in it. A colour from a spreadsheet can be anything, and then it has no name. */
+export const isUsualJacket = (hex: string): boolean => JACKETS.some((j) => j.hex === hex.toLowerCase());
+/** Without a name it is the code, which is what brings the same colour back from a spreadsheet. */
 export function jacketName(hex: string): string {
   return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? hex.toLowerCase();
 }
@@ -95,8 +105,7 @@ const typeWords = (k: CableKind): string => (k === 'other' ? 'lead' : k.startsWi
 export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' ? 'a ' : ''}${typeWords(k)}`;
 /** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out. */
 export function leadWords(k: CableKind, color: string): string {
-  const jacket = jacketName(color);
-  const words = `${jacket.startsWith('#') ? '' : `${jacket} `}${typeWords(k)}`;
+  const words = `${isUsualJacket(color) ? `${jacketName(color)} ` : ''}${typeWords(k)}`;
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

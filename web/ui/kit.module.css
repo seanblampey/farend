@@ -217,7 +217,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .copy svg { color: var(--ink-3); opacity: 0; transition: opacity var(--quick) ease; }
 .copy:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .copy:hover svg, .copy:focus-visible svg { opacity: 1; }
-@media (pointer: coarse) { .copy svg { opacity: 1; } }
+@media (pointer: coarse) { .copy { margin-block: -10px; padding-block: 10px; } .copy svg { opacity: 1; } }
 @media (max-width: 640px) { .page { padding: var(--s5) var(--s4) var(--s7); gap: var(--s4); } }
 
 /* ---------------------------------------------------------------- lists with columns */

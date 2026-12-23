@@ -9,7 +9,7 @@ import { useKeys } from '../../app/keys.ts';
 import { useReducedMotion } from '../../app/theme.ts';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
-import { Button, ButtonLink, Page, PortLight } from '../../ui/index.ts';
+import { Button, ButtonLink, Page, PortLight, useTitle } from '../../ui/index.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { unracked } from '../rack/fill.ts';
 import { AskPanels } from './ask/AskPanels.tsx';
@@ -45,6 +45,7 @@ function Network() {
   const [filledFrom, setFilledFrom] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const ask = useRef<HTMLDivElement>(null);
+  useTitle(`Network, ${site.name}`);
   useSteady(box);
   useKeys({ escape: () => store.getState().select(null) }, isPicked);
 

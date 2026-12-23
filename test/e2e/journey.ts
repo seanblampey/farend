@@ -1,5 +1,6 @@
 // One person's first day with Farend. Runs on the lab's brewery, started by run.ts.
 import { type ChildProcess, spawn } from 'node:child_process';
+import { cpSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from '../shot.mjs';
 import { type Person, type Where, arrive } from './people.ts';
@@ -38,6 +39,7 @@ async function step(what: string, how: () => Promise<void>): Promise<void> {
   const began = performance.now();
   let wrong = '';
   try { await how(); } catch (e) { wrong = e instanceof Error ? e.stack ?? e.message : String(e); }
+  for (const p of everyone) if (!p.page.isClosed()) await p.checksFit().catch(() => {});
   const troubles = everyone.flatMap((p) => p.troubles.splice(0).map((t) => `${p.name}: ${t}`));
   steps++;
   const name = `${String(steps).padStart(2, '0')}-${what.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)}`;
@@ -72,8 +74,126 @@ await step('A new Farend asks for its first person, and wants the code from the 
   await sam.types('Your name', 'Sam Okafor');
   await sam.types('Email', 'sam@example.com');
   await sam.types('Password', 'a lead from every port');
-  await sam.page.getByRole('button', { name: /login|start|account/i }).first().click();
+  await sam.presses('Set up Farend');
   await sam.page.waitForURL('**/sites');
+  await sam.sees('Welcome, Sam');
+});
+
+await step('They name the place, which gives them an empty record', async () => {
+  await sam.types('What is this place called?', 'Saltbush Brewing');
+  await sam.presses('Scan this network');
+  await sam.page.waitForURL('**/sites/*/network');
+  await sam.sees('Not scanned yet');
+});
+
+await step('Farend looks around and shows how it is going', async () => {
+  await sam.presses('Scan this network');
+  await sam.sees('answered so far');
+  await sam.sees('things answered', undefined, 90_000);
+  await sam.sees('None of them is in the record yet.');
+});
+
+await step('One press writes everything down', async () => {
+  await sam.presses(/^Add all \d+ to the record$/);
+  await sam.sees(/^Added 35 devices and \d+ cables to the record$/);
+  await sam.seesNo('None of them is in the record yet.');
+});
+
+await step('They look for the tills in the list of devices', async () => {
+  await sam.follows('Devices');
+  await sam.sees('35 devices');
+  await sam.types('Find a device', 'till');
+  await sam.sees('3 of 35 devices');
+});
+
+await step('They add someone who can only look, who signs in on a phone', async () => {
+  await sam.page.goto('/settings');
+  await sam.presses('Add someone');
+  await sam.types('Name', 'Jo Marsh');
+  await sam.types('Email', 'jo@example.com');
+  const password = await sam.page.getByLabel('Password to give them').inputValue();
+  await sam.presses('Add them');
+  await sam.sees('Jo Marsh can sign in now');
+  await sam.presses('Copy all three');
+  await sam.sees('Copied');
+  await sam.presses('Done');
+
+  const jo = await newcomer('Jo', { phone: true });
+  jo.expects(401); // asking who they are before signing in
+  await jo.page.goto('/sites');
+  await jo.types('Email', 'jo@example.com');
+  await jo.types('Password', 'not the right words');
+  await jo.presses('Sign in');
+  await jo.sees(/don’t match|not right|didn’t work|wrong/i);
+  await jo.types('Password', password);
+  await jo.presses('Sign in');
+  await jo.follows('Saltbush Brewing');
+  await jo.page.waitForURL('**/sites/*');
+  await jo.follows('Devices');
+  await jo.sees('35 devices');
+  const add = jo.page.getByRole('button', { name: /add equipment/i });
+  if (await add.count()) throw new Error('Someone who can only look was offered Add equipment');
+  jo.expects();
+});
+
+await step('Farend is stopped and started again, and nothing is lost', async () => {
+  await sam.page.goto('/sites');
+  await sam.follows('Saltbush Brewing');
+  await sam.follows('Devices');
+  await stopFarend();
+  for (const p of everyone) await p.sees('Reconnecting', undefined, 20_000);
+  for (const p of everyone) await p.checksFit();
+  await startFarend();
+  for (const p of everyone) await p.seesNo('Reconnecting');
+  await sam.follows('Cables');
+  await sam.follows('Devices');
+  await sam.sees('35 devices');
+});
+
+await step('A copy of the data folder brings back what was there', async () => {
+  await stopFarend();
+  cpSync(data, `${data}-copy`, { recursive: true });
+  await startFarend();
+  await sam.page.goto('/sites');
+  await sam.presses('More for Saltbush Brewing');
+  await sam.page.getByRole('menuitem', { name: 'Remove this site' }).click();
+  await sam.types('Type Saltbush Brewing to go ahead', 'saltbush brewing');
+  await sam.presses('Remove it for good');
+  await sam.sees('Welcome, Sam');
+  await stopFarend();
+  rmSync(data, { recursive: true });
+  renameSync(`${data}-copy`, data);
+  await startFarend();
+  await sam.page.goto('/sites');
+  await sam.sees('Saltbush Brewing');
+});
+
+await step('A site saved to a file can be brought back beside itself', async () => {
+  await sam.presses('More for Saltbush Brewing');
+  const saving = sam.page.waitForEvent('download');
+  await sam.page.getByRole('menuitem', { name: 'Save to a file' }).click();
+  const file = await (await saving).path();
+  const choosing = sam.page.waitForEvent('filechooser');
+  await sam.presses('Bring back a saved site');
+  await (await choosing).setFiles({ name: 'saltbush-brewing.farend.json', mimeType: 'application/json', buffer: readFileSync(file) });
+  await sam.sees('Add a second Saltbush Brewing?');
+  await sam.sees(/35 devices, \d+ cables/);
+  await sam.presses('Add a second copy');
+  await sam.sees('Saltbush Brewing is back');
+  await sam.page.waitForURL('**/sites/*');
+});
+
+await step('They sign out, and the door is shut', async () => {
+  sam.expects(401);
+  const inside = sam.page.url();
+  await sam.presses('You and Farend');
+  await sam.page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await sam.page.waitForURL('**/sign-in');
+  await sam.page.goto(inside);
+  await sam.types('Email', 'sam@example.com');
+  await sam.types('Password', 'a lead from every port');
+  await sam.presses('Sign in');
+  await sam.page.waitForURL(inside);
 });
 
 await finish(0);

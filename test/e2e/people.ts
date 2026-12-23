@@ -14,7 +14,7 @@ export type Person = {
   /** Refusals that are part of the story, such as signing in with the wrong password. */
   expects(...statuses: number[]): void;
   /** Waits until some words are showing. */
-  sees(words: string | RegExp, within?: Locator): Promise<Locator>;
+  sees(words: string | RegExp, within?: Locator, patience?: number): Promise<Locator>;
   /** Waits until some words are not showing anywhere. */
   seesNo(words: string | RegExp): Promise<void>;
   /** Presses a button, or something that acts like one. */
@@ -22,6 +22,8 @@ export type Person = {
   follows(link: string | RegExp, within?: Locator): Promise<void>;
   types(box: string | RegExp, text: string, within?: Locator): Promise<void>;
   picture(file: string): Promise<void>;
+  /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it. */
+  checksFit(): Promise<void>;
   leaves(): Promise<void>;
 };
 
@@ -45,9 +47,9 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
   const person: Person = {
     name, page, troubles,
     expects: (...statuses) => { fine.clear(); for (const s of statuses) fine.add(s); },
-    async sees(words, within) {
+    async sees(words, within, patience = PATIENCE) {
       const it = from(within).getByText(words).filter({ visible: true }).first();
-      await it.waitFor({ state: 'visible' });
+      await it.waitFor({ state: 'visible', timeout: patience });
       return it;
     },
     async seesNo(words) { await page.getByText(words).filter({ visible: true }).first().waitFor({ state: 'hidden' }); },
@@ -55,6 +57,10 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
     async follows(label, within) { await from(within).getByRole('link', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
     async types(box, text, within) { await from(within).getByLabel(box, { exact: typeof box === 'string' }).filter({ visible: true }).first().fill(text); },
     async picture(file) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${file}.png`) }); },
+    async checksFit() {
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 0) troubles.push(`The page is ${over}px wider than the screen: ${new URL(page.url()).pathname}`);
+    },
     async leaves() { await context.close(); },
   };
   return person;

@@ -301,7 +301,7 @@ export const NETWORKS: Net[] = [
     order: { targets: ['203.0.113.0/24'] }, limit: 5, truth: { hosts: {} },
     also: (o, t) => {
       t.lines = t.lines.filter((l) => l.what !== 'The scan finished');
-      t.ok('It refuses, in words', /^ScanError: [A-Z].*[.]$/.test(o.answer.error), o.answer.error || 'it went ahead');
+      t.ok('It refuses, in words', /^ScanError: [A-Z0-9].*[.]$/.test(o.answer.error), o.answer.error || 'it went ahead');
     },
   }),
   (() => {

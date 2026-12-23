@@ -1,0 +1,17 @@
+// The first thing someone sees after starting Farend: where to open it, and how to let other devices in.
+import { reachable } from './addresses.ts';
+import { isLocalName } from './ip.ts';
+
+export function hello(o: { addresses: string[]; setupCode: string | null; dataDir: string; host: string }): string {
+  const others = reachable(o.addresses);
+  const here = o.addresses.filter((a) => !others.includes(a));
+  const lines = ['', 'Farend is running.', ''];
+  for (const a of here) lines.push(`  On this computer:  ${a}`);
+  for (const a of others) lines.push(`  On other devices:  ${a}`);
+  lines.push('');
+  if (o.setupCode) lines.push(`  It hasn’t been set up yet. Open it to make the first account. If it asks for a code, the code is ${o.setupCode}`, '');
+  if (isLocalName(o.host)) lines.push('  Only this computer can open it for now. To let phones and other computers in, start it with FAREND_HOST=0.0.0.0', '');
+  else if (!others.length) lines.push('  Other devices can open it too, at this computer’s own address on your network.', '');
+  lines.push(`  Everything it knows is kept in ${o.dataDir}`, '  To stop it, press Ctrl and C.', '');
+  return lines.join('\n');
+}

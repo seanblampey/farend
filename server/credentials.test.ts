@@ -1,0 +1,142 @@
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ScanError } from '../discovery/index.ts';
+import { special } from '../shared/routes.ts';
+import type { NewCredential, Site } from '../shared/schema.ts';
+import { ASK, addSite, host, listen, report, stages, startKit, until, type Answer, type Kit } from './testkit.ts';
+
+let kit: Kit;
+beforeEach(async () => { kit = await startKit(); });
+afterEach(async () => { vi.useRealTimers(); await kit.close(); });
+
+const SECRETS = ['c0mmunity-hush', 'auth-k3y-hush', 'priv-k3y-hush', 'un1fi "key"/hush+=='];
+const LOGINS: NewCredential[] = [
+  { type: 'snmp-community', name: 'All switches', community: SECRETS[0] },
+  { type: 'snmp-v3', name: 'Core switch', user: 'monitor', authProtocol: 'sha256', authKey: SECRETS[1], privProtocol: 'aes', privKey: SECRETS[2] },
+  { type: 'unifi', name: 'Console', address: 'https://someone:else@10.20.0.1', apiKey: SECRETS[3], allowSelfSigned: true },
+];
+const add = async (c: NewCredential): Promise<{ id: string }> => (await kit.admin.call('addCredential', {}, { body: c })).body;
+const tryIt = (id: string, address = '10.20.0.2'): Promise<Answer> => kit.admin.call('testCredential', { id }, { body: { address } });
+/** Every way a secret might be written: as it is, inside JSON, or inside an address. */
+const spellings = SECRETS.flatMap((s) => [s, JSON.stringify(s).slice(1, -1), encodeURIComponent(s), Buffer.from(s).toString('base64'), Buffer.from(s).toString('hex')]);
+const leaks = (text: string): string[] => spellings.filter((s) => text.includes(s));
+
+describe('saved logins', () => {
+  it('go in, and only a harmless hint comes back', async () => {
+    for (const c of LOGINS) await add(c);
+    const list = (await kit.editor.call('credentials')).body;
+    expect(list.map((c: { name: string; type: string; hint: string }) => [c.name, c.type, c.hint])).toEqual([['All switches', 'snmp-community', ''], ['Console', 'unifi', '10.20.0.1'], ['Core switch', 'snmp-v3', 'user monitor']]);
+    expect(Object.keys(list[0]).sort()).toEqual(['createdAt', 'hint', 'id', 'lastUsedAt', 'name', 'type']);
+  });
+
+  it('reach the scanner exactly as they were typed, even after a restart', async () => {
+    const ids = [];
+    for (const c of LOGINS) ids.push((await add(c)).id);
+    await kit.restart();
+    const site = await addSite(kit);
+    await kit.editor.call('startScan', { id: site.id }, { body: { ...ASK, credentialIds: ids } });
+    expect(kit.scanner.runs[0].options.credentials).toEqual(LOGINS);
+    expect((await kit.editor.call('credentials')).body.every((c: { lastUsedAt: string | null }) => c.lastUsedAt)).toBe(true);
+  });
+
+  it('can’t be read from the disk without the key', async () => {
+    for (const c of LOGINS) await add(c);
+    await kit.app.close();
+    const files = readdirSync(kit.dir).filter((f) => f !== 'secret.key').map((f) => readFileSync(join(kit.dir, f), 'latin1')).join('');
+    expect(files).toContain('All switches');
+    expect(leaks(files)).toEqual([]);
+    writeFileSync(join(kit.dir, 'secret.key'), Buffer.alloc(32, 7)); // a key from some other backup
+    await kit.restart();
+    const [first] = (await kit.editor.call('credentials')).body;
+    const r = await tryIt(first.id);
+    expect([r.status, r.body.message]).toEqual([409, 'Farend can’t read the saved login “All switches” any more, because its key file has changed. Remove it and add it again.']);
+  });
+
+  it('are gone once removed', async () => {
+    const { id } = await add(LOGINS[0]);
+    expect((await kit.admin.call('removeCredential', { id })).body).toEqual({ ok: true });
+    expect((await kit.admin.call('removeCredential', { id })).status).toBe(404);
+    expect((await tryIt(id)).status).toBe(404);
+  });
+});
+
+describe('trying a saved login', () => {
+  it('uses the address typed for SNMP, and the console’s own for UniFi', async () => {
+    const [snmp, , unifi] = [await add(LOGINS[0]), null, await add({ ...LOGINS[2], address: '10.20.0.1' } as NewCredential)];
+    expect((await tryIt(snmp.id, ' 10.20.0.2 ')).body).toEqual({ ok: true, message: 'It answered.' });
+    await tryIt(unifi.id, '');
+    expect(kit.scanner.tried.map((t) => t.address)).toEqual(['10.20.0.2', '10.20.0.1']);
+    expect((await tryIt(snmp.id, '')).body.message).toBe('Type the address of a switch to try this login on.');
+  });
+
+  it('never sends one out to the internet unless Farend was told it may', async () => {
+    const snmp = await add(LOGINS[0]);
+    const unifi = await add({ ...LOGINS[2], address: '203.0.113.9' } as NewCredential);
+    for (const r of [await tryIt(snmp.id, '198.51.100.7'), await tryIt(unifi.id, '10.20.0.1')]) expect([r.status, r.body.message]).toEqual([400, expect.stringContaining('out on the internet')]);
+    expect(kit.scanner.tried).toEqual([]);
+    const open = await startKit({ allowPublic: true });
+    const { id } = (await open.admin.call('addCredential', {}, { body: LOGINS[0] })).body;
+    expect((await open.admin.call('testCredential', { id }, { body: { address: '198.51.100.7' } })).body.ok).toBe(true);
+    await open.close();
+  });
+
+  it('gives up after half a minute', async () => {
+    const { id } = await add(LOGINS[0]);
+    kit.scanner.test = () => new Promise(() => {});
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const asked = tryIt(id);
+    while (!kit.scanner.tried.length) await new Promise((r) => setImmediate(r));
+    vi.advanceTimersByTime(30_000);
+    expect((await asked).body).toEqual({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' });
+  });
+});
+
+describe('secrets', () => {
+  it('never appear in a reply, a live update or a log, whatever goes wrong', async () => {
+    const ids: string[] = [];
+    for (const c of LOGINS) ids.push((await add(c)).id);
+    const site: Site = await addSite(kit);
+    const page = await listen(kit, kit.viewer, site.id);
+    const all = SECRETS.join(' and ');
+
+    // Switches and libraries repeat what they were sent, so every message from them is suspect.
+    const sent = (c: unknown): string => Object.values(c as object).join(' and ');
+    kit.scanner.test = async (c) => ({ ok: true, message: `Welcome, ${sent(c)}` });
+    for (const id of ids) await tryIt(id);
+    kit.scanner.test = async (c) => { throw new Error(`Refused: ${sent(c)}`); };
+    for (const id of ids) await tryIt(id);
+
+    const scan = (): Promise<Answer> => kit.editor.call('startScan', { id: site.id }, { body: { ...ASK, credentialIds: ids } });
+    const again = (): Promise<void> => until(async () => (await scan()).status === 200);
+    await scan();
+    kit.scanner.runs[0].options.onStages?.(stages('running').map((s) => ({ ...s, note: `Asked with ${all}`.slice(0, 200) })));
+    kit.scanner.runs[0].options.onFound?.({ key: host(1).key, label: `sw ${all}`, total: 1 });
+    kit.scanner.runs[0].options.onProblem?.('switches', new Error(`Didn’t like ${all}`));
+    kit.scanner.runs[0].finish({ hosts: [host(1)], stages: stages().map((s) => ({ ...s, note: all })), advice: [{ id: 'a1', tone: 'tip', title: all, text: all }] });
+    await until(() => page.events.some((e) => e.type === 'scan-ended'));
+    await again();
+    kit.scanner.runs.at(-1)?.fail(new Error(`Timed out sending ${all}`));
+    kit.scanner.answer = async () => { throw new ScanError(`Could not use ${all}`); };
+    await until(async () => (await scan()).status === 400);
+
+    // Mistakes made while typing one in.
+    await kit.admin.call('addCredential', {}, { body: { ...LOGINS[1], authProtocol: SECRETS[1], privKey: SECRETS[2].repeat(100) } });
+    await kit.admin.call('addCredential', {}, { body: { ...LOGINS[0], community: [SECRETS[0]], [SECRETS[0]]: 1 } });
+    await kit.admin.send('POST', '/api/credentials', { body: `{"community":"${SECRETS[0]}"`, headers: { 'content-type': 'application/json' } });
+    for (const name of ['credentials', 'state', 'sites'] as const) await kit.admin.call(name);
+    for (const name of ['site', 'activity', 'probes'] as const) await kit.admin.call(name, { id: site.id });
+    await kit.viewer.send('GET', special.exportSite(site.id));
+    const { url } = (await kit.editor.call('setShare', { id: site.id }, { body: { on: true, details: true, fresh: false } })).body;
+    await kit.stranger().call('shared', { token: url.split('/s/')[1] });
+    for (const id of ids) await kit.admin.call('removeCredential', { id });
+
+    expect(leaks(kit.said.join('\n'))).toEqual([]);
+    expect(leaks(JSON.stringify(page.events))).toEqual([]);
+    expect(leaks(kit.logs.join('\n'))).toEqual([]);
+    expect(kit.logs.join('\n')).toContain('[hidden]'); // they were there to be found
+    expect(kit.said.join('\n')).toContain('[hidden]');
+    expect(kit.said.length).toBeGreaterThan(30);
+    page.close();
+  });
+});

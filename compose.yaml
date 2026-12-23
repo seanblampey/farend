@@ -1,0 +1,39 @@
+# Starts Farend, and starts it again whenever this computer does:
+#
+#   docker compose up -d
+#   docker compose logs farend     shows where to open it, and the code for setting it up from another device
+#
+# The settings are explained in docs/RUNNING.md.
+services:
+  farend:
+    build: .
+    image: farend
+    container_name: farend
+    restart: unless-stopped
+
+    # Puts Farend straight on this computer's network. A container normally gets a small private network of its own, and a scan
+    # from in there finds other containers instead of your switches. This works on Linux, including most NAS boxes and a Raspberry Pi.
+    #
+    # On Windows and Mac, Docker runs inside a small computer of its own, so not even this can see your network properly.
+    # It is better to run Farend without Docker there. If you want Docker anyway, swap the next line for the two below it,
+    # then let the on-site helper do the looking. docs/RUNNING.md has the steps for both.
+    network_mode: host
+    # ports:
+    #   - "4870:4870"
+
+    environment:
+      FAREND_PORT: "4870"
+      # FAREND_ALLOW_PUBLIC: "1"
+      # FAREND_TRUST_PROXY: "1"
+
+    volumes:
+      - farend-data:/data
+
+    # Farend needs no special powers, so it gets none.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  farend-data:
+    name: farend-data

@@ -1,0 +1,10 @@
+# Never sent to Docker: things it makes for itself, and anything private.
+node_modules
+dist
+dist-demo
+data
+.git
+.vite
+.vitest
+*.log
+test/e2e/out

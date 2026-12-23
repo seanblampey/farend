@@ -156,7 +156,7 @@ const lan = (name: string, about: string, things: Thing[], more: Partial<Net> = 
 
 export const NETWORKS: Net[] = [
   {
-    name: 'brewery', about: 'The sample site as a working network: 38 devices, three switches that answer SNMP',
+    name: 'brewery', about: 'The sample site as a working network: 37 devices, three switches that answer SNMP',
     me: { plugs: [{ wire: 'lan', as: 'eth0', ip: [`${beer.me.ip}/24`], mac: beer.me.mac }], gateway: '10.20.0.1' },
     crowds: [{ wire: 'lan', bits: 24, gateway: '10.20.0.1', things: beer.things }], dns: ['10.20.0.1'], stayIn: [LAN], truth: beer.truth, limit: 90,
     also: (o, t) => { if (!o.answer.report) return; fromNothing(t, o.answer.report, beer.truth); noFalseAlarms(t, o.answer.report, beer.record, VISITORS); },
@@ -209,7 +209,8 @@ export const NETWORKS: Net[] = [
     routers: [{ name: 'router', plugs: [{ wire: 'lan', as: 'eth0', ip: ['10.20.0.1/24'] }, { wire: 'far', as: 'eth1', ip: ['10.40.0.1/24'] }] }],
     crowds: [{ wire: 'far', bits: 24, gateway: '10.40.0.1', things: small('10.40.0').filter((t) => !t.ip.endsWith('.1')) }],
     stayIn: ['10.40.0.0/24', LAN], order: { targets: ['10.40.0.0/24'] }, limit: 90,
-    truth: { hosts: { '10.40.0.1': { mac: '' }, '10.40.0.20': { mac: '', kind: ['storage'] }, '10.40.0.30': { mac: '', kind: ['printer'] }, '10.40.0.40': { mac: '' }, '10.40.0.41': { mac: '' } }, maybe: ['10.20.0.50', '10.20.0.1', '10.40.0.55', '10.40.0.60'] },
+    // Windows computers give their own hardware address along with their name, even from the far side of a router.
+    truth: { hosts: { '10.40.0.1': { mac: '' }, '10.40.0.20': { mac: '', kind: ['storage'] }, '10.40.0.30': { mac: '', kind: ['printer'] }, '10.40.0.40': {}, '10.40.0.41': {} }, maybe: ['10.20.0.50', '10.20.0.1', '10.40.0.55', '10.40.0.60'] },
     also: (o, t) => advises(t, o, 'It explains why there are no hardware addresses', /router|hardware address/i),
   },
   {

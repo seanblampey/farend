@@ -23,6 +23,7 @@ export type Facts = {
   hostOf: (deviceId: string) => Host | null;
   /** The recorded device a host is matched to. */
   deviceOf: (h: Host) => Device | null;
+  /** Left out of the found list. Writing something down undoes that, so it only counts for things that aren't in the record. */
   isHidden: (h: Host) => boolean;
   /** Everywhere something is proved to be plugged in. */
   placesOf: (h: Host) => Place[];
@@ -53,7 +54,7 @@ export function factsFor(site: Site, live: SiteLive): Facts {
     site, live, l, promised: new Set(),
     hostOf: (id) => host.get(id) ?? null,
     deviceOf: (h) => l.device.get(device.get(h.key) ?? '') ?? null,
-    isHidden: (h) => hidden.has(h.key),
+    isHidden: (h) => hidden.has(h.key) && !device.has(h.key),
     placesOf: (h) => (seen.get(h.key) ?? []).filter((w): w is Place => w.portId !== null),
     wasScanned: (ip) => !targets.length || covered(ip),
   };

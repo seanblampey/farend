@@ -36,7 +36,7 @@ describe('cables that link up slower than they should', () => {
     const [s] = onPort1({ kind: 'printer' }, 100, { cable: { speed: 1000 } });
     expect(s).toMatchObject({ confidence: 'certain', because: ['Core switch port 1 is linked at 100 Mb', 'The record has this cable down as 1 Gb'] });
   });
-  it('leaves things that are asleep, silent or hidden alone', () => {
+  it('leaves things that are asleep or silent alone', () => {
     expect(onPort1({ kind: 'computer' }, 10, { host: { online: false } })).toEqual([]);
     expect(onPort1({ kind: 'computer', mac: '' }, 10, { host: null, port: { macs: [] } })).toEqual([]); // it may well be asleep
     expect(onPort1({ kind: 'till', mac: '' }, 100, { host: null, port: { macs: [] } })).toHaveLength(1);

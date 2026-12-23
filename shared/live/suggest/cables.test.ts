@@ -125,10 +125,10 @@ describe('when to keep quiet', () => {
     expect(find(site, ports({ 1: [1, 2] }))).toEqual([]);
     expect(find(site, ports({ 1: [1] }))).toEqual([]); // only one of them has spoken lately
   });
-  it('makes nothing of phones and laptops, hidden hosts, or things that have gone', () => {
+  it('makes nothing of phones and laptops, or things that have gone', () => {
     expect(find(siteOf([CORE, device('lap', 'laptop', { mac: mac(1) })]), ports({ 9: [1] }))).toEqual([]);
     const site = siteOf([CORE, cam(1)]);
-    expect(find(site, ports({ 9: [1] }), { hidden: [keyOf(mac(1))] })).toEqual([]);
+    expect(find(site, ports({ 9: [1] }), { hidden: [keyOf(mac(1))] })).toHaveLength(1); // it was hidden before it was written down
     expect(find(site, ports({ 9: [1] }), { hosts: hostsFor(site).map((h) => ({ ...h, online: h.mac === mac(200) })) })).toEqual([]);
   });
   it('believes neither of two switches that both seem to have it', () => {

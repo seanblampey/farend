@@ -38,9 +38,9 @@ describe('devices that have stopped answering', () => {
     const now = live({ hosts: [host({ mac: mac(1), online: false, kind: 'mobile' }), host({ mac: mac(9) })] });
     expect(titles(quietFindings(factsFor(siteOf([device('t', 'till', { name: 'Till 7', mac: mac(1), watch: true })]), now)))).toEqual(['Till 7 has stopped answering']);
   });
-  it('leaves hidden hosts out', () => {
+  it('still says so for something hidden from the found list before anybody wrote it down', () => {
     const till = hostsFor(brewery).find((h) => h.ips[0] === '10.20.0.133')!;
-    expect(without(['till-3'], { hidden: [till.key] })).toEqual([]);
+    expect(titles(without(['till-3'], { hidden: [till.key] }))).toEqual(['Till 3 has stopped answering']);
   });
   it('is less sure when only a name says which device it is', () => {
     const now = live({ hosts: [host({ mac: mac(1), name: 'till-7', online: false }), host({ mac: mac(9) })] });

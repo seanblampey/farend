@@ -93,7 +93,7 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .worthText { display: grid; gap: 4px; min-width: 0; }
 .worthText p { color: var(--ink-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .worthText .buttons { margin-top: 6px; }
-.worthTitle { justify-self: start; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; line-height: 1.4; }
+.worthTitle { justify-self: start; text-wrap: balance; padding: 0; border: 0; background: none; text-align: left; font-weight: 620; line-height: 1.4; }
 .worthTitle:hover { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--jacket); text-underline-offset: 3px; }
 .worth details { font-size: var(--t-small); color: var(--ink-3); }
 .worth summary { cursor: pointer; width: fit-content; padding: 2px 0; }

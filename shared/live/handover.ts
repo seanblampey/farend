@@ -53,7 +53,7 @@ export function handover(site: Site, live: SiteLive, now: string): Sentence[] {
 
 const SAW_NOTHING = line('look', 'The last scan saw nothing at all, so check the connection of the computer that ran it.');
 const isScanned = (f: Facts): boolean => f.live.lastScan !== null || f.live.hosts.length > 0;
-/** A page opened with the code from a label is not told where the scan looked, or what is on watch. */
+/** A page opened with the code from a label is not told where the scan looked. A visitor can't change logins or what is on watch, so the note says nothing of those. */
 const isShared = (f: Facts): boolean => f.live.lastScan?.vantage.targets.length === 0;
 
 function emptySite(f: Facts): Sentence[] {

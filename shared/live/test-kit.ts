@@ -1,5 +1,5 @@
 // Building blocks for tests: hosts, switch ports and live pictures with only the interesting parts spelled out.
-import { emptyLive, internetEnd, makeCable, makeDevice, makeSite, placeEnd, portEnd } from '../make.ts';
+import { emptyLive, hostKey, internetEnd, makeCable, makeDevice, makeSite, placeEnd, portEnd } from '../make.ts';
 import { applyOps } from '../ops.ts';
 import { Ops, type Cable, type CableEnd, type Device, type Host, type SeenLink, type Site, type SiteLive, type SwitchPort, type SwitchView } from '../schema.ts';
 import { GENERIC } from '../library/generic.ts';
@@ -7,12 +7,12 @@ import type { Suggestion } from './types.ts';
 
 export const AT = '2026-12-23T04:00:00.000Z';
 export const mac = (n: number): string => `00:00:5e:00:53:${n.toString(16).padStart(2, '0')}`;
-export const keyOf = (m: string): string => m.replaceAll(':', '-');
+export const keyOf = (m: string): string => hostKey(m, '');
 
 export function host(p: Partial<Host>): Host {
   const ip = p.ips?.[0] ?? '';
   return {
-    key: p.mac ? keyOf(p.mac) : `ip-${ip.replace(/[^0-9a-z]+/gi, '-')}`, mac: '', ips: [], name: '', names: [], maker: '', model: '', system: '',
+    key: hostKey(p.mac ?? '', ip), mac: '', ips: [], name: '', names: [], maker: '', model: '', system: '',
     kind: 'other', confidence: 0.6, because: [], services: [], link: '', online: true, rtt: 1, privateMac: false, wifiVia: '', firstSeen: AT, lastSeen: AT, ...p,
   };
 }

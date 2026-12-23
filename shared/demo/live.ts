@@ -3,7 +3,7 @@
 // Music player knows its own model and serial number, and two things have turned up that nobody wrote down.
 import { portsOf } from '../faceplate.ts';
 import { endKey, lookup, portInfo, templateOf } from '../lookup.ts';
-import { emptyLive } from '../make.ts';
+import { emptyLive, hostKey } from '../make.ts';
 import type { Advice, Device, DeviceKind, Host, NameSource, ScanReport, SeenLink, Service, Site, SiteLive, Stage, StageId, SwitchPort, SwitchView, Vantage } from '../schema.ts';
 import { followFrom, networkMap } from '../trace.ts';
 import { DEVICE_KINDS, count } from '../words.ts';
@@ -77,7 +77,7 @@ const TIRED = { deviceId: 'office-switch', portId: 'lan-5' };
 const QUIET = 'till-3';
 
 const slug = (name: string): string => name.toLowerCase().replace(/’/g, '').replace(/[^a-z0-9]+/g, '-');
-const keyOf = (d: Pick<Device, 'mac'>): string => d.mac.replaceAll(':', '-');
+const keyOf = (d: Pick<Device, 'mac'>): string => hostKey(d.mac, '');
 const NAMES_WITH_SPACES: NameSource[] = ['mdns', 'upnp', 'wsd'];
 
 function hostFor(d: Pick<Device, 'id' | 'name' | 'kind' | 'ip' | 'mac' | 'hostname'>, i: number, at: string): Host {

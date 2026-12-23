@@ -85,6 +85,9 @@ export const emptyLive = (siteId: string): SiteLive => ({
   watch: { on: false, every: 15, request: null },
 });
 
+/** What something found on the network goes by, the same on every scan: '00:00:5e:00:53:1b' becomes '00-00-5e-00-53-1b', and with no hardware address '10.0.0.5' becomes 'ip-10-0-0-5'. */
+export const hostKey = (mac: string, ip: string): string => (mac ? mac.replaceAll(':', '-') : `ip-${ip.replace(/[^0-9a-zA-Z]+/g, '-')}`);
+
 /** '00-00-5E-00-53-1B', '0000.5e00.531b' or '0:0:5e:…' to '00:00:5e:00:53:1b'. Returns '' when it is not a hardware address. */
 export function tidyMac(input: string): string {
   const s = input.trim().toLowerCase();

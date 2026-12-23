@@ -3,21 +3,31 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button, IconButton } from './Button.tsx';
 import s from './kit.module.css';
 
-type Toast = { id: number; text: string; tone: 'plain' | 'bad'; action?: { label: string; run: () => void } };
+type Toast = { id: number; text: string; tone: 'plain' | 'bad'; action?: { label: string; run: () => void }; about?: string };
 let list: Toast[] = [];
 let next = 1;
 const watchers = new Set<() => void>();
 const set = (l: Toast[]) => { list = l; for (const w of watchers) w(); };
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 const drop = (id: number) => { clearTimeout(timers.get(id)); timers.delete(id); set(list.filter((t) => t.id !== id)); };
+const dropIn = (id: number, ms: number) => { clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => drop(id), ms)); };
 
-/** A short message at the bottom of the screen. Bad news stays longer. The same words are never stacked twice. */
-export function say(text: string, o: { tone?: Toast['tone']; action?: Toast['action'] } = {}): void {
-  for (const t of list) if (t.text === text) drop(t.id);
+/**
+ * A short message at the bottom of the screen. Bad news stays longer. The same words are never stacked twice,
+ * and a newer message `about` the same thing takes the older one's place.
+ */
+export function say(text: string, o: { tone?: Toast['tone']; action?: Toast['action']; about?: string } = {}): void {
+  for (const t of list) if (t.text === text || (o.about && t.about === o.about)) drop(t.id);
   const id = next++;
-  set([...list.slice(-2), { id, text, tone: o.tone ?? 'plain', action: o.action }]);
-  timers.set(id, setTimeout(() => drop(id), o.tone === 'bad' ? 9000 : o.action ? 7000 : 4000));
+  set([...list.slice(-2), { id, text, tone: o.tone ?? 'plain', action: o.action, about: o.about }]);
+  dropIn(id, o.tone === 'bad' ? 9000 : o.action ? 7000 : 4000);
 }
+/** Takes away a message that is no longer true. */
+export function unsay(about: string): void { for (const t of list) if (t.about === about) drop(t.id); }
+
+/** Nothing leaves while someone is pointing at it or has the keyboard on it. */
+const hold = () => { for (const t of timers.values()) clearTimeout(t); };
+const letGo = () => { for (const t of list) dropIn(t.id, 3000); };
 
 export function Toasts() {
   const items = useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => list, () => list);
@@ -25,12 +35,12 @@ export function Toasts() {
   // The top layer keeps messages above open dialogs; re-opening moves them back to the top.
   useEffect(() => { const el = box.current; if (!el) return; if (el.matches(':popover-open')) el.hidePopover(); if (items.length) el.showPopover(); }, [items]);
   return (
-    <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite">
+    <div ref={box} popover="manual" className={s.toasts} role="status" aria-live="polite" onPointerEnter={hold} onPointerLeave={letGo} onFocus={hold} onBlur={letGo}>
       {items.map((t) => (
         <div key={t.id} className={s.toast} data-tone={t.tone} role={t.tone === 'bad' ? 'alert' : undefined}>
           <span>{t.text}</span>
-          {t.action && <Button size="small" onClick={() => { t.action?.run(); drop(t.id); }}>{t.action.label}</Button>}
-          <IconButton size="small" icon={<X size={16} />} label="Dismiss" onClick={() => drop(t.id)} />
+          {t.action && <Button size="small" onClick={() => { t.action?.run(); drop(t.id); letGo(); }}>{t.action.label}</Button>}
+          <IconButton size="small" icon={<X size={16} />} label="Dismiss" onClick={() => { drop(t.id); letGo(); }} />
         </div>
       ))}
     </div>

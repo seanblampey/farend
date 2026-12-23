@@ -118,6 +118,26 @@ describe('changing a site', () => {
     expect(say([{ op: 'cable.remove', id: 'lead-core-17' }])).toBe('Unplugged Core switch port 17 from Patch panel A port 17');
     expect(say([{ op: 'rack.add', rack: makeRack({ name: 'A' }) }, { op: 'rack.add', rack: makeRack({ name: 'B' }) }, { op: 'cable.remove', id: 'server-1' }])).toBe('Added 2 racks, removed 1 cable');
   });
+  it('says what a group change was for, not how it was made', () => {
+    const say = (ops: Parameters<typeof applyOps>[1]) => describeOps(site, applyOps(site, ops).site, ops);
+    const into = (id: string, rackId: string, u: number) => ({ op: 'device.update' as const, id, patch: { place: { type: 'rack' as const, rackId, u, offset: 0, side: 'rear' as const } } });
+    const shelf = makeDevice({ name: 'Shelf', kind: 'shelf', templateId: site.devices.find((d) => d.kind === 'shelf')!.templateId, place: { type: 'rack', rackId: 'rack-pack', u: 1, offset: 0, side: 'rear' } });
+    const nas = makeDevice({ name: 'Big NAS', kind: 'storage', templateId: 'gen-switch-24-poe', place: { type: 'room', roomId: null, spot: '' } });
+    // What comes along with a device goes without saying.
+    expect(say([{ op: 'template.put', template: GENERIC[0] }, { op: 'device.add', device: nas }])).toBe('Added Big NAS');
+    expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2)])).toBe('Moved Core switch to unit 2 of Packaging cabinet');
+    expect(say([{ op: 'device.add', device: shelf }])).toBe('Added Shelf');
+    expect(say([{ op: 'template.put', template: GENERIC[0] }])).toBe(`Updated the equipment type ${GENERIC[0].model}`);
+    expect(say([{ op: 'device.add', device: nas }, { op: 'cable.remove', id: 'server-1' }])).toBe('Added Big NAS, removed 1 cable');
+    // Many at once.
+    expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2), into('office-switch', 'rack-pack', 4)])).toBe('Put 2 devices in Packaging cabinet');
+    expect(say([into('core', 'rack-main', 10), into('office-switch', 'rack-main', 8)])).toBe('Moved 2 devices in Main rack');
+    expect(say([into('core', 'rack-main', 10), { op: 'device.update', id: 'till-1', patch: { place: { type: 'room', roomId: null, spot: '' } } }])).toBe('Moved 2 devices');
+    expect(say([{ op: 'device.update', id: 'core', patch: { status: 'confirmed' } }, { op: 'device.update', id: 'till-1', patch: { status: 'confirmed' } }])).toBe('Confirmed 2 devices');
+    expect(say([{ op: 'device.update', id: 'core', patch: { status: 'flagged' } }, { op: 'cable.update', id: 'server-1', patch: { status: 'flagged' } }])).toBe('Flagged 1 device and 1 cable');
+    expect(say([{ op: 'device.update', id: 'core', patch: { status: 'flagged' } }, { op: 'device.update', id: 'till-1', patch: { status: 'confirmed' } }])).toBe('Changed 2 devices');
+    expect(say([])).toBe('Made some changes');
+  });
   it('knows which units are free', () => {
     expect(freeSpace(site, 'rack-main')).toEqual([{ from: 18, to: 18 }, { from: 15, to: 15 }, { from: 5, to: 10 }]);
   });

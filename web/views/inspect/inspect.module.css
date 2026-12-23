@@ -48,6 +48,13 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .free > button { margin-right: -6px; }
 .face { width: 100%; height: auto; border-radius: 2px; }
 
+/* gear with no place yet */
+.waiting { display: grid; gap: 2px; }
+.waiting label { align-items: center; }
+.waiting label input { margin: 0; }
+.waitingOne { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 9px; align-items: center; }
+.waitingOne > svg { justify-self: center; color: var(--ink-3); }
+
 /* words */
 .jump { display: inline; padding: 0; border: 0; background: none; font-weight: inherit; text-align: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .jump:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }

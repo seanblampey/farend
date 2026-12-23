@@ -357,7 +357,10 @@ export function applyOps(site: Site, ops: Op[], at: string = nowIso()): Applied 
 
 /** One plain sentence for the history list. */
 export function describeOps(before: Site, after: Site, ops: Op[]): string {
-  const one = ops.length === 1 ? ops[0] : null;
+  // An equipment type or a shelf that comes along with something else goes without saying.
+  const main = ops.filter((o) => o.op !== 'template.put' && !(o.op === 'device.add' && o.device.kind === 'shelf'));
+  const told = main.length ? main : ops;
+  const one = told.length === 1 ? told[0] : null;
   const was = lookup(before);
   const now = lookup(after);
   const dev = (id: string): string => now.device.get(id)?.name ?? was.device.get(id)?.name ?? 'a device';
@@ -399,15 +402,30 @@ export function describeOps(before: Site, after: Site, ops: Op[]): string {
     }
   }
   const tally = (verb: string, kinds: [string, string][]): string => {
-    const parts = kinds.map(([opName, word]) => [ops.filter((o) => o.op === opName).length, word] as const).filter(([n]) => n > 0).map(([n, w]) => count(n, w));
+    const parts = kinds.map(([opName, word]) => [told.filter((o) => o.op === opName), word] as const).filter(([all]) => all.length > 0)
+      // One device among other things is worth its name.
+      .map(([all, word]) => (all.length === 1 && all[0].op === 'device.add' ? all[0].device.name : all.length === 1 && all[0].op === 'device.remove' ? dev(all[0].id) : count(all.length, word)));
     return parts.length ? `${verb} ${parts.join(' and ')}` : '';
   };
+  const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+  const ups = told.filter((o) => o.op === 'device.update');
+  if (ups.length && ups.length === told.length) {
+    const many = count(ups.length, 'device');
+    const rackNow = (o: (typeof ups)[number]): string => (o.patch.place?.type === 'rack' ? o.patch.place.rackId : '');
+    const rackWas = (o: (typeof ups)[number]): string => { const p = was.device.get(o.id)?.place; return p?.type === 'rack' ? p.rackId : ''; };
+    const rackId = rackNow(ups[0]);
+    if (rackId && ups.every((o) => rackNow(o) === rackId)) return `${ups.every((o) => rackWas(o) === rackId) ? 'Moved' : 'Put'} ${many} in ${now.rack.get(rackId)?.name ?? 'the rack'}`;
+    if (ups.every((o) => o.patch.place)) return `Moved ${many}`;
+  }
+  const marks = told.map((o) => (o.op === 'device.update' || o.op === 'cable.update' ? o.patch.status : undefined));
+  const mark = marks[0] === 'confirmed' ? 'confirmed' : marks[0] === 'flagged' ? 'flagged' : '';
+  if (mark && marks.every((m) => m === mark)) return sentence(tally(mark, [['device.update', 'device'], ['cable.update', 'cable']]));
   const parts = [
     tally('added', [['rack.add', 'rack'], ['device.add', 'device'], ['cable.add', 'cable'], ['photo.add', 'photo']]),
     tally('changed', [['device.update', 'device'], ['cable.update', 'cable'], ['port.update', 'port'], ['rack.update', 'rack']]),
     tally('removed', [['rack.remove', 'rack'], ['device.remove', 'device'], ['cable.remove', 'cable'], ['photo.remove', 'photo']]),
   ].filter(Boolean).join(', ');
-  return parts ? parts[0].toUpperCase() + parts.slice(1) : 'Made some changes';
+  return parts ? sentence(parts) : 'Made some changes';
 }
 
 export { templateOf };

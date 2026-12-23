@@ -8,9 +8,11 @@ import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { ButtonLink, PortLight, RackIcon } from '../../ui/index.ts';
+import { unracked } from '../rack/fill.ts';
 import { Card } from './Card.tsx';
 import s from './inspect.module.css';
 import { Jump, Row, Section } from './parts.tsx';
+import { Unracked } from './Unracked.tsx';
 import { WorthItem } from './Worth.tsx';
 
 const MOST = 4;
@@ -23,9 +25,11 @@ export function SiteCard() {
   const worth = useSuggestions();
   const lines = useMemo(() => handover(site, live, new Date(now).toISOString()), [site, live, now]);
   const scanned = live.lastScan?.finishedAt;
-  const sub = worth.length ? `${count(worth.length, 'thing')} worth a look` : scanned ? 'Nothing needs a look' : 'Not scanned yet';
+  const waiting = useMemo(() => (canEdit && site.racks.length ? unracked(site) : []), [canEdit, site]);
+  const sub = waiting.length ? `${count(waiting.length, 'device')} to put in a rack` : worth.length ? `${count(worth.length, 'thing')} worth a look` : scanned ? 'Nothing needs a look' : 'Not scanned yet';
   return (
     <Card subject="site" title="How things are" sub={sub}>
+      {waiting.length > 0 && <Unracked gear={waiting} />}
       {lines.length > 0 && (
         <Section>
           <ul className={s.handover}>

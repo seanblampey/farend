@@ -6,7 +6,7 @@ import { lookup } from '../../shared/lookup.ts';
 import { OpError, applyOps, describeOps } from '../../shared/ops.ts';
 import type { Op, Share, Site, SiteEvent, SiteLive, Stage } from '../../shared/schema.ts';
 import { pathToInternet, wholeRun } from '../../shared/trace.ts';
-import { say } from '../ui/Toast.tsx';
+import { say, unsay } from '../ui/Toast.tsx';
 import { BackendError, type Backend } from './backend.ts';
 import { sameTarget } from './where.ts';
 
@@ -57,10 +57,13 @@ export type SiteStore = UseBoundStore<StoreApi<SiteState>> & { close: () => void
 export function createSiteStore(backend: Backend, first: { site: Site; live: SiteLive; share: Share }): SiteStore {
   const siteId = first.site.id;
   let queue: Promise<unknown> = Promise.resolve();
+  /** Done when every change made so far has been saved or refused, and can be undone. */
+  let settled: Promise<unknown> = Promise.resolve();
+  const settle = <T,>(work: () => Promise<T>): Promise<T> => { const job = work(); settled = Promise.all([settled, job.catch(() => {})]); return job; };
 
   const store = create<SiteState>()((set, get) => {
     /** Applies here first, then sends. If the server says no, puts back the true record and explains. */
-    const send = async (ops: Op[], said?: string): Promise<Op[] | null> => {
+    const send = async (ops: Op[]): Promise<Op[] | null> => {
       let undo: Op[];
       try {
         const done = applyOps(get().site, ops);
@@ -77,7 +80,6 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
         const { version } = await job;
         set((s) => ({ saving: s.saving - 1 }));
         if (version !== expected && get().saving === 0) await get().reload();
-        if (said) say(said, undo.length ? { action: { label: 'Undo', run: () => void get().undo() } } : {});
         return undo;
       } catch (e) {
         set((s) => ({ saving: s.saving - 1 }));
@@ -93,27 +95,38 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
       setLights: (lights) => set({ lights, ...(lights ? {} : { mode: 'look' as const }) }),
       setMode: (mode) => set({ mode, ...(mode === 'look' ? {} : { lights: true }) }),
       showRack: (rackId) => set({ rackId }),
-      change: async (ops, said) => {
+      change: (ops, said) => settle(async () => {
         if (!ops.length) return true;
         const before = get().site;
-        const undo = await send(ops, said);
+        const undo = await send(ops);
         if (!undo) return false;
-        if (undo.length) set((s) => ({ undos: [...s.undos.slice(-49), { label: describeOps(before, applySafely(before, ops), ops), ops: undo }], redos: [] }));
+        if (!undo.length) { if (said) say(said); return true; }
+        const step: Step = { label: describeOps(before, applySafely(before, ops), ops), ops: undo };
+        set((s) => ({ undos: [...s.undos.slice(-49), step], redos: [] }));
+        // Only the newest change can be undone, so its message takes the place of the one before.
+        if (said) say(said, { about: 'change', action: { label: 'Undo', run: () => { if (get().undos.at(-1) === step) void get().undo(); } } });
+        else unsay('change');
         return true;
-      },
+      }),
       undo: async () => {
+        await settled; // a change still being saved is the newest one
         const step = get().undos.at(-1);
         if (!step) return;
         set((s) => ({ undos: s.undos.slice(0, -1) }));
-        const redo = await send(step.ops);
-        if (redo) { set((s) => ({ redos: [...s.redos, { label: step.label, ops: redo }] })); say(`Undone: ${lower(step.label)}`); }
+        await settle(async () => {
+          const redo = await send(step.ops);
+          if (redo) { set((s) => ({ redos: [...s.redos, { label: step.label, ops: redo }] })); say(`Undone: ${lower(step.label)}`, { about: 'change' }); }
+        });
       },
       redo: async () => {
+        await settled;
         const step = get().redos.at(-1);
         if (!step) return;
         set((s) => ({ redos: s.redos.slice(0, -1) }));
-        const undo = await send(step.ops);
-        if (undo) { set((s) => ({ undos: [...s.undos, { label: step.label, ops: undo }] })); say(`Done again: ${lower(step.label)}`); }
+        await settle(async () => {
+          const undo = await send(step.ops);
+          if (undo) { set((s) => ({ undos: [...s.undos, { label: step.label, ops: undo }] })); say(`Done again: ${lower(step.label)}`, { about: 'change' }); }
+        });
       },
       setShare: (share) => set({ share }),
       reload: async () => {

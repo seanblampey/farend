@@ -79,16 +79,14 @@ await step('A new Farend asks for its first person, and wants the code from the 
   await sam.sees('Welcome, Sam');
 });
 
-await step('They name the place, which gives them an empty record', async () => {
+await step('They name the place, and Farend starts looking around straight away', async () => {
   await sam.types('What is this place called?', 'Saltbush Brewing');
   await sam.presses('Scan this network');
   await sam.page.waitForURL('**/sites/*/network');
-  await sam.sees('Not scanned yet');
+  await sam.sees('answered so far');
 });
 
-await step('Farend looks around and shows how it is going', async () => {
-  await sam.presses('Scan this network');
-  await sam.sees('answered so far');
+await step('The scan finishes, and nothing it found is in the record yet', async () => {
   await sam.sees('things answered', undefined, 90_000);
   await sam.sees('None of them is in the record yet.');
 });
@@ -99,11 +97,25 @@ await step('One press writes everything down', async () => {
   await sam.seesNo('None of them is in the record yet.');
 });
 
+await step('What was found goes into the rack, comes out with one Undo, and goes back in', async () => {
+  await sam.follows('Put the gear in its rack');
+  await sam.sees('8 devices to put in a rack');
+  await sam.presses('Put all 8 in Main rack');
+  await sam.sees('8 devices put in Main rack');
+  await sam.seesNo('Not in a rack yet');
+  // The message about adding everything has gone by now, so there is only one Undo, and it is this one's.
+  await sam.presses('Undo', sam.page.getByRole('status'));
+  await sam.sees('Undone: put 8 devices in Main rack');
+  await sam.sees('8 devices to put in a rack');
+  await sam.presses('Put all 8 in Main rack');
+  await sam.sees('9 devices, full'); // the small box stands on a shelf, which counts as one
+});
+
 await step('They look for the tills in the list of devices', async () => {
   await sam.follows('Devices');
-  await sam.sees('35 devices');
+  await sam.sees('35 devices on the network');
   await sam.types('Find a device', 'till');
-  await sam.sees('3 of 35 devices');
+  await sam.sees('3 of 36 devices');
 });
 
 await step('They add someone who can only look, who signs in on a phone', async () => {
@@ -177,7 +189,7 @@ await step('A site saved to a file can be brought back beside itself', async () 
   await sam.presses('Bring back a saved site');
   await (await choosing).setFiles({ name: 'saltbush-brewing.farend.json', mimeType: 'application/json', buffer: readFileSync(file) });
   await sam.sees('Add a second Saltbush Brewing?');
-  await sam.sees(/35 devices, \d+ cables/);
+  await sam.sees(/36 devices, \d+ cables/);
   await sam.presses('Add a second copy');
   await sam.sees('Saltbush Brewing is back');
   await sam.page.waitForURL('**/sites/*');

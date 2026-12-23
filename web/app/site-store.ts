@@ -1,16 +1,21 @@
 // One open site: the record, what the network says, what is selected, and instant edits with undo.
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
-import { sortStages } from './stages.ts';
+import { checkShape } from '../../shared/checking.ts';
 import type { Target } from '../../shared/live.ts';
 import { lookup } from '../../shared/lookup.ts';
-import { OpError, applyOps, describeOps } from '../../shared/ops.ts';
-import type { Op, Share, Site, SiteEvent, SiteLive, Stage } from '../../shared/schema.ts';
+import { newId } from '../../shared/make.ts';
+import { OpError, describeOps } from '../../shared/ops.ts';
+import { Ops, type Op, type Share, type Site, type SiteEvent, type SiteLive, type Stage } from '../../shared/schema.ts';
 import { pathToInternet, wholeRun } from '../../shared/trace.ts';
+import { count } from '../../shared/words.ts';
 import { say, unsay } from '../ui/Toast.tsx';
 import { BackendError, type Backend } from './backend.ts';
+import { openLine } from './line.ts';
+import { openRecord, type Mine } from './open-record.ts';
+import { sortStages } from './stages.ts';
+import { wayBack, wayBackWords, type Step } from './undo.ts';
 import { sameTarget } from './where.ts';
 
-export type Step = { label: string; ops: Op[] };
 export type ScanView = { id: string; /** Where it is looking. */ targets: string[]; stages: Stage[]; found: number; recent: string[] };
 export type Mode = 'look' | 'edit' | 'connect';
 
@@ -20,8 +25,10 @@ export type SiteState = {
   share: Share;
   /** False while live updates have dropped out. */
   linked: boolean;
-  /** Changes still on their way to the server. */
+  /** Changes the server hasn't answered yet. `site` has them already. */
   saving: number;
+  /** True while those can't get through. They are kept, and tried again until they do. */
+  stuck: boolean;
   scan: ScanView | null;
   scanEnded: { ok: boolean; message: string; at: number } | null;
 
@@ -32,6 +39,7 @@ export type SiteState = {
   /** null shows every rack. */
   rackId: string | null;
 
+  /** What this person did on this visit and can take back, newest last. */
   undos: Step[];
   redos: Step[];
 
@@ -40,8 +48,8 @@ export type SiteState = {
   setMode: (m: Mode) => void;
   showRack: (id: string | null) => void;
   /**
-   * Makes a change at once and saves it in the background. Resolves true when it is saved, false when it was refused
-   * (the reason has already been shown). `said` is the message to show, e.g. 'Added to the record'.
+   * Makes a change at once and saves it in the background. Resolves true when it is saved, or is taking a while (it is kept until
+   * it gets through), and false when it was refused (the reason has already been shown). `said` is the message to show, e.g. 'Added to the record'.
    */
   change: (ops: Op[], said?: string) => Promise<boolean>;
   undo: () => Promise<void>;
@@ -54,129 +62,193 @@ export type SiteState = {
 };
 export type SiteStore = UseBoundStore<StoreApi<SiteState>> & { close: () => void };
 
-const FIRST_ASK = 500;
-const LONGEST_ASK = 60_000;
+/** The most that one request may hold. */
+const AT_ONCE = 5000;
+const STEPS = 50;
+/** How often to fetch the whole site while live updates can't get through, and while something is missing here although they do. */
+const WAITS = { cutOff: [500, 60_000], behind: [250, 10_000] } as const;
 const isSeen = (): boolean => typeof document === 'undefined' || document.visibilityState === 'visible';
+const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** `onGone` is told once if the site turns out to have been removed. Nothing more is asked about it after that. */
 export function createSiteStore(backend: Backend, first: { site: Site; live: SiteLive; share: Share }, onGone: () => void = () => {}): SiteStore {
   const siteId = first.site.id;
-  let queue: Promise<unknown> = Promise.resolve();
-  /** Done when every change made so far has been saved or refused, and can be undone. */
-  let settled: Promise<unknown> = Promise.resolve();
-  const settle = <T,>(work: () => Promise<T>): Promise<T> => { const job = work(); settled = Promise.all([settled, job.catch(() => {})]); return job; };
+  const record = openRecord(first.site);
+  let isClosed = false;
+  let isUp = true;
+  /** How often live updates have dropped out, and whether something may have been missed since. */
+  let drops = 0;
+  let isStale = false;
 
   const store = create<SiteState>()((set, get) => {
-    /** Applies here first, then sends. If the server says no, puts back the true record and explains. */
-    const send = async (ops: Op[]): Promise<Op[] | null> => {
-      let undo: Op[];
-      try {
-        const done = applyOps(get().site, ops);
-        undo = done.undo;
-        set((s) => ({ site: done.site, saving: s.saving + 1, ...keepSelection(done.site, s.selected) }));
-      } catch (e) {
-        say(e instanceof OpError ? e.message : 'That change could not be made.', { tone: 'bad' });
-        return null;
-      }
-      const expected = get().site.version;
-      const job = queue.then(() => backend.change(siteId, ops));
-      queue = job.catch(() => {});
-      try {
-        const { version } = await job;
-        set((s) => ({ saving: s.saving - 1 }));
-        if (version !== expected && get().saving === 0) await get().reload();
-        return undo;
-      } catch (e) {
-        set((s) => ({ saving: s.saving - 1 }));
-        say(e instanceof BackendError ? e.message : 'That change could not be saved.', { tone: 'bad' });
-        await get().reload().catch(() => {});
-        return null;
-      }
+    /* ---------------------------------------------------------------- my changes */
+
+    /** What an undo or a redo goes back on, and which list that step came from. */
+    const goesBackOn = new Map<Mine, { step: Step; from: 'undos' | 'redos' }>();
+    /** Whether one was refused since Farend stopped answering. */
+    let hasLost = false;
+    const line = openLine({
+      post: async (c) => {
+        // When only the answer got lost, live updates may have told us already that the server has it.
+        if (c.version === null) record.saved(c.id, (await backend.change(siteId, c.ops, c.id)).version);
+        goesBackOn.delete(c);
+        show();
+        if (record.isBehind()) catchUp(WAITS.behind[0]); // live updates may be about to say what came before it
+      },
+      onCount: (saving, stuck) => {
+        if (get().stuck && !stuck) { if (hasLost) unsay('stuck'); else say('Everything is saved now.', { about: 'stuck' }); }
+        set({ saving, stuck });
+      },
+      onStuck: (isAway) => {
+        hasLost = false;
+        say(`Farend ${isAway ? 'isn’t answering' : 'is very busy'}. Your changes are kept on this page and saved as soon as they can be, so leave it open.`, { tone: 'bad', about: 'stuck' });
+      },
+      onRefused: (c, problem, wasKept) => {
+        hasLost = true;
+        const { undos, redos } = get();
+        const mine = [...undos, ...redos].find((s) => s.parts.includes(c));
+        const back = goesBackOn.get(c);
+        const isSignedOut = problem.kind === 'signed-out';
+        // None of the others will get through without a sign-in, and an undo of something that was never made has no point.
+        const gone = new Set(isSignedOut ? [c, ...line.waiting()] : [c]);
+        for (const w of line.waiting()) if (goesBackOn.get(w)?.step.parts.some((p) => gone.has(p))) gone.add(w);
+        for (const g of gone) { line.drop(g); record.drop(g.id); goesBackOn.delete(g); }
+        const isWhole = (s: Step): boolean => !s.parts.some((p) => gone.has(p));
+        const lists = { undos: undos.filter(isWhole), redos: redos.filter(isWhole) };
+        // What couldn't be undone is still there to be undone.
+        if (back && isWhole(back.step) && !lists[back.from].includes(back.step)) lists[back.from] = [...lists[back.from], back.step].sort((a, b) => a.at - b.at);
+        show(lists);
+        const why = isSignedOut ? `You have been signed out. Sign in, then make ${gone.size > 1 ? 'them' : 'that change'} again.` : problem.message;
+        const what = gone.size > 1 && isSignedOut ? count(gone.size, 'change') : mine && lower(mine.label);
+        const how = back ? (back.from === 'undos' ? 'Not undone' : 'Not done again') : wasKept || isSignedOut ? 'Not saved' : '';
+        say(how && what ? `${how}: ${what}. ${why}` : why, { tone: 'bad' });
+        if (!isClosed) void get().reload().catch(() => {}); // the reason may be something this page doesn't know yet
+      },
+    });
+    /** Shows the record as it is now. */
+    const show = (more: Partial<SiteState> = {}): void => {
+      const site = record.site();
+      set((s) => ({ ...more, ...(site === s.site ? {} : { site, ...keepSelection(site, s.selected) }) }));
     };
+
+    let steps = 0;
+    const goBack = (from: 'undos' | 'redos') => async (): Promise<void> => {
+      const step = get()[from].at(-1);
+      if (!step) return;
+      const way = wayBack(step, get().site);
+      const { text, isAll } = wayBackWords(step, way, from === 'redos');
+      set((s) => ({ [from]: s[from].filter((x) => x !== step) }));
+      const parts: Mine[] = [];
+      for (let i = 0; i < way.ops.length; i += AT_ONCE) {
+        const c = record.add(newId('c'), way.ops.slice(i, i + AT_ONCE));
+        goesBackOn.set(c, { step, from });
+        parts.push(c);
+      }
+      const back: Step = { label: step.label, parts, at: ++steps };
+      show(!parts.length ? {} : from === 'undos' ? { redos: [...get().redos, back] } : { undos: [...get().undos, back] });
+      const ends = await Promise.all(parts.map((c) => line.add(c)));
+      if (ends.every((e) => e === 'saved')) say(text, { about: 'change', tone: isAll ? 'plain' : 'bad' });
+    };
+
+    /* ---------------------------------------------------------------- whole copies */
+
+    let asked = 0;
+    let taken = 0;
+    const reload = async (): Promise<void> => {
+      const mine = ++asked;
+      const heldSince = isUp ? drops : -1;
+      const knew = record.newest();
+      const { live, share } = get();
+      const fresh = await backend.site(siteId).catch((e) => { if (e instanceof BackendError && e.kind === 'not-found') gone(); throw e; });
+      line.hurry();
+      record.take(fresh.site, knew);
+      const isLatest = mine > taken;
+      if (isLatest) { taken = mine; if (heldSince === drops) isStale = false; }
+      // Whatever has come in or been set here since asking is newer than the copy.
+      show(isLatest ? { ...(get().live === live ? { live: fresh.live } : {}), ...(get().share === share ? { share: fresh.share } : {}) } : {});
+    };
+
     return {
-      ...first, linked: true, saving: 0, scan: null, scanEnded: null,
+      ...first, linked: true, saving: 0, stuck: false, scan: null, scanEnded: null,
       selected: null, lights: true, mode: 'look', rackId: null, undos: [], redos: [],
       select: (t) => { if (!sameTarget(t, get().selected)) set({ selected: t }); },
       setLights: (lights) => set({ lights, ...(lights ? {} : { mode: 'look' as const }) }),
       setMode: (mode) => set({ mode, ...(mode === 'look' ? {} : { lights: true }) }),
       showRack: (rackId) => set({ rackId }),
-      change: (ops, said) => settle(async () => {
+      change: async (ops, said) => {
         if (!ops.length) return true;
         const before = get().site;
-        const undo = await send(ops);
-        if (!undo) return false;
-        if (!undo.length) { if (said) say(said); return true; }
-        const step: Step = { label: describeOps(before, applySafely(before, ops), ops), ops: undo };
-        set((s) => ({ undos: [...s.undos.slice(-49), step], redos: [] }));
+        const checked = checkShape(Ops, ops); // tidied just as the server will tidy it, so that both hold the same
+        if (!checked.ok) { say(checked.message, { tone: 'bad' }); return false; }
+        let c: Mine;
+        try { c = record.add(newId('c'), checked.value); } catch (e) {
+          if (!(e instanceof OpError)) throw e;
+          say(e.message, { tone: 'bad' });
+          return false;
+        }
+        const step: Step | null = c.undo.length ? { label: describeOps(before, c.after, c.ops), parts: [c], at: ++steps } : null;
+        show(step ? { undos: [...get().undos, step].slice(-STEPS), redos: [] } : {});
+        const end = await line.add(c);
+        if (end !== 'saved') return end === 'kept';
         // Only the newest change can be undone, so its message takes the place of the one before.
-        if (said) say(said, { about: 'change', action: { label: 'Undo', run: () => { if (get().undos.at(-1) === step) void get().undo(); } } });
-        else unsay('change');
+        if (said) say(said, step ? { about: 'change', action: { label: 'Undo', run: () => { if (get().undos.at(-1) === step) void get().undo(); } } } : {});
+        else if (step) unsay('change');
         return true;
-      }),
-      undo: async () => {
-        await settled; // a change still being saved is the newest one
-        const step = get().undos.at(-1);
-        if (!step) return;
-        set((s) => ({ undos: s.undos.slice(0, -1) }));
-        await settle(async () => {
-          const redo = await send(step.ops);
-          if (redo) { set((s) => ({ redos: [...s.redos, { label: step.label, ops: redo }] })); say(`Undone: ${lower(step.label)}`, { about: 'change' }); }
-        });
       },
-      redo: async () => {
-        await settled;
-        const step = get().redos.at(-1);
-        if (!step) return;
-        set((s) => ({ redos: s.redos.slice(0, -1) }));
-        await settle(async () => {
-          const undo = await send(step.ops);
-          if (undo) { set((s) => ({ undos: [...s.undos, { label: step.label, ops: undo }] })); say(`Done again: ${lower(step.label)}`, { about: 'change' }); }
-        });
-      },
+      undo: goBack('undos'),
+      redo: goBack('redos'),
       setShare: (share) => set({ share }),
-      reload: async () => {
-        const fresh = await backend.site(siteId).catch((e) => { if (e instanceof BackendError && e.kind === 'not-found') gone(); throw e; });
-        set((s) => (s.saving > 0 ? { live: fresh.live, share: fresh.share } : { ...fresh, ...keepSelection(fresh.site, s.selected) }));
-      },
+      reload,
       patchLive: (fn) => set((s) => ({ live: fn(s.live) })),
     };
   });
 
+  /* ------------------------------------------------------------------ keeping up with everybody else */
+
+  let looking: ReturnType<typeof setTimeout> | undefined;
+  let due = Infinity;
+  let isLooking = false;
+  /**
+   * Fetches the whole site until nothing is missing here. It goes on for as long as live updates can't get through, which
+   * also finds out why: the site may be gone, or the sign-in over.
+   */
+  function catchUp(wait: number): void {
+    if (isClosed || isLooking || Date.now() + wait >= due) return;
+    clearTimeout(looking);
+    due = Date.now() + wait;
+    looking = setTimeout(async () => {
+      due = Infinity;
+      if (isUp && !isStale && !record.isBehind()) return; // live updates have filled the gap
+      isLooking = true;
+      if (isSeen()) await store.getState().reload().catch(() => {});
+      isLooking = false;
+      const [least, most] = isUp ? WAITS.behind : WAITS.cutOff;
+      if (!isUp || isStale || record.isBehind()) catchUp(Math.min(Math.max(wait * 2, least), most));
+    }, wait);
+  }
   const onEvent = (e: SiteEvent): void => {
-    const { site, reload } = store.getState();
     if (e.type === 'live') store.setState({ live: e.live });
     else if (e.type === 'scan') store.setState({ scan: { id: e.scanId, targets: e.targets, stages: sortStages(e.stages), found: e.found, recent: e.recent }, scanEnded: null });
     else if (e.type === 'scan-ended') store.setState({ scan: null, scanEnded: { ok: e.ok, message: e.message, at: Date.now() } });
-    else if (e.version > site.version) {
-      // Someone else's change. If we have missed one in between, fetch the lot.
-      if (e.version !== site.version + 1 || store.getState().saving > 0) { void reload().catch(() => {}); return; }
-      try { const done = applyOps(site, e.ops); store.setState((s) => ({ site: done.site, ...keepSelection(done.site, s.selected) })); } catch { void reload().catch(() => {}); }
+    else {
+      record.hear(e.version, e.ops, e.from);
+      const site = record.site();
+      if (site !== store.getState().site) store.setState((s) => ({ site, ...keepSelection(site, s.selected) }));
+      if (record.isBehind()) catchUp(0); // they come in order, so one that isn't here by now was missed
     }
   };
-  let dropped = false;
-  let closed = false;
-  let asking: ReturnType<typeof setTimeout> | undefined;
-  /** While live updates can't get through, the page asks now and then instead. That also finds out why: the site may be gone, or the sign-in over. */
-  const askLater = (wait: number): void => {
-    clearTimeout(asking);
-    asking = setTimeout(async () => {
-      if (isSeen()) await store.getState().reload().catch(() => {});
-      if (dropped && !closed) askLater(Math.min(wait * 2, LONGEST_ASK));
-    }, wait);
-  };
   const stop = backend.listen(siteId, onEvent, (up) => {
+    const isBack = up && !isUp;
+    isUp = up;
+    if (!up) { isStale = true; drops++; }
     // A scan may have ended while we weren't listening. One that is still going says so again straight away.
-    store.setState({ linked: up, ...(up && dropped ? { scan: null } : {}) });
-    if (up) { clearTimeout(asking); if (dropped) void store.getState().reload().catch(() => {}); } else if (!dropped) askLater(FIRST_ASK);
-    dropped = !up;
+    store.setState({ linked: up, ...(isBack ? { scan: null } : {}) });
+    if (isBack) catchUp(0); else if (!up) catchUp(WAITS.cutOff[0]);
   });
-  const close = (): void => { closed = true; clearTimeout(asking); stop(); };
-  const gone = (): void => { if (!closed) { close(); onGone(); } };
+  function close(): void { isClosed = true; clearTimeout(looking); stop(); }
+  function gone(): void { if (!isClosed) { close(); onGone(); } }
   return Object.assign(store, { close });
 }
-
-const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
-const applySafely = (site: Site, ops: Op[]): Site => { try { return applyOps(site, ops).site; } catch { return site; } };
 
 /** Lets go of a selection that no longer exists. */
 function keepSelection(site: Site, t: Target | null): { selected: Target | null } {

@@ -62,7 +62,6 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
   const people = new Map<string, User>([[YOU, { id: YOU, name: 'You', email: '', role: 'admin', createdAt: nowIso(), lastSeenAt: nowIso() }]]);
   const credentials = new Map<string, Credential>();
   const equipment = new Map<string, Template>();
-  const tab = newId('tab');
   let settings: Settings = { publicUrl: '' };
   let notes = 0;
 
@@ -101,14 +100,14 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     const shown = new Set(site.photos.map((p) => p.id));
     for (const [id, p] of pictures) if (p.url && !shown.has(id)) { URL.revokeObjectURL(p.url); p.url = ''; }
   };
-  const change = (entry: Entry, ops: Op[]): void => {
+  const change = (entry: Entry, ops: Op[], name = ''): void => {
     const before = entry.site;
     const after = applyOps(before, ops).site;
     if (ops.some((op) => op.op === 'photo.add' && !entry.pictures.has(op.photo.id))) throw new BackendError('missing', 'Farend no longer has the picture for that photo, so it can’t be put back.');
     entry.site = after;
     tidyPictures(entry);
     note(entry, describeOps(before, entry.site, ops));
-    tell(entry, { type: 'ops', ops, version: entry.site.version, who: you().name, from: tab });
+    tell(entry, { type: 'ops', ops, version: entry.site.version, who: you().name, from: name });
   };
   /** `.example` can never be a real address, so nobody can mistake this code for one that works. */
   const shareOf = ({ share }: Entry): Share => ({ on: share.on, url: share.on ? `https://farend.example/s/${share.code}` : '', details: share.details, views: 0 });
@@ -222,7 +221,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
       for (const { url } of entry.pictures.values()) if (url) URL.revokeObjectURL(url);
     }),
     site: answer((id) => { const entry = open(id); return { site: entry.site, live: entry.live, share: shareOf(entry) }; }),
-    change: answer((id, ops) => { const entry = open(id); change(entry, check(Ops, ops)); return { version: entry.site.version }; }),
+    change: answer((id, ops, name) => { const entry = open(id); change(entry, check(Ops, ops), name); return { version: entry.site.version }; }),
     activity: answer((id, before = Infinity) => open(id).history.filter((a) => a.id < before).slice(0, PAGE)),
     listen(id, onEvent, onLink) {
       const entry = sites.get(id);

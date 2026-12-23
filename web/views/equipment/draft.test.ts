@@ -3,6 +3,7 @@ import { faceplate, portsOf } from '../../../shared/faceplate.ts';
 import { LIBRARY } from '../../../shared/library/index.ts';
 import { makeGroup, makeTemplate } from '../../../shared/make.ts';
 import { PortKind, Template } from '../../../shared/schema.ts';
+import { isPowerPort } from '../../../shared/words.ts';
 import {
   addGroup, copyGroup, drawable, finished, groupOf, leftToRight, moveGroup, namesToText, nextNumber, place, placedByHand, putBack, removeGroup, setGroup, spaceOut, startFrom, textToNames, toNames, toNumbers, unchanged,
   withCount, withForm, withInches, withKind, withSide, withSpeed, withUnits,
@@ -206,7 +207,7 @@ describe('finishing', () => {
     expect(t.groups.some((g) => g.poe !== 'none') && t.groups.some((g) => g.role === 'wan')).toBe(true);
     const done = finished(t);
     expect(done.groups.every((g) => g.poe === 'none')).toBe(true);
-    expect(done.groups.filter((g) => g.kind !== 'inlet').every((g) => g.role === 'lan')).toBe(true);
+    expect(done.groups.filter((g) => !isPowerPort(g.kind)).every((g) => g.role === 'lan')).toBe(true);
     expect(finished({ ...t, kind: 'router' }).groups.map((g) => [g.poe, g.role])).toEqual(t.groups.map((g) => [g.poe, g.role]));
   });
 

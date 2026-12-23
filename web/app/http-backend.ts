@@ -12,13 +12,15 @@ type Asking<N extends RouteName> = { params?: Record<string, string>; body?: Bod
 const PATIENCE = 60_000;
 /** Whole sites and photos can be big, and the Wi-Fi beside a rack can be slow. */
 const PATIENCE_FOR_FILES = 15 * 60_000;
+/** A change that gets no answer is sent again, so the first wait can be short. A big one gets the time that 5 KB a second needs. */
+const patienceForChange = (size: number): number => 20_000 + Math.round(size / 5);
 const FIRST_WAIT = 500;
 const LONGEST_WAIT = 30_000;
 /** How long a page nobody can see keeps its connection. A browser allows only six to one server, and every tab shares them. */
 const KEEPS_FOR = 5000;
 
 const offline = (): BackendError => new BackendError('offline', 'Farend isn’t answering. Check that it is still running.');
-const notFarend = (): BackendError => new BackendError('unexpected', 'Something other than Farend answered. Check the address in your browser, and that you are on the right network.');
+const notFarend = (kind: string): BackendError => new BackendError(kind, 'Something other than Farend answered. Check the address in your browser, and that you are on the right network.');
 
 /** Sends one request and hands back the reply once it fits `shape`. Anything else becomes a BackendError with words for people. */
 async function send<T>(url: string, shape: z.ZodType<T>, init: RequestInit, patience = PATIENCE): Promise<T> {
@@ -34,9 +36,9 @@ async function send<T>(url: string, shape: z.ZodType<T>, init: RequestInit, pati
   if (!reply.ok) {
     const problem = Problem.safeParse(said);
     if (problem.success) throw BackendError.from(problem.data);
-    throw reply.status >= 500 ? offline() : notFarend(); // a proxy answers with 502 or so when Farend is down
+    throw reply.status >= 500 ? offline() : notFarend('unexpected'); // a proxy answers with 502 or so when Farend is down
   }
-  if (said === undefined) throw notFarend();
+  if (said === undefined) throw notFarend('not-farend'); // such as the sign-in page of a guest Wi-Fi
   const read = shape.safeParse(said);
   if (read.success) return read.data;
   throw new BackendError('unexpected', `Farend sent something this page doesn’t understand (${read.error.issues[0].path.join('.') || 'the whole reply'}). It may have been updated since you opened this page, so reload the page and try again.`);
@@ -111,7 +113,6 @@ function listenTo(url: string, onEvent: (e: SiteEvent) => void, onLink?: (up: bo
 /** `base` is only needed when the page didn't come from the server it talks to, such as in a test. */
 export function createHttpBackend(base = ''): Backend {
   const ask = asker(base);
-  const tab = newId('tab');
   const done = async (work: Promise<unknown>): Promise<void> => { await work; };
   return {
     mode: 'server',
@@ -134,7 +135,12 @@ export function createHttpBackend(base = ''): Backend {
     exportSite: (id) => send(base + special.exportSite(id), SiteFile, {}, PATIENCE_FOR_FILES),
     removeSite: (id) => done(ask('removeSite', { params: { id } })),
     site: (id) => ask('site', { params: { id } }),
-    change: (id, ops) => ask('changeSite', { params: { id }, body: { ops, from: tab } }),
+    change: (id, ops, name = newId('c')) => {
+      const { method, reply } = routes.changeSite;
+      const body = JSON.stringify({ ops, from: name });
+      // A small one still gets there when the page is closed. Browsers don't promise that for more than 64 KB.
+      return send(base + pathTo(routes.changeSite, { id }), reply, { method, body, headers: { 'content-type': 'application/json' }, keepalive: body.length < 20_000 }, patienceForChange(body.length));
+    },
     activity: (id, before) => ask('activity', { params: { id }, query: { before } }),
     listen: (id, onEvent, onLink) => listenTo(base + special.events(id), onEvent, onLink),
 

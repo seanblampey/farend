@@ -61,25 +61,15 @@ function Steps() {
   const redos = useSite((x) => x.redos);
   const undo = useSite((x) => x.undo);
   const redo = useSite((x) => x.redo);
-  const [busy, setBusy] = useState(false);
-  // While a step is being taken back it is in neither list, so what was here stays until that has settled.
-  const kept = useRef({ last: undos.at(-1), more: undos.length - 1, back: redos.at(-1) });
-  if (!busy) kept.current = { last: undos.at(-1), more: undos.length - 1, back: redos.at(-1) };
-  const { last, more, back } = kept.current;
+  const [last, more, back] = [undos.at(-1), undos.length - 1, redos.at(-1)];
   // A button that has just run out takes the keyboard with it, so the other one gets it.
   const box = useRef<HTMLElement>(null);
   const pressed = useRef(false);
   useEffect(() => {
-    if (busy) return;
     if (pressed.current && document.activeElement?.matches('body, :disabled')) box.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     pressed.current = false;
-  }, [busy]);
-  const press = (go: () => Promise<void>) => () => {
-    if (busy) return;
-    pressed.current = true;
-    setBusy(true);
-    void go().finally(() => setBusy(false));
-  };
+  }, [undos, redos]);
+  const press = (go: () => Promise<void>) => () => { pressed.current = true; void go(); };
   if (!last && !back) return null;
   return (
     <section ref={box} className={s.steps} aria-label="Your own latest changes">
@@ -147,7 +137,7 @@ function useHistory() {
 
   // Runs when the page opens, and again whenever the record changes, whoever changed it.
   useEffect(() => {
-    if (saving) return; // the change being saved isn't in the history yet
+    if (saving && have.current) return; // the change being saved isn't in the history yet
     let current = true;
     backend.activity(id).then((newest) => {
       if (!current) return;

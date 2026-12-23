@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { faceplate } from '../../../shared/faceplate.ts';
 import { LIBRARY } from '../../../shared/library/index.ts';
+import { makeGroup, makeTemplate } from '../../../shared/make.ts';
 import type { Template } from '../../../shared/schema.ts';
 import { drawn, drawnBoth, strips, tear, unprinted } from './folds.ts';
 
@@ -96,8 +97,8 @@ describe('a torn edge', () => {
 
 describe('names a face has no room for', () => {
   it('finds the ports of thin boxes, and none on a rack switch', () => {
-    const mini = lib('ubnt-usw-flex-mini');
-    expect(unprinted(faceplate(mini).front)).toHaveLength(5);
+    const thin = makeTemplate({ id: 'thin', maker: 'Nobody', model: 'Thin', kind: 'switch', form: 'desktop', width: 107, height: 15, groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 5 })] });
+    expect(unprinted(faceplate(thin).front)).toHaveLength(5);
     const rack = lib('gen-switch-48-poe');
     expect(unprinted(faceplate(rack).front)).toEqual([]);
   });

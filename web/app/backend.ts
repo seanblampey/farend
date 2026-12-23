@@ -1,4 +1,5 @@
 // The one doorway between the pages and wherever the data lives: a Farend server, or the sample site held in memory.
+import { OpError } from '../../shared/ops.ts';
 import type { Problem, SiteBundle, SiteFile, Starter } from '../../shared/routes.ts';
 import type {
   Activity, AppState, Credential, NetworkChoice, NewCredential, NewUser, Op, Photo, PhotoOn, Probe, Role, ScanRequest, SearchHit, Settings, Share,
@@ -7,7 +8,7 @@ import type {
 
 /** Every refusal arrives as one of these. `message` can be shown to people as it is. */
 export class BackendError extends Error {
-  /** e.g. 'signed-out', 'not-allowed', 'not-found', 'offline', or an OpProblem from shared/ops.ts. */
+  /** e.g. 'signed-out', 'not-allowed', 'not-found', 'offline', 'not-farend' (something else answered), or an OpProblem from shared/ops.ts. */
   kind: string;
   /** Which operation in a list of changes was refused. */
   index: number;
@@ -18,6 +19,13 @@ export class BackendError extends Error {
     this.index = index;
   }
   static from(p: Problem): BackendError { return new BackendError(p.error, p.message, p.index ?? -1); }
+}
+/** Whatever went wrong, in words for people. A slip of our own has none, so it goes to the browser's log and gets some here. */
+export function asBackendError(e: unknown): BackendError {
+  if (e instanceof BackendError) return e;
+  if (e instanceof OpError) return new BackendError(e.problem, e.message, e.index);
+  console.error(e);
+  return new BackendError('unexpected', 'Something went wrong on this page. Reload it and try again.');
 }
 
 export type NewPhoto = { on: PhotoOn; caption: string; width: number; height: number; file: Blob };
@@ -44,7 +52,8 @@ export interface Backend {
   exportSite(id: string): Promise<SiteFile>;
   removeSite(id: string): Promise<void>;
   site(id: string): Promise<SiteBundle>;
-  change(siteId: string, ops: Op[]): Promise<{ version: number }>;
+  /** `id` is a name for this one change. It comes back in the live update, and the same change sent twice under one name is only made once. */
+  change(siteId: string, ops: Op[], id?: string): Promise<{ version: number }>;
   activity(siteId: string, before?: number): Promise<Activity[]>;
   /** Live updates for one site until the returned function is called. Reconnects by itself; `onLink` says when it drops and returns. */
   listen(siteId: string, onEvent: (e: SiteEvent) => void, onLink?: (up: boolean) => void): () => void;

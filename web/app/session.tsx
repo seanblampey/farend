@@ -1,7 +1,7 @@
 // Who is using Farend, where its data comes from, and what they may do.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, Role, User } from '../../shared/schema.ts';
-import { BackendError, type Backend } from './backend.ts';
+import { BackendError, asBackendError, type Backend } from './backend.ts';
 
 type Session = {
   backend: Backend;
@@ -50,7 +50,7 @@ export function useSession(): Session {
   return s;
 }
 
-export const asBackendError = (e: unknown): BackendError => (e instanceof BackendError ? e : new BackendError('unexpected', e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.'));
+export { asBackendError };
 
 /** Loads something once, with the three states every screen has to show. `reload` fetches again without blanking the page. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; problem: BackendError | null; reload: () => Promise<void>; set: (v: T) => void } {

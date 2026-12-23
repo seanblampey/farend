@@ -47,7 +47,7 @@ async function serveSample() {
     changePassword: ({ b }) => ok(demo.changePassword(b.current, b.next)), saveSettings: ({ b }) => demo.saveSettings(b),
     people: () => demo.people(), addPerson: ({ b }) => demo.addPerson(b), updatePerson: ({ p, b }) => demo.updatePerson(p.id, b), removePerson: ({ p }) => ok(demo.removePerson(p.id)),
     sites: () => demo.sites(), addSite: ({ b }) => demo.addSite(b), importSite: ({ b }) => demo.importSite(b), site: ({ p }) => demo.site(p.id), removeSite: ({ p }) => ok(demo.removeSite(p.id)),
-    changeSite: ({ p, b }) => demo.change(p.id, b.ops), activity: ({ p, q }) => demo.activity(p.id, q.before),
+    changeSite: ({ p, b }) => demo.change(p.id, b.ops, b.from), activity: ({ p, q }) => demo.activity(p.id, q.before),
     networks: () => demo.networks(), startScan: ({ p, b }) => demo.startScan(p.id, b), stopScan: ({ p }) => ok(demo.stopScan(p.id)),
     hideHost: ({ p, b }) => ok(demo.hideHost(p.id, p.key, b.hidden)), forgetHost: ({ p }) => ok(demo.forgetHost(p.id, p.key)), dismiss: ({ p, b }) => ok(demo.dismiss(p.id, b.id, b.dismissed)), setWatch: ({ p, b }) => ok(demo.setWatch(p.id, b)),
     setShare: ({ p, b }) => demo.setShare(p.id, b), shared: async ({ p }) => { const { site, live } = await demo.site(p.token); return { site, live }; },
@@ -148,17 +148,28 @@ describe('talking to a Farend server', () => {
     expect((Object.keys(routes) as RouteName[]).filter((r) => !used.has(r))).toEqual(['shared', 'probeReport']);
     expect(seen.filter((s) => s.headers['x-farend'] !== '1')).toEqual([]);
   });
-  it('marks each change with a name for this browser tab, and sends cookies only to its own server', async () => {
+  it('sends each change under a name of its own, and cookies only to its own server', async () => {
     const fetching = vi.spyOn(globalThis, 'fetch');
-    const { base, seen, http } = await serveSample();
+    const { seen, http } = await serveSample();
     await http.change(id, rename('One'));
-    await http.change(id, rename('Two'));
-    await createHttpBackend(base).change(id, rename('Three'));
+    await http.change(id, rename('Two'), 'c_again');
+    await http.change(id, rename('Three'));
     const from = seen.map((s) => (JSON.parse(s.body.toString()) as { from: string }).from);
     expect(from[0]).toMatch(/^.{8,40}$/);
-    expect(from[1]).toBe(from[0]);
+    expect(from[1]).toBe('c_again');
     expect(from[2]).not.toBe(from[0]);
     expect(fetching.mock.calls.map(([, init]) => init?.credentials)).toEqual(['same-origin', 'same-origin', 'same-origin']);
+  });
+  it('lets a small change finish when the page closes, and gives a big one longer to get there', async () => {
+    const fetching = vi.spyOn(globalThis, 'fetch');
+    const patience = vi.spyOn(AbortSignal, 'timeout');
+    const { http } = await serveSample();
+    await http.change(id, rename('One'));
+    await http.change(id, Array.from({ length: 2000 }, (_, i) => rename(`Till ${i}`)[0]));
+    expect(fetching.mock.calls.map(([, init]) => init?.keepalive)).toEqual([true, false]); // browsers turn down more than 64 KB of these
+    const [small, big] = patience.mock.calls.map(([ms]) => ms / 1000);
+    expect(small).toBeCloseTo(20, 0);
+    expect(big).toBeGreaterThan(40);
   });
   it('still finds something when a whole paragraph is pasted into the search box', async () => {
     const { demo, http } = await serveSample();
@@ -208,9 +219,9 @@ describe('when something goes wrong', () => {
     const [person] = [{ id: 'u1', name: 'Robin', email: 'r@example.com', role: 'owner', createdAt: '2026-12-01T00:00:00.000Z', lastSeenAt: null }];
     const odd = await refused((await reply('application/json', JSON.stringify([person]))).people());
     expect(odd).toMatchObject({ kind: 'unexpected', message: 'Farend sent something this page doesn’t understand (0.role). It may have been updated since you opened this page, so reload the page and try again.' });
-    const words = { kind: 'unexpected', message: 'Something other than Farend answered. Check the address in your browser, and that you are on the right network.' };
-    expect(await refused((await reply('text/html', '<h1>Welcome to the guest Wi-Fi</h1>')).people())).toMatchObject(words);
-    expect(await refused((await reply('text/html', 'Forbidden', 403)).people())).toMatchObject(words);
+    const message = 'Something other than Farend answered. Check the address in your browser, and that you are on the right network.';
+    expect(await refused((await reply('text/html', '<h1>Welcome to the guest Wi-Fi</h1>')).people())).toMatchObject({ kind: 'not-farend', message });
+    expect(await refused((await reply('text/html', 'Forbidden', 403)).people())).toMatchObject({ kind: 'unexpected', message });
   });
 });
 

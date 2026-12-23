@@ -83,10 +83,10 @@ describe('changing the record', () => {
     const page = hear(b);
     const before = (await b.site(id)).site;
     const ops: Op[] = [{ op: 'cable.add', cable: makeCable({ id: 'new', a: portEnd('core', 'lan-30'), b: portEnd('storage', 'lan-2') }) }];
-    expect(await b.change(id, ops)).toEqual({ version: before.version + 1 });
+    expect(await b.change(id, ops, 'c_mine')).toEqual({ version: before.version + 1 });
     const after = (await b.site(id)).site;
     expect(after).toEqual({ ...applyOps(before, ops).site, updatedAt: after.updatedAt });
-    expect(page.events).toEqual([{ type: 'ops', ops, version: after.version, who: 'You', from: expect.stringMatching(/^[\w-]{4,40}$/) }]);
+    expect(page.events).toEqual([{ type: 'ops', ops, version: after.version, who: 'You', from: 'c_mine' }]);
     expect(page.links).toEqual([true]);
     expect((await b.activity(id))[0]).toMatchObject({ siteId: id, who: 'You', text: 'Connected Core switch port 30 to Backup storage port LAN 2', version: after.version, at: after.updatedAt });
     page.stop();

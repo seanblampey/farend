@@ -42,7 +42,6 @@ export function Shell({ children }: { children: ReactNode }) {
 export function SiteShell({ section, children }: { section: Section; children: ReactNode }) {
   const store = useSiteStore();
   const site = useSite((x) => x.site);
-  const linked = useSite((x) => x.linked);
   const canEdit = useCanEdit();
   const [, go] = useLocation();
   const [searching, setSearching] = useState(false);
@@ -65,7 +64,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
       bar={(
         <Bar left={<SiteSwitch name={site.name} current={site.id} />} onSearch={() => setSearching(true)} onHelp={() => setHelping(true)}
           middle={<nav aria-label="This site" className={s.tabs}>{SECTIONS.map((x) => link(x, s.tab, false))}</nav>}
-          right={!linked && <span className={s.reconnecting}><State tone="slow">Reconnecting</State></span>} />
+          right={<Keeping />} />
       )}
       below={(
         <nav aria-label="This site" className={s.bottom}>
@@ -81,6 +80,16 @@ export function SiteShell({ section, children }: { section: Section; children: R
       {editing && <Suspense fallback={null}><Editors /></Suspense>}
     </Frame>
   );
+}
+
+/** Says when what is on the page isn't safe yet, or may be behind. When all is well it says nothing. */
+function Keeping() {
+  const isStuck = useSite((x) => x.stuck);
+  const isSaving = useSite((x) => x.saving > 0);
+  const isLinked = useSite((x) => x.linked);
+  if (isStuck) return <State tone="bad">Not saved yet</State>;
+  if (isSaving) return <span key="saving" className={s.late}><State tone="plain">Saving</State></span>;
+  return !isLinked && <span key="linking" className={s.late}><State tone="slow">Reconnecting</State></span>;
 }
 
 function Frame({ bar, below, children }: { bar: ReactNode; below?: ReactNode; children: ReactNode }) {

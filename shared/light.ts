@@ -1,11 +1,26 @@
 // What colour a port light is, and how to say it. The 3D rack, the drawings, the lists and the side panel all ask here.
 import { portLive } from './live.ts';
-import { lookup } from './lookup.ts';
+import { isPanel, lookup } from './lookup.ts';
 import type { Site, SiteLive } from './schema.ts';
-import { wholeRun } from './trace.ts';
-import { speedText, wattsText } from './words.ts';
+import { networkMap, wholeRun, type Run } from './trace.ts';
+import { DEVICE_KINDS, speedText, wattsText } from './words.ts';
 
 export type Light = 'good' | 'slow' | 'bad' | 'off';
+
+/** Whether a run of cable with no link is worth a red light: it is when whatever it feeds is on watch. Anything else may just be switched off. */
+function isMissed(site: Site, run: Run): boolean {
+  const l = lookup(site);
+  const ids = new Set(run.steps.flatMap((s) => (s.type === 'port' ? [s.deviceId] : [])));
+  const ends = [...ids].flatMap((id) => l.device.get(id) ?? []).filter((d) => !isPanel(d));
+  if (run.end.type === 'internet') return ends.some((d) => d.watch);
+  if (ends.length < 2) return false;
+  const last = ends.filter((d) => !DEVICE_KINDS[d.kind].forwards);
+  if (last.length) return last.some((d) => d.watch);
+  // Both pass the network on, so the one further from the internet is the one being fed.
+  const [a, b] = ends.map((d) => networkMap(site).depth.get(d.id));
+  const fed = a === undefined || b === undefined || a === b ? ends : [ends[a > b ? 0 : 1]];
+  return fed.some((d) => d.watch);
+}
 
 /** Green: linked at full speed. Orange: slower than it should be. Red: should be working and is not. Dark: nothing there, or nobody has told us. */
 export function portLight(site: Site, live: SiteLive | null, deviceId: string, portId: string): { light: Light; words: string } {
@@ -20,8 +35,6 @@ export function portLight(site: Site, live: SiteLive | null, deviceId: string, p
     const power = now.powering ? `, giving ${wattsText(now.port?.watts ?? null) || 'power'}` : '';
     return now.slow ? { light: 'slow', words: `Linked at ${speed}, slower than it should be${power}` } : { light: 'good', words: `Linked${speed && ` at ${speed}`}${power}` };
   }
-  const ends = new Set(run.steps.flatMap((s) => (s.type === 'port' && s.deviceId !== deviceId ? [s.deviceId] : [])));
-  const expected = [...ends].some((id) => l.device.get(id)?.watch);
-  if (expected) return { light: 'bad', words: 'No link, and there should be one' };
+  if (isMissed(site, run)) return { light: 'bad', words: 'No link, and there should be one' };
   return { light: 'off', words: run.cables.length ? 'Cable recorded, no link right now' : 'Nothing plugged in' };
 }

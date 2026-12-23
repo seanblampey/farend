@@ -11,7 +11,7 @@ import { BackendError, type Backend } from './backend.ts';
 import { sameTarget } from './where.ts';
 
 export type Step = { label: string; ops: Op[] };
-export type ScanView = { id: string; stages: Stage[]; found: number; recent: string[] };
+export type ScanView = { id: string; /** Where it is looking. */ targets: string[]; stages: Stage[]; found: number; recent: string[] };
 export type Mode = 'look' | 'edit' | 'connect';
 
 export type SiteState = {
@@ -140,7 +140,7 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   const onEvent = (e: SiteEvent): void => {
     const { site, reload } = store.getState();
     if (e.type === 'live') store.setState({ live: e.live });
-    else if (e.type === 'scan') store.setState({ scan: { id: e.scanId, stages: sortStages(e.stages), found: e.found, recent: e.recent }, scanEnded: null });
+    else if (e.type === 'scan') store.setState({ scan: { id: e.scanId, targets: e.targets, stages: sortStages(e.stages), found: e.found, recent: e.recent }, scanEnded: null });
     else if (e.type === 'scan-ended') store.setState({ scan: null, scanEnded: { ok: e.ok, message: e.message, at: Date.now() } });
     else if (e.version > site.version) {
       // Someone else's change. If we have missed one in between, fetch the lot.

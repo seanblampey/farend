@@ -127,7 +127,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     const id = newId('scan');
     const control = new AbortController();
     const names = new Map<string, string>(); // by device, so a better name replaces the first guess
-    let news = { stages: [] as ScanReport['stages'], found: 0, recent: [] as string[] };
+    let news = { targets: request.targets, stages: [] as ScanReport['stages'], found: 0, recent: [] as string[] };
     const say = (more: Partial<typeof news>): void => {
       news = { ...news, ...more };
       run.latest = { type: 'scan', scanId: id, ...news };

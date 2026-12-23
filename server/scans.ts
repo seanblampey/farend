@@ -16,6 +16,7 @@ export type Scanner = { runScan: typeof runScan; listNetworks: typeof listNetwor
 type Why = 'asked' | 'time' | 'removed' | 'closing';
 type Scan = {
   id: string;
+  targets: string[];
   stages: Stage[];
   found: number;
   /** The newest names, by host, so a better name replaces the first guess. */
@@ -43,7 +44,7 @@ export function createScans(o: {
   const { scanner, live, events, credentials, log } = o;
   const running = new Map<string, Scan>();
 
-  const progress = (s: Scan): SiteEvent => ({ type: 'scan', scanId: s.id, stages: s.stages, found: s.found, recent: [...s.names.values()].slice(-SHOW_NAMES) });
+  const progress = (s: Scan): SiteEvent => ({ type: 'scan', scanId: s.id, targets: s.targets, stages: s.stages, found: s.found, recent: [...s.names.values()].slice(-SHOW_NAMES) });
 
   /** Folds a report into what we know about a site. Also used for reports from an on-site helper. */
   const take = (siteId: string, report: ScanReport, also: (l: SiteLive) => SiteLive = (l) => l): string => {
@@ -74,7 +75,7 @@ export function createScans(o: {
 
     const tell = paced(PACE, () => { if (running.get(siteId) === scan) events.send(siteId, progress(scan)); });
     const scan: Scan = {
-      id: newId('scan'), stages: [], found: 0, names: new Map(), begun: begun.promise, done: Promise.resolve(),
+      id: newId('scan'), targets: request.targets, stages: [], found: 0, names: new Map(), begun: begun.promise, done: Promise.resolve(),
       stop: (reason) => { why ??= reason; control.abort(); },
     };
     const limit = setTimeout(() => scan.stop('time'), o.limitMs);

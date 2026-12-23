@@ -173,7 +173,7 @@ describe('showing how a scan is going', () => {
     runs()[0].options.onStages?.(stages('running'));
     const page = await listen(kit, kit.viewer, site.id);
     await until(() => page.events.length);
-    expect(page.events[0]).toMatchObject({ type: 'scan', scanId, stages: stages('running') });
+    expect(page.events[0]).toMatchObject({ type: 'scan', scanId, targets: ['10.20.0.0/24'], stages: stages('running') });
     page.close();
   });
 });

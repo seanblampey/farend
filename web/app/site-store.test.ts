@@ -44,7 +44,7 @@ function pretendServer(first: Site) {
     /** Somebody else changes the record. */
     someoneElse: (ops: Op[], tell = true) => { site = applyOps(site, ops).site; if (tell) hear({ type: 'ops', version: site.version, ops, who: 'Jo', from: 'somewhere-else' }); },
     link: (up: boolean) => link(up),
-    scanning: () => hear({ type: 'scan', scanId: 'scan_1', stages: [], found: 3, recent: [] }),
+    scanning: () => hear({ type: 'scan', scanId: 'scan_1', targets: ['10.20.0.0/24'], stages: [], found: 3, recent: [] }),
   };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));

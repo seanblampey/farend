@@ -602,7 +602,8 @@ export type AppState = z.infer<typeof AppState>;
 export const SiteEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ops'), ops: z.array(Op), version: z.int(), who: z.string(), from: z.string() }),
   z.object({ type: z.literal('live'), live: SiteLive }),
-  z.object({ type: z.literal('scan'), scanId: Id, stages: z.array(Stage), found: z.int(), recent: z.array(z.string()) }),
+  /** `targets` is where this scan is looking, and `recent` the newest names it has found. */
+  z.object({ type: z.literal('scan'), scanId: Id, targets: z.array(z.string()), stages: z.array(Stage), found: z.int(), recent: z.array(z.string()) }),
   z.object({ type: z.literal('scan-ended'), scanId: Id, ok: z.boolean(), message: z.string() }),
 ]);
 export type SiteEvent = z.infer<typeof SiteEvent>;

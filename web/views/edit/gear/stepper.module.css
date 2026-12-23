@@ -1,0 +1,10 @@
+.stepper { display: grid; grid-template-columns: auto minmax(44px, 1fr) auto; width: 100%; max-width: 148px; min-height: max(36px, var(--touch)); border: 1px solid var(--line-2); border-radius: var(--r-control); background: var(--sheet); }
+.stepper input { min-width: 0; width: 100%; padding: 0; border: 0; background: none; text-align: center; font-weight: 560; font-variant-numeric: tabular-nums; outline: none; }
+.stepper button { display: grid; place-items: center; width: max(36px, var(--touch)); padding: 0; border: 0; background: none; color: var(--ink-2); transition: background-color var(--quick) ease; }
+.stepper button:first-child { border-radius: 5px 0 0 5px; }
+.stepper button:last-child { border-radius: 0 5px 5px 0; }
+.stepper button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.stepper button:disabled { color: var(--ink-3); opacity: 0.45; cursor: not-allowed; }
+.stepper button:focus-visible { outline-offset: -2px; }
+.stepper:has(input:focus-visible) { outline: 2px solid var(--ring); }
+.stepper:has([aria-invalid='true']) { border-color: var(--bad); }

@@ -1,0 +1,4 @@
+.fields { display: grid; gap: var(--s4); }
+.code { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: start; }
+.label { display: grid; gap: 6px; justify-items: start; padding-top: 1px; color: var(--ink-3); font-size: 0.9375rem; }
+.label > :first-child { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }

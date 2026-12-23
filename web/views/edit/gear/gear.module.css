@@ -1,0 +1,69 @@
+/* Fills a dialog from edge to edge. The height is what it would like; it gives way when the screen is shorter. */
+.steps { display: contents; }
+/* A window normally scrolls as a whole. Here each part scrolls by itself, so the space there is has to be handed down. */
+div:has(> .steps), div:has(> .fill) { grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
+.alsoKnown { padding-top: var(--s2); }
+.alsoKnown h4 { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
+/* Words that are only read aloud sit outside the layout. Without something to hold them they would stretch the window, and a tap could scroll it away. */
+.fill, .right { position: relative; }
+.fill { display: grid; height: 720px; max-height: calc(100% + 2px + var(--s5)); margin: -2px calc(-1 * var(--s5)) calc(-1 * var(--s5)); min-width: 0; }
+.fill > * { min-width: 0; min-height: 0; }
+/* Has its own row of buttons, so it takes the space where the window's would be. The window stays the same size from step to step. */
+.withFoot { height: calc(720px + var(--s3) + var(--s4) + max(36px, var(--touch)) + 1px); }
+/* What a button says when there is room for it, what it says when there isn't, and words that are then only read aloud. */
+.tight { display: none; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); width: 100%; }
+.again { margin-right: auto; }
+.again label { align-items: center; }
+.again input { margin-top: 0; }
+
+/* ---------------------------------------------------------------- what it is across the top, where it goes on the left, the details on the right */
+.two { grid-template: 'strip strip' auto 'left said' auto 'left right' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.strip { grid-area: strip; display: flex; align-items: center; gap: var(--s5); min-height: 92px; padding: 0 var(--s5); background: var(--sunk); border-bottom: 1px solid var(--line-2); --mm: 0.886px; }
+.stand { align-self: flex-end; flex: none; max-width: 50%; padding-top: var(--s4); }
+.stand svg { width: calc(var(--w) * var(--mm)); max-width: 100%; height: auto; }
+.what { flex: 1; min-width: 0; padding: var(--s3) 0; }
+.what h3 { font-size: var(--t-body); outline: none; }
+.what p { color: var(--ink-2); font-size: var(--t-small); }
+.what .stripNote { margin-top: 4px; color: var(--ink); }
+.what .stripError { margin-top: 4px; color: var(--bad); font-weight: 560; }
+.said { grid-area: said; padding: var(--s4) var(--s5) 0; }
+.two > .left { grid-area: left; }
+.two > .right { grid-area: right; }
+.left { display: grid; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.right { display: grid; align-content: stretch; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: var(--s4) var(--s5) var(--s5); }
+.whereNow { grid-area: now; display: none; }
+
+.details { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.pair, .trio, .uneven { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s3); align-items: start; }
+.trio { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); }
+.uneven { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.checks { display: grid; }
+/* The notes take whatever height is left, so the window never ends in an empty corner. */
+.notes { flex: 1; display: grid; min-height: 128px; }
+.notes > div { grid-template-rows: auto minmax(0, 1fr) auto; }
+.notes textarea { height: 100%; resize: none; }
+.made { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; max-width: none; padding: 6px 6px 6px 12px; border-radius: var(--r-control); background: var(--good-wash); }
+.made svg { color: var(--good); }
+
+@media (max-width: 860px) {
+  .two { grid-template: 'said' max-content 'strip' max-content 'now' max-content 'left' max-content 'right' max-content / minmax(0, 1fr); align-content: start; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; }
+  .said { padding-bottom: var(--s4); }
+  .left { border-right: 0; border-bottom: 1px solid var(--line); }
+  .left[data-shut] { display: none; }
+  .right { overflow: visible; }
+  .whereNow { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s5); border-bottom: 1px solid var(--line); }
+  .whereNow p { display: grid; font-size: 0.875rem; }
+  .whereNow b { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
+}
+@media (max-width: 560px) {
+  .fill { height: 100dvh; }
+  .strip { flex-wrap: wrap; gap: 0 var(--s3); min-height: 0; --mm: calc((100vw - 48px) / 484.6); }
+  .stand { flex: 0 0 100%; max-width: 100%; }
+  .strip > button { margin: var(--s2) 0; }
+  .roomy { display: none; }
+  .tight { display: inline; }
+  .rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .foot > button { flex: 0 1 auto; }
+  .pair, .trio, .uneven { grid-template-columns: minmax(0, 1fr); }
+}

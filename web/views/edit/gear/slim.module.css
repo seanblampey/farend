@@ -1,0 +1,26 @@
+.slim { display: block; overflow: visible; font-family: var(--font); user-select: none; }
+.metal { fill: #353d40; }
+.foot { fill: #1f2628; }
+.bolt { fill: #8d9a97; }
+.wood { fill: #a9916b; }
+.board { fill: #a9916b; }
+.back { fill: color-mix(in srgb, var(--ink) 9%, var(--sunk)); }
+.open { fill: var(--sheet); }
+/* With the lights off everything here is dark, so the units on offer have to be lit. */
+:root[data-theme='dark'] .open { fill: color-mix(in srgb, var(--ink) 38%, var(--sunk)); }
+.line { fill: none; stroke: color-mix(in srgb, var(--ink) 14%, transparent); stroke-width: 0.9; }
+.edge { fill: none; stroke: color-mix(in srgb, var(--ink) 20%, transparent); stroke-width: 0.8; pointer-events: none; }
+.unit { fill: #b4bfbc; font-size: 25px; font-stretch: var(--narrow); font-weight: 520; font-variant-numeric: tabular-nums; text-anchor: middle; }
+.slim[data-kind='shelf'] .unit { fill: var(--ink-3); transform: translateX(-16px); }
+.slim[data-choosing] .unit { fill: #7f8c89; }
+.slim[data-choosing] [data-open] .unit { fill: #f4f7f6; font-weight: 680; }
+.slim[data-kind='shelf'][data-choosing] .unit { fill: var(--ink-3); }
+.slim[data-kind='shelf'][data-choosing] [data-open] .unit { fill: var(--ink); }
+.slim[data-choosing] .gear { opacity: 0.62; }
+.behind { fill: none; stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 5 4; opacity: 0.5; }
+
+.names { position: relative; width: 200px; min-width: 0; font-size: 0.75rem; line-height: 1.3; color: var(--ink-2); }
+.names li { position: absolute; top: var(--at); left: 0; display: flex; align-items: center; gap: 7px; max-width: 100%; translate: 0 -50%; }
+.names li::before { content: ''; flex: none; width: 12px; height: 1px; background: var(--line-2); }
+.names b { color: var(--ink); font-weight: 660; }
+.names li[data-chosen]::before { height: 2px; background: var(--jacket); }

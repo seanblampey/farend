@@ -1,0 +1,33 @@
+.spot { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+.stage { container-type: size; background: var(--sunk); border-top: 1px solid var(--line); min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; justify-items: center; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* Floor racks and shelves stand on the bottom edge. A wall cabinet hangs. */
+.stage:not([data-kind='wall']) { align-items: end; }
+.slider { display: flex; max-width: 100%; padding: 0 var(--s3); outline: none; touch-action: manipulation; }
+/* As tall as the pane allows, without squeezing out the names beside it.
+   A rack that nearly fits is drawn a little smaller, so its feet show. One that has to scroll anyway keeps its numbers easy to read. */
+.slider > svg {
+  --fit: calc(100cqh - var(--s4)); --small: calc(var(--units) * 15.5px); --least: calc(var(--small) + clamp(0px, (var(--small) - var(--fit)) * 999, var(--units) * 1.5px));
+  flex: none; width: auto; height: min(clamp(var(--least), var(--fit), var(--units) * 32px), (100cqw - 208px) / var(--shape));
+}
+.slider[data-over='open'] { cursor: pointer; }
+.slider[data-over='taken'] { cursor: not-allowed; }
+.slider:focus-visible .chosen .ring { stroke: var(--ring); stroke-width: 9; }
+.ring { fill: none; stroke: var(--jacket); stroke-width: 6; }
+.maybe { opacity: 0.55; pointer-events: none; }
+.maybe .ring { stroke-dasharray: 12 8; }
+.chosen { pointer-events: none; }
+
+.say { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 60px; padding: var(--s2) var(--s4) var(--s2) var(--s5); border-top: 1px solid var(--line); background: var(--panel); }
+.words { min-width: 0; font-size: 0.9063rem; line-height: 1.35; color: var(--ink-2); }
+.words b { display: block; color: var(--ink); font-weight: 640; }
+.nowhere { color: var(--ink); font-weight: 540; }
+.steps { display: flex; gap: 6px; flex: none; }
+
+@media (max-width: 860px) {
+  /* A window onto the rack that follows the equipment up and down, so the whole form stays within reach of a thumb.
+     Clipped rather than hidden: something hidden can still be scrolled by a script or by focus, on top of the following. */
+  .stage { container-type: inline-size; display: block; justify-items: stretch; height: 236px; overflow: clip; }
+  .slider { padding: 0; }
+  .slider > ul { display: none; }
+  .slider > svg { width: 100%; height: auto; max-width: 420px; margin: 0 auto; transform: translateY(clamp(min(0px, 236px - 100%), 118px - var(--middle) * 100%, 0px)); transition: transform var(--steady) var(--in); }
+}

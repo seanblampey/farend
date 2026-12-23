@@ -1,10 +1,8 @@
 // Which page shows at which address.
 import { Component, Suspense, lazy, useEffect, useMemo, type ComponentType, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
-import { DEMO_SITE_ID } from '../../shared/demo/site.ts';
 import { Button, ButtonLink, Empty, Toasts, Waiting } from '../ui/index.ts';
 import type { Backend } from './backend.ts';
-import { createDemoBackend } from './demo-backend.ts';
 import { createHttpBackend, createSharedBackend } from './http-backend.ts';
 import { SessionProvider, useSession } from './session.tsx';
 import { Shell, SiteShell } from './Shell.tsx';
@@ -31,7 +29,6 @@ const SECTION: Record<Section, ComponentType> = {
   share: page(() => import('../views/share/SharePage.tsx'), 'SharePage'),
 };
 
-let demo: Backend | undefined;
 let http: Backend | undefined;
 
 export function App() {
@@ -53,11 +50,12 @@ export function App() {
   );
 }
 
-/** The sample keeps its changes while someone wanders off to the front page and back. */
-function Sample() {
-  demo ??= createDemoBackend({ reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
-  return <SessionProvider backend={demo}><Pages home={siteLink(DEMO_SITE_ID)} /></SessionProvider>;
-}
+/** Fetched when someone first looks around the sample. It keeps their changes while they wander off to the front page and back. */
+const Sample = lazy(async () => {
+  const [{ createDemoBackend }, { DEMO_SITE_ID }] = await Promise.all([import('./demo-backend.ts'), import('../../shared/demo/site.ts')]);
+  const demo = createDemoBackend({ reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  return { default: () => <SessionProvider backend={demo}><Pages home={siteLink(DEMO_SITE_ID)} /></SessionProvider> };
+});
 
 function Real() {
   http ??= createHttpBackend();

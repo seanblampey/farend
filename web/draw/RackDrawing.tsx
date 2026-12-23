@@ -29,6 +29,12 @@ type RackDrawingProps = {
 const POST = 22;
 const TOP = 14;
 
+/** What to call it out loud. Adds what it is, unless its name already says so. */
+const spoken = (d: Device): string => {
+  const kind = DEVICE_KINDS[d.kind].one.toLowerCase();
+  return d.name.toLowerCase().includes(kind) ? d.name : `${d.name}, ${kind}`;
+};
+
 /** Where a device sits in the drawing, in millimetres from the rack's top-left corner. */
 function boxOf(site: Site, d: Device, units: number, inside: number, side: 'front' | 'rear') {
   const t = templateOf(site, d);
@@ -97,7 +103,7 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
       {gear.map(({ d, t, x, y }) => (
         <g key={d.id} transform={`translate(${POST + x} ${TOP + y})`} className={s.device} data-click={onPick ? true : undefined} data-dim={(onPath && !onPath.has(d.id)) || undefined}
           data-on={(selected?.type === 'device' && selected.id === d.id) || undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined}
-          aria-label={onPick ? `${d.name}, ${DEVICE_KINDS[d.kind].one.toLowerCase()}` : undefined}
+          aria-label={onPick ? spoken(d) : undefined}
           onClick={onPick && ((e) => { e.stopPropagation(); onPick({ type: 'device', id: d.id }); })}
           onKeyDown={onPick && ((e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick({ type: 'device', id: d.id }); } })}>
           <Face template={t} side={side} jack={jackOf(d)} name={d.name} onPort={onPick && ((portId) => onPick({ type: 'port', deviceId: d.id, portId }))} />

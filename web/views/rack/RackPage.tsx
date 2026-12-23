@@ -132,13 +132,13 @@ function Workspace() {
   const room = box.current?.getBoundingClientRect();
   return (
     <div ref={box} className={s.room} data-mode={mode} style={{ '--low': `${wide ? 0 : size === 'full' ? 86 : sheetHeights()[size]}px` } as React.CSSProperties}>
+      {racks.length > 1 && <RackPicker racks={racks} current={rackId} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
       {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
         <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}
           followed={followed} lights={lights} mode={mode} view={view} padding={padding} label={`The racks at ${site.name} in 3D. The panel beside it lists everything in them.`}
           onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={(c) => void joining.join(c.from, c.to)}
           onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
       )}
-      {racks.length > 1 && <RackPicker racks={racks} current={rackId} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
       {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
       <div className={s.controls}>
         {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar from={joining.from} color={joining.color} onColor={joining.setColor} />

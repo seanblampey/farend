@@ -11,6 +11,7 @@ export function WhoSees({ details, onChange }: { details: boolean; /** Leave out
         <li>Every cable: its label, colour, length, speed and both ends</li>
         <li>The names given to ports</li>
         <li>What is on the network now, and when it was last seen</li>
+        <li>That something is flagged, but not why</li>
         {!onChange && details && <li>Addresses, network names, VLANs and photos, the site’s street address, and devices that aren’t in the record yet</li>}
       </ul>
       {onChange && (
@@ -20,7 +21,7 @@ export function WhoSees({ details, onChange }: { details: boolean; /** Leave out
       <p className={s.never}>Never shown</p>
       <ul className={s.list} data-never="">
         {!onChange && !details && <li>Addresses, network names, VLANs and photos</li>}
-        <li>Notes and flags</li>
+        <li>Notes</li>
         <li>Serial and asset numbers</li>
         <li>Links and keys for signing in to equipment</li>
         <li>Anything hidden on the Network page</li>

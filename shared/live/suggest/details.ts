@@ -114,11 +114,13 @@ function newAddress(f: Facts, d: Device, h: Host): Suggestion | null {
   const sameHardware = tidyMac(d.mac) !== '' && tidyMac(d.mac) === tidyMac(h.mac);
   const link = d.link.includes(`//${d.ip}`) ? d.link.replace(`//${d.ip}`, `//${now}`) : d.link;
   const isNewLink = link !== d.link && DevicePatch.shape.link.safeParse(link).success;
+  // Something without a name of its own goes by 'Camera at 10.20.0.41', which would now be wrong.
+  const name = d.name.split(' ').map((word) => (word === d.ip ? now : word)).join(' ');
   return {
     ...base, id: findingId('new-address', d.id, now), kind: 'new-address', title: `${d.name} has a new address`,
     detail: `The record says ${d.ip}. ${sameHardware ? 'The same hardware' : 'Something with the same name'} now answers at ${now}, and nothing of its answers at the old one.`,
     because: reasons(sameHardware ? `Its hardware address (MAC) is still ${tidyMac(d.mac)}` : `It calls itself ${hostnameOf(h)}`),
-    confidence: sameHardware ? 'certain' : 'likely', ops: update(d, { ip: now, ...(isNewLink && { link }) }), about: about(d),
+    confidence: sameHardware ? 'certain' : 'likely', ops: update(d, { ip: now, ...(isNewLink && { link }), ...(name !== d.name && { name: name.slice(0, 120).trim() }) }), about: about(d),
   };
 }
 

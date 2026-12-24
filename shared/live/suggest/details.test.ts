@@ -107,6 +107,12 @@ describe('addresses that have changed', () => {
     expect(s.detail).toBe('The record says 10.20.0.30. The same hardware now answers at 10.20.0.77, and nothing of its answers at the old one.');
     expect(s.because).toEqual([`Its hardware address (MAC) is still ${mac(30)}`]);
   });
+  it('takes the old one out of its name too, where Farend put it when the thing had no name of its own', () => {
+    const patchFor = (name: string): unknown => find([{ ...printer, name, link: '' }], [now()])[0].ops[0];
+    expect(patchFor('Printer at 10.20.0.30')).toMatchObject({ patch: { ip: '10.20.0.77', name: 'Printer at 10.20.0.77' } });
+    for (const name of ['Printer', 'Printer at 10.20.0.3', 'Printer at 10.20.0.301', 'Printer at 110.20.0.30']) expect(patchFor(name)).toMatchObject({ patch: { ip: '10.20.0.77' } });
+    for (const name of ['Printer', 'Printer at 10.20.0.3', 'Printer at 10.20.0.301', 'Printer at 110.20.0.30']) expect(patchFor(name)).not.toHaveProperty('patch.name');
+  });
   it('is less sure when only the name matches', () => { expect(find([{ ...printer, mac: '' }], [now()])[0]).toMatchObject({ kind: 'new-address', confidence: 'likely', because: ['It calls itself office-printer'] }); });
   it('says nothing when the old one still works, nobody looked there, or it gave itself an address', () => {
     expect(find([printer], [now({ ips: ['10.20.0.30', '10.20.0.77'] })])).toEqual([]);

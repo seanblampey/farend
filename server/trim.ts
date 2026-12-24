@@ -8,6 +8,7 @@ import { hostNames, plainIp, plainName } from '../shared/live/names.ts';
 import { lookup, portsOf, templateOf } from '../shared/lookup.ts';
 import { tidyMac } from '../shared/make.ts';
 import type { Cable, CableEnd, Device, Host, Neighbour, Photo, Place, PortNote, Site, SiteLive, SwitchPort, SwitchView, Template } from '../shared/schema.ts';
+import { DEVICE_KINDS } from '../shared/words.ts';
 import { sha256 } from './sessions.ts';
 
 type Both = { site: Site; live: SiteLive };
@@ -15,7 +16,8 @@ type Both = { site: Site; live: SiteLive };
 /** `details` adds addresses, network names, photos and devices nobody has written down. Everything else private is never shared. */
 export function trimForSharing(site: Site, live: SiteLive, details: boolean): Both {
   const secrets = secretsOf(site, live, details);
-  const shared = { site: trimSite(site, details, secrets), live: trimLive(site, live, details, secrets) };
+  const told = trimSite(site, details, secrets);
+  const shared = { site: told, live: trimLive({ site, live }, told, details, secrets) };
   return { ...shared, live: withoutFalseAlarms(shared, { site, live }) };
 }
 
@@ -48,6 +50,8 @@ type Secrets = {
   words: Set<string>;
   /** The text, or '' when something hidden is mentioned in it. */
   say: (text: string) => string;
+  /** The text without any address in it, unless those are shared. */
+  bare: (text: string) => string;
 };
 
 const wordsIn = (text: string): string[] => text.toLowerCase().normalize('NFKD').match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -87,21 +91,49 @@ function secretsOf(site: Site, live: SiteLive, details: boolean): Secrets {
     ...live.hosts.filter((h) => device.has(h.key) && !keys.has(h.key)).flatMap((h) => [h.name, ...h.names.map((n) => n.name)]),
   ];
   for (const text of onThePage) for (const name of namesIn(text, words)) words.delete(name);
-  return { keys, macs, ips: new Set(ips.map(plainIp).filter(Boolean)), words, say: (text) => (namesIn(text, words).length ? '' : text) };
+  return {
+    keys, macs, ips: new Set(ips.map(plainIp).filter(Boolean)), words, say: (text) => (namesIn(text, words).length ? '' : text), bare: details ? (text) => text : withoutAddresses(site, live),
+  };
+}
+
+/** Whatever could be an address: 00:00:5e:00:53:04, 0000.5e00.5304, 00005e005304, 10.20.0.30, 10-20-0-30 and 2001:db8::1. */
+const MAYBE_ADDRESS = /(?<![\da-f])(?:(?:[\da-f]{2}[:-]){5}[\da-f]{2}|(?:[\da-f]{4}\.){2}[\da-f]{4}|[\da-f]{12})(?![\da-f])|(?<!\d)(?:\d{1,3}[.-]){3}\d{1,3}(?!\d)|(?<![\da-z:])[\da-f]{0,4}(?::[\da-f]{0,4}){2,7}(?![\da-z:])/gi;
+/** What only leads up to one, such as 'at' and '(IP:'. */
+const LEADS_UP = /^\W*(at|on|ip|mac|address)?\W*$/i;
+
+/**
+ * Takes the addresses out of a name. Farend itself calls something without a name 'Battery backup at 10.20.0.30', and nobody who
+ * keeps addresses private would expect to find one there. A word with an address in it goes altogether.
+ */
+function withoutAddresses(site: Site, live: SiteLive): (text: string) => string {
+  const squash = (x: string): string => wordsIn(x).join('');
+  // Four numbers with dashes or twelve digits in a row are more often something else, so those have to be an address we know.
+  const known = new Set([...site.devices.flatMap((d) => [d.ip, d.mac]), ...live.hosts.flatMap((h) => [h.mac, ...h.ips])].map(squash).filter(Boolean));
+  const isOne = (x: string): boolean => plainIp(x) !== '' || (/[:.-]/.test(x) && tidyMac(x) !== '') || known.has(squash(x));
+  return (text) => {
+    const words = text.split(' ');
+    const kept: string[] = [];
+    for (const word of words) {
+      if (!word.match(MAYBE_ADDRESS)?.some(isOne)) kept.push(word);
+      else while (kept.length > 0 && LEADS_UP.test(kept.at(-1)!)) kept.pop();
+    }
+    return kept.length === words.length ? text : kept.join(' ').replace(/[\s,;:([{–—-]+$/, '');
+  };
 }
 
 /* ------------------------------------------------------------------ the record */
 
-function trimSite(s: Site, details: boolean, { say }: Secrets): Site {
+function trimSite(s: Site, details: boolean, { say, bare }: Secrets): Site {
+  // A label is on the thing itself, for anyone standing there to read, so it is told as it is.
   const port = (p: PortNote): PortNote => ({ label: say(p.label), vlan: details ? say(p.vlan) : '', note: '', off: p.off });
-  const place = (p: Place): Place => (p.type === 'rack' ? { type: p.type, rackId: p.rackId, u: p.u, offset: p.offset, side: p.side } : { type: p.type, roomId: p.roomId, spot: say(p.spot) });
+  const place = (p: Place): Place => (p.type === 'rack' ? { type: p.type, rackId: p.rackId, u: p.u, offset: p.offset, side: p.side } : { type: p.type, roomId: p.roomId, spot: say(bare(p.spot)) });
   const device = (d: Device): Device => ({
-    id: d.id, name: d.name, kind: d.kind, templateId: d.templateId, place: place(d.place), status: d.status,
+    id: d.id, name: bare(d.name) || DEVICE_KINDS[d.kind].one, kind: d.kind, templateId: d.templateId, place: place(d.place), status: d.status,
     ip: details ? d.ip : '', mac: details ? d.mac : '', hostname: details ? d.hostname : '',
     flag: '', serial: '', firmware: '', asset: '', link: '', notes: '', watch: d.watch, // it is what turns a dead link's light red
     ports: Object.fromEntries(Object.entries(d.ports).map(([id, p]) => [id, port(p)] as const).filter(([, p]) => p.label || p.vlan || p.off)),
   });
-  const end = (e: CableEnd): CableEnd => (e.type === 'port' ? { type: e.type, deviceId: e.deviceId, portId: e.portId, side: e.side } : { type: e.type, text: say(e.text) || 'Somewhere else' });
+  const end = (e: CableEnd): CableEnd => (e.type === 'port' ? { type: e.type, deviceId: e.deviceId, portId: e.portId, side: e.side } : { type: e.type, text: say(bare(e.text)) || 'Somewhere else' });
   const cable = (c: Cable): Cable => ({
     id: c.id, a: end(c.a), b: end(c.b), kind: c.kind, color: c.color, label: say(c.label), meters: c.meters, speed: c.speed, watts: c.watts, status: c.status,
     flag: '', notes: '', origin: 'person',
@@ -112,10 +144,10 @@ function trimSite(s: Site, details: boolean, { say }: Secrets): Site {
   // Photos show serial numbers, sticky notes and whoever was in the room, so they count as details.
   const photo = (p: Photo): Photo => ({ id: p.id, on: p.on, caption: say(p.caption), width: p.width, height: p.height, takenAt: p.takenAt, by: '' });
   return {
-    id: s.id, schema: s.schema, version: s.version, name: s.name, code: s.code, address: details ? s.address : '', notes: '',
+    id: s.id, schema: s.schema, version: s.version, name: bare(s.name) || 'This network', code: s.code, address: details ? s.address : '', notes: '',
     createdAt: s.createdAt, updatedAt: s.updatedAt,
-    rooms: s.rooms.map((r) => ({ id: r.id, name: r.name })),
-    racks: s.racks.map((r) => ({ id: r.id, name: r.name, roomId: r.roomId, kind: r.kind, units: r.units, inches: r.inches, depth: r.depth, order: r.order, notes: '' })),
+    rooms: s.rooms.map((r) => ({ id: r.id, name: bare(r.name) || 'Room' })),
+    racks: s.racks.map((r) => ({ id: r.id, name: bare(r.name) || 'Rack', roomId: r.roomId, kind: r.kind, units: r.units, inches: r.inches, depth: r.depth, order: r.order, notes: '' })),
     templates: Object.fromEntries(Object.entries(s.templates).map(([id, t]) => [id, template(t)])),
     devices: s.devices.map(device), cables: s.cables.map(cable), photos: details ? s.photos.map(photo) : [],
   };
@@ -127,9 +159,10 @@ function trimSite(s: Site, details: boolean, { say }: Secrets): Site {
 const PORT_WORD = /^(\p{L}|port|unit|slot|level|\w*(ethernet|gige|gigabit)|eth|ether|et|fa|fe|gi|ge|mge|xge|te|ten|tw|twe|xe|xle|fo|hu|swp|igb|igc|q?sfp(plus)?|lan|wan|dmz|internal|ha|mgmt|management)$/u;
 const isUsualName = (name: string): boolean => (name.toLowerCase().match(/\p{L}+/gu) ?? []).every((word) => PORT_WORD.test(word));
 
-function trimLive(site: Site, live: SiteLive, details: boolean, { keys: hidden, macs, ips, words, say }: Secrets): SiteLive {
+/** `told` is the record as they are given it. */
+function trimLive({ site, live }: Both, told: Site, details: boolean, { keys: hidden, macs, ips, words, say, bare }: Secrets): SiteLive {
   const recorded = matchHosts(site, live).device;
-  const { device } = lookup(site);
+  const { device } = lookup(told);
   const shown = live.hosts.filter((h) => recorded.has(h.key) || (details && !hidden.has(h.key)));
   /** What was hidden before it was written down still answers or doesn't, but whatever else the network said about it stays hidden. */
   const inFull = (k: string): boolean => details && !hidden.has(k);
@@ -146,7 +179,7 @@ function trimLive(site: Site, live: SiteLive, details: boolean, { keys: hidden, 
   const key = (k: string): string => keys.get(k) ?? '';
   const known = (k: string): Device | undefined => device.get(recorded.get(k) ?? '');
   const isSecret = (name: string): boolean => words.has(plainName(name));
-  /** The name in the record stands in for one that isn't shared, which also lets the page pair the two up again. */
+  /** The name in the record stands in for one that isn't shared. */
   const called = (k: string, name: string): string => (inFull(k) && !isSecret(name) ? name : known(k)?.name ?? '');
 
   const host = (h: Host): Host => {
@@ -168,7 +201,7 @@ function trimLive(site: Site, live: SiteLive, details: boolean, { keys: hidden, 
     const all = details && !silent;
     const far = all ? p.neighbour : null;
     return {
-      index: p.index, name: silent && !isUsualName(p.name) ? '' : say(p.name), number: p.number, kind: p.kind, up: p.up, enabled: p.enabled, speed: p.speed, maxSpeed: p.maxSpeed, watts: p.watts, poe: p.poe,
+      index: p.index, name: silent && !isUsualName(p.name) ? '' : say(bare(p.name)), number: p.number, kind: p.kind, up: p.up, enabled: p.enabled, speed: p.speed, maxSpeed: p.maxSpeed, watts: p.watts, poe: p.poe,
       alias: all ? say(p.alias) : '', vlan: all ? say(p.vlan) : '', macs: all ? p.macs.filter((m) => !macs.has(m)) : [],
       neighbour: far && { source: far.source, name: far.name, port: say(far.port), mac: far.mac, ip: far.ip, about: '' }, errors: null,
     };

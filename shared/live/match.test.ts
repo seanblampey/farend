@@ -49,9 +49,9 @@ describe('matching recorded devices with hosts on the network', () => {
     expect(pairs([device('p', 'patch-panel', { name: 'Taproom' })], [twins[0]])).toEqual({}); // nothing answers for a patch panel
     expect(pairs([device('d', 'other', { name: '10.20.0.5' })], [host({ mac: mac(1), name: '10.20.0.5' })])).toEqual({}); // an address is not a name
   });
-  it('takes any name when a page shared by code has left the addresses out, because then the name came from the record', () => {
-    const trimmed = [host({ key: 'h1', name: 'Firewall' }), host({ key: 'h2', name: 'Till 3' }), host({ key: 'h3', name: '' })];
-    expect(pairs([device('fw', 'firewall', { name: 'Firewall' }), device('t', 'till', { name: 'Till 3' })], trimmed)).toEqual({ fw: 'h1', t: 'h2' });
+  it('goes by the device’s own id on a page shared by code, where addresses are left out and two things may have one name', () => {
+    const trimmed = [host({ key: 'b', name: 'Camera' }), host({ key: 'a', name: 'Camera' }), host({ key: 'h3', name: 'Firewall' })];
+    expect(pairs([device('a', 'camera', { name: 'Camera' }), device('b', 'camera', { name: 'Camera' }), device('fw', 'firewall', { name: 'Firewall' })], trimmed)).toEqual({ a: 'a', b: 'b' });
   });
   it('never pairs one host with two devices or one device with two hosts', () => {
     const twice = [device('a', 'till', { mac: mac(1) }), device('b', 'till', { mac: mac(1), ip: '10.20.0.5' })];

@@ -221,6 +221,48 @@ describe('something somebody has hidden', () => {
   });
 });
 
+describe('an address that is part of a name', () => {
+  /** What a visitor is told when the switch in the record has this name. Its addresses are 10.20.0.1 and 00:00:5e:00:53:01. */
+  const called = (name: string, details = false): string => trimForSharing({ ...site, devices: [{ ...site.devices[0], name }, site.devices[1]] }, live, details).site.devices[0].name;
+
+  it.each([
+    ['Battery backup at 10.20.0.30', 'Battery backup'], // what Farend itself calls something without a name
+    ['Dell laptop at 00:00:5e:00:53:44', 'Dell laptop'], ['NAS 0000.5e00.5304', 'NAS'], ['NAS at 2001:db8::5', 'NAS'], ['Gate at fe80::1%eth0', 'Gate'],
+    ['Dock camera (IP: 10.20.0.41), north', 'Dock camera north'], ['Dock camera - 10.20.0.41', 'Dock camera'], ['10.20.0.41 dock camera', 'dock camera'], ['Tills 10.20.0.8, 10.20.0.9', 'Tills'],
+    ['Office http://10.20.0.41:8080/login', 'Office'], ['Range 10.20.0.0/24', 'Range'], ['Shop 203.0.113.9.', 'Shop'],
+    ['ip-10-20-0-1', 'Switch'], ['BRW00005E005301', 'Switch'], ['10.20.0.41', 'Switch'], // nothing is left of it, so it goes by what it is
+  ])('is left out: %s', (name, told) => {
+    expect(called(name)).toBe(told);
+    expect(called(name, true)).toBe(name);
+  });
+  it.each(['Till 3', 'Rack 2.1.4', 'Jack 02-03-15-07', 'Backup of 12:30:45', 'Gi1/0/17', 'Pump 123456789012', 'Face::plate', 'Not at 7'])('isn’t seen where there is none: %s', (name) => expect(called(name)).toBe(name));
+  it('is left out of rooms, racks, places and what a switch calls its ports, but a label says what is on the thing itself', () => {
+    const at = ' at 10.20.0.41';
+    const { site: s, live: l } = structuredClone({ site, live });
+    [s.name, s.rooms[0].name, s.racks[0].name] = [`Shop${at}`, `Loft${at}`, '10.20.0.41'];
+    s.devices[1].place = { type: 'room', roomId: 'r1', spot: `By the camera${at}` };
+    s.devices[0].ports['lan-1'].label = 'cam 10.20.0.41';
+    Object.assign(s.cables[0], { label: 'cam 10.20.0.41' });
+    s.cables[1].b = placeEnd('10.20.0.41');
+    l.switches[0].ports[0].name = `ether3${at}`;
+    const t = trimForSharing(s, l, false);
+    expect([t.site.name, t.site.rooms[0].name, t.site.racks[0].name]).toEqual(['Shop', 'Loft', 'Rack']);
+    expect(t.site.devices[1].place).toMatchObject({ spot: 'By the camera' });
+    expect(t.site.cables[1].b).toEqual(placeEnd('Somewhere else'));
+    expect(t.live.switches[0].ports[0].name).toBe('ether3');
+    expect([t.site.cables[0].label, t.site.devices[0].ports['lan-1'].label]).toEqual(['cam 10.20.0.41', 'cam 10.20.0.41']);
+    expect(Site.parse(t.site)).toEqual(t.site);
+  });
+  it('can leave two devices with one name, and each still has its own light', () => {
+    const cameras = [5, 6].map((n) => makeDevice({ id: `cam${n}`, name: `Camera at 10.20.0.${n}`, templateId: 't1', kind: 'camera', ip: `10.20.0.${n}`, place: { type: 'room', roomId: 'r1', spot: '' } }));
+    const seen = { ...live, hidden: [], hosts: [aHost(5, { name: '', names: [], online: false }), aHost(6, { name: '', names: [], online: true })] };
+    const t = trimForSharing({ ...site, devices: [...site.devices, ...cameras] }, seen, false);
+    expect(t.site.devices.slice(2).map((d) => d.name)).toEqual(['Camera', 'Camera']);
+    expect(['cam5', 'cam6'].map((id) => deviceLive(t.site, t.live, id).state)).toEqual(['quiet', 'up']);
+    expect(JSON.stringify(t)).not.toMatch(/10\.20\.0\.[56]\b/);
+  });
+});
+
 describe('lights on the shared page', () => {
   const demo = demoSite();
   const seen: SiteLive = { ...emptyLive(demo.id), hosts: demo.devices.filter((d) => d.ip || d.mac).map((d, i) => ({ ...aHost(1), key: `x${i}`, mac: d.mac, ips: d.ip ? [d.ip] : [], name: `net-${i}`, online: i % 3 > 0 })) };

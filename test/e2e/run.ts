@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /** Each story, and the pretend network from the lab it happens on. */
-const STORIES: Record<string, string> = { journey: 'brewery', unifi: 'unifi' };
+const STORIES: Record<string, string> = { journey: 'brewery', stranger: 'brewery', unifi: 'unifi' };
 
 const root = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
@@ -20,7 +20,7 @@ const odd = args.find((a) => a.startsWith('--') && !['--as-built', '--pictures']
 if (odd) { console.error(`No option called ${odd}. What there is to choose from is at the top of test/e2e/run.ts.`); process.exit(2); }
 const named = args.filter((a) => !a.startsWith('--') && a !== option('--pictures'));
 const unknown = named.filter((n) => !(n in STORIES));
-if (unknown.length) { console.error(`No story called ${unknown.join(', ')}. There is ${Object.keys(STORIES).join(' and ')}.`); process.exit(2); }
+if (unknown.length) { console.error(`No story called ${unknown.join(', ')}. There is ${Object.keys(STORIES).join(', ')}.`); process.exit(2); }
 
 const scratch = mkdtempSync(join(tmpdir(), 'farend-e2e-'));
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));

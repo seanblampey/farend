@@ -1,7 +1,8 @@
 // Works out which recorded device is which host on the network.
+import { lookup } from '../lookup.ts';
 import { tidyMac } from '../make.ts';
 import type { Device, DeviceKind, Host, Site, SiteLive } from '../schema.ts';
-import { deviceNames, hasIp, hostNames, plainIp, plainName, shareName } from './names.ts';
+import { deviceNames, hasIp, hostNames, plainIp, shareName } from './names.ts';
 import { remember } from './remember.ts';
 import type { DeviceLive, HostMatch } from './types.ts';
 
@@ -35,6 +36,8 @@ function groupBy<T>(items: T[], keysOf: (item: T) => Iterable<string>): Map<stri
 export const matchHosts = remember((site: Site, live: SiteLive): HostMatch => {
   const m: HostMatch = { host: new Map(), device: new Map() };
   const pair = (d: Device, h: Host): void => { m.host.set(d.id, h); m.device.set(h.key, d.id); };
+  // On a page shared by code, whatever is in the record goes by its device's id, because the usual keys are made from addresses.
+  for (const h of live.hosts) { const d = lookup(site).device.get(h.key); if (d) pair(d, h); }
 
   const pairThoseSharing = (devices: Map<string, Device[]>, hosts: Map<string, Host[]>, allowed: (d: Device, h: Host) => boolean): void => {
     for (const [key, ds] of devices) {
@@ -47,18 +50,14 @@ export const matchHosts = remember((site: Site, live: SiteLive): HostMatch => {
   pairThoseSharing(groupBy(site.devices, (d) => [plainIp(d.ip)]), groupBy(live.hosts, (h) => h.ips.map(plainIp)), (d, h) => !isSomeoneElse(d, h));
 
   // Names prove the least, so there has to be exactly one of each still looking for a partner.
-  const pairByName = (hosts: Map<string, Host[]>, namesOf: (d: Device) => Iterable<string>): void => {
-    for (const [name, [d, ...others]] of groupBy(site.devices.filter((x) => !SILENT.has(x.kind)), namesOf)) {
-      if (others.length || m.host.has(d.id)) continue;
-      const left = (hosts.get(name) ?? []).filter((h) => !m.device.has(h.key));
-      const online = left.filter((h) => h.online);
-      const [only, ...more] = online.length ? online : left;
-      if (only && !more.length) pair(d, only);
-    }
-  };
-  pairByName(groupBy(live.hosts, hostNames), deviceNames);
-  // A page shared by code leaves every address out and gives each host its name from the record, so there any name will do.
-  pairByName(groupBy(live.hosts.filter((h) => !h.mac && !h.ips.length), (h) => [plainName(h.name)]), (d) => [plainName(d.name)]);
+  const called = groupBy(live.hosts, hostNames);
+  for (const [name, [d, ...others]] of groupBy(site.devices.filter((x) => !SILENT.has(x.kind)), deviceNames)) {
+    if (others.length || m.host.has(d.id)) continue;
+    const left = (called.get(name) ?? []).filter((h) => !m.device.has(h.key));
+    const online = left.filter((h) => h.online);
+    const [only, ...more] = online.length ? online : left;
+    if (only && !more.length) pair(d, only);
+  }
   return m;
 });
 

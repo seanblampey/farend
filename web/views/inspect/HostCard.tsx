@@ -41,7 +41,7 @@ export function HostCard({ hostKey }: { hostKey: string }) {
         <Facts>
           <Fact name="Right now">{h.online ? <State tone="good">On the network</State> : <><State tone="plain">Gone quiet</State><span className="quiet">, last answered {ago(h.lastSeen, now)}</span></>}</Fact>
           <Fact name="In the record">{recordedAs ? <Jump to={{ type: 'device', id: recordedAs.id }}>{recordedAs.name}</Jump> : 'Not yet'}</Fact>
-          <Fact name={h.ips.length > 1 ? 'Addresses' : 'Address'}>{h.ips.map((ip) => <div key={ip}><Copy text={ip} what="address" /></div>)}</Fact>
+          <Fact name={h.ips.length > 1 ? 'IP addresses' : 'IP address'}>{h.ips.map((ip) => <div key={ip}><Copy text={ip} what="address" /></div>)}</Fact>
           <Fact name="MAC">{h.mac && <Copy text={h.mac} what="hardware address" />}</Fact>
           <Fact name="Model">{h.model}</Fact>
           <Fact name="Runs">{h.system}</Fact>

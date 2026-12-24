@@ -55,7 +55,7 @@ export function deviceCols({ scanned, want, now }: Shown): Col<DeviceRow>[] {
     why: { key: 'why', title: 'Why', width: 'minmax(0, 4.6fr)', text: (r) => whyText(reason(r.todo, want), now), cell: (r) => <WhyCell todo={reason(r.todo, want)} now={now} />, sort: (r) => pressing(reason(r.todo, want)) },
     kind: { key: 'kind', title: 'Kind', width: 'minmax(0, 1.6fr)', from: 1080, text: (r) => DEVICE_KINDS[r.d.kind].one },
     where: { key: 'where', title: 'Where', width: 'minmax(0, 2.7fr)', text: (r) => r.where },
-    ip: { key: 'ip', title: 'Address', width: '8.375rem', from: 700, text: (r) => r.ip, cell: (r) => <Address r={r} /> },
+    ip: { key: 'ip', title: 'IP address', width: '8.375rem', from: 700, text: (r) => r.ip, cell: (r) => <Address r={r} /> },
     // The patch panel on the way is in the tip, on paper and in the side panel. Here it would only be cut off in every row.
     into: { key: 'into', title: 'Plugged into', width: 'minmax(0, 2.05fr)', from: 940, text: intoText, cell: (r) => <EndText text={r.into.main} /> },
     record: { key: 'record', title: 'Record', width: '7.75rem', from: 1040, text: recordText, cell: (r) => <RecordCell r={r} />, sort: (r) => pressing(r.todo[0] ?? null) },

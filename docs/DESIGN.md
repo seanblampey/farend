@@ -67,6 +67,7 @@ Write the way you would explain it to a mate at the rack. Sentence case everywhe
 | gone quiet | offline, unreachable, down |
 | Scan this network | Run discovery |
 | hardware address (MAC) the first time, MAC after | physical address |
+| IP address, as the name of a box, a fact or a column | Address, which is where a site is |
 | Internet box, Battery backup, Power strip | CPE, UPS (fine in brackets), PDU |
 | Lights off | X-ray |
 | Not written down | Unknown, None, N/A, or a likely guess |

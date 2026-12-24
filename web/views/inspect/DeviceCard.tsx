@@ -82,7 +82,7 @@ export function DeviceCard({ id }: { id: string }) {
                   : <State tone="plain">{unseen(live)}</State>}
             </Fact>
           )}
-          <Fact name="Address">{d.ip && <span className={s.address}><Copy text={d.ip} what="address" />{d.link && <a href={d.link} target="_blank" rel="noreferrer" className={s.out} onClick={isSample && MADE_UP.test(d.link) ? noSuchPage : undefined}>Open its page<ExternalLink size={13} aria-hidden="true" /></a>}</span>}</Fact>
+          <Fact name="IP address">{d.ip && <span className={s.address}><Copy text={d.ip} what="address" />{d.link && <a href={d.link} target="_blank" rel="noreferrer" className={s.out} onClick={isSample && MADE_UP.test(d.link) ? noSuchPage : undefined}>Open its page<ExternalLink size={13} aria-hidden="true" /></a>}</span>}</Fact>
           <Fact name="Where">{d.place.type === 'rack' ? <Jump to={{ type: 'rack', id: d.place.rackId }}>{whereIs(site, d)}</Jump> : whereIs(site, d)}</Fact>
           <Fact name="Power from">{fedBy.length > 0 && fedBy.map((f, i) => <span key={i} className={s.supply}>{f.deviceId ? <Jump to={{ type: 'device', id: f.deviceId }}>{f.title}</Jump> : f.title}{f.detail && `${f.run.end.type === 'port' ? '' : ','} ${f.detail}`}</span>)}</Fact>
         </Facts>

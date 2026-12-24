@@ -32,7 +32,7 @@ export function WhatStops({ site }: { site: Site }) {
           return d && (
             <label key={id} className={s.choice}>
               <input type="radio" name="unplug" checked={pick === id} onChange={() => setPick(id)} />
-              <DeviceIcon kind={d.kind} size={20} /><span>{d.name}</span><span className={`${s.howMany} num`}>{n ? `stops ${n}` : 'stops nothing'}</span>
+              <DeviceIcon kind={d.kind} size={20} /><span>{d.name}</span><span className={`${s.howMany} num`}>{n ? `stops ${n}` : 'has a backup'}</span>
             </label>
           );
         })}

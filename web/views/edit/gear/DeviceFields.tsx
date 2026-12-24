@@ -57,7 +57,7 @@ export function DeviceFields({ site, template, draft: d, onChange, slips, onSlip
       {show === 'few' ? name : <div className={s.uneven}>{name}<Field label="Kind" error={slips.kind}><KindSelect value={d.kind} onChange={(kind) => { onChange({ kind }); if (slips.kind) onSlips({ ...slips, kind: undefined }); }} /></Field></div>}
       {networked && (
         <div className={s.pair}>
-          <Field label="Address" error={slips.ip} hint={twin('ip', 'address')}><TextInput className="num" inputMode="url" spellCheck={false} autoCapitalize="none" maxLength={80} {...text('ip')} /></Field>
+          <Field label="IP address" error={slips.ip} hint={twin('ip', 'address')}><TextInput className="num" inputMode="url" spellCheck={false} autoCapitalize="none" maxLength={80} {...text('ip')} /></Field>
           <Field label="Hardware address (MAC)" error={slips.mac} hint={twin('mac', 'MAC')}><TextInput className="num" spellCheck={false} autoCapitalize="none" maxLength={60} {...text('mac')} /></Field>
         </div>
       )}

@@ -41,7 +41,7 @@ export function foundCols(now: number, isAnyRecorded: boolean): Col<FoundRow>[] 
     { key: 'now', title: 'Right now', width: fixed('now'), text: nowText, cell: (r) => <NowCell r={r} /> },
     { key: 'kind', title: 'Kind', width: fixed('kind'), from: from('kind'), text: kindText, cell: (r) => <span className={r.host.kind === 'other' ? 'quiet clip' : 'clip'}>{kindText(r)}</span> },
     { key: 'maker', title: 'Maker', width: share('maker'), from: from('maker'), text: (r) => r.host.maker },
-    { key: 'address', title: 'Address', width: fixed('address'), text: (r) => r.address, cell: (r) => <span className="num clip">{r.address}</span> },
+    { key: 'address', title: 'IP address', width: fixed('address'), text: (r) => r.address, cell: (r) => <span className="num clip">{r.address}</span> },
     { key: 'record', title: 'In the record', width: share('record'), from: from('record'), text: recordText, cell: (r) => (r.device ? <span className="clip">{r.device.name}</span> : isWaiting(r) ? <State tone="slow">Not yet</State> : <span className="quiet">No</span>) },
     { key: 'seen', title: 'Last seen', width: fixed('seen'), from: from('seen'), text: (r) => seenWords(r.seen, now), cell: (r) => <span className={r.host.online ? 'quiet clip' : 'clip'}>{seenWords(r.seen, now)}</span> },
   ];

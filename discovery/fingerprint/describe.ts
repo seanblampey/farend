@@ -1,11 +1,12 @@
 // Puts together everything we learned about one device: the best name, who made it, what it offers and what it is.
+import { findModel } from '../../shared/library/index.ts';
 import type { DeviceKind, Host, Service } from '../../shared/schema.ts';
 import { makeHost } from '../hosts.ts';
 import { isPrivateMac } from '../net/mac.ts';
 import { bestName } from '../names/choose.ts';
 import type { Clue } from '../names/clues.ts';
 import { clean } from '../names/text.ts';
-import { decideKind } from './kinds.ts';
+import { IS_WAY_OUT, decideKind } from './kinds.ts';
 import { modelInTitle, nameInTitle } from './titles.ts';
 
 export type Facts = {
@@ -68,12 +69,13 @@ export function describe(f: Facts, at: string): Host {
   const clues = byTrust(f.clues);
   const pick = (what: (c: Clue) => string): string => { for (const c of clues) { const v = what(c); if (v) return v; } return ''; };
 
-  const { maker, model, names: heard } = identify(clues, f.maker);
+  const { names: heard, ...made } = identify(clues, f.maker);
+  const [maker, model] = [clean(made.maker, 120), clean(made.model, 160)];
   const names = [...new Map([...(f.machine ? [{ source: 'dns' as const, name: f.machine }] : []), ...heard].map((n) => [`${n.source} ${n.name.toLowerCase()}`, n])).values()].slice(0, 32);
   const name = clean(f.machine ? f.machine.split('.')[0] : bestName(names, model), 160);
 
   const verdict = decideKind({
-    maker, model, names: names.filter((n) => n.source !== 'web' && n.source !== 'cert').map((n) => n.name),
+    maker, model, known: model ? findModel(maker, model)?.kind ?? null : null, names: names.filter((n) => n.source !== 'web' && n.source !== 'cert').map((n) => n.name),
     said: [...new Set(clues.flatMap((c) => [...c.said, c.system, c.source === 'web' ? c.name : '']))].filter(Boolean),
     offers: [...new Set(clues.flatMap((c) => c.offers))],
     ports: clues.filter((c) => c.source === 'web').flatMap((c) => c.services.map((s) => s.port)),
@@ -81,12 +83,12 @@ export function describe(f: Facts, at: string): Host {
     told: f.told.flatMap(({ kind, because }) => (kind ? [{ kind, because }] : [])),
   });
   // Not proof of what it is, but worth knowing: 'sbc-core hears it on port 14'.
-  const also = f.told.filter((t) => !t.kind && t.because).map((t) => clean(t.because, 200));
+  const also = [...(f.gateway ? [IS_WAY_OUT] : []), ...f.told.filter((t) => !t.kind && t.because).map((t) => clean(t.because, 200))];
   const because = [...new Set([...verdict.because, ...also])].slice(0, 12);
 
   return makeHost({
     mac: f.mac, ips: f.ips.slice(0, 64), name, names,
-    maker: clean(maker, 120), model: clean(model, 160), system: clean(pick((c) => c.system), 200),
+    maker, model, system: clean(pick((c) => c.system), 200),
     ...verdict, because, services: mergeServices(clues.filter((c) => c.source === 'web').concat(clues)),
     link: pick((c) => (c.source === 'web' ? c.link : '')) || pick((c) => c.link),
     online: f.online, rtt: f.rtt, privateMac: isPrivateMac(f.mac), wifiVia: f.wifiVia,

@@ -46,7 +46,7 @@ describe('scanning a whole network', () => {
     const { report, stages, found, problems } = await scan({}, {}, sim);
     expect([await open(), sim.connections()]).toEqual([before, 0]); // nothing left behind
     expect(Object.fromEntries(report.hosts.map((h) => [Number(h.ips[0].split('.')[3]), [h.name, h.maker, h.model, h.kind]]))).toEqual({
-      1: ['sbc-gw', 'Ubiquiti', 'UDM-Pro', 'router'], 2: ['sbc-core', 'Ubiquiti', 'USW-Pro-Max-24-PoE', 'switch'], 3: ['Taproom access point', 'Ubiquiti', 'U7-Pro', 'access-point'],
+      1: ['sbc-gw', 'Ubiquiti', 'UDM-Pro', 'firewall'], 2: ['sbc-core', 'Ubiquiti', 'USW-Pro-Max-24-PoE', 'switch'], 3: ['Taproom access point', 'Ubiquiti', 'U7-Pro', 'access-point'],
       4: ['sbc-nas', 'Synology', 'DS920+', 'storage'], 5: ['Office printer', 'Brother', 'HL-L2350DW series', 'printer'], 6: ['ACCOUNTS-PC', 'Dell', '', 'computer'],
       7: ['Taproom camera', 'Dahua', 'IPC-HFW4431R-Z', 'camera'], 8: ['recorder', 'Hikvision', 'DS-7608NI-I2', 'recorder'], 9: ['Menu screen', 'Samsung', 'QN55Q80TAFXZA', 'tv'],
       10: ['Music player', 'Sonos', 'One S18', 'speaker'], 11: ['Taproom iPad', '', '', 'mobile'], 12: ['Cold store thermometer', 'Espressif', '', 'sensor'],

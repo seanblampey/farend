@@ -186,7 +186,7 @@ export const NETWORKS: Net[] = [
     const login = { credentials: [{ type: 'unifi' as const, name: 'Console', address: '10.20.0.1', apiKey: key, allowSelfSigned: true }] };
     const withConsole = (mode: 'full' | 'official-only'): Thing[] => things.map((t) => (t.unifi ? { ...t, unifi: { sites: [site], mode, key } } : t));
     const hosts = all(things, {
-      '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: things[0].mac, name: 'Gateway', kind: ['router', 'firewall'] }, '10.20.0.2': { mac: things[1].mac, name: 'Study switch', kind: ['switch'] }, '10.20.0.3': { mac: things[2].mac, name: 'Garage switch', kind: ['switch'] },
+      '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: things[0].mac, name: 'Gateway', kind: ['firewall'] }, '10.20.0.2': { mac: things[1].mac, name: 'Study switch', kind: ['switch'] }, '10.20.0.3': { mac: things[2].mac, name: 'Garage switch', kind: ['switch'] },
       '10.20.0.4': { mac: things[3].mac, name: 'Lounge access point', kind: ['access-point'] }, '10.20.0.32': { mac: things[8].mac, name: 'Games console' }, '10.20.0.60': { mac: things[9].mac, name: 'Kitchen tablet', visits: true },
       '10.20.0.61': { mac: things[10].mac, name: 'laptop', kind: ['laptop'] },
     });

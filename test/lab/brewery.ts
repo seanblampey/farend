@@ -20,7 +20,7 @@ const windows = (netbios: string): Partial<Thing> => ({ quiet: true, netbios, op
 
 /** What each device in the sample is really like on the wire. */
 const ROLES: Record<string, Role> = {
-  firewall: { maker: 'Ubiquiti', kind: ['router', 'firewall'], name: 'sbc-gw', is: () => ({ web: { 80: { status: 302, headers: { location: 'https://10.20.0.1/' } }, 443: { secure: true, title: 'UniFi OS', certificate: 'unifi.local' } }, says: { 22: 'SSH-2.0-dropbear\r\n' }, ubiquiti: [[11, 'sbc-gw'], [21, 'UDM-Pro'], [22, '4.1.13']] }) },
+  firewall: { maker: 'Ubiquiti', kind: ['firewall'], name: 'sbc-gw', is: () => ({ web: { 80: { status: 302, headers: { location: 'https://10.20.0.1/' } }, 443: { secure: true, title: 'UniFi OS', certificate: 'unifi.local' } }, says: { 22: 'SSH-2.0-dropbear\r\n' }, ubiquiti: [[11, 'sbc-gw'], [21, 'UDM-Pro'], [22, '4.1.13']] }) },
   server: { maker: 'Dell', kind: ['server', 'computer'], is: () => ({}) }, // the computer Farend runs on
   storage: { maker: 'Synology', kind: ['storage'], name: 'sbc-nas', is: () => ({ host: 'sbc-nas', netbios: 'SBC-NAS', open: [445, 548], says: { 22: 'SSH-2.0-OpenSSH_8.2\r\n' }, web: { 5000: { title: 'sbc-nas - Synology DiskStation', server: 'nginx' } }, mdns: [{ type: '_smb._tcp', label: 'sbc-nas', port: 445 }, { type: '_http._tcp', label: 'sbc-nas', port: 5000, text: ['vendor=Synology', 'model=DS920+', 'version_major=7', 'version_minor=2'] }] }) },
   recorder: { maker: 'Hikvision', kind: ['recorder'], is: () => ({ open: [554, 8000], web: { 80: { title: 'index', server: 'App-webs/' } }, wsd: { types: 'dn:NetworkVideoTransmitter', scopes: 'onvif://www.onvif.org/name/Embedded%20Net%20DVR onvif://www.onvif.org/hardware/DS-7608NI-I2' } }) },

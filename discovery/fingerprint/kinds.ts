@@ -5,6 +5,8 @@ import { RULES } from './rules.ts';
 export type Evidence = {
   maker: string;
   model: string;
+  /** What the equipment library says this very model is, when it knows it. */
+  known: DeviceKind | null;
   names: string[];
   /** Page titles, greetings and whatever else it said. */
   said: string[];
@@ -39,6 +41,9 @@ const LOOKS_LIKE_ONE = 5;
 const ON_A_PHONE = new Set([5000, 62_078]);
 /** The way out of a network is a fact, not a guess. */
 const WAY_OUT = 20;
+export const IS_WAY_OUT = 'It is this network’s way out';
+/** Once we know the very model there is nothing left to weigh, and the record goes by the library too. */
+const KNOWN = 1000;
 const MOST_REASONS = 6;
 /** With this many reasons of its own, a storage box doesn't also need the ones for being a computer. */
 const PLENTY = 3;
@@ -56,6 +61,7 @@ export function decideKind(e: Evidence): Verdict {
     if (!t.reasons.some((r) => r.text === text)) t.reasons.push({ points, text, borrowed });
   };
   const names = [e.model, ...e.names].filter(Boolean);
+  const itsModel = `Its model is ${e.model.slice(0, 80)}`;
 
   for (const kind of DeviceKind.options) {
     const rules = RULES[kind];
@@ -67,7 +73,7 @@ export function decideKind(e: Evidence): Verdict {
     for (const [maker, looksLike, points] of rules.models ?? []) {
       if (e.maker && !maker.test(e.maker)) continue;
       const said = find(looksLike, e.said);
-      if (looksLike.test(e.model)) add(kind, points, `Its model is ${e.model.slice(0, 80)}`);
+      if (looksLike.test(e.model)) add(kind, points, itsModel);
       else if (said) add(kind, points, `It says ${quote(said)}`);
     }
     for (const [looksLike, points] of rules.words ?? []) {
@@ -77,7 +83,8 @@ export function decideKind(e: Evidence): Verdict {
     for (const [looksLike, points] of rules.names ?? []) { const own = find(looksLike, names); if (own) add(kind, points, `It calls itself ${quote(own)}`); }
   }
 
-  if (e.gateway) add('router', WAY_OUT, 'It is this network’s way out');
+  if (e.known) add(e.known, KNOWN, itsModel);
+  if (e.gateway) add('router', WAY_OUT, IS_WAY_OUT);
   if (e.shared) add('router', 7, `Routers take turns to answer at this address (${e.shared})`);
   if (e.wifi && /^(Intel|AzureWave|Lite-On|Foxconn|Realtek|Qualcomm)$/.test(e.maker)) add('laptop', 4, `It is on Wi-Fi with a ${e.maker} adapter, as laptops are`);
   if (e.wifi && e.privateMac) add('mobile', 2, 'It is on Wi-Fi');

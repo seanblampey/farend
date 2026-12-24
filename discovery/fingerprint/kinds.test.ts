@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceKind } from '../../shared/schema.ts';
 import { type Evidence, decideKind } from './kinds.ts';
 
-const NOTHING: Evidence = { maker: '', model: '', names: [], said: [], offers: [], ports: [], gateway: false, shared: '', privateMac: false, wifi: false, self: false, told: [] };
+const NOTHING: Evidence = { maker: '', model: '', known: null, names: [], said: [], offers: [], ports: [], gateway: false, shared: '', privateMac: false, wifi: false, self: false, told: [] };
 const decide = (e: Partial<Evidence>): ReturnType<typeof decideKind> => decideKind({ ...NOTHING, ...e });
 
 /** What we know about a real product, and what it is. */
@@ -144,6 +144,16 @@ describe('deciding what a device is', () => {
   });
   it('believes what a switch or console says over its own guess', () => {
     expect(decide({ maker: 'Espressif', told: [{ kind: 'camera', because: 'The UniFi console says it is a camera' }] })).toMatchObject({ kind: 'camera', because: ['The UniFi console says it is a camera'] });
+  });
+  it('doesn’t weigh what the equipment library knows about a model against its own guesses', () => {
+    // A UniFi gateway has a firewall in it, so that is how it is written down. What it does for the network still counts as a reason.
+    expect(decide({ known: 'firewall', gateway: true, maker: 'Ubiquiti', model: 'UDM-Pro', offers: ['ubnt'], ports: [22, 80, 443], said: ['UniFi OS'] }))
+      .toMatchObject({ kind: 'firewall', because: ['Its model is UDM-Pro', 'It is this network’s way out'] });
+    // A big switch often leads to the other networks too, and says so. It is still a switch.
+    const told = [{ kind: 'router' as const, because: 'It announces itself as a router' }];
+    expect(decide({ known: 'switch', gateway: true, maker: 'Cisco', model: 'C9300-24P', told })).toMatchObject({ kind: 'switch', because: ['Its model is C9300-24P', expect.any(String)] });
+    expect(decide({ known: 'switch', gateway: true, shared: 'VRRP', maker: 'Sample', model: 'S-1', told })).toMatchObject({ kind: 'switch', because: ['Its model is S-1'] });
+    expect(decide({ known: 'switch', gateway: true, shared: 'VRRP', maker: 'Sample', model: 'S-1', told }).confidence).toBeGreaterThan(0.95);
   });
   it('is not slowed down by long hostile text', () => {
     const start = performance.now();

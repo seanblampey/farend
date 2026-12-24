@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Host } from '../../shared/schema.ts';
+import { LIBRARY } from '../../shared/library/index.ts';
 import { DEVICE_KINDS } from '../../shared/words.ts';
 import { type Clue, clue } from '../names/clues.ts';
 import { type Facts, describe as put, labelFor, withoutMaker } from './describe.ts';
@@ -58,6 +59,16 @@ describe('putting a device together', () => {
     const told = [{ kind: null, because: 'sbc-core hears it on port 14' }, { kind: 'camera' as const, because: 'It announces itself as a camera' }];
     expect(put(facts([], { told }), NOW)).toMatchObject({ kind: 'camera', because: ['It announces itself as a camera', 'sbc-core hears it on port 14'] });
     expect(put(facts([], { told: told.slice(0, 1) }), NOW)).toMatchObject({ kind: 'other', because: ['sbc-core hears it on port 14'] });
+  });
+  it('calls every model in the equipment library what the library calls it, so the list of what was found and the record agree', () => {
+    const wrong = LIBRARY.filter((t) => t.maker).flatMap((t) => [false, true].map((gateway) => ({ t, h: put(facts([clue(IP, 'snmp', { maker: t.maker, model: t.model })], { gateway }), NOW) })))
+      .filter(({ t, h }) => h.kind !== t.kind).map(({ t, h }) => `${t.maker} ${t.model} is a ${t.kind}, not a ${h.kind}`);
+    expect(wrong).toEqual([]);
+  });
+  it('says that something is the way out, whatever it is', () => {
+    const at = (maker: string, model: string): Host => put(facts([clue(IP, 'snmp', { maker, model })], { gateway: true }), NOW);
+    expect(at('Ubiquiti', 'UCG-Ultra')).toMatchObject({ kind: 'firewall', because: ['Its model is UCG-Ultra', 'It is this network’s way out'] });
+    for (const h of [at('Ubiquiti', 'UDR7'), at('Cisco', 'C1200-24P-4G'), at('', 'Something else')]) expect(h.because.filter((b) => b === 'It is this network’s way out')).toHaveLength(1);
   });
   it('says so when it knows nothing', () => {
     expect(put(facts([]), NOW)).toMatchObject({ name: '', kind: 'other', because: [], confidence: 0 });

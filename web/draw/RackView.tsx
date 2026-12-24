@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Target } from '../../shared/live.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
 import { useReducedMotion, useTheme } from '../app/theme.ts';
-import type { Events3D, Hover3D, Pick3D, RackScene, SceneOptions, View3D } from '../three/types.ts';
+import type { Events3D, Hover3D, Jack3D, Pick3D, RackScene, SceneOptions, View3D } from '../three/types.ts';
 import { Waiting } from '../ui/index.ts';
 import s from './view.module.css';
 
@@ -15,6 +15,8 @@ type RackViewProps = {
   /** Leave out to show every rack. */
   rackIds?: string[];
   selected?: Target | null;
+  /** The jack that the cable in somebody's hand starts from. It is marked instead of what is selected. */
+  from?: Jack3D | null;
   followed?: string[] | null;
   lights?: boolean;
   mode?: 'look' | 'edit' | 'connect';
@@ -56,7 +58,7 @@ export function pickToTarget(p: Pick3D | null): Target | null {
 }
 
 export function RackView(p: RackViewProps) {
-  const { site, live, rackIds, selected = null, followed = null, lights = true, mode = 'look', leadColor, view, padding, label, flat, className } = p;
+  const { site, live, rackIds, selected = null, from = null, followed = null, lights = true, mode = 'look', leadColor, view, padding, label, flat, className } = p;
   const holder = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<RackScene | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>('loading');
@@ -133,7 +135,7 @@ export function RackView(p: RackViewProps) {
   useEffect(() => tell((x) => x.setMode(mode, leadColor)), [tell, mode, leadColor]);
   useEffect(() => { if (padding) tell((x) => x.setPadding(padding)); }, [tell, padding?.top, padding?.right, padding?.bottom, padding?.left]);
   useEffect(() => tell((x) => x.follow(followed)), [tell, followed]);
-  useEffect(() => tell((x) => x.select(targetToPick(selected))), [tell, selected]);
+  useEffect(() => tell((x) => x.select(from ? { type: 'port', ...from } : targetToPick(selected))), [tell, selected, from]);
   useEffect(() => { if (view) tell((x) => x.setView(view)); }, [tell, view]);
 
   return (

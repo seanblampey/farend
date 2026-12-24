@@ -1,12 +1,12 @@
 // Connecting two ports by picking or dragging between them. The colour stays put, so forty leads can go in quickly.
 import { useState } from 'react';
 import { usualCable, usualColour, whyNotConnect, whyTaken } from '../../../shared/joins.ts';
-import { describeEnd, portInfo } from '../../../shared/lookup.ts';
+import { describeEnd, lookup, portInfo } from '../../../shared/lookup.ts';
 import { makeCable, portEnd } from '../../../shared/make.ts';
 import type { Site } from '../../../shared/schema.ts';
 import { useSiteStore } from '../../app/site.tsx';
-import type { Events3D, Jack3D } from '../../three/types.ts';
-import { say } from '../../ui/index.ts';
+import type { Events3D, Jack3D, Pick3D, View3D } from '../../three/types.ts';
+import { say, unsay } from '../../ui/index.ts';
 
 export type End = Jack3D;
 const nameOf = (site: Site, e: End): string => describeEnd(site, portEnd(e.deviceId, e.portId, e.side));
@@ -18,8 +18,20 @@ export function joinWords(site: Site, from: End | null, pulled: Events3D['connec
     if (no) return { words: no, bad: true };
     return { words: pulled.to ? `${nameOf(site, pulled.from)} to ${nameOf(site, pulled.to)}` : `From ${nameOf(site, pulled.from)}. Take it to the other end.`, bad: false };
   }
-  return { words: from ? `From ${nameOf(site, from)}. Now pick the other end.` : 'Drag from one port to another, or pick both.', bad: false };
+  return { words: from ? `From ${nameOf(site, from)}. Now pick the other end.` : 'Drag from one port to another, or pick both. Pick equipment to come closer.', bad: false };
 }
+
+type Meant = { do: 'pick'; end: End } | { do: 'look'; view: View3D } | { do: 'say'; words: string } | { do: 'drop' };
+/** What picking something in the picture means while ports are being connected. Whatever is in the hand stays there while people move about. */
+export function joinPick(site: Site, p: Pick3D | null): Meant {
+  if (p?.type === 'port') return { do: 'pick', end: { deviceId: p.deviceId, portId: p.portId, side: p.side } };
+  if (p?.type !== 'device') return { do: 'drop' };
+  if (p.near) return { do: 'look', view: { type: 'jacks', deviceId: p.deviceId, near: p.near } };
+  return { do: 'say', words: `${lookup(site).device.get(p.deviceId)?.name ?? 'That'} has no ports.` };
+}
+
+/** Says why something led nowhere, until the next thing somebody does. */
+const refuse = (why: string): void => say(why, { tone: 'bad', about: 'joining' });
 
 export function useJoin(onJoined: (cableId: string) => void) {
   const store = useSiteStore();
@@ -30,7 +42,7 @@ export function useJoin(onJoined: (cableId: string) => void) {
   const join = async (a: End, b: End) => {
     const { site, change } = store.getState();
     const no = whyNotConnect(site, a, b);
-    if (no) { say(no, { tone: 'bad' }); return; }
+    if (no) { refuse(no); return; }
     const [ka, kb] = [a, b].map((e) => portInfo(site, e.deviceId, e.portId)!.kind);
     const kind = usualCable(ka, kb);
     const [ea, eb] = [portEnd(a.deviceId, a.portId, a.side), portEnd(b.deviceId, b.portId, b.side)];
@@ -40,15 +52,19 @@ export function useJoin(onJoined: (cableId: string) => void) {
   /** The first pick starts a cable, the second finishes it. Picking the same port again lets go. */
   const pick = (e: End) => {
     const { site } = store.getState();
+    unsay('joining');
     if (from && from.deviceId === e.deviceId && from.portId === e.portId && from.side === e.side) { setFrom(null); return; }
     const no = whyTaken(site, e);
-    if (no) { say(no, { tone: 'bad' }); return; }
+    if (no) { refuse(no); return; }
     if (from) void join(from, e); else setFrom(e);
   };
   /** A cable is being pulled by hand, or has just been let go. */
   const pull = (c: Events3D['connect']) => {
     setPulled(c.done ? null : c);
+    unsay('joining');
     if (c.done && c.to) void join(c.from, c.to);
   };
-  return { from, pulled, color, setColor, pick, pull, drop: () => { setFrom(null); setPulled(null); } };
+  /** Lets go of whatever is in the hand. */
+  const drop = () => { setFrom(null); setPulled(null); unsay('joining'); };
+  return { from, pulled, color, setColor, pick, pull, drop };
 }

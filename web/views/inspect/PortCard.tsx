@@ -1,6 +1,7 @@
 import { Cable, Pencil, Tag, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { bareJack, hostName, portLive } from '../../../shared/live.ts';
+import { sideToPlug } from '../../../shared/joins.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, poeText, portInfo, portName, runsOnPoe, templateOf } from '../../../shared/lookup.ts';
 import { lossWithout } from '../../../shared/power.ts';
@@ -40,7 +41,7 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const power = isPowerPort(info.kind);
   const type = templateOf(site, d);
   const poe = poeText(type, info.group);
-  const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: panel && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front' } });
+  const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: sideToPlug(site, of) } });
   const speed = now.state === 'up' ? speedText(now.port?.speed ?? null) : '';
   const most = speedText(info.group.speed);
   const bare = cable || panel || power ? null : bareJack(site, live, of);

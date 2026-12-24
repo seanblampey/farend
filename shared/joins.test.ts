@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from './demo/site.ts';
-import { usualCable, usualColour, whyNotConnect, whyNotJoin, whyTaken } from './joins.ts';
+import { sideToPlug, usualCable, usualColour, whyNotConnect, whyNotJoin, whyTaken } from './joins.ts';
 import { JACKETS } from './words.ts';
 
 describe('joining ports', () => {
@@ -29,6 +29,13 @@ describe('joining ports', () => {
     expect(whyTaken(site, { deviceId: 'panel-a', portId: 'p-20', side: 'back' })).toBeNull();
     expect(whyNotConnect(site, free, { deviceId: 'panel-a', portId: 'p-99' })).toMatch(/no longer in the record/);
     expect(whyNotConnect(site, free, { deviceId: 'ups', portId: 'out-6' })).toMatch(/power/);
+  });
+  it('plugs into the front of a panel first, and into the back once that is taken', () => {
+    const site = demoSite();
+    expect(sideToPlug(site, { deviceId: 'panel-a', portId: 'p-20' })).toBe('front');
+    expect(sideToPlug(site, { deviceId: 'panel-a', portId: 'p-21' })).toBe('back');
+    // Anything else has one side only, taken or not.
+    expect(sideToPlug(site, { deviceId: 'core', portId: 'lan-17' })).toBe('front');
   });
   it('picks the usual cable', () => {
     expect(usualCable('rj45', 'rj45')).toBe('cat6');

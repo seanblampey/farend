@@ -3,9 +3,11 @@ import type { Target } from '../../../shared/live.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import type { Site } from '../../../shared/schema.ts';
 import { wholeRun } from '../../../shared/trace.ts';
-import type { View3D } from '../../three/types.ts';
+import type { Jack3D, View3D } from '../../three/types.ts';
 
 type Jack = { deviceId: string; portId: string };
+/** Where the camera goes, and the rack that has to be showing for it. */
+export type Going = { view: View3D; rackId: string };
 
 /** The first jack along a run that is in a rack. A till in the taproom can't be shown, but the port that feeds it can. */
 function jackInRack(site: Site, run: ReturnType<typeof wholeRun>): Jack | null {
@@ -15,7 +17,7 @@ function jackInRack(site: Site, run: ReturnType<typeof wholeRun>): Jack | null {
 }
 
 /** `close` goes right up to one port. Otherwise the lead in it shows from end to end. */
-export function viewOf(site: Site, t: Target, close = false): { view: View3D; rackId: string } | null {
+export function viewOf(site: Site, t: Target, close = false): Going | null {
   const l = lookup(site);
   const rackOf = (deviceId: string): string | null => { const d = l.device.get(deviceId); return d?.place.type === 'rack' ? d.place.rackId : null; };
   const at = (j: Jack | null) => j && { view: { type: close ? 'port' as const : 'lead' as const, deviceId: j.deviceId, portId: j.portId }, rackId: rackOf(j.deviceId) ?? '' };
@@ -47,9 +49,14 @@ export function jackFor(site: Site, t: Target): (Jack & { rackId: string }) | nu
   return to?.view.type === 'port' ? { deviceId: to.view.deviceId, portId: to.view.portId, rackId: to.rackId } : null;
 }
 
-/** For plugging things together: the gear that was picked, near enough for its ports to be easy to hit. */
-export function gearView(site: Site, t: Target | null): View3D | null {
+/** The gear this jack is on, near enough for its ports to be easy to hit. null when it isn't in a rack. */
+export function jackView(site: Site, { deviceId, portId, side }: Jack3D): Going | null {
+  const place = lookup(site).device.get(deviceId)?.place;
+  return place?.type === 'rack' ? { view: { type: 'jacks', deviceId, near: { portId, side } }, rackId: place.rackId } : null;
+}
+/** For plugging things together: the gear that was picked, as near as that. */
+export function gearView(site: Site, t: Target | null): Going | null {
   const to = t && viewOf(site, t, true);
-  if (!to) return null;
-  return to.view.type === 'port' ? { type: 'device', deviceId: to.view.deviceId } : to.view;
+  if (to?.view.type === 'port') return jackView(site, { ...to.view, side: 'front' });
+  return to?.view.type === 'device' ? { ...to, view: { type: 'jacks', deviceId: to.view.deviceId } } : to;
 }

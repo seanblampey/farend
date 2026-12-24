@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../../shared/demo/site.ts';
-import { joinWords, type End } from './useJoin.ts';
+import { joinPick, joinWords, type End } from './useJoin.ts';
 
 const site = demoSite();
 const jack = (deviceId: string, portId: string): End => ({ deviceId, portId, side: 'front' });
 
 describe('what it says while ports are being connected', () => {
   it('says how to start, and then what has been picked', () => {
-    expect(joinWords(site, null, null)).toEqual({ words: 'Drag from one port to another, or pick both.', bad: false });
+    expect(joinWords(site, null, null)).toEqual({ words: 'Drag from one port to another, or pick both. Pick equipment to come closer.', bad: false });
     expect(joinWords(site, jack('core', 'lan-33'), null)).toEqual({ words: 'From Core switch port 33. Now pick the other end.', bad: false });
   });
   it('follows the cable in the hand, and says why it can’t go somewhere', () => {
@@ -19,5 +19,17 @@ describe('what it says while ports are being connected', () => {
     expect(pulled(jack('ups', 'out-6')).bad).toBe(true);
     // Starting from a port that is taken can't end well, wherever it goes.
     expect(pulled(null, jack('core', 'lan-17'))).toEqual({ words: 'Core switch port 17 already has a cable in it.', bad: true });
+  });
+});
+
+describe('what picking something means while ports are being connected', () => {
+  it('takes hold of a port, and comes closer to equipment whose ports are too small to pick', () => {
+    expect(joinPick(site, { type: 'port', ...jack('core', 'lan-33') })).toEqual({ do: 'pick', end: jack('core', 'lan-33') });
+    const near = { portId: 'lan-33', side: 'front' } as const;
+    expect(joinPick(site, { type: 'device', deviceId: 'core', near })).toEqual({ do: 'look', view: { type: 'jacks', deviceId: 'core', near } });
+  });
+  it('says so when equipment has nothing to plug into, and lets go when nothing was picked', () => {
+    expect(joinPick(site, { type: 'device', deviceId: 'tidy-1' })).toEqual({ do: 'say', words: 'Cable tidy has no ports.' });
+    expect(joinPick(site, null)).toEqual({ do: 'drop' });
   });
 });

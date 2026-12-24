@@ -1,6 +1,7 @@
 // Every port on a device and what is on its far end. Free ports are counted, and listed when asked for.
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { bareJack, portLive, portsInUse, spareOn, spareWords } from '../../../shared/live.ts';
+import { sideToPlug } from '../../../shared/joins.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, portName, portsOf, templateOf } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
@@ -11,13 +12,16 @@ import { useSite } from '../../app/site.tsx';
 import { Socket } from '../../draw/Socket.tsx';
 import { Button, Tape } from '../../ui/index.ts';
 import s from './inspect.module.css';
+import { PickPort } from './pick-port.ts';
 
 export function PortList({ d, power = false }: { d: Device; /** List the power outlets instead of the network ports. */ power?: boolean }) {
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
   const selected = useSite((x) => x.selected);
   const select = useSite((x) => x.select);
-  const [all, setAll] = useState(false);
+  const joining = useContext(PickPort);
+  const [open, setOpen] = useState<boolean | null>(null);
+  const all = open ?? joining !== null; // a free port is what somebody with a cable in their hand is after
   const rows = useMemo(() => {
     const l = lookup(site);
     const panel = isPanel(d);
@@ -53,10 +57,10 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
       <ul className={s.ports}>
         {shown.map((r) => {
           const at = { type: 'port', deviceId: d.id, portId: r.id } as const;
-          const on = sameTarget(selected, at);
+          const on = joining ? joining.from?.deviceId === d.id && joining.from.portId === r.id : sameTarget(selected, at);
           return (
             <li key={r.id}>
-              <button type="button" className={s.port} data-on={on || undefined} data-free={!r.used || undefined} aria-current={on || undefined} onClick={() => select(at)}>
+              <button type="button" className={s.port} data-on={on || undefined} data-free={!r.used || undefined} aria-current={on || undefined} onClick={() => (joining ? joining.pick({ ...at, side: sideToPlug(site, at) }) : select(at))}>
                 <Socket kind={r.kind} plug={r.cable?.color} light={r.light?.light} />
                 <Tape>{r.name}</Tape>
                 <span className={s.rowText}><span className={s.rowTitle}>{r.title}</span>{r.detail && <span className={s.rowDetail}>{r.detail}</span>}{r.light && <span className="only-read-aloud">{r.light.words}</span>}</span>
@@ -69,7 +73,7 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
       {left > 0 && used.length > 0 && (
         <div className={s.free}>
           <span className="quiet">{free}</span>
-          <Button size="small" look="plain" onClick={() => setAll((x) => !x)}>{all ? 'Hide' : 'Show'} {left === 1 ? 'it' : 'them'}</Button>
+          <Button size="small" look="plain" onClick={() => setOpen(!all)}>{all ? 'Hide' : 'Show'} {left === 1 ? 'it' : 'them'}</Button>
         </div>
       )}
     </>

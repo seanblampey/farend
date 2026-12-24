@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { demoSite } from '../../../shared/demo/site.ts';
-import { gearView, jackFor, viewOf } from './views.ts';
+import { gearView, jackFor, jackView, viewOf } from './views.ts';
 
 const site = demoSite();
 
@@ -44,9 +44,16 @@ it('stays where it is when there is nothing in a rack to look at', () => {
   expect(viewOf(site, { type: 'rack', id: 'no-such-rack' })).toBeNull();
 });
 
-it('shows the whole of the picked gear while plugging things together', () => {
-  expect(gearView(site, { type: 'port', deviceId: 'core', portId: 'lan-17' })).toEqual({ type: 'device', deviceId: 'core' });
-  expect(gearView(site, { type: 'device', id: 'ap-taproom' })).toEqual({ type: 'device', deviceId: 'core' });
-  expect(gearView(site, { type: 'rack', id: 'rack-pack' })).toEqual({ type: 'rack', rackId: 'rack-pack' });
+it('comes near enough to the picked gear to plug things into it', () => {
+  const near = { view: { type: 'jacks', deviceId: 'core', near: { portId: 'lan-17', side: 'front' } }, rackId: 'rack-main' };
+  expect(gearView(site, { type: 'port', deviceId: 'core', portId: 'lan-17' })).toEqual(near);
+  expect(gearView(site, { type: 'device', id: 'ap-taproom' })).toEqual(near);
+  expect(gearView(site, { type: 'device', id: 'core' })).toEqual({ view: { type: 'jacks', deviceId: 'core' }, rackId: 'rack-main' });
+  expect(gearView(site, { type: 'rack', id: 'rack-pack' })).toEqual({ view: { type: 'rack', rackId: 'rack-pack' }, rackId: 'rack-pack' });
   expect(gearView(site, null)).toBeNull();
+});
+
+it('goes to the very jack that was chosen in a list, round the back too, and nowhere when it isn’t in a rack', () => {
+  expect(jackView(site, { deviceId: 'panel-a', portId: 'p-20', side: 'back' })).toEqual({ view: { type: 'jacks', deviceId: 'panel-a', near: { portId: 'p-20', side: 'back' } }, rackId: 'rack-main' });
+  expect(jackView(site, { deviceId: 'ap-taproom', portId: 'lan-1', side: 'front' })).toBeNull();
 });

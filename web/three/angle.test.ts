@@ -11,15 +11,14 @@ import { pickAt } from './pick.ts';
 import { routeAll, type Route } from './route.ts';
 import { add, mul, type V3 } from './vec.ts';
 
-const size = { w: 1440, h: 900 };
 const pad = { top: 0, right: 0, bottom: 0, left: 0 };
 const clutterOf = (site: Site): Clutter => { const layout = layoutSite(site); return { layout, routes: routeAll(site, layout).list, flags: [] }; };
 
 /** Whether pointing at the middle of a jack, in the view of it, finds the jack or its own lead. */
-function shows(site: Site, { layout, routes }: Clutter, p: PortSpot, angle: (p: PortSpot) => Angle): boolean {
+function shows(site: Site, { layout, routes }: Clutter, p: PortSpot, angle: (p: PortSpot) => Angle, size = { w: 1440, h: 900 }): boolean {
   const pose = poseFor({ type: 'port', deviceId: p.deviceId, portId: p.portId }, layout, size, pad, angle)!;
   const at = project(add(p.at, [0, 0, p.out * 8]), pose, size, pad)!;
-  const got = pickAt({ site, layout, routes, glass: false, spaces: false }, { pose, size, pad, x: at.x, y: at.y, touch: false });
+  const got = pickAt({ site, layout, routes, glass: false, spaces: false, joining: false }, { pose, size, pad, x: at.x, y: at.y, touch: false });
   if (got?.type === 'cable') return routes.some((r) => r.cable.id === got.cableId && r.ends.some((e) => e?.port === p));
   return got?.type === 'port' && got.deviceId === p.deviceId && got.portId === p.portId;
 }
@@ -62,6 +61,17 @@ describe('where to stand to look at a jack', () => {
     expect(shows(site, clutter, p, usualAngle)).toBe(false);
     expect(shows(site, clutter, p, angles(clutter))).toBe(true);
     expect(angles(clutter)(p).pitch).toBeLessThan(usualAngle(p).pitch);
+  });
+  it('looks in under the roof at a socket on the back of gear at the very top, on a screen of any shape', () => {
+    for (const kind of ['floor', 'wall', 'open'] as const) {
+      const site = makeSite({
+        name: 'Test', racks: [makeRack({ id: 'r', name: 'Rack', kind, units: 12, depth: 600 })], templates: GEAR,
+        devices: [put('sw', 'switch-24', 'r', 12), put('panel', 'panel-24', 'r', 11)], cables: [lead('x', 'sw/power-1', null, 'power')],
+      });
+      const clutter = clutterOf(site);
+      const p = clutter.layout.ports.get('sw/power-1/front')!;
+      for (const s of [{ w: 390, h: 844 }, { w: 1024, h: 700 }, { w: 2560, h: 1300 }]) expect(shows(site, clutter, p, angles(clutter), s), `${kind} ${s.w}`).toBe(true);
+    }
   });
   it('looks past its own label', () => {
     const clutter = clutterOf(demoSite());

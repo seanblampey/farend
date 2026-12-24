@@ -3,10 +3,13 @@ import type { Side } from '../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
 
 export type Jack3D = { deviceId: string; portId: string; side: Side };
+/** One jack of a device that is already known. */
+export type OwnJack = Omit<Jack3D, 'deviceId'>;
 
 export type Pick3D =
   | { type: 'rack'; rackId: string }
-  | { type: 'device'; deviceId: string }
+  /** `near` comes with a click while connecting: the jack closest to it, when it can't be picked from this far away. */
+  | { type: 'device'; deviceId: string; near?: OwnJack }
   | { type: 'port'; deviceId: string; portId: string; side: Side }
   | { type: 'cable'; cableId: string }
   /** An empty rack unit, only while editing. */
@@ -18,6 +21,8 @@ export type View3D =
   | { type: 'back' }
   | { type: 'rack'; rackId: string }
   | { type: 'device'; deviceId: string }
+  /** A device from near enough to pick its jacks: all of it when there is room for that, or else the part round `near`. Seen from the side they are on. */
+  | { type: 'jacks'; deviceId: string; near?: OwnJack }
   | { type: 'port'; deviceId: string; portId: string }
   /** The lead in this jack from one end to the other. Just the jack when its other end can't be seen from the same side. */
   | { type: 'lead'; deviceId: string; portId: string };

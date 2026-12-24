@@ -1,5 +1,5 @@
 // Which ports can sensibly be joined, and the cable that usually does it.
-import { describeEnd, endKey, lookup, portInfo, type PortRef } from './lookup.ts';
+import { describeEnd, endKey, isPanel, lookup, portInfo, type PortRef, type Side } from './lookup.ts';
 import type { CableKind, PortKind, Site } from './schema.ts';
 import { isPowerPort, takesPower } from './words.ts';
 
@@ -18,6 +18,12 @@ export function whyNotJoin(a: PortKind, b: PortKind): string | null {
 /** Says so when a port already has a cable in it. null when it is free. */
 export function whyTaken(site: Site, { deviceId, portId, side = 'front' }: PortRef): string | null {
   return lookup(site).cableAt.has(endKey(deviceId, portId, side)) ? `${describeEnd(site, { type: 'port', deviceId, portId, side })} already has a cable in it.` : null;
+}
+/** Which side of a port the next cable goes into. A panel's jack takes one on each side, and the front comes first. */
+export function sideToPlug(site: Site, { deviceId, portId }: Pick<PortRef, 'deviceId' | 'portId'>): Side {
+  const l = lookup(site);
+  const d = l.device.get(deviceId);
+  return d && isPanel(d) && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front';
 }
 /** Why these two ports can't be connected as things stand, or null when they can. */
 export function whyNotConnect(site: Site, a: PortRef, b: PortRef): string | null {

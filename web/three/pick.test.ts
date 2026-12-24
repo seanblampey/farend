@@ -14,7 +14,7 @@ const layout = layoutSite(site);
 const routes = routeAll(site, layout);
 const size = { w: 1440, h: 900 };
 const pad: Pad = { top: 0, right: 0, bottom: 0, left: 0 };
-const things = (o: Partial<Things> = {}): Things => ({ site, layout, routes: routes.list, glass: false, spaces: false, ...o });
+const things = (o: Partial<Things> = {}): Things => ({ site, layout, routes: routes.list, glass: false, spaces: false, joining: false, ...o });
 const seen = (view: View3D, s = size): Pose => poseFor(view, layout, s, pad)!;
 /** What is picked when pointing at a spot in the room. */
 function pointAt(p: V3, pose: Pose, o: Partial<Things> = {}, more: Partial<Aim> = {}): Pick3D | null {

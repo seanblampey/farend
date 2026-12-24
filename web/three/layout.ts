@@ -270,6 +270,22 @@ export function posts(r: RackSpot): Box[] {
   ]);
 }
 
+/** The foot of a frame with its name on it, and its roof. Cables have slots to go through them, so `posts` leaves these out. */
+export function ends(r: RackSpot): Box[] {
+  const { min, max } = r.box;
+  switch (r.rack.kind) {
+    case 'shelf': return [];
+    // Two posts stand on the floor by themselves, with a plate over them and a bar along the back of that.
+    case 'open': return [box([min[0], min[1], r.z - 76], [max[0], r.base, max[2]]), box([min[0], r.top - 5, r.z - 76], max), box([min[0], r.top - 36, r.z - 76], [max[0], r.top, r.z - 71])];
+    default: return [box(min, [max[0], r.base, max[2]]), box([min[0], r.top - 9, min[2]], max)];
+  }
+}
+/** Everything nobody can see through in and around a rack, apart from this device and the cables. */
+export const solidAround = (l: Layout, r: RackSpot, but: DeviceSpot | null = null): Box[] => [
+  ...posts(r), ...ends(r), ...l.boards.filter((b) => b.rackId === r.rack.id).map((b) => b.box),
+  ...[...l.devices.values()].filter((d) => d.rack === r && d !== but).flatMap(opaque),
+];
+
 /** The opening of one rack unit, for showing and picking empty ones. */
 export function unitBox(r: RackSpot, u: number): Box {
   const y = unitY(r, u);

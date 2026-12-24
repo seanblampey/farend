@@ -10,7 +10,7 @@ import { Grip } from './grip.ts';
 import { shine } from './lamps.ts';
 import * as looks from './looks.ts';
 import { ROOM, mixLook, type RoomLook, type Theme } from './palette.ts';
-import { pickAt, spotOf, spotUnder, type Aim, type Things } from './pick.ts';
+import { jackNear, pickAt, spotOf, spotUnder, type Aim, type Things } from './pick.ts';
 import { fontReady } from './print.ts';
 import { STREAK } from './night.ts';
 import { Ramp } from './tempo.ts';
@@ -323,8 +323,14 @@ class Rack3D implements RackScene {
   /* ---- hands ---- */
 
   private aimAt(s: Spot): Aim | null { const { rig, viewer } = this; return rig && { pose: rig.pose, size: viewer.size, pad: rig.pad, x: s.x, y: s.y, touch: s.touch }; }
-  private get things(): Things | null { const b = this.built; return b && { site: b.site, layout: b.layout, routes: b.routes.list, glass: this.night.value > 0.5, spaces: this.mode === 'edit' }; }
+  private get things(): Things | null { const b = this.built; return b && { site: b.site, layout: b.layout, routes: b.routes.list, glass: this.night.value > 0.5, spaces: this.mode === 'edit', joining: this.mode === 'connect' }; }
   private pickAt(s: Spot): Pick3D | null { const [a, t] = [this.aimAt(s), this.things]; return a && t && pickAt(t, a); }
+  /** What a click means. While connecting, gear comes with its closest jack, so that the page can go up to it. */
+  private clicked(s: Spot): Pick3D | null {
+    const [p, aim, b] = [this.pickAt(s), this.aimAt(s), this.built];
+    const near = this.mode === 'connect' && p?.type === 'device' && aim && b ? jackNear(b.layout, aim, p.deviceId) : null;
+    return near && p?.type === 'device' ? { ...p, near } : p;
+  }
 
   /** Works out what the pointer is over now. */
   private point(): void {
@@ -352,7 +358,7 @@ class Rack3D implements RackScene {
     const act = (fn: () => void): void => { if (!this.rig || this.over) return; fn(); this.ask(); };
     return {
       hover: (s) => act(() => { if (!s) this.unhover(); else { this.pointer = s; this.pointed = true; } }),
-      click: (s) => act(() => this.say('pick', this.pickAt(s))),
+      click: (s) => act(() => this.say('pick', this.clicked(s))),
       turn: (dx, dy) => act(() => this.rig?.turn(dx, dy)),
       slide: (dx, dy) => act(() => this.rig?.slide(dx, dy, this.viewer.size)),
       flick: (vx, vy) => act(() => this.rig?.flick(vx, vy)),

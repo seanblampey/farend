@@ -33,7 +33,7 @@ export class Grip {
     this.built = built;
     const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
     if (mode === 'connect') {
-      const jack = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.start);
+      const jack = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.start, true);
       if (!jack) return false;
       this.lead = new Lead(jack.it, built, this.color);
       this.drag(aim);
@@ -49,7 +49,7 @@ export class Grip {
     if (!built) return;
     const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
     if (lead) {
-      const news = lead.hold(nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.end)?.it ?? null);
+      const news = lead.hold(nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.end, true)?.it ?? null);
       viewer.pull(lead.draw(ray, viewer.print, viewer.sides));
       if (news || !this.told) this.say('connect', { ...lead.ends, done: false });
       this.told = true;

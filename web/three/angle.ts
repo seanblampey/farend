@@ -2,7 +2,7 @@
 // gear often hangs right in front, so a few other angles are tried and the one that shows the most of the jack wins.
 import { FLAG, type Flag } from './flags.ts';
 import { LOOKS, axes, usualAngle, type Angle } from './frame.ts';
-import { RING_ROD, hoops, opaque, posts, type Layout, type PortSpot } from './layout.ts';
+import { RING_ROD, ends, hoops, opaque, posts, type Layout, type PortSpot } from './layout.ts';
 import type { Route } from './route.ts';
 import { add, box, distance, dot, mul, passes, type Box, type V3 } from './vec.ts';
 
@@ -65,7 +65,7 @@ function around(p: PortSpot, { layout, routes, flags }: Clutter): Around {
   for (const f of flags) if (f.out === p.out && Math.abs(f.at[0] - p.at[0]) < x && Math.abs(f.at[1] - p.at[1]) < y) near.flags.push({ ...f, hides: own.has(f.cableId) ? HIDES.flag : HIDES.otherFlag });
   const rack = layout.devices.get(p.deviceId)?.rack;
   if (!rack) return near;
-  near.boxes.push(...posts(rack), ...layout.boards.filter((b) => b.rackId === rack.rack.id).map((b) => b.box));
+  near.boxes.push(...posts(rack), ...ends(rack), ...layout.boards.filter((b) => b.rackId === rack.rack.id).map((b) => b.box));
   for (const d of layout.devices.values()) {
     if (d.rack !== rack || d.box.max[1] < p.at[1] - 450 || d.box.min[1] > p.at[1] + 450) continue;
     near.boxes.push(...opaque(d));
@@ -104,7 +104,6 @@ function hiddenFrom(spots: Spot[], near: Around, { yaw, pitch }: Angle): number 
 }
 
 const angleFrom = (p: PortSpot, yaw: number, pitch: number): Angle => ({ yaw: (p.out > 0 ? 0 : Math.PI) + yaw * DEG, pitch: pitch * DEG });
-
 
 /** The angle that shows a jack best. */
 function bestAngle(p: PortSpot, clutter: Clutter): Angle {

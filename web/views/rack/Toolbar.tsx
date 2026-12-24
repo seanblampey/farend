@@ -1,7 +1,7 @@
 // The controls under the rack: lights, where you stand, and changing things.
 import { Cable, Ellipsis, FileImage, LayoutPanelTop, Maximize, PackagePlus, Pencil, Redo2, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { JACKETS } from '../../../shared/words.ts';
+import { JACKETS, jacketName } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { useNarrow } from '../../app/wide.ts';
 import { Button, IconButton, LightSwitch, Menu, MenuItem, RackIcon, Segments } from '../../ui/index.ts';
@@ -11,7 +11,14 @@ import { joinWords, type useJoin } from './useJoin.ts';
 
 export type Angle = 'home' | 'front' | 'back';
 
-type LookProps = { /** null while the camera has gone up to something. */ angle: Angle | null; onAngle: (a: Angle) => void; onWhole: () => void; flat: boolean; onFlat: ((flat: boolean) => void) | null; onPicture: (() => void) | null };
+/** `null` for the angle: the camera has gone up to something. Picking the same one again goes back to the whole of it. */
+type Standing = { angle: Angle | null; onAngle: (a: Angle) => void };
+const FRONT_BACK: { value: Angle; label: string }[] = [{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }];
+const Stand = ({ angle, onAngle, options }: Standing & { options: typeof FRONT_BACK }) => (
+  <Segments label="Where you are standing" value={angle} onChange={onAngle} onAgain={angle ? () => onAngle(angle) : undefined} options={options} />
+);
+
+type LookProps = Standing & { onWhole: () => void; flat: boolean; onFlat: ((flat: boolean) => void) | null; onPicture: (() => void) | null };
 export function LookBar({ angle, onAngle, onWhole, flat, onFlat, onPicture }: LookProps) {
   const canEdit = useCanEdit();
   const lights = useSite((x) => x.lights);
@@ -21,7 +28,7 @@ export function LookBar({ angle, onAngle, onWhole, flat, onFlat, onPicture }: Lo
   return (
     <div className={s.bar} role="toolbar" aria-label="The view">
       <div className={s.lights}><LightSwitch on={lights} onChange={setLights} tip={lights ? 'Lights off: see what is live' : 'Lights on: see the gear'} /><span className={s.lightsWord} aria-hidden="true">{lights ? 'Lights on' : 'Lights off'}</span></div>
-      <Segments label="Where you are standing" value={angle} onChange={onAngle} onAgain={angle ? () => onAngle(angle) : undefined} options={flat ? [{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }] : [{ value: 'home', label: 'Corner' }, { value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} />
+      <Stand angle={angle} onAngle={onAngle} options={flat ? FRONT_BACK : [{ value: 'home', label: 'Corner' }, ...FRONT_BACK]} />
       {!flat && !narrow && <IconButton icon={<Maximize size={17} />} label="See the whole rack" keys="0" onClick={onWhole} />}
       {canEdit && !flat && !narrow && <span className={s.gap} />}
       {canEdit && !flat && (narrow
@@ -64,13 +71,19 @@ export const EditBar = ({ words, bad }: { words: string; bad: boolean }) => (
   <DoingBar label="Editing the rack" words={words} bad={bad}><Button icon={<PackagePlus size={16} />} onClick={() => openEditor({ type: 'device-new' })}><span className={s.word}>Add equipment</span></Button></DoingBar>
 );
 
-export function ConnectBar({ from, pulled, color, setColor }: ReturnType<typeof useJoin>) {
+export function ConnectBar({ from, pulled, color, setColor, angle, onAngle }: ReturnType<typeof useJoin> & Standing) {
   const site = useSite((x) => x.site);
+  const narrow = useNarrow();
   return (
     <DoingBar label="Connecting ports" {...joinWords(site, from, pulled)}>
-      <div role="radiogroup" aria-label="Colour of the lead" className={s.colours}>
-        {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => setColor(j.hex)} aria-label={j.name} /><span style={{ background: j.hex }} /></label>)}
-      </div>
+      {narrow
+        ? <Menu label="Colour of the lead" button={<IconButton icon={<span className={s.jacket} style={{ background: color }} />} label={`Colour of the lead: ${jacketName(color)}`} />}>
+          {JACKETS.map((j) => <MenuItem key={j.hex} icon={<span className={s.jacket} style={{ background: j.hex }} />} checked={j.hex === color} onSelect={() => setColor(j.hex)}>{j.name}</MenuItem>)}
+        </Menu>
+        : <div role="radiogroup" aria-label="Colour of the lead" className={s.colours}>
+          {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => setColor(j.hex)} aria-label={j.name} /><span className={s.jacket} style={{ background: j.hex }} /></label>)}
+        </div>}
+      <Stand angle={angle} onAngle={onAngle} options={FRONT_BACK} />
     </DoingBar>
   );
 }

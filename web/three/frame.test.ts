@@ -82,7 +82,7 @@ describe('showing a whole lead', () => {
     for (const pad of [none, { top: 64, right: 400, bottom: 84, left: 24 }]) {
       const pose = see('lead', 'core', 'lan-17', size, pad);
       const area = clearArea(size, pad);
-      const line = lead(spot('core', 'lan-17'))!;
+      const { line } = lead(spot('core', 'lan-17'))!;
       for (const p of [spot('core', 'lan-17').at, spot('panel-a', 'p-17').at, ...line]) {
         const at = project(p, pose, size, pad)!;
         expect(Math.abs(at.x - area.x)).toBeLessThan(area.w / 2);

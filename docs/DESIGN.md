@@ -136,6 +136,11 @@ stands beside the page again. `useBeside` in `web/app/wide.ts` and the media que
 same words, so change them together. `--aside` is how much of the right side the card takes up, and `--notch-l` and
 `--notch-r` are how far a phone's camera and round corners come into the page: pictures run under them, words never do.
 
+**Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
+port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
+equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any
+screen, and `web/three/reach.test.ts` says so. A press that does nothing says why, and says what to do instead.
+
 ## How it is built
 
 One TypeScript package. Node 22.18 or newer runs the server's `.ts` files directly, so: relative imports with the

@@ -19,7 +19,7 @@
 .colours { display: flex; flex-wrap: wrap; gap: 2px; }
 .colours label { position: relative; display: grid; place-items: center; width: max(24px, calc(var(--touch) - 10px)); height: max(30px, calc(var(--touch) - 8px)); cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.colours span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
+.jacket { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
 .colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .colours input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 4px; }
 
@@ -41,7 +41,8 @@
 .drawings figure { display: grid; gap: var(--s3); width: min(100%, 620px); }
 .drawings figcaption { font-weight: 640; }
 
-@media (max-width: 1270px) { .bar:has(.colours) .words { flex: 1 1 100%; } }
+/* What to do next has a row of its own, only as wide as the buttons under it, so they stay put when the words change. */
+@media (max-width: 1620px) { .bar:has(.colours) .words { flex: 1 1 100%; width: 0; min-width: 100%; margin: 0; } }
 @media (max-width: 1240px) { .word { display: none; } .lightsWord { display: none; } .lights { margin-right: 0; } }
 @media (max-width: 940px) {
   .room { min-height: 0; }
@@ -50,7 +51,6 @@
   .bar { padding: 4px 6px 4px 9px; gap: 4px; }
   .bar[data-doing] { width: 100%; padding: 8px 8px 8px 12px; }
   .bar[data-doing] .words { flex: 1 1 100%; margin: 0; }
-  .colours { display: contents; }
   .drawings { padding: 68px max(var(--s4), var(--notch-r)) calc(var(--low) + 80px) max(var(--s4), var(--notch-l)); }
 }
 @media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
@@ -58,9 +58,13 @@
   .room:not([data-mode='look']) aside { display: none; }
   .bar[data-doing] { padding-block: 5px; }
   .bar[data-doing] .words { flex: 1 1 0; max-width: none; }
-  .bar:has(.colours) { gap: 2px; }
-  .bar:has(.colours) .words { flex-basis: 100%; }
   .drawings { padding-right: calc(var(--aside) + var(--s4)); }
+}
+/* All the buttons in one row on narrow phones, whatever is being done. */
+@media (max-width: 389px) {
+  .bar[data-doing] { gap: 2px; padding-inline: 5px; }
+  .bar[data-doing] .words { padding-inline: 7px; }
+  .bar[data-doing] [role='radiogroup'] label { padding-inline: var(--s2); }
 }
 /* One row on the narrowest phones too, and beside a card on the smallest one lying down. */
 @media (max-width: 374px), (min-width: 640px) and (max-width: 700px) and (max-height: 480px) {

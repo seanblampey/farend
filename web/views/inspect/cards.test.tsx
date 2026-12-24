@@ -13,6 +13,7 @@ import { applyOps } from '../../../shared/ops.ts';
 import type { Op, Role, Site, SiteLive } from '../../../shared/schema.ts';
 import { slips, words } from '../../../test/slips.ts';
 import { Inspector } from './Inspector.tsx';
+import { PickPort } from './pick-port.ts';
 
 const NOW = Date.parse('2026-12-01T09:30:00.000Z');
 const open = vi.hoisted(() => ({ site: null as unknown, live: null as unknown, selected: null as unknown, role: 'editor' as string, mode: 'server' as string }));
@@ -51,6 +52,27 @@ describe('the panel, for every single thing in the sample', () => {
 });
 
 const at = (deviceId: string, portId: string): Target => ({ type: 'port', deviceId, portId });
+
+describe('the list of ports while two of them are being connected', () => {
+  const list = (from: string | null, id = 'core'): string => {
+    draw({ type: 'device', id }); // sets the stage
+    const hand = from ? { deviceId: id, portId: from, side: 'front' as const } : null;
+    return renderToStaticMarkup(<Router ssrPath="/sites/x"><PickPort.Provider value={{ from: hand, pick: () => {} }}><Inspector section="rack" size="half" onSize={() => {}} zoomTo={() => {}} /></PickPort.Provider></Router>);
+  };
+  const rows = (page: string): string[] => page.match(/<ul class="[^"]*ports[^"]*">[\s\S]*?<\/ul>/)?.[0].match(/<button[\s\S]*?<\/button>/g) ?? [];
+  it('has the free ones in it from the start, because a cable goes into one of those', () => {
+    const [usual, joining] = [rows(draw({ type: 'device', id: 'core' })), rows(list(null))];
+    expect(usual.length).toBeGreaterThan(10);
+    expect(usual.some((r) => /data-free/.test(r))).toBe(false);
+    expect(joining.length).toBeGreaterThan(usual.length);
+    expect(joining.some((r) => /data-free/.test(r))).toBe(true);
+  });
+  it('marks the port that the cable in the hand starts from', () => {
+    const marked = rows(list('lan-33')).filter((r) => /aria-current="true"/.test(r));
+    expect(marked.map(words)).toEqual([expect.stringMatching(/^33Free/)]);
+    expect(rows(list(null)).filter((r) => /aria-current="true"/.test(r))).toEqual([]);
+  });
+});
 
 describe('a port nobody has recorded a cable for', () => {
   it('names what the switch can see there, and never calls it free', () => {

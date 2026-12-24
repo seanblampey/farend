@@ -14,16 +14,17 @@ import { notch, useBeside, useWide } from '../../app/wide.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
-import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
+import type { Events3D, Hover3D, Jack3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
 import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, saveFile, say, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
+import { PickPort } from '../inspect/pick-port.ts';
 import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from './HoverCard.tsx';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
-import { useJoin } from './useJoin.ts';
-import { gearView, jackFor, viewOf } from './views.ts';
+import { joinPick, useJoin } from './useJoin.ts';
+import { gearView, jackFor, jackView, viewOf, type Going } from './views.ts';
 
 const canHover = matchMedia('(hover: hover)');
 
@@ -76,17 +77,21 @@ function Workspace() {
 
   // Picking something in the picture leaves the camera alone. Choosing it anywhere else goes and finds it.
   const fromPicture = useRef(false);
-  const pickHere = (t: Target | null) => { fromPicture.current = true; select(t); if (t && !wide) setSize((x) => (x === 'peek' ? 'half' : x)); };
-  const goTo = useCallback((t: Target, close: boolean) => {
-    const now = store.getState();
-    const to = viewOf(now.site, t, close);
+  const pickHere = (t: Target | null) => {
+    fromPicture.current = true;
+    select(t);
+    // Its card comes up on a phone, but not between one lead and the next.
+    if (t && !wide && mode !== 'connect') setSize((x) => (x === 'peek' ? 'half' : x));
+  };
+  const goTo = useCallback((to: Going | null) => {
     if (!to) return;
+    const now = store.getState();
     if (now.rackId && now.rackId !== to.rackId) now.showRack(to.rackId);
     setView(to.view);
   }, [store]);
-  const zoomTo = useCallback((t: Target) => goTo(t, true), [goTo]);
+  const zoomTo = useCallback((t: Target) => goTo(viewOf(store.getState().site, t, true)), [goTo, store]);
   useEffect(() => {
-    if (!fromPicture.current && selected) goTo(selected, false);
+    if (!fromPicture.current && selected) goTo(mode === 'connect' ? gearView(site, selected) : viewOf(site, selected));
     fromPicture.current = false;
   }, [selected, goTo]);
 
@@ -96,19 +101,25 @@ function Workspace() {
   const stand = (a: Angle) => { setAngle(a); turnBack(); setView({ type: a }); };
   const whole = () => setView({ type: angle });
   const joining = useJoin((id) => pickHere({ type: 'cable', id }));
-  const { drop } = joining;
+  const { drop, pick, from } = joining;
+  /** The panel's list of ports takes part too, for things that aren't in a rack and for people without a mouse. */
+  const pickPort = mode === 'connect' ? { from, pick: (e: Jack3D) => { goTo(jackView(site, e)); pick(e); } } : null;
   useEffect(() => {
     setMoving(null);
     if (mode === 'look') { drop(); return; }
     // Moving gear is easiest straight on. Plugging things together is easiest close up.
     setAngle('front');
-    setView((mode === 'connect' && gearView(site, selected)) || { type: 'front' });
+    setView((mode === 'connect' && gearView(site, selected)?.view) || { type: 'front' });
   }, [mode]);
   useEffect(() => () => { store.getState().setMode('look'); }, [store]);
 
   const onPick = (p: Pick3D | null) => {
-    if (mode === 'connect') { if (p?.type === 'port') joining.pick(p); else joining.drop(); return; }
-    if (p?.type === 'space') { openEditor({ type: 'device-new', place: { type: 'rack', rackId: p.rackId, u: p.u, offset: 0, side: angle === 'back' ? 'rear' : 'front' } }); return; }
+    if (mode === 'connect') {
+      const meant = joinPick(site, p);
+      if (meant.do === 'pick') pick(meant.end); else if (meant.do === 'look') setView(meant.view); else if (meant.do === 'say') say(meant.words); else drop();
+      return;
+    }
+    if (p?.type === 'space') { openEditor({ type: 'device-new', place: { type: 'rack', rackId: p.rackId, u: p.u, offset: 0, side: 'front' } }); return; }
     pickHere(pickToTarget(p));
   };
   const onMove = (m: Events3D['move']) => {
@@ -133,7 +144,7 @@ function Workspace() {
 
   useKeys({
     l: () => setLights(!lights), 0: whole,
-    escape: () => { if (joining.from) drop(); else if (mode !== 'look') setMode('look'); else select(null); },
+    escape: () => { if (from) drop(); else if (mode !== 'look') setMode('look'); else select(null); },
     ...(canEdit && !flat ? { e: () => setMode(mode === 'edit' ? 'look' : 'edit'), c: () => setMode(mode === 'connect' ? 'look' : 'connect') } : {}),
   });
 
@@ -156,7 +167,7 @@ function Workspace() {
   const low = beside ? 0 : size === 'full' ? 86 : sheetHeights()[size];
   const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: asideWidth() + 24, bottom: bar.current + 34, left: 24 }
     // On its side a phone has no height to spare, so whole racks stand next to that button. Close up, the edges are all that is under it.
-    : beside ? { top: 12, right: away ? 12 + notch() : asideWidth() + 12, bottom: bar.current + 22, left: Math.max(12 + notch(), view.type === 'port' || view.type === 'device' ? 0 : corner + 10) }
+    : beside ? { top: 12, right: away ? 12 + notch() : asideWidth() + 12, bottom: bar.current + 22, left: Math.max(12 + notch(), view.type === 'port' || view.type === 'device' || view.type === 'jacks' ? 0 : corner + 10) }
     : { top: 60, right: 14, bottom: low + bar.current + 20, left: 14 };
   const drawing = (
     <div className={s.drawings}>
@@ -169,17 +180,17 @@ function Workspace() {
       <h1 className="only-read-aloud">The racks at {site.name}</h1>
       {racks.length > 1 && <RackPicker racks={racks} current={rackId} onCorner={setCorner} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
       {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
-        <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}
+        <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={selected} from={from}
           followed={followed} lights={lights} mode={mode} view={view} padding={padding} label={`The racks at ${site.name} in 3D. The panel beside it lists everything in them.`}
           onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={joining.pull} leadColor={joining.color}
           onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
       )}
-      {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (beside && !away ? asideWidth() : 0)} height={room.height} connecting={mode === 'connect'} />}
+      {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (beside && !away ? asideWidth() : 0)} height={room.height} connecting={mode === 'connect'} from={from} />}
       <div ref={onBar} className={s.controls}>
-        {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar {...joining} />
+        {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar {...joining} angle={view.type === angle ? angle : null} onAngle={stand} />
           : <LookBar angle={flat ? (side === 'rear' ? 'back' : 'front') : view.type === angle ? angle : null} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
       </div>
-      <Inspector section="rack" size={size} onSize={setSize} zoomTo={flat ? undefined : zoomTo} />
+      <PickPort.Provider value={pickPort}><Inspector section="rack" size={size} onSize={setSize} zoomTo={flat ? undefined : zoomTo} /></PickPort.Provider>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 // Where the camera stands for each view, and how it gets from one to the next. Plain sums, no three.js.
 import type { Side } from '../../shared/lookup.ts';
 import { endKey } from '../../shared/lookup.ts';
-import type { DeviceSpot, Layout, PortSpot, RackSpot } from './layout.ts';
+import { solidAround, type DeviceSpot, type Layout, type PortSpot, type RackSpot } from './layout.ts';
 import type { Routes } from './route.ts';
 import type { View3D } from './types.ts';
-import { add, box, clamp, corners, dot, emptyBox, grow, inside, join, mix, mix3, mul, sub, type Box, type V3 } from './vec.ts';
+import { add, box, clamp, corners, dot, emptyBox, grow, inside, join, mix, mix3, mul, passes, sub, type Box, type V3 } from './vec.ts';
 
 /** Angles are in radians. `yaw` 0 looks straight at the wall; positive steps to the right. `fov` covers the canvas from top to bottom. */
 export type Pose = { target: V3; yaw: number; pitch: number; distance: number; fov: number };
@@ -82,11 +82,17 @@ export function sight(x: number, y: number, pose: Pose, size: Size, pad: Pad): {
   return { from: eyeOf(pose), way: mul(way, 1 / l) };
 }
 
-/** The front of a device: its face and enough of its sides to give it shape. */
-const faceBox = (d: DeviceSpot): Box => {
+/** One side of a device, the front unless told otherwise, and enough of what is behind that to give it shape. */
+const faceBox = (d: DeviceSpot, out = d.face): Box => {
   const deep = Math.min(d.depth, 70);
-  const [z0, z1] = d.face === 1 ? [d.at[2] - deep, d.at[2] + d.proud + 24] : [d.at[2] - d.proud - 24, d.at[2] + deep];
+  const [z, proud] = out === d.face ? [d.at[2], d.proud] : [out === 1 ? d.box.max[2] : d.box.min[2], 0];
+  const [z0, z1] = out === 1 ? [z - deep, z + proud + 24] : [z - proud - 24, z + deep];
   return box([d.box.min[0], d.box.min[1], z0], [d.box.max[0], d.box.max[1], z1]);
+};
+/** The part of a box this far either side of a spot, moved along where it would stick out past an end. */
+const partOf = (b: Box, at: V3, half: [number, number]): Box => {
+  const [x, y] = half.map((h, i) => { const r = Math.min(h, (b.max[i] - b.min[i]) / 2); const mid = clamp(at[i], b.min[i] + r, b.max[i] - r); return [mid - r, mid + r]; });
+  return box([x[0], y[0], b.min[2]], [x[1], y[1], b.max[2]]);
 };
 
 export const LOOKS = {
@@ -108,17 +114,42 @@ const withRoom = (r: RackSpot): Box => (r.rack.kind === 'shelf'
 /** Which way to look at a jack that nothing hangs in front of. */
 export const usualAngle = (p: PortSpot): Angle => ({ yaw: LOOKS.port.yaw + (p.out === 1 ? 0 : Math.PI), pitch: LOOKS.port.pitch });
 
+/** A lead from one jack to the other. */
+export type Whole = { ends: [PortSpot, PortSpot]; line: V3[] };
 /** The whole of a lead, given the jack at one end. null when there is none, or when its other end can't be seen from the same side. */
-export type LeadAt = (p: PortSpot) => V3[] | null;
+export type LeadAt = (p: PortSpot) => Whole | null;
 export function leads(routes: Pick<Routes, 'list'>): LeadAt {
-  const lines = new Map<PortSpot, V3[]>();
-  for (const { ends: [a, b], line } of routes.list) if (a && b && a.port.out === b.port.out) { lines.set(a.port, line); lines.set(b.port, line); }
-  return (p) => lines.get(p) ?? null;
+  const whole = new Map<PortSpot, Whole>();
+  for (const { ends: [a, b], line } of routes.list) if (a && b && a.port.out === b.port.out) for (const { port } of [a, b]) whole.set(port, { ends: [a.port, b.port], line });
+  return (p) => whole.get(p) ?? null;
 }
+/** How far round and how far up to stand, in degrees, when something solid is in the way of the usual look. From behind a rack its roof and the deeper gear in it soon are. */
+const FLATTER = [[13, 5], [13, 1], [5, 1], [0, 1], [0, -4]];
+/** Looks at these spots from the usual angle, or from the first one that shows more of them. */
+function clearest(usual: Angle & { fov: number }, spots: V3[], solid: () => Box[], frame: (look: Angle & { fov: number }) => Pose): Pose {
+  const round = Math.cos(usual.yaw) > 0 ? 0 : Math.PI;
+  const boxes = solid();
+  let [best, least]: [Pose | null, number] = [null, Infinity];
+  for (const look of [usual, ...FLATTER.map(([yaw, pitch]) => ({ ...usual, yaw: round + deg(yaw), pitch: deg(pitch) }))]) {
+    const pose = frame(look);
+    const eye = eyeOf(pose);
+    const hidden = spots.filter((at) => boxes.some((b) => passes(b, at, eye))).length;
+    if (hidden < least) [best, least] = [pose, hidden];
+    if (!hidden) break;
+  }
+  return best!;
+}
+/** Spots all over one side of a box, just off it. */
+const spotsOn = (b: Box, out: 1 | -1, z: number): V3[] => [0.04, 0.27, 0.5, 0.73, 0.96].flatMap((x) => [0.2, 0.8].map((y): V3 => [mix(b.min[0], b.max[0], x), mix(b.min[1], b.max[1], y), z + out * 4]));
+
 /** Room left round a lead for its plugs and the names beside its jacks. */
 const ROUND = 22;
 /** A jack smaller than this many dots can't be made out, so a lead is only shown whole when its jacks are larger. */
 const LEAST_JACK = 9;
+
+/** Dots across a jack that make it easy to hit, with a finger too. A device that would leave them smaller than the first is shown in part, with jacks of the second size. */
+const EASY = { least: 18, part: 26 };
+const acrossJack = (p: PortSpot, pose: Pose, size: Size): number => (focal(pose.fov, size) / pose.distance) * p.jack.w;
 
 /** Works out the pose for a view, or null when the thing it asks for is not in the picture. `angle` says which way to look at a jack. */
 export function poseFor(view: View3D, l: Layout, size: Size, pad: Pad, angle = usualAngle, lead: LeadAt = () => null): Pose | null {
@@ -135,17 +166,30 @@ export function poseFor(view: View3D, l: Layout, size: Size, pad: Pad, angle = u
     case 'device': {
       const d = l.devices.get(view.deviceId);
       if (!d) return null;
-      const look = d.face === 1 ? LOOKS.device : { ...LOOKS.device, yaw: Math.PI + LOOKS.device.yaw };
-      return keepRoom(frameUp(corners(faceBox(d)), look, size, pad, tall ? 0.03 : 0.07));
+      return showSide(l, d, d.face, faceBox(d), (b, look) => keepRoom(frameUp(corners(b), look, size, pad, tall ? 0.03 : 0.07)));
+    }
+    case 'jacks': {
+      const d = l.devices.get(view.deviceId);
+      if (!d) return null;
+      const near = view.near && portIn(l, view.deviceId, view.near.portId, view.near.side);
+      const out = near?.out ?? sideOfJacks(l, d);
+      const face = faceBox(d, out);
+      const all = showSide(l, d, out, face, (b, look) => keepRoom(frameUp(corners(b), look, size, pad, 0.03)));
+      if (!near || acrossJack(near, all, size) >= EASY.least) return all;
+      const { w, h } = clearArea(size, pad);
+      const part = partOf(face, near.at, [w, h].map((n) => (n / 2 / EASY.part) * near.jack.w) as [number, number]);
+      return showSide(l, d, out, part, (b, look) => keepRoom(frameUp(corners(b), look, size, pad, 0)));
     }
     case 'lead': case 'port': {
       const p = portIn(l, view.deviceId, view.portId, 'front');
       if (!p) return null;
-      const line = view.type === 'lead' ? lead(p) : null;
-      if (line) {
-        const all = line.reduce((b, at) => join(b, grow(box(at, at), [ROUND, ROUND, 0])), emptyBox());
-        const pose = keepRoom(frameUp(corners(all), { ...LOOKS.port, ...usualAngle(p) }, size, pad, 0.04));
-        if ((focal(pose.fov, size) / pose.distance) * p.jack.w >= LEAST_JACK) return pose;
+      const whole = view.type === 'lead' ? lead(p) : null;
+      if (whole) {
+        const all = whole.line.reduce((b, at) => join(b, grow(box(at, at), [ROUND, ROUND, 0])), emptyBox());
+        const racks = new Set(whole.ends.flatMap((e) => l.devices.get(e.deviceId)?.rack ?? []));
+        const pose = clearest({ ...LOOKS.port, ...usualAngle(p) }, whole.ends.map((e) => add(e.at, [0, 0, e.out * 8])), () => [...racks].flatMap((r) => solidAround(l, r)),
+          (look) => keepRoom(frameUp(corners(all), look, size, pad, 0.04)));
+        if (acrossJack(p, pose, size) >= LEAST_JACK) return pose;
       }
       const look = { ...LOOKS.port, ...angle(p) };
       const r = tall ? 44 : 58;
@@ -154,6 +198,17 @@ export function poseFor(view: View3D, l: Layout, size: Size, pad: Pad, angle = u
   }
 }
 const portIn = (l: Layout, deviceId: string, portId: string, side: Side): PortSpot | undefined => l.ports.get(endKey(deviceId, portId, side));
+/** One side of a device, or a part of it, from where nothing solid hides it. */
+const showSide = (l: Layout, d: DeviceSpot, out: 1 | -1, side: Box, frame: (b: Box, look: Angle & { fov: number }) => Pose): Pose => {
+  const z = out === 1 ? side.max[2] - 24 : side.min[2] + 24;
+  return clearest({ ...LOOKS.device, yaw: LOOKS.device.yaw + (out === 1 ? 0 : Math.PI) }, spotsOn(side, out, z), () => solidAround(l, d.rack, d), (look) => frame(side, look));
+};
+/** The front of a device, unless every jack it has is at the back. */
+function sideOfJacks(l: Layout, d: DeviceSpot): 1 | -1 {
+  let other = false;
+  for (const p of l.ports.values()) if (p.deviceId === d.device.id) { if (p.out === d.face) return d.face; other = true; }
+  return other ? (d.face === 1 ? -1 : 1) : d.face;
+}
 /** Close views never come nearer than this, so plugs and loops stay in front of the lens. */
 const keepRoom = (p: Pose): Pose => ({ ...p, distance: Math.max(p.distance, 170) });
 

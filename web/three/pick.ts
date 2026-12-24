@@ -2,10 +2,10 @@
 // or a finger, and never has to ask the graphics card.
 import type { Site } from '../../shared/schema.ts';
 import { axes, clearArea, eyeOf, focal, sight, type Pad, type Pose, type Size } from './frame.ts';
-import { emptyUnits, opaque, posts, unitBox, type DeviceSpot, type Layout, type PortSpot } from './layout.ts';
+import { emptyUnits, ends, opaque, posts, unitBox, type DeviceSpot, type Layout, type PortSpot } from './layout.ts';
 import type { Route } from './route.ts';
-import type { Pick3D } from './types.ts';
-import { add, box, dot, mul, type Box, type V3 } from './vec.ts';
+import type { OwnJack, Pick3D } from './types.ts';
+import { add, dot, mul, type Box, type V3 } from './vec.ts';
 
 export type Ray = { from: V3; way: V3 };
 /** How far along the ray it enters a box, or null when it misses. A ray that starts inside counts as 0. */
@@ -34,10 +34,13 @@ export type Things = {
   glass: boolean;
   /** Offer the empty units, for putting equipment in. */
   spaces: boolean;
+  /** Two jacks are being connected, so nothing counts but jacks and the gear they are on. */
+  joining: boolean;
 };
 
-/** Jacks drawn smaller than this many pixels across are too small to mean, so the equipment is picked instead. */
+/** Jacks drawn smaller than this many pixels across are too small to mean, so the equipment is picked instead. Picking the wrong one matters more while connecting. */
 const TOO_SMALL = { mouse: 5.5, touch: 9 };
+const TOO_SMALL_TO_JOIN = { mouse: 7, touch: 16 };
 /** Pixels either side of a cable that still count as on it. */
 const NEAR_CABLE = { mouse: 6, touch: 13 };
 /** The smallest a jack's target gets, in pixels. */
@@ -54,11 +57,8 @@ function firstSolid(ray: Ray, l: Layout): { far: number; device: DeviceSpot | nu
   }
   for (const r of l.racks) {
     if (hitBox(ray, r.box) === null) continue;
-    const { box: b, base } = r;
-    // The foot, with the name on it, and the roof.
-    const ends = r.rack.kind === 'shelf' ? [] : [box([b.min[0], b.min[1], b.min[2]], [b.max[0], base, b.max[2]]), box([b.min[0], r.top - 9, b.min[2]], b.max)];
     const boards = l.boards.filter((x) => x.rackId === r.rack.id).map((x) => x.box);
-    for (const p of [...posts(r), ...ends, ...boards]) { const far = hitBox(ray, p); if (far !== null && far < best.far) best = { far, device: null, rackId: r.rack.id }; }
+    for (const p of [...posts(r), ...ends(r), ...boards]) { const far = hitBox(ray, p); if (far !== null && far < best.far) best = { far, device: null, rackId: r.rack.id }; }
   }
   return best;
 }
@@ -111,11 +111,11 @@ function nearCable(routes: Route[], aim: Aim, hiddenPast: number, reach: number)
 }
 
 /** The jack under the pointer. Small ones get a bigger target, and the closest wins where targets overlap. */
-export function nearPort(l: Layout, ray: Ray, aim: Aim, hiddenPast: number, target: number): Found<PortSpot> | null {
+export function nearPort(l: Layout, ray: Ray, aim: Aim, hiddenPast: number, target: number, joining: boolean): Found<PortSpot> | null {
   const { pose, size } = aim;
   const { back } = axes(pose.yaw, pose.pitch);
   const f = focal(pose.fov, size);
-  const small = aim.touch ? TOO_SMALL.touch : TOO_SMALL.mouse;
+  const small = (joining ? TOO_SMALL_TO_JOIN : TOO_SMALL)[aim.touch ? 'touch' : 'mouse'];
   const eye = eyeOf(pose);
   let best: Found<PortSpot> | null = null;
   const planes = new Map<number, ReturnType<typeof hitPlane>>();
@@ -136,6 +136,20 @@ export function nearPort(l: Layout, ray: Ray, aim: Aim, hiddenPast: number, targ
   return best;
 }
 
+/** The jack of a device that is closest to the pointer. Those on the side facing it come first; round the other side counts when there are no others. */
+export function jackNear(l: Layout, aim: Aim, deviceId: string): OwnJack | null {
+  const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
+  const own = [...l.ports.values()].filter((p) => p.deviceId === deviceId);
+  const facing = own.filter((p) => ray.way[2] * p.out < 0);
+  let best: { p: PortSpot; miss: number } | null = null;
+  for (const p of facing.length ? facing : own) {
+    const at = hitPlane(ray, p.at[2])?.at;
+    const miss = at ? Math.hypot(at[0] - p.at[0], at[1] - p.at[1]) : Infinity;
+    if (!best || miss < best.miss) best = { p, miss };
+  }
+  return best && { portId: best.p.portId, side: best.p.side };
+}
+
 const portPick = (p: PortSpot): Pick3D => ({ type: 'port', deviceId: p.deviceId, portId: p.portId, side: p.side });
 
 /** What is under the pointer: a jack, a cable, a piece of equipment, an empty unit or a rack, whichever a person would say. */
@@ -146,8 +160,8 @@ export function pickAt(t: Things, aim: Aim): Pick3D | null {
   const solid = firstSolid(ray, l);
   const { back } = axes(aim.pose.yaw, aim.pose.pitch);
   const forward = -dot(ray.way, back);
-  const cable = nearCable(t.routes, aim, t.glass ? Infinity : solid.far * forward + 5, NEAR_CABLE[kind]);
-  const port = nearPort(l, ray, aim, t.glass ? Infinity : solid.far + 7, JACK_TARGET[kind]);
+  const cable = t.joining ? null : nearCable(t.routes, aim, t.glass ? Infinity : solid.far * forward + 5, NEAR_CABLE[kind]);
+  const port = nearPort(l, ray, aim, t.glass ? Infinity : solid.far + 7, JACK_TARGET[kind], t.joining);
   if (cable?.on) {
     // A plug belongs to its jack; past the plug it is the cable.
     const own = cable.it.ends.find((e, i) => e && port?.it === e.port && (i ? cable.it.length - cable.along : cable.along) < 12);
@@ -162,6 +176,7 @@ export function pickAt(t: Things, aim: Aim): Pick3D | null {
     if (u !== undefined) return { type: 'space', rackId: r.rack.id, u };
   }
   if (solid.device) return { type: 'device', deviceId: solid.device.device.id };
+  if (t.joining) return null;
   if (solid.rackId) return { type: 'rack', rackId: solid.rackId };
   // Looking in through an empty unit still means the rack.
   const rack = l.racks.map((r) => ({ r, far: hitBox(ray, r.box) })).filter((x) => x.far !== null).sort((a, b) => a.far! - b.far!)[0];

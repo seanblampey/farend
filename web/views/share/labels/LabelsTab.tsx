@@ -107,10 +107,13 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
   const sheets = job?.sheets.length ?? 0;
   const flag = habits.look === 'flag' ? 'A flag needs bare space to fold round the cable. ' : '';
   const cure = grid ? `${flag}Choose a wider label${flag && ', or make them flat'}.` : habits.pieceLength ? `${flag}Let each one be as long as needed.` : 'Choose a wider tape.';
-  // Something to show in the choices even when there is nothing left to print.
-  const one = (cables.length ? cables : site.cables).slice(0, 1);
-  const jacket = one[0] && paintOf(one[0].color);
-  const example = texts[0] ?? labelsFor(site, one, habits.wording, habits.whatFor)[0];
+  // Something to show in the choices, even when there is nothing left to print. A cable with a label of its own shows best how the two differ.
+  const shown = cables.length ? cables : site.cables;
+  const named = shown.find((c) => c.label.trim());
+  const one = [named ?? shown[0]];
+  const jacket = paintOf(one[0].color);
+  const example = labelsFor(site, one, habits.wording, false)[0];
+  const purpose = texts.map((t) => t.small.at(-1)).find((x) => x?.startsWith('for '));
   const racks = [...site.racks].sort((a, b) => a.order - b.order);
   return (
     <Bench
@@ -128,10 +131,10 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
             </Select>
           </Field>
           <Choices title="What they say" value={habits.wording} onChange={(wording) => change({ wording })} options={[
-            { value: 'own', name: 'The cable’s own label', about: <Example text={labelsFor(site, one, 'own', false)[0]} /> },
+            { value: 'own', name: 'The cable’s own label', about: named ? <Example text={labelsFor(site, one, 'own', false)[0]} /> : `${shown.length === 1 ? 'This cable has' : 'These cables have'} none yet, so this would say where each end plugs in` },
             { value: 'ends', name: 'Where each end plugs in', about: <Example text={labelsFor(site, one, 'ends', false)[0]} /> },
           ]} />
-          <Check label="Say what each lead is for" hint={example?.small.at(-1)?.startsWith('for ') ? `Adds “${example.small.at(-1)}” to leads that go to a panel.` : 'Adds the device behind the panel to leads that go to one.'} checked={habits.whatFor} onChange={(e) => change({ whatFor: e.target.checked })} />
+          <Check label="Say what each lead is for" hint={purpose ? `Adds “${purpose}” to leads that go to a panel.` : 'Adds the device behind the panel to leads that go to one.'} checked={habits.whatFor} onChange={(e) => change({ whatFor: e.target.checked })} />
           <Choices title="How they go on" side value={habits.look} onChange={(look) => change({ look })} options={[
             { value: 'flag', name: 'Flag', about: 'Folds round the cable and sticks to itself', picture: <LookPicture look="flag" along={labels[0]?.design.sides[0]?.turned} words={example?.big ?? ''} color={jacket} /> },
             { value: 'flat', name: 'Flat', about: 'Sticks along a thick cable, or beside a port', picture: <LookPicture look="flat" words={example?.big ?? ''} color={jacket} /> },

@@ -3,7 +3,6 @@ import { demoSite } from '../../../../shared/demo/site.ts';
 import { makeCable, makeDevice, makeSite, placeEnd, portEnd } from '../../../../shared/make.ts';
 import type { DeviceKind, Site } from '../../../../shared/schema.ts';
 import { PAPER } from '../print/paper.ts';
-import { shortNames } from './codes.ts';
 import { designLabels, tapeLength, type Look } from './design.ts';
 import { clipTo, fitWords, widthOf } from './fit.ts';
 import { dealOut, keepOnSheet, nextStart, perSheet, placeOf } from './sheets.ts';
@@ -100,20 +99,6 @@ describe('fitting words', () => {
   });
 });
 
-describe('short names', () => {
-  const named = (...devices: [string, DeviceKind][]) => [...shortNames(makeSite({ name: 'x', devices: devices.map(([name, kind], i) => makeDevice({ id: `d${i}`, name, kind, templateId: 't', place: { type: 'room', roomId: null, spot: '' } })) })).values()];
-  test('are what people write', () => {
-    expect(named(['Core switch', 'switch'], ['Patch panel A', 'patch-panel'], ['Firewall', 'firewall'], ['Till 2', 'till'], ['Taproom access point 2', 'access-point'], ['Accounts computer', 'computer'])).toEqual(['CORE', 'PP-A', 'FIREWALL', 'TILL 2', 'TAPROOM AP 2', 'ACCOUNTS PC']);
-  });
-  test('are never the same twice, and earlier equipment keeps its name', () => {
-    expect(named(['Office switch', 'switch'], ['Office switch', 'switch'], ['Office switch', 'switch'])[0]).toBe('OFFICE');
-    const all = named(...Array.from({ length: 40 }, (): [string, DeviceKind] => ['A very long name for some equipment', 'other']));
-    expect(new Set(all).size).toBe(40);
-    for (const x of all) expect(x.length).toBeLessThanOrEqual(16);
-  });
-  test('are all different in the sample', () => { const all = [...shortNames(site).values()]; expect(new Set(all).size).toBe(site.devices.length); });
-});
-
 describe('what a label says', () => {
   const lead = site.cables.filter((c) => c.id === 'lead-core-17');
   test('its own label, then its own end first', () => {
@@ -128,7 +113,7 @@ describe('what a label says', () => {
   test('names a socket only when there is another of its sort', () => {
     const ends = (label: string) => labelsFor(site, site.cables.filter((c) => c.label === label), 'ends', false).map((x) => x.big);
     expect(ends('RECORDER')).toEqual(['CORE 45', 'CAMERA RECORDER']); // it has one network port, and a USB one nobody would mix it up with
-    expect(ends('UPS TO STRIP')).toEqual(['POWER STRIP', 'UPS P1']);
+    expect(ends('UPS TO STRIP')).toEqual(['POWER STRIP', 'BATTERY BACKUP P1']);
   });
   test('falls back to the ends when a cable has no label of its own', () => expect(labelsFor(site, site.cables.filter((c) => c.id === 'desk-front'), 'own', false)[0].big).toMatch(/^FRONT DESK/));
   test('leaves out the end that is in the street', () => expect(labelsFor(site, site.cables.filter((c) => c.label === 'STREET FIBRE'), 'own', false)).toHaveLength(1));

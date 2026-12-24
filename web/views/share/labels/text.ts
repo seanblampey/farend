@@ -2,7 +2,7 @@
 import { endKey, isPanel, lookup, portInfo, portsOf, templateOf, whichPort } from '../../../../shared/lookup.ts';
 import type { Cable, CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
 import { followFrom } from '../../../../shared/trace.ts';
-import { shortNames } from './codes.ts';
+import { readsAsCount, shortNames } from './codes.ts';
 
 /** 'own' prints the label in the record. 'ends' makes one from the two places the cable plugs in. */
 export type Wording = 'own' | 'ends';
@@ -35,8 +35,7 @@ function endCode({ site, short }: Names, e: CableEnd): string {
   const name = short.get(d.id) ?? d.name.toUpperCase();
   const info = portInfo(site, d.id, e.portId);
   if (!info || !whichPort(site, d.id, e.portId)) return name;
-  // Everyone reads CORE 17 as a port. TILL 2 is a till, so its second socket has to be TILL 2 P2.
-  const plain = (d.kind === 'switch' || isPanel(d)) && !/\d$/.test(name);
+  const plain = (d.kind === 'switch' || isPanel(d)) && !readsAsCount(name);
   return `${name} ${/^\d/.test(info.label) && !plain ? 'P' : ''}${info.label.toUpperCase()}`;
 }
 

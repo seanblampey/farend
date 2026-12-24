@@ -1,5 +1,6 @@
 // Where a device is being put, while someone is still deciding. Keeps the rack answer and the room answer, so changing your mind loses nothing.
 import { lookup } from '../../../../shared/lookup.ts';
+import { OUT_THERE } from '../../../../shared/out-there.ts';
 import type { Device, DeviceKind, Op, Place, Room, Site, Template } from '../../../../shared/schema.ts';
 import { shelfOps } from './groundwork.ts';
 import { bestSpot, fitsAround, inOrder, inRackPlace, sameSpot, spotsIn, type RackSide, type Spot } from './spots.ts';
@@ -17,9 +18,8 @@ export type Choice = {
   spot: string;
 };
 
-/** Things that live out in the building even when they would fit in a rack. */
-const OUT = new Set<DeviceKind>(['access-point', 'camera', 'phone', 'computer', 'laptop', 'mobile', 'printer', 'tv', 'speaker', 'till', 'controller', 'sensor', 'door', 'iot']);
-const belongsOutside = (t: Template, kind: DeviceKind = t.kind): boolean => t.form === 'wall' || t.form === 'ceiling' || (OUT.has(kind) && t.form !== 'rack');
+/** They live out in the building even when they would fit in a rack. */
+const belongsOutside = (t: Template, kind: DeviceKind = t.kind): boolean => t.form === 'wall' || t.form === 'ceiling' || (OUT_THERE.has(kind) && t.form !== 'rack');
 
 /** The first rack, starting with the ones someone is looking at, that has room for it. */
 function rackFor(site: Site, t: Template, side: RackSide, likely: (string | null | undefined)[]): string | null {

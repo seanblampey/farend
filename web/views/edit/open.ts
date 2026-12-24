@@ -14,8 +14,8 @@ export type Edit =
   | { type: 'rooms' }
   /** The site's own name, code, address and notes. */
   | { type: 'site' }
-  /** Bring in devices and cables from a spreadsheet. */
-  | { type: 'import' };
+  /** Bring in devices and cables from a spreadsheet. `about` is what somebody is most likely to have in it. */
+  | { type: 'import'; about?: 'cables' | 'devices' };
 
 const store = create<{ open: Edit | null }>()(() => ({ open: null }));
 export const openEditor = (open: Edit): void => store.setState({ open });

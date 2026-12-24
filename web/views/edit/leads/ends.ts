@@ -3,14 +3,12 @@ import { usualCable, whyNotJoin } from '../../../../shared/joins.ts';
 import { portLive, spareOn, spareWords } from '../../../../shared/live.ts';
 import { endKey, isPanel, lookup, networkPorts, portInfo, portName, portsOf, templateOf, type Side } from '../../../../shared/lookup.ts';
 import { portEnd } from '../../../../shared/make.ts';
-import type { Cable, CableEnd, CableKind, Device, DeviceKind, PortKind, Site, SiteLive } from '../../../../shared/schema.ts';
+import { isOutThere } from '../../../../shared/out-there.ts';
+import type { Cable, CableEnd, CableKind, Device, PortKind, Site, SiteLive } from '../../../../shared/schema.ts';
 import { followFrom } from '../../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../../shared/words.ts';
 
 type JackEnd = Extract<CableEnd, { type: 'port' }>;
-
-/** Things at the end of a building's fixed wiring, so their cables come in at the back of a patch panel. The import goes by the same list. */
-const OUT_THERE = new Set<DeviceKind>(['access-point', 'camera', 'phone', 'printer', 'computer', 'laptop', 'mobile', 'tv', 'speaker', 'till', 'controller', 'sensor', 'door', 'iot']);
 
 export type Jack = {
   id: string;
@@ -51,7 +49,7 @@ export function jacksOf(site: Site, d: Device, side: Side, other: CableEnd | nul
 /** The side of a panel this lead most likely goes in: the building's cables land on the back, and patch leads go in the front. */
 export function usualSide(site: Site, panel: Device, other: CableEnd | null, mine = ''): Side {
   const far = other?.type === 'port' ? lookup(site).device.get(other.deviceId) : undefined;
-  const usual: Side = other?.type === 'port' && isPanel(far) ? other.side : other && (!far || OUT_THERE.has(far.kind)) ? 'back' : 'front';
+  const usual: Side = other?.type === 'port' && isPanel(far) ? other.side : other && (!far || isOutThere(far)) ? 'back' : 'front';
   if (jacksOf(site, panel, usual, other, mine).some(isOpen)) return usual;
   const back: Side = usual === 'front' ? 'back' : 'front';
   return jacksOf(site, panel, back, other, mine).some(isOpen) ? back : usual;
@@ -177,7 +175,7 @@ export function likely(site: Site, live: SiteLive, other: CableEnd | null, mine 
   const rank = (d: Device): number => {
     if (d.id === near?.id) return 8;
     if (isFull(roomOn(site, live, d, other, mine))) return 9;
-    if (wall) return !OUT_THERE.has(d.kind) ? 3 : l.cablesOf.has(d.id) ? 1 : 0; // nothing plugged in at all is the best guess
+    if (wall) return !isOutThere(d) ? 3 : l.cablesOf.has(d.id) ? 1 : 0; // nothing plugged in at all is the best guess
     return !rackOf(d) ? 3 : rackOf(d) === rackOf(near) ? 0 : 1;
   };
   const inOrder = [...site.racks.flatMap((r) => l.inRack.get(r.id) ?? []), ...[...l.loose].sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true }))];

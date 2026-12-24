@@ -1,23 +1,9 @@
-// Making sense of the words in a cell: a colour, a length, a speed, a kind of cable or device.
-import type { Cable, CableKind, DeviceKind, Status } from '../schema.ts';
+// Making sense of the words in a cell about a cable: a colour, a length, a speed, a kind.
+import type { Cable, CableKind, Status } from '../schema.ts';
 import { CABLE_KINDS, JACKETS } from '../words.ts';
-import type { Column, Row } from './sheet.ts';
-import { key } from './write.ts';
-
-const KIND_WORDS: Partial<Record<DeviceKind, string>> = {
-  switch: 'switch sw', 'patch-panel': 'pp patch panel', 'access-point': 'ap wap wifi', firewall: 'firewall fw fortigate', router: 'router rtr gateway gw', modem: 'modem nbn ntd ont cpe',
-  server: 'server srv vm esx esxi hypervisor', storage: 'storage nas san', recorder: 'recorder nvr dvr', ups: 'ups battery', pdu: 'pdu', camera: 'camera cam cctv ptz', phone: 'phone voip handset',
-  printer: 'printer mfp copier', computer: 'computer pc desktop workstation imac', laptop: 'laptop notebook macbook', mobile: 'tablet ipad iphone', tv: 'tv telly television screen display signage projector chromecast',
-  speaker: 'speaker speakers sonos music amplifier', till: 'till pos eftpos register', controller: 'controller plc bms', sensor: 'sensor thermometer probe', door: 'door reader intercom doorbell',
-};
-const KIND_OF = new Map(Object.entries(KIND_WORDS).flatMap(([kind, words]) => words.split(' ').map((w) => [w, kind as DeviceKind])));
-
-/** What a device probably is, going by its name. The last telling word wins: a 'Door camera' is a camera. But not 'server' in 'Server room'. */
-export function guessKind(name: string): DeviceKind {
-  const words = name.toLowerCase().replace(/access point/g, 'ap').replace(/wi-?fi/g, 'wifi').replace(/power (strip|board|rail)/g, 'pdu').replace(/(internet|fibre|fiber) box/g, 'modem')
-    .replace(/([a-z])(\d)/g, '$1 $2').split(/[^a-z0-9]+/);
-  return words.reduce<DeviceKind>((kind, w, i) => (/^(room|cupboard|closet|rack|cabinet)$/.test(words[i + 1]) ? kind : KIND_OF.get(w) ?? kind), 'other');
-}
+import type { Row } from './cable-rows.ts';
+import type { CableColumn } from './columns.ts';
+import { key } from './rules.ts';
 
 const COLOUR_WORDS = new Map(Object.entries({ gray: 'grey', silver: 'grey', violet: 'purple', teal: 'aqua', cyan: 'aqua', turquoise: 'aqua', magenta: 'pink', gold: 'yellow' }));
 function readColour(s: string): string | null {
@@ -48,18 +34,28 @@ function readLength(s: string, heading: string): number | null {
   return meters >= 0 && meters <= 100_000 ? meters : null;
 }
 function readSpeed(s: string, heading: string): number | null {
-  const n = readNumber(s);
-  const unit = /^[\d.,\s]*([gmt])/i.exec(s)?.[1].toLowerCase() ?? /[^a-z]([gm])b/i.exec(heading)?.[1].toLowerCase() ?? (n < 100 ? 'g' : 'm');
+  // '10/100/1000' is everything a port can do, and the last of those is what it runs at.
+  const [numbers] = /^\s*[\d.,]+(\s*\/\s*[\d.,]+)*/.exec(s) ?? [''];
+  const n = /^\s*gig/i.test(s) ? 1 : Math.max(...numbers.split('/').map(readNumber));
+  const after = s.slice(numbers.length);
+  const unit = /^\s*([gmt])/i.exec(after)?.[1].toLowerCase() ?? /[^a-z]([gm])b/i.exec(heading)?.[1].toLowerCase() ?? (n < 100 && !/^\s*-?base/i.test(after) ? 'g' : 'm');
   const mbps = Math.round(n * (unit === 't' ? 1e6 : unit === 'g' ? 1000 : 1));
   return mbps >= 1 && mbps <= 800_000 ? mbps : null;
 }
-const readStatus = (s: string): Status => (/^(confirmed|yes|ok|verified)$/i.test(s) ? 'confirmed' : /^flag/i.test(s) ? 'flagged' : 'to-confirm');
+const STATUSES: [RegExp, Status][] = [
+  [/^(confirmed|yes|y|ok|okay|verified|checked|done|true|✓|✔)$/i, 'confirmed'], [/^flag/i, 'flagged'],
+  [/^(to (be )?(confirm|check|verif)\p{L}*|unconfirmed|unverified|unchecked|not (yet )?(confirmed|checked|verified)|no|n|false)$/iu, 'to-confirm'],
+];
+/** Says no more than that it is there today, or isn't. The network knows that better. */
+const PASSING = /^(connected|active|online|offline|up|down|live|in (use|service|production)|enabled|working|running|installed|deployed|ready|current|reachable|unreachable)$/i;
+/** How sure somebody is. null for words about something else, such as 'Planned'. */
+export const readStatus = (s: string): Status | 'passing' | null => STATUSES.find(([re]) => re.test(s))?.[1] ?? (PASSING.test(s) ? 'passing' : null);
 
 /** Everything a row says about the cable itself. What can't be understood is kept in the notes in words. */
 export function readCable(r: Row): Partial<Cable> {
   const out: Partial<Cable> = {};
   const lost: string[] = [];
-  const take = <T>(column: Column, word: string, read: (s: string) => T | null, put: (v: T) => void): void => {
+  const take = <T>(column: CableColumn, word: string, read: (s: string) => T | null, put: (v: T) => void): void => {
     const s = r.cell(column);
     const v = s ? read(s) : null;
     if (v !== null) put(v); else if (s && !/^auto/i.test(s)) lost.push(`${word}: ${s}.`);
@@ -71,7 +67,7 @@ export function readCable(r: Row): Partial<Cable> {
   take('speed', 'Speed', (s) => readSpeed(s, r.heading('speed')), (v) => { out.speed = v; });
   take('watts', 'Power', (s) => { const n = readNumber(s); return n >= 0 && n <= 2000 ? n : null; }, (v) => { out.watts = v; });
   if (r.cell('flag')) { out.flag = r.cell('flag').slice(0, 160).trim(); out.status = 'flagged'; }
-  if (r.cell('status')) out.status = readStatus(r.cell('status'));
+  take('status', 'Status', readStatus, (v) => { if (v !== 'passing') out.status = v; });
   const label = r.cell('label');
   if (label) out.label = label.slice(0, 60).trim();
   if (label.length > 60) lost.push(`Full label: ${label}.`);

@@ -70,7 +70,7 @@ function Devices() {
         <Menu label="More to do with this list" align="end" button={<IconButton look="line" icon={<Ellipsis size={19} />} label="More to do" />}>
           {canEdit && l.stacked && rows.length > 0 && <MenuItem icon={<ListChecks size={17} />} onSelect={() => l.setChoosing(true)}>Choose several</MenuItem>}
           {canEdit && <MenuItem icon={<DoorOpen size={17} />} onSelect={() => openEditor({ type: 'rooms' })}>Rooms</MenuItem>}
-          {canEdit && <MenuItem icon={<FileUp size={17} />} onSelect={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</MenuItem>}
+          {canEdit && <MenuItem icon={<FileUp size={17} />} onSelect={() => openEditor({ type: 'import', about: 'devices' })}>Bring in a spreadsheet</MenuItem>}
           {canEdit && <MenuRule />}
           <MenuItem icon={<FileDown size={17} />} disabled={!rows.length} onSelect={save}>{rows.length < all.length && rows.length ? `Save these ${rows.length.toLocaleString('en-AU')} as a spreadsheet` : 'Save as a spreadsheet'}</MenuItem>
           <MenuItem icon={<Printer size={17} />} disabled={!rows.length} onSelect={printPage}>Print this list</MenuItem>
@@ -80,7 +80,7 @@ function Devices() {
     )}>
       {!wide && <div className={s.intro}><Doing rows={all} /></div>}
       {!all.length ? (
-        <Empty title="Nothing in the record yet" actions={canEdit && <><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button onClick={() => openEditor({ type: 'import' })}>Bring in a spreadsheet</Button></>}>
+        <Empty title="Nothing in the record yet" actions={canEdit && <><ButtonLink to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button onClick={() => openEditor({ type: 'import', about: 'devices' })}>Bring in a spreadsheet</Button></>}>
           Every switch, access point, camera and till at {site.name} will be listed here, with where it is and what it is plugged into. {canEdit ? 'Farend can look at the network and find them for you.' : 'Someone who can edit this site has to add them.'}
         </Empty>
       ) : (

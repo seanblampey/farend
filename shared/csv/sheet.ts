@@ -1,209 +1,150 @@
-// Taking a spreadsheet apart: what separates the cells, which row holds the headings, and what each column is.
-import { tidyMac } from '../make.ts';
-import { Ip } from '../schema.ts';
-import { unguard } from './write.ts';
+// Opening a sheet: what separates the cells, which row holds the headings, what each row is about and what each column is for.
+import { readIp, readMac } from './addresses.ts';
+import { hasBothEnds, hasNames, put, type About, type Column, type Columns } from './columns.ts';
+import { readDeviceHeadings } from './device-headings.ts';
+import { readCableHeadings } from './headings.ts';
+import { isTotal } from './marks.ts';
+import { oursOf, wroteThis } from './ours.ts';
+import { remembering, unguard } from './rules.ts';
+import { isBlank, letterOf, split, tidy, type Grid, type Line } from './table.ts';
 
-/** Rows and cells. Quoted cells may hold separators, line breaks and doubled quotes. `open` is the row with a quote that never closes, or 0. */
-function split(text: string, separator: string): { rows: string[][]; open: number } {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  const endRow = (): void => { row.push(cell); rows.push(row); row = []; cell = ''; };
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch !== '"') cell += ch;
-      else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
-    } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (ch === separator) { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-      endRow();
-    } else cell += ch;
-  }
-  if (cell || row.length) endRow();
-  return { rows, open: quoted ? rows.length : 0 };
+/** What somebody has said about a sheet. Whatever is left out is worked out from the sheet itself. */
+export type SheetOptions = {
+  /** What there is one of on each row. */
+  about?: About;
+  /** What each column holds, from left to right, with null for one that isn't used. */
+  columns?: (Column | null)[];
+  /** False when the row that looks like headings is already a cable or a device. */
+  headings?: boolean;
+};
+
+export type Opened = {
+  about: About;
+  /** The row the headings are on, or 0 when the sheet has none. */
+  top: number;
+  heads: string[];
+  columns: Columns;
+  /** The rows under the headings that say something. */
+  under: Line[];
+  /** Saved from Farend, going by its headings. */
+  ours: boolean;
+  /** Whether Farend wrote a row, rather than somebody who filled the sheet in. */
+  isOurs: (cells: string[]) => boolean;
+  /** Something to show for each column, so that one without a heading can be told from the next. */
+  examples: string[];
+  grid: Grid;
+};
+
+/** How far down to look for headings. A title and a date above them are common. */
+const DEEP = 15;
+/** Enough of a column to see what sort of thing is in it. */
+const SOME = 200;
+
+/** A number, a date or an address is something in a sheet, and never the name of a column. */
+const isData = (s: string): boolean => /^[\s\d.,:/+%-]*\d[\s\d.,:/+%-]*$/.test(s) || /^\d{1,2} \p{L}{3,9} \d{4}$/u.test(s) || /^https?:/i.test(s) || !!readMac(s) || !!readIp(s);
+const nothing = (): string[] => [];
+/** No heading is longer than this, whatever somebody has put in the file. */
+const headings = (cells: string[]): string[] => cells.map((c) => tidy(c.slice(0, 400)).slice(0, 160));
+/** How much a row reads like headings. */
+function score(cells: string[]): number {
+  const words = headings(cells);
+  return Math.max(readCableHeadings(words).size, readDeviceHeadings(words, nothing).size) - 2 * words.filter((s) => s && isData(s)).length;
+}
+const topRows = (grid: Grid): Line[] => grid.rows.filter((r) => !isBlank(r.cells)).slice(0, DEEP);
+/** The row that reads most like headings, or the widest when none does. The first of equals. */
+function pickTop(rows: Line[]): { row: Line; score: number } | null {
+  const scored = rows.map((row) => ({ row, score: score(row.cells) }));
+  const best = scored.reduce<{ row: Line; score: number } | null>((a, b) => (b.score > (a?.score ?? 0) ? b : a), null);
+  const width = (r: Line): number => r.cells.filter((c) => c.trim()).length;
+  return best ?? scored.reduce<{ row: Line; score: number } | null>((a, b) => (a && width(a.row) >= width(b.row) ? a : b), null);
 }
 
-/** Both ends of a cable, and the patch panel between them in a sheet that says what is on each side of one. */
-export type EndOf = 'from' | 'via' | 'to';
-type Thing = 'device' | 'port' | 'place' | 'ip' | 'mac';
-export type Column = `${EndOf}.${Thing}` | 'label' | 'kind' | 'color' | 'length' | 'unit' | 'speed' | 'watts' | 'vlan' | 'status' | 'flag' | 'notes';
-/** Where each thing is. Only a place is ever spread over several columns, such as 'Room' and 'Outlet'. */
-type Columns = Map<Column, number[]>;
-type Heading = { i: number; words: string; thing: Thing; side: 'from' | 'to' | null };
-
-/** Headings about the cable itself. Checked in order, so 'Port speed' is a speed and 'Port VLAN' is a VLAN. */
-const ABOUT_CABLE: [RegExp, Column][] = [
-  [/\bvlans?\b/, 'vlan'], [/^flag/, 'flag'], [/^(status|state)$/, 'status'], [/\b(speed|bandwidth)\b/, 'speed'], [/^(power|watts|poe|poe watts)$/, 'watts'], [/^(length )?units?$/, 'unit'],
-  [/\b(length|metres|meters)\b/, 'length'], [/\bcolou?r\b|^jacket$/, 'color'], [/\b(notes?|comments?|remarks?|description|details)\b/, 'notes'],
-  [/^(cable |lead |link |media )?(type|kind|category)$|^media$/, 'kind'], [/^((cable|lead|link) ?)?(label|id|tag|ref|reference|number|no)?$/, 'label'],
-];
-const ABOUT_END: [RegExp, Thing][] = [
-  [/\bip\b|^address$/, 'ip'], [/\bmac\b|\b(hardware|physical) address\b/, 'mac'], [/\b(wall|data) \w|\b(place|location|building|floor|level|room|area|desk|outlet|point|where)\b/, 'place'], [/\b(port|interface|jack|socket)\b/, 'port'],
-  [/\b(from|source|src|near|local|start|a|1|to|destination|dest|dst|far|remote|target|end|endpoint|other|b|2|device|equipment|switch|panel|host|hostname|name|system|user|client|machine)\b/, 'device'],
-];
-const FROM = /\b(from|source|src|near|local|start|a|1)\b/;
-const TO = /\b(to|destination|dest|dst|far|remote|target|end|endpoint|other|b|2)\b/;
-/** Every word of a heading about an end has to be one of these. 'Core switch' is somebody's switch, not a heading. */
-const HEADING_WORDS = new Set((
-  'from source src near local start a 1 to destination dest dst far remote target end endpoint other b 2 device equipment switch patch panel host hostname name system user client machine '
-  + 'port interface jack socket ip mac address hardware physical place location building floor level room area desk where outlet wall data point plate connected connects goes plugged into is on the of side number no id cable'
-).split(' '));
-/** Said along with a bare number, because 'Room 3' says more than '3'. */
-const NUMBERED = /^(building|floor|level|room|area|desk|outlet|point|(wall|data) \w+)$/i;
-const GEAR = /\b(switch|panel)\b/;
-
-/** Which headings name the two ends, and the panel between them if there is one, from left to right. */
-function findEnds(heads: Heading[]): [Heading, EndOf][] {
-  const devices = heads.filter((h) => h.thing === 'device');
-  const isName = (h: Heading): boolean => h.words.includes('name');
-  // Where a heading doesn't say which end it is about, the first device is the near end and the next is the far end.
-  const from = devices.find((h) => h.side === 'from') ?? devices.find((h) => !h.side);
-  const spare = devices.filter((h) => h !== from && !h.side);
-  // 'Host name' can be the far end in a list of ports, but not in a list of devices, or next to 'Host'.
-  const to = devices.find((h) => h.side === 'to') ?? spare.find((h) => !isName(h)) ?? (heads.some((h) => h.thing === 'port') ? spare.find((h) => h.words !== `${from?.words} name`) : undefined);
-  const named = [from, to, spare.find((h) => h !== to && !isName(h))].filter((h) => h !== undefined);
-  const panel = named.find((h) => /\bpanel\b/.test(h.words));
-  const others = named.filter((h) => h !== panel);
-  const near = others.find((h) => /\bswitch\b/.test(h.words)) ?? others[0];
-  const far = others.find((h) => h !== near);
-  const isSchedule = panel && near && (far || (/\bswitch\b/.test(near.words) && heads.some((h) => h.thing === 'place' && !h.side)));
-  const ends: [Heading | undefined, EndOf][] = isSchedule ? [[near, 'from'], [panel, 'via'], [far, 'to']] : [[from, 'from'], [to, 'to']];
-  return ends.filter((e): e is [Heading, EndOf] => !!e[0]).sort(([a], [b]) => a.i - b.i);
-}
-
-/** Works out what each column holds from its heading. */
-function readHeadings(cells: string[]): Columns {
-  const found: Columns = new Map();
-  const put = (column: Column, i: number): void => {
-    const at = found.get(column);
-    if (!at) found.set(column, [i]); else if (column.endsWith('.place')) at.push(i);
-  };
-  const heads: Heading[] = [];
-  cells.forEach((raw, i) => {
-    const words = raw.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/(switch|patch)(port|panel)/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
-    const cable = words && ABOUT_CABLE.find(([re]) => re.test(words));
-    const end = words.split(' ').every((w) => HEADING_WORDS.has(w)) && ABOUT_END.find(([re]) => re.test(words));
-    if (cable) put(cable[1], i);
-    else if (end) heads.push({ i, words, thing: end[1], side: /\bto\b/.test(words) ? 'to' : FROM.test(words) ? 'from' : TO.test(words) ? 'to' : null });
-  });
-  // NetBox calls the port on each side of a cable its 'name'.
-  const beside = (h: Heading, thing: Thing): boolean => heads.some((x) => x !== h && x.side === h.side && x.thing === thing);
-  for (const h of heads) if (h.side && h.thing === 'device' && / name$/.test(h.words) && beside(h, 'device') && !beside(h, 'port')) h.thing = 'port';
-
-  const ends = findEnds(heads);
-  const things = ends.filter(([d]) => !GEAR.test(d.words));
-  /** Which end a port, a place or an address is about. */
-  const endFor = (h: Heading): EndOf => {
-    // 'Switch port' belongs with 'Switch', and 'To port' with 'To device'.
-    const kin = ends.find(([d]) => (h.side ? d.side === h.side : h.words.includes(GEAR.exec(d.words)?.[0] ?? '-')));
-    if (kin || h.side) return kin?.[1] ?? h.side ?? 'to';
-    // A plain 'Port' belongs with the device column before it.
-    const before = ends.findLast(([d]) => d.i < h.i) ?? ends[0];
-    if (h.thing === 'port') return [before, ...ends].find((e) => e && !found.has(`${e[1]}.port`))?.[1] ?? 'to';
-    if (!ends.some(([, end]) => end === 'to')) return 'to';
-    // A room or an address is about whatever is plugged in, not the switch or the panel, unless both have one or it comes before their port.
-    const next = heads.find((x) => x.i > h.i && (x.thing === 'port' || x.thing === 'device'));
-    const isInside = next?.thing === 'port' && !found.has(`${before[1]}.port`);
-    return (things.length === 1 && !isInside && !heads.some((x) => x !== h && x.words === h.words) ? things[0] : before)[1];
-  };
-  for (const [h, end] of ends) put(`${end}.device`, h.i);
-  for (const h of heads) if (h.thing !== 'device') put(`${endFor(h)}.${h.thing}`, h.i);
-  return found;
-}
-const isConnections = (c: Columns): boolean => c.has('from.device') && (c.has('to.device') || (c.has('to.place') && c.has('from.port')));
-
-const tidy = (s: string): string => s.replace(/[\s\p{Cc}]+/gu, ' ').trim();
-export const readIp = (s: string): string => Ip.safeParse(s.replace(/\/\d+$/, '')).data ?? '';
-
-/** What a cell says, or '' for the marks people use when there is nothing to say. */
-function clean(column: Column, cell: string, heading: string): string {
-  const raw = unguard(cell.replace(/\r\n?/g, '\n')).slice(0, 4000);
-  if (column === 'notes') return raw.trim() ? raw : '';
-  const s = tidy(raw);
-  if (/^([-–—?.]|n\/?a|none|nil|unknown|tb[ac])$/i.test(s) || (column.endsWith('.ip') && /^(dhcp|dynamic|static|auto|automatic)$/i.test(s))) return '';
-  // Cut to what the record can hold, so that the same sheet finds them again next time.
-  if (column.endsWith('.device')) return s.slice(0, 120).trim();
-  if (column.endsWith('.port')) return s.replace(/^(\d+)\.0+$/, '$1').slice(0, 60).trim(); // spreadsheets like to turn 7 into 7.0
-  return column.endsWith('.place') && /^\d+$/.test(s) && NUMBERED.test(heading.trim()) ? `${heading.trim()} ${s}` : s;
-}
-
-export type Row = { n: number; cell: (column: Column) => string; heading: (column: Column) => string };
-export type Sheet = { rows: Row[]; open: number };
-
-export const EMPTY_WORDS = /^(spare|empty|unused|free|vacant|not used|available)$/i;
-export const PANEL_SIDE = /^(.*?)[\s,(]*\b(back|rear|front)\b\)?$/i;
-
-/** A patch schedule says in one row what is on both sides of a panel. That is two cables: the lead in front and the wiring behind. */
-function sidesOf(r: Row): Row[] {
-  if (!r.cell('via.device')) return [r];
-  const says = (...columns: Column[]): boolean => columns.some((c) => r.cell(c) && !EMPTY_WORDS.test(r.cell(c)));
-  const [lead, run] = [says('from.device'), says('to.device', 'to.place')];
-  /** The row with the panel standing in for one of its ends. */
-  const half = (end: 'from' | 'to', side: string, keeps: (column: Column) => boolean): Row => {
-    const at = (column: Column): Column => column.replace(`${end}.`, 'via.') as Column;
-    const cell = (column: Column): string => {
-      const s = column.includes('.') || keeps(column) ? r.cell(at(column)) : '';
-      return s && at(column) === 'via.port' && !PANEL_SIDE.test(s) ? `${s} ${side}` : s;
-    };
-    return { n: r.n, cell, heading: (column) => r.heading(at(column)) };
-  };
-  // Both have the label. What is written down is mostly about the far end, and the rest is about the lead.
-  return [
-    ...(lead ? [half('to', 'front', (c) => !run || c !== 'notes')] : []),
-    ...(run || !lead ? [half('from', 'back', (c) => !lead || c === 'label' || c === 'kind' || c === 'notes')] : []),
-  ];
-}
-
-/** Works out what separates the cells and which row holds the headings. */
-function openSheet(input: string): ReturnType<typeof split> & { top: number; columns: Columns } {
+/** The cells of a file saved as text, whatever separates them. */
+export function gridOf(input: string): Grid {
   let text = input.replace(/^\uFEFF/, '');
   const hint = /^sep=(.)\r?\n/i.exec(text);
   if (hint) text = text.slice(hint[0].length);
-  let best = { separator: ',', top: 0, width: 1, columns: new Map() as Columns };
-  for (const separator of hint ? [hint[1]] : [',', ';', '\t']) {
-    // A title or two above the headings is common, so take the row that reads most like headings, or the widest if none do.
-    split(text.slice(0, 8000), separator).rows.slice(0, 15).forEach((cells, top) => {
-      const columns = readHeadings(cells);
-      if (columns.size > best.columns.size || (!best.columns.size && cells.length > best.width)) best = { separator, top, width: cells.length, columns };
-    });
+  let best = { separator: hint?.[1] ?? ',', score: 0, width: 1 };
+  if (!hint) for (const separator of [',', ';', '\t']) {
+    const rows = topRows(split(text.slice(0, 8000), separator));
+    // Without any headings to go by, it is whatever makes the most columns.
+    const [score, width] = [Math.max(0, pickTop(rows)?.score ?? 0), Math.max(0, ...rows.map((r) => r.cells.length))];
+    if (score > best.score || (!score && !best.score && width > best.width)) best = { separator, score, width };
   }
-  return { ...split(text, best.separator), top: best.top, columns: best.columns };
+  return split(text, best.separator);
 }
 
+/** With no headings to go by, only addresses are plain enough to be sure of. */
+function plainColumns(width: number, valuesOf: (i: number) => string[]): Columns {
+  const found: Columns = new Map();
+  for (const [column, read] of [['device.mac', readMac], ['device.ip', readIp]] as const) {
+    const all = Array.from({ length: width }, (_, i) => i).filter((i) => { const values = valuesOf(i); return values.length > 0 && values.every(read); });
+    if (all.length === 1) put(found, column, all[0]);
+  }
+  return found;
+}
+
+/** Cables when both ends of one can be found, unless the rest is what only a list of devices would have. */
+function aboutWhat(cables: Columns, devices: Columns): About {
+  const isInventory = hasNames(devices) && (['maker', 'model', 'serial', 'asset', 'firmware'] as const).some((fact) => devices.has(`device.${fact}`));
+  if (hasBothEnds(cables)) return isInventory && !(cables.has('to.device') && (cables.has('from.port') || cables.has('to.port'))) ? 'devices' : 'cables';
+  return hasNames(devices) && (devices.size > 1 || !cables.has('from.port')) ? 'devices' : 'cables';
+}
+
+export function openSheet(input: string | Grid, options: SheetOptions = {}): Opened {
+  const grid = typeof input === 'string' ? gridOf(input) : input;
+  const top = pickTop(topRows(grid));
+  const hasHeadings = !!top && (options.headings ?? (top.score > 0 || !headings(top.row.cells).some(isData)));
+  const heads = hasHeadings ? headings(top.row.cells) : [];
+  const ours = oursOf(heads);
+  const isOurs = ours ? wroteThis(heads, ours) : () => false;
+  const all = (cells: string[]): string => headings(cells).join('\n').toLowerCase().trim();
+  const same = hasHeadings ? all(top.row.cells) : '';
+  const isRow = ({ n, cells }: Line): boolean => {
+    if (n === grid.open || isBlank(cells)) return false;
+    // Headings come round again in sheets put together from several pages, and many end with a total.
+    return isOurs(cells) || (all(cells) !== same && !isTotal(tidy(cells.find((c) => c.trim()) ?? '')));
+  };
+  const under = top ? grid.rows.slice(grid.rows.indexOf(top.row) + (hasHeadings ? 1 : 0)).filter(isRow) : [];
+
+  const width = grid.rows.reduce((most, r) => Math.max(most, r.cells.length), 0);
+  const examples = Array.from({ length: width }, () => '');
+  let left = width;
+  for (const { cells } of under) { if (!left) break; cells.forEach((c, i) => { if (!examples[i] && c.trim()) { examples[i] = tidy(unguard(c)).slice(0, 80); left--; } }); }
+  const known = new Map<number, string[]>();
+  const valuesOf = (i: number): string[] => {
+    if (!known.has(i)) known.set(i, under.slice(0, SOME).map((r) => tidy(unguard(r.cells[i] ?? ''))).filter(Boolean));
+    return known.get(i) as string[];
+  };
+
+  const chosen: Columns | null = options.columns ? new Map() : null;
+  options.columns?.forEach((column, i) => { if (column) put(chosen as Columns, column, i); });
+  const [cables, devices] = hasHeadings ? [readCableHeadings(heads), readDeviceHeadings(heads, valuesOf)] : [new Map() as Columns, plainColumns(width, valuesOf)];
+  const about = options.about ?? (chosen?.size ? ([...chosen.keys()][0].startsWith('device.') ? 'devices' : 'cables') : aboutWhat(cables, devices));
+  return { about, top: hasHeadings ? top.row.n : 0, heads, columns: chosen ?? (about === 'cables' ? cables : devices), under, ours: !!ours, isOurs, examples, grid };
+}
+
+export type Layout = {
+  about: About;
+  /** The row the headings are on, or 0 when the sheet has none. */
+  top: number;
+  /** Every column with something in it, from left to right. `i` counts from 0, and `letter` is what a spreadsheet calls it. */
+  headings: { i: number; letter: string; heading: string; as: Column | null; example: string }[];
+  /** The first few rows under the headings, for a look at what is in the sheet. */
+  first: { n: number; cells: string[] }[];
+  row: (n: number) => string[];
+};
+/** How many rows are enough to recognise a sheet by. */
+const A_FEW = 3;
 /** What planCsv() takes each column of a sheet for, and the cells of any row, so that a page can show them before anything is saved. */
-export function sheetLayout(text: string): { headings: { heading: string; as: Column | null }[]; row: (n: number) => string[] } {
-  const { rows, top, columns } = openSheet(text);
+export function sheetLayout(input: string | Grid, options?: SheetOptions): Layout {
+  const { about, top, heads, columns, examples, grid, under } = remembering(() => openSheet(input, options));
   const as = new Map([...columns].flatMap(([column, at]) => at.map((i): [number, Column] => [i, column])));
+  let rows: Map<number, Line> | null = null;
   return {
-    headings: (rows[top] ?? []).map((heading, i) => ({ heading: tidy(heading), as: as.get(i) ?? null })).filter((h) => h.heading),
-    row: (n) => (rows[n - 1] ?? []).map(tidy),
+    about, top,
+    headings: examples.map((example, i) => ({ i, letter: letterOf(i), heading: heads[i] ?? '', as: as.get(i) ?? null, example })).filter((h) => h.heading || h.example),
+    first: under.slice(0, A_FEW).map(({ n, cells }) => ({ n, cells: cells.map((c) => tidy(unguard(c.slice(0, 400))).slice(0, 160)) })),
+    row: (n) => ((rows ??= new Map(grid.rows.map((r) => [r.n, r]))).get(n)?.cells ?? []).map(tidy),
   };
-}
-
-/** Hands back the rows under the headings, or says why it can't. */
-export function readSheet(text: string): Sheet | string {
-  if (!text.trim()) return 'This file is empty.';
-  if (text.startsWith('PK\u0003\u0004')) return 'This is an Excel workbook. In Excel choose Save as, pick CSV UTF-8, and use that file instead.';
-  const { rows, open, top, columns } = openSheet(text);
-  if (!isConnections(columns)) return 'Farend can’t tell which columns hold the two ends of each cable. Give them headings such as From device, From port, To device and To port.';
-  const heading = (column: Column): string => rows[top][columns.get(column)?.[0] ?? -1] ?? '';
-  const above: Partial<Record<EndOf, string>> = {};
-  const readRow = (cells: string[], n: number): Row[] => {
-    const values = new Map([...columns].map(([column, at]): [Column, string] => [column, at.map((i) => clean(column, cells[i] ?? '', rows[top][i])).filter(Boolean).join(', ')]));
-    const cell = (column: Column): string => values.get(column) ?? '';
-    for (const end of ['from', 'via', 'to'] as const) {
-      const both = /^(.+?)[\s,:/-]+port\s+(\S.*)$/i.exec(cell(`${end}.device`)); // 'SW1 port 5' in one cell
-      if (both && !cell(`${end}.port`)) { values.set(`${end}.device`, both[1]); values.set(`${end}.port`, both[2]); }
-      if (!cell(`${end}.device`) && (end !== 'to' || !cell('to.place'))) {
-        // An address is better than no name at all. And merged cells come out blank on every row but the first.
-        const address = end === 'to' && (readIp(cell('to.ip')) || tidyMac(cell('to.mac')));
-        values.set(`${end}.device`, address || (cell(`${end}.port`) && above[end]) || '');
-      }
-      above[end] = cell(`${end}.device`) || above[end];
-    }
-    return sidesOf({ n, cell, heading });
-  };
-  const under = rows.slice(top + 1).flatMap((cells, i) => (top + i + 2 === open || cells.every((c) => !c.trim()) ? [] : readRow(cells, top + i + 2)));
-  return { rows: under, open };
 }

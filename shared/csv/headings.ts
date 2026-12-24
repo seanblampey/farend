@@ -1,0 +1,90 @@
+// What each column of a cable sheet holds, going by its heading.
+import { put, type Columns, type CableColumn, type EndOf, type Thing } from './columns.ts';
+
+type Heading = { i: number; words: string; thing: Thing; side: 'from' | 'to' | null };
+
+/** Headings about the cable itself. Checked in order, so 'Port speed' is a speed and 'Port VLAN' is a VLAN. */
+const ABOUT_CABLE: [RegExp, CableColumn][] = [
+  [/\bvlans?\b/, 'vlan'], [/^flag/, 'flag'], [/^(status|state)$/, 'status'], [/\b(speed|bandwidth)\b/, 'speed'], [/^(power|watts|poe|poe watts)$/, 'watts'], [/^(length )?units?$/, 'unit'],
+  [/\b(length|metres|meters)\b/, 'length'], [/\bcolou?r\b|^jacket$/, 'color'], [/\b(notes?|comments?|remarks?|description|details)\b/, 'notes'],
+  [/^(cable |lead |link |media )?(type|kind|category)$|^media$/, 'kind'], [/^((cable|lead|link) ?)?(label|id|tag|ref|reference|number|no)?$/, 'label'],
+];
+const ABOUT_END: [RegExp, Thing][] = [
+  [/\bip\b|^address$/, 'ip'], [/\bmac\b|\b(hardware|physical) address\b/, 'mac'],
+  [/\b(wall|data) \w|\b(place|location|building|floor|level|room|area|desk|outlet|point|where|rack|cabinet|site)\b/, 'place'], [/\b(port|interface|jack|socket|termination)\b/, 'port'],
+  [/\b(from|source|src|near|local|start|a|1|to|destination|dest|dst|far|remote|target|end|endpoint|other|b|z|2|neighbou?r|peer|opposite|device|equipment|switch|panel|host|hostname|name|system|user|client|machine)\b/, 'device'],
+];
+const FROM = /\b(from|source|src|near|local|start|a|1)\b/;
+const TO = /\b(to|destination|dest|dst|far|remote|target|end|endpoint|other|b|z|2|neighbou?r|peer|opposite)\b/;
+/** Every word of a heading about an end has to be one of these. 'Core switch' is somebody's switch, not a heading. */
+const HEADING_WORDS = new Set((
+  'from source src near local start a 1 to destination dest dst far remote target end endpoint other b z 2 neighbor neighbour peer opposite lldp cdp device equipment switch patch panel host hostname name system user client machine '
+  + 'port interface jack socket termination ip mac address hardware physical place location building floor level room area desk where outlet wall data point plate rack cabinet site connected connects goes plugged into is on the of side number no id cable'
+).split(' '));
+const GEAR = /\b(switch|panel)\b/;
+
+/** A heading in small plain words: 'IPAddress', 'ip_address' and 'IP address (LAN)' are all 'ip address'. */
+export function plainHeading(raw: string): string {
+  return raw.replace(/\([^)]*\)/g, ' ').replace(/PoE|VoIP|WiFi|IPv/g, (w) => w[0] + w.slice(1).toLowerCase()).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z]{2})/g, '$1 $2')
+    .replace(/(?<=\w\s*)#|#(?=\s*\w)/g, ' number ').toLowerCase().replace(/(switch|patch)(port|panel)/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** Which headings name the two ends, and the panel between them if there is one, from left to right. */
+function findEnds(heads: Heading[]): [Heading, EndOf][] {
+  const devices = heads.filter((h) => h.thing === 'device');
+  const isName = (h: Heading): boolean => h.words.includes('name');
+  // Where a heading doesn't say which end it is about, the first device is the near end and the next is the far end.
+  const from = devices.find((h) => h.side === 'from') ?? devices.find((h) => !h.side);
+  const spare = devices.filter((h) => h !== from && !h.side);
+  // 'Host name' can be the far end in a list of ports, but not in a list of devices, or next to 'Host'.
+  const to = devices.find((h) => h.side === 'to') ?? spare.find((h) => !isName(h)) ?? (heads.some((h) => h.thing === 'port') ? spare.find((h) => h.words !== `${from?.words} name`) : undefined);
+  const named = [from, to, spare.find((h) => h !== to && !isName(h))].filter((h) => h !== undefined);
+  const panel = named.find((h) => /\bpanel\b/.test(h.words));
+  const others = named.filter((h) => h !== panel);
+  const near = others.find((h) => /\bswitch\b/.test(h.words)) ?? others[0];
+  const far = others.find((h) => h !== near);
+  const isSchedule = panel && near && (far || (/\bswitch\b/.test(near.words) && heads.some((h) => h.thing === 'place' && !h.side)));
+  const ends: [Heading | undefined, EndOf][] = isSchedule ? [[near, 'from'], [panel, 'via'], [far, 'to']] : [[from, 'from'], [to, 'to']];
+  return ends.filter((e): e is [Heading, EndOf] => !!e[0]).sort(([a], [b]) => a.i - b.i);
+}
+
+/** Works out what each column of a cable sheet holds from its heading. */
+export function readCableHeadings(cells: string[]): Columns {
+  const found: Columns = new Map();
+  const heads: Heading[] = [];
+  cells.forEach((raw, i) => {
+    const words = /^[\s\d.]*$/.test(raw) ? '' : plainHeading(raw); // a number on its own is never a heading
+    const cable = words && ABOUT_CABLE.find(([re]) => re.test(words));
+    const end = words.split(' ').every((w) => HEADING_WORDS.has(w)) && ABOUT_END.find(([re]) => re.test(words));
+    const side = /\bto\b/.test(words) ? 'to' : FROM.test(words) ? 'from' : TO.test(words) ? 'to' : null;
+    if (cable) {
+      if (cable[1] === 'label' && /\blabel$/.test(words)) found.delete('label'); // a number of its own is only a label when there is nothing better
+      put(found, cable[1], i);
+    }
+    // A rack or a site only counts next to 'A' or 'B'. By itself it is where the switch is, or the same on every row.
+    else if (end && (side || !/\b(rack|cabinet|site)\b/.test(words))) heads.push({ i, words, thing: end[1], side });
+  });
+  // NetBox calls the port on each side of a cable its 'name'.
+  const beside = (h: Heading, thing: Thing): boolean => heads.some((x) => x !== h && x.side === h.side && x.thing === thing);
+  for (const h of heads) if (h.side && h.thing === 'device' && / name$/.test(h.words) && beside(h, 'device') && !beside(h, 'port')) h.thing = 'port';
+
+  const ends = findEnds(heads);
+  const things = ends.filter(([d]) => !GEAR.test(d.words));
+  /** Which end a port, a place or an address is about. */
+  const endFor = (h: Heading): EndOf => {
+    // 'Switch port' belongs with 'Switch', and 'To port' with 'To device'.
+    const kin = ends.find(([d]) => (h.side ? d.side === h.side : h.words.includes(GEAR.exec(d.words)?.[0] ?? '-')));
+    if (kin || h.side) return kin?.[1] ?? h.side ?? 'to';
+    // A plain 'Port' belongs with the device column before it.
+    const before = ends.findLast(([d]) => d.i < h.i) ?? ends[0];
+    if (h.thing === 'port') return [before, ...ends].find((e) => e && !found.has(`${e[1]}.port`))?.[1] ?? 'to';
+    if (!ends.some(([, end]) => end === 'to')) return 'to';
+    // A room or an address is about whatever is plugged in, not the switch or the panel, unless both have one or it comes before their port.
+    const next = heads.find((x) => x.i > h.i && (x.thing === 'port' || x.thing === 'device'));
+    const isInside = next?.thing === 'port' && !found.has(`${before[1]}.port`);
+    return (things.length === 1 && !isInside && !heads.some((x) => x !== h && x.words === h.words) ? things[0] : before)[1];
+  };
+  for (const [h, end] of ends) put(found, `${end}.device`, h.i);
+  for (const h of heads) if (h.thing !== 'device') put(found, `${endFor(h)}.${h.thing}`, h.i);
+  return found;
+}

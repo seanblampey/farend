@@ -40,7 +40,7 @@ export function FilesTab() {
       </File>
       <File icon={<FileSpreadsheet size={22} aria-hidden="true" />} title="Devices, as a spreadsheet" inside={rows(site.devices.length)}
         action={<Button icon={<FileDown size={17} aria-hidden="true" />} disabled={!site.devices.length} onClick={() => saveSheet('devices')}>Save devices</Button>}>
-        <p>One row for each device, with its place, addresses, serial number and asset tag. Handy for a stocktake, an insurance list or checking warranties.</p>
+        <p>One row for each device, with its place, addresses, serial number and asset tag. Handy for a stocktake, an insurance list or checking warranties.{canEdit && ' Fill in what is missing, then bring it back in from the Devices page.'}</p>
       </File>
       <File icon={<FileSpreadsheet size={22} aria-hidden="true" />} title="Cables, as a spreadsheet" inside={rows(site.cables.length)}
         action={<Button icon={<FileDown size={17} aria-hidden="true" />} disabled={!site.cables.length} onClick={() => saveSheet('cables')}>Save cables</Button>}>

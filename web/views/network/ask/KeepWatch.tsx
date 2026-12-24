@@ -55,7 +55,7 @@ export function KeepWatch({ logins }: { logins: Credential[] | null }) {
           <Facts>
             <Fact name="Looks at"><span className="num">{listOf(request.targets, 4)}</span></Fact>
             <Fact name="Signs in with">
-              {!uses ? 'Nothing, so most switches won’t say if a lead moves' : names ? listOf(names, 4) : count(uses, 'saved login')}
+              {!uses ? 'Nothing, so switches that need a login won’t say if a lead moves' : names ? listOf(names, 4) : count(uses, 'saved login')}
               {logins && logins.length > 0 && !names?.length && <Button size="small" className={s.offer} onClick={() => void change({ ...watch, request: { ...request, credentialIds: logins.map((l) => l.id).slice(-32) } }, `Keeping watch will sign in with ${listOf(logins.map((l) => l.name))}`)}>{logins.length === 1 ? `Use “${logins[0].name}”` : `Use all ${logins.length} saved logins`}</Button>}
             </Fact>
             <Fact name="On watch">{watched ? count(watched, 'device') : 'No devices yet. Edit a device to put it on watch.'}</Fact>

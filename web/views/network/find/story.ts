@@ -1,6 +1,7 @@
 // What to say about a scan, and what its eight wires show, whichever way it went.
 import type { Advice, Stage } from '../../../../shared/schema.ts';
 import { count } from '../../../../shared/words.ts';
+import { STAGE_WORDS } from '../../../app/stages.ts';
 
 /** '38 seconds', 'about 4 minutes', 'about 2 hours' */
 export function tookWords(startedAt: string, finishedAt: string): string {
@@ -16,6 +17,13 @@ export function newsWords(answered: number, isSilent: boolean, unrecorded: numbe
   if (isSilent) return answered ? 'Nothing else answered the scan.' : 'Nothing answered the scan.'; // the computer that asked can hear itself
   const news = [unrecorded > 0 && `${count(unrecorded, 'isn’t', 'aren’t')} in the record`, worries > 0 && `${count(worries, 'thing needs', 'things need')} a look`].filter(Boolean);
   return `${count(answered, 'thing')} answered. ${news.length ? `${news.join(', and ')}.` : 'Nothing needs doing.'}`;
+}
+
+/** What a running scan is doing right now. Until the next step starts, and after the very last one, that is still the step before. */
+export function doingNow(stages: Stage[]): string {
+  const begun = stages.filter((s) => s.state !== 'waiting' && s.state !== 'skipped');
+  const step = begun.find((s) => s.state === 'running') ?? begun.at(-1);
+  return step ? STAGE_WORDS[step.id].doing : 'Getting ready';
 }
 
 /** Splits 'The scan was stopped. Nothing from it was saved.' into something big to read first and the rest. */

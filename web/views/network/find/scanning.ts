@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import type { ScanRequest, Stage } from '../../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../../app/session.tsx';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { STAGE_WORDS } from '../../../app/stages.ts';
 import { say } from '../../../ui/index.ts';
-import { cutShort, wasStopped } from './story.ts';
+import { cutShort, doingNow, wasStopped } from './story.ts';
 
 type Phase = 'never' | 'starting' | 'scanning' | 'failed' | 'done';
 const PATIENCE = 15_000; // longer than any scan takes to report for the first time
@@ -51,7 +50,6 @@ export function useScanning() {
   const isStarting = pressedAt > 0 && !isRunning && !(ended && ended.at >= pressedAt);
   const failure = ended && !ended.ok ? ended.message : '';
   const phase: Phase = isRunning ? 'scanning' : isStarting ? 'starting' : failure ? 'failed' : last ? 'done' : 'never';
-  const step = scan?.stages.find((s) => s.state === 'running');
   return {
     phase, start, stop, stopping, refusal, ended, failure,
     /** Whether someone on this page started the one that is running, or has just ended. */
@@ -63,6 +61,6 @@ export function useScanning() {
     found: scan?.found ?? 0,
     /** Newest first. */
     names: scan ? [...scan.recent].reverse() : [],
-    doing: step ? STAGE_WORDS[step.id].doing : 'Getting ready',
+    doing: doingNow(scan?.stages ?? []),
   };
 }

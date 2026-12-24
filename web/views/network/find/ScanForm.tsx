@@ -131,7 +131,7 @@ function Options({ form: { logins, choices, flipLogin }, change, onEdit, onAsk }
             {logins.map((c) => <Check key={c.id} label={c.name} hint={[c.type === 'unifi' ? 'UniFi' : 'SNMP', c.hint, whose(c)].filter(Boolean).join(', ')} checked={choices.logins.includes(c.id)} onChange={(e) => { onEdit(); flipLogin(c.id, e.target.checked); }} />)}
           </fieldset>
         ) : (
-          <p className={s.noLogins}>No logins are saved for asking switches. With one, Farend can tell which port each thing is in. <Button size="small" onClick={onAsk}>Add a login</Button></p>
+          <p className={s.noLogins}>No logins are saved for asking switches. Most need one before they’ll say which port each thing is in. <Button size="small" onClick={onAsk}>Add a login</Button></p>
         )}
       </div>
     </details>

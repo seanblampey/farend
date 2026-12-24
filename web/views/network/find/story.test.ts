@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type Scene, adviseOn } from '../../../../discovery/fingerprint/advice.ts';
 import { makeHost } from '../../../../discovery/hosts.ts';
-import type { Advice, Host, Stage } from '../../../../shared/schema.ts';
-import { cutShort, headline, newsWords, placeAdvice, tookWords, wasStopped } from './story.ts';
+import { type Advice, type Host, STAGES, type Stage } from '../../../../shared/schema.ts';
+import { cutShort, doingNow, headline, newsWords, placeAdvice, tookWords, wasStopped } from './story.ts';
 
 const took = (seconds: number): string => tookWords('2026-12-23T04:00:00.000Z', new Date(Date.parse('2026-12-23T04:00:00.000Z') + seconds * 1000).toISOString());
 
@@ -23,6 +23,20 @@ describe('what came of a scan, in a sentence', () => {
   it('does not count the computer that asked as an answer', () => {
     expect([0, 1].map((n) => newsWords(n, true, n, 0))).toEqual(['Nothing answered the scan.', 'Nothing else answered the scan.']);
   });
+});
+
+describe('what a running scan is doing', () => {
+  const doing = (...states: Stage['state'][]): string => doingNow(STAGES.map((id, i) => ({ id, state: states[i] ?? 'waiting', progress: 0, note: '' })));
+  it('is getting ready only before the first step', () => {
+    expect([doing(), doingNow([])]).toEqual(['Getting ready', 'Getting ready']);
+    expect(doing('running')).toBe('Finding which network this is');
+  });
+  it('stays with the last step until the next one starts', () => {
+    expect([doing('done'), doing('done', 'running'), doing('done', 'done')]).toEqual(['Finding which network this is', 'Calling every address', 'Calling every address']);
+    expect(doing('done', 'done', 'done', 'done', 'skipped', 'done', 'skipped')).toBe('Asking the switches'); // nobody did the ones left out
+    expect(doing(...STAGES.map(() => 'done' as const))).toBe('Working out what each one is'); // the results are on their way
+  });
+  it('goes by the first when it does several things at once', () => { expect(doing('done', 'done', 'done', 'running', 'running')).toBe('Asking each one its name'); });
 });
 
 describe('scans that ended early', () => {

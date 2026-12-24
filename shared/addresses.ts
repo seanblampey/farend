@@ -59,7 +59,8 @@ export function reservedIn(cidr: string): number[] {
   return n && n.bits < 31 ? [n.base, n.base + n.size - 1] : [];
 }
 
-const PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', '127.0.0.0/8'].map((c) => readCidr(c)!);
+const OWN = '127.0.0.0/8';
+const PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', OWN].map((c) => readCidr(c)!);
 const NEVER = ['0.0.0.0/8', '224.0.0.0/3'].map((c) => readCidr(c)!); // 'this network', then groups, reserved and 'everyone'
 
 const touches = (r: Range, n: Net): boolean => r.from < n.base + n.size && r.to >= n.base;
@@ -69,7 +70,7 @@ export function isPrivateIp(ip: string): boolean {
   const n = ipToInt(ip);
   return n != null && allPrivate({ from: n, to: n });
 }
-export const isLoopback = (ip: string): boolean => inCidr(ip, '127.0.0.0/8');
+export const isLoopback = (ip: string): boolean => inCidr(ip, OWN);
 
 type Target = { label: string; range: Range; /** The first address in what was typed, to suggest something near it. */ near: number };
 const EXAMPLES = 'Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.';
@@ -99,9 +100,18 @@ export function samePlace(a: string, b: string): boolean {
   return typeof x === 'string' || typeof y === 'string' ? a.trim() === b.trim() : x.label === y.label;
 }
 
-function outOfBounds({ label, range }: Target, allowPublic: boolean): string {
+/** What may be looked at besides private networks. */
+export type Allowed = {
+  /** Addresses on the internet. */
+  public?: boolean;
+  /** The inside of the computer that scans. Only for whoever is at that computer: some of what is there trusts anybody who can reach it. */
+  own?: boolean;
+};
+
+function outOfBounds({ label, range }: Target, allow: Allowed): string {
   if (NEVER.some((n) => touches(range, n))) return `Some of the addresses in ${label} can’t belong to a device. ${EXAMPLES}`;
-  if (allowPublic || allPrivate(range)) return '';
+  if (!allow.own && touches(range, readCidr(OWN)!)) return `${label} is inside the computer Farend runs on, not on your network. ${EXAMPLES}`;
+  if (allow.public || allPrivate(range)) return '';
   return `Farend only looks at private networks, such as 192.168.1.0/24, and ${label} is on the public internet. If it really is your own network, start Farend with FAREND_ALLOW_PUBLIC=1.`;
 }
 
@@ -128,14 +138,14 @@ export type TargetPlan = {
 };
 
 /** Turns what people typed into addresses. Only the computer that scans knows whether public ones are allowed there. */
-export function planTargets(typed: string[], allowPublic = false): TargetPlan {
+export function planTargets(typed: string[], allow: Allowed = {}): TargetPlan {
   const read = typed.flatMap((t) => t.split(/[,;\n]/)).map((t) => t.trim()).filter(Boolean).map(readTarget);
   const list = read.filter((t) => typeof t !== 'string');
   const ranges = mergeRanges(list.map((t) => t.range));
   const total = ranges.reduce((sum, r) => sum + r.to - r.from + 1, 0);
   const tooMany = total > MOST_ADDRESSES
     ? `That is ${count(total, 'address', 'addresses')}. Farend looks at up to ${MOST_ADDRESSES.toLocaleString('en-AU')} at a time, so choose a smaller range, such as ${intToIp(list[0].near & ~255)}/24.` : '';
-  const problem = [read.find((t) => typeof t === 'string'), ...list.map((t) => outOfBounds(t, allowPublic)), tooMany].find(Boolean) ?? '';
+  const problem = [read.find((t) => typeof t === 'string'), ...list.map((t) => outOfBounds(t, allow)), tooMany].find(Boolean) ?? '';
   return { ranges, count: total, targets: [...new Set(list.map((t) => t.label))], big: total > TAKES_A_WHILE, problem };
 }
 

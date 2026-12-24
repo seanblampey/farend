@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ScanError } from '../discovery/index.ts';
+import { ScanError, listNetworks, runScan, testCredential } from '../discovery/index.ts';
 import type { NewCredential, Site, SiteEvent, SiteLive } from '../shared/schema.ts';
 import { ASK, HOUR, addSite, host, listen, read, report, stages, startKit, until, type Answer, type Kit, type Listener } from './testkit.ts';
 
@@ -45,6 +45,16 @@ describe('scanning', () => {
     await kit.restart();
     expect(await live()).toEqual(now);
     page.close();
+  });
+
+  it('never looks inside the computer it runs on, whoever asks, because only people at that computer should see what is there', async () => {
+    await kit.close();
+    await open({ scanner: { runScan, listNetworks, testCredential } }); // the real one, which turns it down before it does anything
+    for (const who of [kit.editor, kit.admin]) {
+      const r = await who.call('startScan', { id: site.id }, { body: { ...ASK, targets: ['127.0.0.1'] } });
+      expect([r.status, r.body.message]).toEqual([400, '127.0.0.1 is inside the computer Farend runs on, not on your network. Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.']);
+    }
+    expect((await live()).lastScan).toBeNull();
   });
 
   it('says how many devices are new the next time', async () => {

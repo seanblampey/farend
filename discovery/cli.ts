@@ -32,7 +32,7 @@ async function main(): Promise<number> {
   process.once('SIGINT', () => stop.abort());
   try {
     const report = await runScan({
-      targets: given.targets, speed: given.gentle ? 'gentle' : 'normal', services: given.services, credentials: [], allowPublic: process.env.FAREND_ALLOW_PUBLIC === '1',
+      targets: given.targets, speed: given.gentle ? 'gentle' : 'normal', services: given.services, credentials: [], allowPublic: process.env.FAREND_ALLOW_PUBLIC === '1', allowOwn: true,
       signal: stop.signal, onStages: showProgress(), onProblem: (step, e) => complain(`The '${step}' step went wrong: ${e instanceof Error ? e.stack : String(e)}`),
     });
     console.log(given.json ? JSON.stringify(report, null, 2) : table(report));

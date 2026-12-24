@@ -23,7 +23,7 @@ async function scan(o: Partial<ScanOptions> = {}, parts: Partial<Parts> = {}, si
   sim ??= await begin();
   const ran: Omit<Ran, 'report'> = { sim, stages: [], found: [], problems: [], asked: [] };
   const report = await scanWith({
-    targets: sim.targets, speed: 'normal', services: true, credentials: [], onStages: (s) => ran.stages.push(s), onFound: (f) => ran.found.push(f), onProblem: (step, e) => ran.problems.push(`${step}: ${e}`), ...o,
+    targets: sim.targets, allowOwn: true, speed: 'normal', services: true, credentials: [], onStages: (s) => ran.stages.push(s), onFound: (f) => ran.found.push(f), onProblem: (step, e) => ran.problems.push(`${step}: ${e}`), ...o,
   }, { system: sim.system, workOutLinks: () => [], ...parts, askSwitches: async (input) => { ran.asked.push(input); return parts.askSwitches ? parts.askSwitches(input) : NOBODY; } });
   return { ...ran, report };
 }

@@ -10,6 +10,6 @@ export type FirstScan = { request: ScanRequest; where: string };
 /** null when nobody can say which network to start with, so a person has to choose. */
 export function firstScan(networks: NetworkChoice[], logins: Credential[]): FirstScan | null {
   const choices = startWith(networks, logins, emptyLive(''));
-  const plan = planTargets([...choices.ticked, choices.typed], true);
+  const plan = planTargets([...choices.ticked, choices.typed], { public: true });
   return plan.targets.length && !plan.problem ? { request: requestFor(choices, plan), where: placeWords(plan.targets, networks) } : null;
 }

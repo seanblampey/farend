@@ -41,6 +41,8 @@ export type ScanOptions = {
   onFound?: OnFound;
   /** Allow addresses that belong to the public internet. Off unless the person running Farend turned it on. */
   allowPublic?: boolean;
+  /** Allow this computer's own inside, such as 127.0.0.1. Only for whoever is at this computer. */
+  allowOwn?: boolean;
   /** Called when a step goes wrong and the scan carries on without it. For a log, not for people. */
   onProblem?: (step: StageId, problem: unknown) => void;
 };
@@ -62,7 +64,7 @@ const SLOWEST = { gentle: 10_000, normal: 500 };
 
 /** How long a scan may take, in ms. One that is still going after that is stuck. */
 export function longestScan({ targets, speed }: Pick<ScanOptions, 'targets' | 'speed'>): number {
-  const plan = planTargets(targets, true);
+  const plan = planTargets(targets, { public: true, own: true });
   return plan.problem ? HALF_AN_HOUR : Math.max(HALF_AN_HOUR, plan.count * SLOWEST[speed]); // the scan will say what is wrong with them
 }
 
@@ -105,8 +107,8 @@ const STEPS: [id: StageId, sorry: string, work: (s: Scan, move: Move) => Promise
 ];
 
 /** The addresses to call, or a ScanError that says what to change. */
-function planFor({ targets, allowPublic }: ScanOptions): TargetPlan {
-  const plan = planTargets(targets, allowPublic);
+function planFor({ targets, allowPublic, allowOwn }: ScanOptions): TargetPlan {
+  const plan = planTargets(targets, { public: allowPublic, own: allowOwn });
   if (plan.problem || !plan.count) throw new ScanError(plan.problem || 'Choose a network to scan first.');
   return plan;
 }

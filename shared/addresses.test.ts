@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addressesIn, cidrOf, inCidr, inPlan, intToIp, ipToInt, isLoopback, isPrivateIp, planTargets, samePlace, sizeOf, touchesNetwork } from './addresses.ts';
 
 const ips = (...targets: string[]): string[] => [...addressesIn(planTargets(targets))].map(intToIp);
-const refused = (targets: string[], allowPublic = false): string => planTargets(targets, allowPublic).problem || 'allowed';
+const refused = (targets: string[], allow: Parameters<typeof planTargets>[1] = {}): string => planTargets(targets, allow).problem || 'allowed';
 
 describe('IPv4 arithmetic', () => {
   it('goes there and back, and refuses things that only look like addresses', () => {
@@ -74,7 +74,7 @@ describe('what people type as a place to scan', () => {
     expect(refused(['10.55.3.7/8'])).toMatch(/such as 10\.55\.3\.0\/24\.$/); // near the address they typed
     expect(refused(['10.20.0.0/16', '10.21.0.0/16'])).toMatch(/such as 10\.20\.0\.0\/24\.$/);
     expect(refused(['10.20.0.0/16', '10.21.0.0/24'])).toMatch(/^That is 65,788 addresses/);
-    expect(refused(['0.0.0.0/0'], true)).not.toBe('allowed');
+    expect(refused(['0.0.0.0/0'], { public: true, own: true })).not.toBe('allowed');
   });
   it('knows which addresses and networks are part of it', () => {
     const plan = planTargets(['10.20.0.10-50', '10.30.0.0/24']);
@@ -87,13 +87,18 @@ describe('what people type as a place to scan', () => {
   });
   it('refuses the public internet unless the person running Farend allowed it', () => {
     expect(refused(['203.0.113.0/24'])).toBe('Farend only looks at private networks, such as 192.168.1.0/24, and 203.0.113.0/24 is on the public internet. If it really is your own network, start Farend with FAREND_ALLOW_PUBLIC=1.');
-    expect(refused(['203.0.113.0/24'], true)).toBe('allowed');
+    expect(refused(['203.0.113.0/24'], { public: true })).toBe('allowed');
     expect(refused(['192.167.255.250-192.168.0.5'])).toMatch(/public internet/); // half in, half out
     expect(refused(['172.16.0.0/11'])).not.toBe('allowed');
   });
+  it('refuses the inside of the computer that scans, unless whoever is at that computer allowed it', () => {
+    expect(refused(['127.0.0.1'])).toBe('127.0.0.1 is inside the computer Farend runs on, not on your network. Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.');
+    for (const t of ['127.0.0.0/8', '127.3.2.1', '126.255.255.250-127.0.0.5', '10.20.0.0/24, 127.0.0.1']) expect(refused([t], { public: true }), t).toMatch(/inside the computer/);
+    expect(refused(['127.0.0.1', '127.0.1.0/24'], { own: true })).toBe('allowed');
+  });
   it('always refuses addresses that can’t belong to a device', () => {
     for (const t of ['224.0.0.1', '239.255.255.250', '255.255.255.255', '0.0.0.0', '0.1.2.3', '250.1.1.1', '223.255.255.250-224.0.0.5']) {
-      expect(refused([t], true), t).toMatch(/can’t belong to a device/);
+      expect(refused([t], { public: true, own: true }), t).toMatch(/can’t belong to a device/);
       expect(refused([t]), t).not.toBe('allowed');
     }
   });

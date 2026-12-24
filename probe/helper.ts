@@ -131,7 +131,7 @@ async function look(s: Settings, note: Note, { scanner, log, signal, retries }: 
   let report: ScanReport;
   try {
     report = await scanner.runScan({
-      targets, speed: s.gentle ? 'gentle' : 'normal', services: true, credentials: [], allowPublic: s.allowPublic, signal,
+      targets, speed: s.gentle ? 'gentle' : 'normal', services: true, credentials: [], allowPublic: s.allowPublic, allowOwn: true, signal,
       onProblem: (step, e) => { if (lines++ < MOST_LINES) log(`Part of that look went wrong, at “${step}”: ${e instanceof Error ? e.message : String(e)}`); },
     });
   } catch (e) {

@@ -25,7 +25,7 @@ export function useScanForm(saved: Credential[] | null, isOn: boolean) {
   const list = networks.data ?? [];
   const start = useMemo(() => startWith(networks.data ?? [], logins, live), [networks.data, logins, live]);
   const choices: Choices = { ...start, ...mine, logins: logins.filter((c) => flips[c.id] ?? start.logins.includes(c.id)).map((c) => c.id) };
-  const plan = planTargets([...choices.ticked, choices.typed], true); // whoever scans has the last word on public addresses
+  const plan = planTargets([...choices.ticked, choices.typed], { public: true }); // whoever scans has the last word on public addresses
   const last = live.lastScan?.vantage.targets;
   return {
     networks, list, logins, choices, plan, away: awayFrom(list, live),

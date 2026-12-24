@@ -70,7 +70,7 @@ const SETTLE = 1000;
  * word being sent. Otherwise it calls the router and a few things it remembers, and asks who else is about, as phones do all day.
  */
 export async function placeNow(last: Look | null, targets: string[], signal?: AbortSignal, system: System = realSystem()): Promise<Place> {
-  const plan = planTargets(targets, true);
+  const plan = planTargets(targets, { public: true, own: true });
   if (!last || !landmarks(last).length || plan.problem || !plan.count) return 'unsure';
   try {
     return placeOf(last, await glance(last, plan, system, signal));

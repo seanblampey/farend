@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Share, Site, SiteLive } from '../shared/schema.ts';
 import type { Db } from './db.ts';
-import { checkParams, type Handlers } from './http.ts';
+import { checkParams, forEveryone, type Handlers } from './http.ts';
 import { countAs } from './ip.ts';
+import type { Jot } from './jot.ts';
 import { createLimit } from './limits.ts';
 import type { LiveStore } from './live.ts';
 import type { Photos } from './photos.ts';
@@ -19,7 +20,7 @@ const SAME_VISIT = 10 * 60_000;
 
 export type Shares = ReturnType<typeof createShares>;
 
-export function createShares({ db, base, now }: { db: Db; base: (req: FastifyRequest) => string; now: () => number }) {
+export function createShares({ db, jot, base, now }: { db: Db; jot: Jot; base: (req: FastifyRequest) => string; now: () => number }) {
   const visits = new Map<string, number>();
   const read = (siteId: string): Row | undefined => db.get<Row>('SELECT * FROM shares WHERE site_id = ?', siteId);
   const get = (siteId: string, req: FastifyRequest): Share => {
@@ -50,7 +51,7 @@ export function createShares({ db, base, now }: { db: Db; base: (req: FastifyReq
       visits.delete(key);
       visits.set(key, at);
       for (const [k, t] of visits) { if (t > at - SAME_VISIT && visits.size < 10_000) break; visits.delete(k); }
-      if (before === undefined || before < at - SAME_VISIT) db.run('UPDATE shares SET views = views + 1 WHERE site_id = ?', row.site_id);
+      if (before === undefined || before < at - SAME_VISIT) jot('UPDATE shares SET views = views + 1 WHERE site_id = ?', row.site_id);
     },
   };
 }
@@ -58,24 +59,15 @@ export function createShares({ db, base, now }: { db: Db; base: (req: FastifyReq
 type Tools = { shares: Shares; sites: SiteStore; live: LiveStore; photos: Photos; now: () => number };
 
 export function shareHandlers({ shares, sites, live, photos, now }: Tools): Pick<Handlers, 'setShare' | 'shared'> & { photo: (req: FastifyRequest, reply: FastifyReply) => FastifyReply } {
+  // A code has 128 random bits, so nobody finds one by trying. Holding back whoever sends wrong ones would only keep out their neighbours.
   const pages = createLimit({ most: 120, minutes: 1, now, words: 'This page has been opened too many times in a row.' });
   const pictures = createLimit({ most: 600, minutes: 1, now, words: 'Too many photos at once.' });
-  const wrong = createLimit({ most: 20, minutes: 15, now, words: 'Too many codes that don’t work.' });
-
-  /** Counts every code as wrong until it turns out to be right, so guesses made at the same moment all count. */
-  const open = (req: FastifyRequest, token: string): Row => {
-    const from = countAs(req.ip);
-    wrong.take(from);
-    const row = shares.find(token);
-    wrong.giveBack(from);
-    return row;
-  };
   const trimmed = new WeakMap<Site, { live: SiteLive; details: number; out: { site: Site; live: SiteLive } }>();
   const view = (row: Row): { site: Site; live: SiteLive } => {
     const [site, seen] = [sites.get(row.site_id), live.get(row.site_id)];
     const had = trimmed.get(site);
     if (had?.live === seen && had.details === row.details) return had.out;
-    const out = trimForSharing(site, seen, !!row.details);
+    const out = forEveryone(trimForSharing(site, seen, !!row.details));
     trimmed.set(site, { live: seen, details: row.details, out });
     return out;
   };
@@ -87,14 +79,14 @@ export function shareHandlers({ shares, sites, live, photos, now }: Tools): Pick
     },
     shared: ({ params, req }) => {
       pages.take(countAs(req.ip));
-      const row = open(req, params.token);
+      const row = shares.find(params.token);
       shares.countVisit(row, `${countAs(req.ip)} ${req.headers['user-agent'] ?? ''}`);
       return view(row);
     },
     photo: (req, reply) => {
       const { token, photoId } = checkParams(req.params);
       pictures.take(countAs(req.ip));
-      const row = open(req, token);
+      const row = shares.find(token);
       if (!view(row).site.photos.some((p) => p.id === photoId)) throw notFound('That photo isn’t here. It may have been removed.');
       return photos.send(req, reply, row.site_id, photoId);
     },

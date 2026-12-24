@@ -1,7 +1,7 @@
 // The lower part of the Network page: ways to help Farend see more.
 import type { Credential } from '../../../../shared/schema.ts';
 import { useLoad, useSession } from '../../../app/session.tsx';
-import { useSiteStore } from '../../../app/site.tsx';
+import { useSite, useSiteStore } from '../../../app/site.tsx';
 import { say } from '../../../ui/index.ts';
 import s from './ask.module.css';
 import { loginsNow, withLogin } from './attempt.ts';
@@ -10,14 +10,16 @@ import { KeepWatch } from './KeepWatch.tsx';
 import { Logins } from './Logins.tsx';
 import { Part } from './pieces.tsx';
 import { useSetWatch } from './useSetWatch.ts';
+import { loginsFor } from './whose.ts';
 
 /** Sits below the scan on the Network page. `onLogins` is called whenever a login is added or removed, so the scan form can list it. */
 export function AskPanels({ onLogins }: { onLogins: () => void }) {
   const { backend, can } = useSession();
   const store = useSiteStore();
+  const siteId = useSite((x) => x.site.id);
   const setWatch = useSetWatch();
   const mayLook = can('editor'); // people who can only look are never told about logins or helpers
-  const logins = useLoad<Credential[]>(() => (mayLook ? backend.credentials() : Promise.resolve([])), [backend, mayLook]);
+  const logins = useLoad<Credential[]>(async () => (mayLook ? loginsFor(siteId, await backend.credentials()) : []), [backend, mayLook, siteId]);
 
   const changed = () => { onLogins(); return logins.reload(); };
   const kept = async (login: Credential) => {

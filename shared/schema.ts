@@ -240,6 +240,9 @@ export const Photo = z.object(PhotoShape);
 export type Photo = z.infer<typeof Photo>;
 export const PhotoPatch = z.object({ caption: line, on: PhotoOn }).partial().strict();
 
+/** The most a site may hold. */
+export const MOST_IN_SITE = { rooms: 500, racks: 200, devices: 5000, cables: 20_000, photos: 5000 } as const;
+
 const SiteShape = {
   id: Id,
   schema: z.literal(SCHEMA_VERSION),
@@ -252,13 +255,13 @@ const SiteShape = {
   notes: note,
   createdAt: iso,
   updatedAt: iso,
-  rooms: z.array(Room).max(500),
-  racks: z.array(Rack).max(200),
+  rooms: z.array(Room).max(MOST_IN_SITE.rooms),
+  racks: z.array(Rack).max(MOST_IN_SITE.racks),
   /** A copy of every equipment type this site uses, so a site always stands on its own. */
   templates: z.record(Id, Template),
-  devices: z.array(Device).max(5000),
-  cables: z.array(Cable).max(20_000),
-  photos: z.array(Photo).max(5000),
+  devices: z.array(Device).max(MOST_IN_SITE.devices),
+  cables: z.array(Cable).max(MOST_IN_SITE.cables),
+  photos: z.array(Photo).max(MOST_IN_SITE.photos),
 };
 export const Site = z.object(SiteShape);
 export type Site = z.infer<typeof Site>;
@@ -506,18 +509,20 @@ export type User = z.infer<typeof User>;
 export const NewUser = z.object({ name, email: Email, password: Password, role: Role });
 export type NewUser = z.infer<typeof NewUser>;
 
+/** The one site a login is for. Without one it is for every site. */
+const oneSite = Id.nullish();
 /** A saved login for asking switches what is plugged in. Secrets go in and never come back out. */
 export const NewCredential = z.discriminatedUnion('type', [
   z.object({
-    type: z.literal('snmp-community'), name, community: z.string().min(1).max(200),
+    type: z.literal('snmp-community'), name, siteId: oneSite, community: z.string().min(1).max(200),
   }),
   z.object({
-    type: z.literal('snmp-v3'), name, user: z.string().min(1).max(120),
+    type: z.literal('snmp-v3'), name, siteId: oneSite, user: z.string().min(1).max(120),
     authProtocol: z.enum(['none', 'md5', 'sha', 'sha256', 'sha512']), authKey: z.string().max(200),
     privProtocol: z.enum(['none', 'des', 'aes', 'aes256']), privKey: z.string().max(200),
   }),
   z.object({
-    type: z.literal('unifi'), name,
+    type: z.literal('unifi'), name, siteId: oneSite,
     /** The console's address, e.g. 192.168.1.1 */
     address: z.string().trim().min(1).max(200), apiKey: z.string().trim().min(8).max(400),
     /** Consoles usually have a home-made certificate. */
@@ -528,10 +533,14 @@ export type NewCredential = z.infer<typeof NewCredential>;
 
 export const Credential = z.object({
   id: Id, name, type: z.enum(['snmp-community', 'snmp-v3', 'unifi']),
+  /** The one site it is for, or null for every site. */
+  siteId: Id.nullable(),
   /** Safe to show, e.g. '192.168.1.1' or 'user monitor'. */
   hint: z.string(), createdAt: iso, lastUsedAt: iso.nullable(),
 });
 export type Credential = z.infer<typeof Credential>;
+/** A scan sends a community to everything it finds as plain text, so a login for one client's site is never used at another's. */
+export const isForSite = (login: Pick<Credential, 'siteId'>, siteId: string): boolean => login.siteId === null || login.siteId === siteId;
 
 export const Probe = z.object({
   id: Id, name, siteId: Id, createdAt: iso, lastReportAt: iso.nullable(), machine: z.string(),

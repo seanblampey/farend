@@ -1,10 +1,10 @@
 // Gives someone a new password without signing in, for when nobody is left who can do it in Settings. It has to be run on the
 // computer Farend is on, by someone who can already read everything Farend keeps.
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { makePassphrase } from '../shared/passphrase.ts';
 import { StartProblem } from './config.ts';
-import { openDb } from './db.ts';
+import { inWords, openDb } from './db.ts';
 import { createPasswords, type Passwords } from './passwords.ts';
 import type { UserRow } from './sessions.ts';
 
@@ -12,8 +12,12 @@ const named = (u: Pick<UserRow, 'name' | 'email'>): string => `${u.name}, ${u.em
 
 /** Returns what to tell the person who ran it. Throws StartProblem when it can't be done. */
 export async function resetPassword(dataDir: string, address: string, passwords: Passwords = createPasswords()): Promise<string> {
+  try { return await giveNew(dataDir, address, passwords); } catch (e) { throw inWords(e, dataDir); }
+}
+
+async function giveNew(dataDir: string, address: string, passwords: Passwords): Promise<string> {
   // Looking first, because opening it would make a new, empty one in whatever folder this was run from.
-  if (!existsSync(join(dataDir, 'farend.db'))) throw new StartProblem(`There is nothing saved in ${dataDir}. Run this in the folder you start Farend from, or set FAREND_DATA to the folder it keeps its data in.`);
+  if (!statSync(join(dataDir, 'farend.db'), { throwIfNoEntry: false })) throw new StartProblem(`There is nothing saved in ${dataDir}. Run this in the folder you start Farend from, or set FAREND_DATA to the folder it keeps its data in.`);
   const db = openDb(dataDir);
   try {
     const email = address.trim().toLowerCase();

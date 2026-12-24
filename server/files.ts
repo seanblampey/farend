@@ -1,7 +1,7 @@
 // A whole site in one file, photos and all: saved from one Farend and opened in another.
 import { OpError } from '../shared/ops.ts';
 import type { SiteFile } from '../shared/routes.ts';
-import { newId } from '../shared/make.ts';
+import { dayOf, newId } from '../shared/make.ts';
 import type { Photo, Site } from '../shared/schema.ts';
 import { rebuildSite } from '../shared/starters.ts';
 import { MIME, cleanPicture, type Picture } from './images.ts';
@@ -12,6 +12,8 @@ import { freshSiteId, type SiteStore } from './sites.ts';
 /** Matches the most an import accepts in shared/routes.ts, so a file we make can always be opened again. */
 export const MOST_FILE = 200 * 1024 * 1024;
 export const MOST_PHOTO = 15 * 1024 * 1024;
+/** Three bytes become four letters, so only pieces that divide by three fit together again. */
+const PIECE = 48 * 1024;
 
 /** 'Saltbush Brewing' becomes 'saltbush-brewing.farend.json'. Plain letters only, so every computer can save it. */
 export function fileName(site: Site): string {
@@ -25,7 +27,7 @@ export function checkFits(site: Site, rows: PhotoRow[]): void {
   if (size > MOST_FILE) throw new Refusal(409, 'too-big', 'This site’s photos are too big to fit in one file. To move or keep all of it, copy Farend’s whole data folder instead.');
 }
 
-/** Writes the file a photo at a time, so a big site doesn't have to fit in memory. The site goes last, listing only photos that made it in. */
+/** Writes the file a piece of a photo at a time, so a big site doesn't have to fit in memory. The site goes last, listing only photos that made it in. */
 export async function* writeSiteFile(site: Site, rows: PhotoRow[], photos: Photos, at: string): AsyncGenerator<string> {
   yield `{"farend":1,"exportedAt":${JSON.stringify(at)},"photos":{`;
   const inside = new Set<string>();
@@ -33,7 +35,9 @@ export async function* writeSiteFile(site: Site, rows: PhotoRow[], photos: Photo
     if (!site.photos.some((x) => x.id === p.id)) continue;
     const bytes = await photos.read(site.id, p).catch(() => null);
     if (!bytes) continue;
-    yield `${inside.size ? ',' : ''}${JSON.stringify(p.id)}:"data:${MIME[p.ext]};base64,${bytes.toString('base64')}"`;
+    yield `${inside.size ? ',' : ''}${JSON.stringify(p.id)}:"data:${MIME[p.ext]};base64,`;
+    for (let at = 0; at < bytes.length; at += PIECE) yield bytes.toString('base64', at, at + PIECE);
+    yield '"';
     inside.add(p.id);
   }
   yield `},"site":${JSON.stringify({ ...site, photos: site.photos.filter((p) => inside.has(p.id)) })}}`;
@@ -46,7 +50,7 @@ const isTame = (id: string): boolean => /^(?!(?:con|prn|aux|nul|com\d|lpt\d)$)[a
  * Rebuilds a site from a file through the same checks as any other change, so nothing impossible can come in this way.
  * All or nothing: photos wait in a folder of their own until the site is saved.
  */
-export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos: Photos; who: string; at: string }): Promise<Site> {
+export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos: Photos; who: string; at: string; checkAgain: () => void }): Promise<Site> {
   const { sites, photos } = o;
   const waiting = `import-${newId('w')}`;
   try {
@@ -62,7 +66,8 @@ export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos
     const site: Site = { ...rebuild(file.site, list, o.at), id };
     if (rows.length) await photos.adopt(waiting, id);
     try {
-      return sites.add(site, o.who, `Brought in from a file saved on ${file.exportedAt.slice(0, 10)}`, () => { for (const p of rows) photos.record(id, p); });
+      o.checkAgain();
+      return sites.add(site, o.who, `Brought in from a file saved on ${dayOf(Date.parse(file.exportedAt))}`, () => { for (const p of rows) photos.record(id, p); });
     } catch (e) {
       if (rows.length && !sites.has(id)) await photos.remove(id);
       throw e;

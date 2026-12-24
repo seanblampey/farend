@@ -3,10 +3,14 @@ import { createApp } from './app.ts';
 import { StartProblem, checkNode, readConfig, type Config } from './config.ts';
 import { hello } from './hello.ts';
 import { resetPassword } from './reset-password.ts';
+import { restore } from './restore.ts';
 
 // Node calls its built-in database experimental each time it starts, which only worries people. Every other warning still shows.
 process.removeAllListeners('warning');
 process.on('warning', (w) => { if (w.name !== 'ExperimentalWarning') console.error(w.stack ?? w.message); });
+
+// The window it was started from may be closed, or the log may be on a full disk. That isn't worth stopping for.
+for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
 
 const log = (line: string): void => console.error(`${new Date().toISOString().slice(0, 19).replace('T', ' ')} ${line}`);
 
@@ -26,7 +30,8 @@ async function start(): Promise<void> {
   const config = readConfig(process.env, process.cwd());
   const [option, value = ''] = process.argv.slice(2);
   if (option === '--reset-password') { console.log(await resetPassword(config.dataDir, value)); return; }
-  if (option) throw new StartProblem(`It doesn’t know “${option}”. The only option is --reset-password, followed by an email address. Everything else is set as docs/RUNNING.md describes.`);
+  if (option === '--restore') { console.log(restore(config.dataDir, value)); return; }
+  if (option) throw new StartProblem(`It doesn’t know “${option}”. The options are --reset-password with an email address, and --restore with the name of a copy to go back to. Everything else is set as docs/RUNNING.md describes.`);
   const app = await createApp({ ...config, log });
   try {
     await app.listen({ host: config.host, port: config.port });
@@ -52,7 +57,8 @@ async function start(): Promise<void> {
 }
 
 start().catch((e: unknown) => {
-  const doing = process.argv[2] === '--reset-password' ? 'The password is still the same.' : 'Farend can’t start.';
+  const option = process.argv[2];
+  const doing = option === '--reset-password' ? 'The password is still the same.' : option === '--restore' ? 'Nothing was changed.' : 'Farend can’t start.';
   console.error(e instanceof StartProblem ? `\n${doing} ${e.message}\n` : e);
   process.exit(1);
 });

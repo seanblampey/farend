@@ -1,4 +1,5 @@
 // Everything to do with looking at the network: scans, watching, what to ignore, and saved logins.
+import { isIP } from 'node:net';
 import type { NewCredential, SiteLive } from '../shared/schema.ts';
 import type { Credentials } from './credentials.ts';
 import type { Handlers } from './http.ts';
@@ -53,23 +54,32 @@ export function networkHandlers(o: {
     setWatch: ({ params, body }) => change(params.id, (l) => {
       const request = body.request ?? l.watch.request;
       if (body.on && !request) throw badRequest('Scan this network once first, so Farend knows where to look.');
-      return { ...l, watch: { ...body, request } };
+      return { ...l, watch: { ...body, request: request && { ...request, credentialIds: credentials.known(params.id, request.credentialIds) } } };
     }),
 
     credentials: () => credentials.list(),
-    addCredential: ({ body }) => credentials.add(body),
+    addCredential: ({ body }) => {
+      if (body.siteId) sites.get(body.siteId);
+      return credentials.add(body);
+    },
     removeCredential: ({ params }) => {
-      credentials.remove(params.id);
+      live.dropLogin(params.id, () => credentials.remove(params.id));
       return { ok: true };
     },
     testCredential: async ({ params, body }) => {
-      const login = credentials.use(params.id);
+      const login = credentials.toTry(params.id);
       const address = (login.type === 'unifi' ? login.address : body.address).trim();
       if (!address) throw badRequest('Type the address of a switch to try this login on.');
-      if (!o.allowPublic && isPublicAddress(address)) throw badRequest('That address is out on the internet. Farend only talks to private networks unless it is started with FAREND_ALLOW_PUBLIC=1.');
+      if (!o.allowPublic && isPublicAddress(hostIn(address))) throw badRequest('That address is out on the internet. Farend only talks to private networks unless it is started with FAREND_ALLOW_PUBLIC=1.');
       return tryLogin(scanner, login, address, log);
     },
   };
+}
+
+/** The name or number in whatever someone typed: '10.0.0.5:161', '[fd00::9]', 'https://unifi.local/login'. URL reads odd numbers such as 0x0a000005 the way a connection would. */
+function hostIn(address: string): string {
+  const rest = address.replace(/^[a-z][a-z\d+.-]*:\/\//i, '');
+  return URL.parse(`http://${isIP(rest) === 6 ? `[${rest}]` : rest}`)?.hostname.replace(/^\[|\]$/g, '') ?? address;
 }
 
 async function tryLogin(scanner: Scanner, login: NewCredential, address: string, log: (line: string) => void): Promise<{ ok: boolean; message: string }> {

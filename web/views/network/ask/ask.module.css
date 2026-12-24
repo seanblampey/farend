@@ -72,6 +72,8 @@
 .step:last-child { padding-bottom: 0; }
 .offers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--t-small); color: var(--ink-2); }
 .offers button { max-width: 100%; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+/* A hint's last line, for what has to be known before anything is typed. */
+.know { display: block; margin-top: 2px; color: var(--ink); }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
 
 .fold summary { display: inline-flex; align-items: center; gap: 4px; min-height: max(28px, var(--touch)); font-size: var(--t-small); font-weight: 600; cursor: pointer; border-radius: 4px; list-style: none; }

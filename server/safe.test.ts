@@ -1,8 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSafe, hideSecrets, secretsIn } from './safe.ts';
+
+const disk = vi.hoisted(() => ({ isFull: false }));
+vi.mock('node:fs', async (original) => {
+  const { writeSync, ...rest } = await original<typeof import('node:fs')>();
+  return { ...rest, writeSync: (file: number, data: Buffer) => { if (disk.isFull) throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }); return writeSync(file, data); } };
+});
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'farend-safe-')); });
@@ -35,8 +41,15 @@ describe('locking secrets away', () => {
     expect((statSync(join(dir, 'secret.key')).mode & 0o777).toString(8)).toBe('600');
     expect(existsSync(join(dir, 'secret.key.part'))).toBe(false);
     writeFileSync(join(dir, 'secret.key'), 'short');
-    expect(() => createSafe(dir)).toThrow('is damaged');
+    expect(() => createSafe(dir)).toThrow('is damaged. Put back the copy from your last backup. If you don’t have one, move the file somewhere else');
     expect(readFileSync(join(dir, 'secret.key'), 'utf8')).toBe('short');
+  });
+  it('says why there can’t be a new key, and leaves no half of one', () => {
+    disk.isFull = true;
+    expect(() => createSafe(dir)).toThrow(`The disk that ${dir} is on is full. Make some room on it, then try again.`);
+    expect(readdirSync(dir)).toEqual([]);
+    disk.isFull = false;
+    createSafe(dir);
   });
 });
 

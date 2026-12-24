@@ -22,7 +22,8 @@ It never needs the internet once it is built, and it never sends anything out.
 
 This is the same on Windows, Mac and Linux.
 
-1. Install [Node](https://nodejs.org) 22.18 or newer. Type `node --version` to see which one you have.
+1. Install [Node](https://nodejs.org) 22.18 or newer. Type `node --version` to see which one you have. Version 26 has to be
+   26.15.1 or newer, because the ones before it have a security hole.
 2. Open a terminal in the Farend folder and type these, one at a time:
 
    ```
@@ -124,8 +125,8 @@ shows yours.
 A Pi 3 or newer is plenty. Use a network cable if you can, because Wi-Fi can hide some devices from it.
 
 - **With Docker**, follow [In Docker](#in-docker).
-- **Without Docker**, install Node 22.18 or newer and follow [On a PC](#on-a-pc). Building is slow on a Pi. It is quicker to
-  type `npm install` and `npm run build` on a PC and copy the `dist` folder to the Pi. Then only Node is needed there, and
+- **Without Docker**, follow [On a PC](#on-a-pc). Building is slow on a Pi. It is quicker to type `npm install` and
+  `npm run build` on a PC and copy the `dist` folder to the Pi. Then only Node is needed there, and
   `FAREND_HOST=0.0.0.0 node dist/farend.mjs` starts it.
 
 ## Start it with the computer
@@ -173,7 +174,7 @@ running on any computer there. It looks at that network the same way, and sends 
 It only calls out to your Farend. Nothing has to be opened in the firewall at the other end, but the helper does have to be able
 to reach your Farend's address, over a VPN or [over the internet](#behind-another-web-server-or-on-the-internet).
 
-1. On the computer there, install [Node](https://nodejs.org) 22.18 or newer.
+1. On the computer there, install [Node](https://nodejs.org) 22.18 or newer. Version 26 has to be 26.15.1 or newer.
 2. In Farend, open the site and go to *Network*. Under *A network this computer can't reach*, choose *Add a helper* and say where
    it will be.
 3. Farend shows one command, which fetches the helper and starts it. Copy it now, because the token inside it is shown only once.
@@ -194,12 +195,18 @@ node farend-probe.mjs --server http://10.0.0.5:4870 --token far_...
 | `--token` | The token Farend showed you. You can put it in `FAREND_PROBE_TOKEN` instead, which keeps it out of the list of running programs. |
 | `--every 30` | Minutes between looks, from 5 to 1440. If you leave it out, it is 15. |
 | `--targets 10.0.0.0/24,10.0.1.10-50` | What to look at. If you leave it out, it is the network that computer is on. |
+| `--gentle` | Goes slowly, for old or delicate equipment. |
 | `--once` | Looks once, then stops. |
 
 Good to know:
 
 - To leave it running for good, set it up like [Farend itself](#start-it-with-the-computer), with `farend-probe.mjs` and its
-  options in place of `dist/farend.mjs`.
+  options in place of `dist/farend.mjs`. On Linux, add `RestartSec=900` below `Restart=on-failure`. The helper only stops when
+  somebody has to do something, such as when it has been removed in Farend, and without that line it would start again at once and
+  look at the network over and over.
+- The helper keeps to the network it first looked at. If you take its computer somewhere else, it leaves the network there alone
+  and carries on once it is back. It knows its own network by what is on it, which it notes in a small file beside itself, called
+  `farend-probe-` and some letters and numbers. If you move the helper for good, delete that file and start it again.
 - The helper doesn't have the logins saved in Farend. It can only ask a switch what is plugged in where if the switch answers to
   the community `public`.
 - If your Farend uses a certificate you made yourself, start the helper with `NODE_EXTRA_CA_CERTS` set to the certificate's file.
@@ -209,14 +216,57 @@ Good to know:
 ## Back up and restore
 
 Everything is in the data folder: `farend.db` (people, sites, history and settings), `photos`, and `secret.key`, which unlocks
-the logins saved for your switches. Keep all of it together, and keep the copy somewhere private.
+the logins saved for your switches. If you haven't changed `FAREND_DATA`, the folder is `data` inside the folder you start
+Farend from.
 
-**To back up**, stop Farend, copy the whole folder, and start it again. If you haven't changed `FAREND_DATA`, the folder is
-`data` inside the folder you start Farend from.
+### Go back to an earlier day
 
-**To restore**, stop Farend, put the copy back in place of the folder, and start it again.
+Once a day, Farend puts a copy of `farend.db` in `copies`, inside the data folder, and keeps the last seven. If somebody has
+removed the wrong site, or `farend.db` is damaged, you can go back to one of them. Stop Farend, then type these in the folder
+you start it from:
 
-In Docker, type these in the Farend folder. The first set makes `farend-backup.tar.gz`:
+```
+node dist/farend.mjs --restore
+node dist/farend.mjs --restore 2026-12-20
+```
+
+The first line says which copies there are, and the second puts one of them back. Each was made just after midnight on its day
+(in Docker, midnight UTC), or a minute after Farend started if that was later. Then start Farend again. People and passwords are
+as they were on that day, and everyone has to sign in again. Anyone you have removed since then can too, so remove them again.
+
+What was there before is kept in the data folder, and Farend says what it is called now. If you change your mind, you can go
+back to that in the same way. Once you are sure, you can delete it.
+
+In Docker, type these instead:
+
+```
+docker compose stop
+docker compose run --rm farend node /farend/farend.mjs --restore
+docker compose run --rm farend node /farend/farend.mjs --restore 2026-12-20
+docker compose start
+```
+
+Photos and `secret.key` aren't in these copies. They stay where they are, and Farend keeps every photo that one of the copies
+still needs.
+
+**These copies don't replace a backup.** They are on the same disk as everything else. If that disk dies or the data folder is
+deleted, they are gone too.
+
+### Back up everything
+
+**To back up**, stop Farend, copy the whole data folder to another disk or computer, and start Farend again. Keep all of it
+together, and keep it somewhere private.
+
+**To restore**, stop Farend, rename the data folder, put the backup in its place, and start Farend again. Don't copy the backup
+over the old folder. After a crash or a power cut, the latest changes are in a file of their own in there, and they would be
+mixed into the backup.
+
+**If a program backs up this computer while Farend is running**, it may catch `farend.db` in the middle of a change. The copies
+in `copies` are always whole. So after you put such a backup in its place, [go back](#go-back-to-an-earlier-day) to the newest
+of them.
+
+In Docker, type these in the Farend folder. If you keep the data in [a folder you can see](#on-a-nas), back up that folder as
+above instead. The first set makes `farend-backup.tar.gz`:
 
 ```
 docker compose stop
@@ -224,7 +274,8 @@ docker run --rm -u 0 -v farend-data:/data -v "$PWD:/backup" farend tar czf /back
 docker compose start
 ```
 
-These put it back. The first line throws away what is there now, so leave it out on a computer that has never run Farend.
+These put it back. The first line throws away everything that is there now, the daily copies included. If any of that may still
+be worth something, back it up first, under another name. On a computer that has never run Farend, leave the first line out.
 
 ```
 docker compose down --volumes
@@ -281,7 +332,7 @@ server that does HTTPS in front of it, or use a VPN. Never open Farend's own por
 
 1. **Make the first account before you connect it to the internet.**
 2. Start Farend with `FAREND_TRUST_PROXY=1`. Then it knows who is really visiting and that they came over HTTPS. Without this,
-   one visitor guessing passwords can lock everyone else out for a while.
+   one visitor guessing passwords can keep everyone who is on a new browser waiting for a while.
 3. Set up the web server to pass on the address people typed (the `Host` header). Farend refuses changes without it.
 
 With [Caddy](https://caddyserver.com) this is the whole file, certificate included:
@@ -312,6 +363,9 @@ Farend needs a name of its own. It won't work in a folder of another website, su
 
 **It won't start.** The message says why. The usual reasons are another Farend that is still running, or another program using
 the same port.
+
+**It says `farend.db` is damaged.** Don't delete anything. [Go back to an earlier day](#go-back-to-an-earlier-day): the damaged
+one is kept as well.
 
 **A scan finds only a few things, or strange ones.** Check which network you chose. Farend may be on guest Wi-Fi, on a VPN, or
 in Docker without `network_mode: host`.

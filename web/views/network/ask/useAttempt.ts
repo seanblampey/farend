@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Credential, NewCredential } from '../../../../shared/schema.ts';
 import { useSession } from '../../../app/session.tsx';
+import { useSite } from '../../../app/site.tsx';
 import { say } from '../../../ui/index.ts';
 import { saveAndTry, takeBack, type Attempt } from './attempt.ts';
 import { useKeepFocus } from './focus.ts';
 
 export type AddingProps = {
-  /** Every login saved so far. */
+  /** The logins saved so far that this site may use. */
   logins: Credential[];
   /** A login is here to stay, along with what it said when it was tried. */
   onKept: (login: Credential, attempt: Attempt) => void;
@@ -20,6 +21,8 @@ export type AddingProps = {
 
 export function useAttempt({ onKept, onChange, onClose }: Pick<AddingProps, 'onKept' | 'onChange' | 'onClose'>) {
   const { backend } = useSession();
+  const siteId = useSite((x) => x.site.id);
+  const [everywhere, setEverywhere] = useState(false);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [busy, setBusy] = useState(false);
   useKeepFocus(busy);
@@ -36,9 +39,11 @@ export function useAttempt({ onKept, onChange, onClose }: Pick<AddingProps, 'onK
   const isKept = attempt?.outcome === 'works' || attempt?.outcome === 'untried';
   return {
     attempt, busy, isKept,
+    /** Whether it is for every site, or just the one that is open. */
+    everywhere, setEverywhere,
     run: async (login: NewCredential, on = '') => {
       setBusy(true);
-      const next = await saveAndTry(backend, login, on, attempt);
+      const next = await saveAndTry(backend, { ...login, siteId: everywhere ? null : siteId }, on, attempt);
       if (!isOpen.current) { await forget(next); return; }
       setBusy(false);
       setAttempt(next);

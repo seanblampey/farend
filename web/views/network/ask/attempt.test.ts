@@ -19,7 +19,7 @@ function server(replies: Reply[] = [], o: { mode?: Backend['mode']; add?: Error;
       const id = `login_${next++}`;
       asked.push(`add ${id}`);
       saved.set(id, c);
-      return { id, name: c.name, type: c.type, hint: '', createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: null } satisfies Credential;
+      return { id, name: c.name, type: c.type, siteId: c.siteId ?? null, hint: '', createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: null } satisfies Credential;
     },
     removeCredential: async (id) => { asked.push(`remove ${id}`); if (o.remove) throw o.remove; saved.delete(id); },
     testCredential: async (id, address) => {

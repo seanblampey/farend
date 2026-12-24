@@ -9,7 +9,7 @@ import s from './ask.module.css';
 import { useStartIn } from './focus.ts';
 import { consolesOn } from './found.ts';
 import { KeySteps } from './KeySteps.tsx';
-import { SecretInput } from './pieces.tsx';
+import { EverySite, SecretInput } from './pieces.tsx';
 import { freshName, tidyConsole, tidyKey } from './unifi.ts';
 import { useAttempt, type AddingProps } from './useAttempt.ts';
 
@@ -26,7 +26,7 @@ export function UniFiWindow(p: AddingProps) {
   const [homeMade, setHomeMade] = useState(true);
   const [name, setName] = useState(() => freshName('UniFi console', p.logins.map((l) => l.name)));
   const [wrong, setWrong] = useState<Wrong>({});
-  const { attempt, busy, isKept, run, keep, close } = useAttempt(p);
+  const { attempt, busy, isKept, everywhere, setEverywhere, run, keep, close } = useAttempt(p);
   const form = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useStartIn(first);
@@ -69,6 +69,7 @@ export function UniFiWindow(p: AddingProps) {
         <Check checked={homeMade} disabled={busy} onChange={(e) => setHomeMade(e.target.checked)} label="It has its own home-made certificate"
           hint="Nearly every console does. Nobody else can vouch for a certificate like that, so Farend takes the console’s word for it. Untick this only if you have given it a proper one." />
         <Field label="What to call it" error={wrong.name}><TextInput name="name" value={name} disabled={busy} maxLength={120} onChange={(e) => { setName(e.target.value); setWrong((x) => ({ ...x, name: '' })); }} /></Field>
+        <EverySite checked={everywhere} disabled={busy} onChange={setEverywhere} />
         <AttemptNews attempt={attempt} busy={busy} asking={`Asking the console at ${at.value}. This can take up to half a minute.`} />
       </div>
     </Dialog>

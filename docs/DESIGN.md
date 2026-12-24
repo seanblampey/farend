@@ -48,7 +48,8 @@ settings on network gear. Farend only ever reads from the network.
 - **Gentle.** Never send bytes to printer ports (9100 to 9107) or to industrial control ports (102, 502, 1911, 4840,
   9600, 20000, 44818, 47808). A connect check is the most that is allowed on 9100; the others are not touched.
 - **Private addresses only** unless the person running Farend set `FAREND_ALLOW_PUBLIC=1`.
-- **Secrets go in, never out.** SNMP and UniFi keys are encrypted on disk, never returned by the API, never logged.
+- **Secrets go in, never out.** SNMP and UniFi keys are encrypted on disk, never returned by the API, never logged. Each is for
+  one site, or for every site when whoever adds it says so.
 - **Everything works offline.** No request to any outside server, ever, from the page or the server.
 
 ## Words

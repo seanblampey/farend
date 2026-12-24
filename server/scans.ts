@@ -1,6 +1,8 @@
 // Runs scans: one at a time for each site, two at most altogether, with progress sent to every open page.
-import { ScanError, type listNetworks, type runScan, type testCredential } from '../discovery/index.ts';
+import { ScanError, longestScan, type listNetworks, type runScan, type testCredential } from '../discovery/index.ts';
+import { type Look, type Place, type placeNow, placeOf } from '../discovery/place.ts';
 import { mergeScan } from '../shared/live.ts';
+import { covering } from '../shared/live/targets.ts';
 import { newId } from '../shared/make.ts';
 import { ScanReport, type ScanRequest, type SiteEvent, type SiteLive, type Stage } from '../shared/schema.ts';
 import { count } from '../shared/words.ts';
@@ -8,10 +10,11 @@ import type { Credentials } from './credentials.ts';
 import type { Events } from './events.ts';
 import { waitWords } from './limits.ts';
 import type { LiveStore } from './live.ts';
-import { Refusal, badRequest } from './problems.ts';
+import { Refusal, asRefusal, badRequest } from './problems.ts';
 import { hideSecrets, secretsIn } from './safe.ts';
 
-export type Scanner = { runScan: typeof runScan; listNetworks: typeof listNetworks; testCredential: typeof testCredential };
+/** Without `placeNow`, a watch takes every network for the site's own. */
+export type Scanner = { runScan: typeof runScan; listNetworks: typeof listNetworks; testCredential: typeof testCredential; placeNow?: typeof placeNow };
 
 type Why = 'asked' | 'time' | 'removed' | 'closing';
 type Scan = {
@@ -34,15 +37,22 @@ const SETTLE = 300;
 const GRACE = 5000;
 /** Lines one scan may add to the log when parts of it go wrong. A strange network could otherwise fill the disk. */
 const MOST_LINES = 20;
+/** Minutes until a watch checks again whether this computer is back where it belongs. */
+const BACK_YET = 15;
+const elsewhere = (): Refusal => new Refusal(409, 'elsewhere', 'This computer isn’t on the site’s network. Farend looks again once it is back. If you moved it on purpose, scan the site once yourself.');
 
 export type Scans = ReturnType<typeof createScans>;
 
 export function createScans(o: {
   scanner: Scanner; live: LiveStore; events: Events; credentials: Credentials;
-  allowPublic: boolean; limitMs: number; log: (line: string) => void;
+  allowPublic: boolean; /** The longest any scan may take. Without it, that goes by how much there is to look at. */ limitMs: number | undefined; log: (line: string) => void;
 }) {
   const { scanner, live, events, credentials, log } = o;
   const running = new Map<string, Scan>();
+  /** Where this computer was when it last looked at each site. The newest report may be a helper's, from another network. */
+  const from = new Map<string, Look['vantage']>();
+  /** Another network, by site, that a glance couldn't tell from the site's own. One look at it is enough. */
+  const away = new Map<string, Look>();
 
   const progress = (s: Scan): SiteEvent => ({ type: 'scan', scanId: s.id, targets: s.targets, stages: s.stages, found: s.found, recent: [...s.names.values()].slice(-SHOW_NAMES) });
 
@@ -57,10 +67,12 @@ export function createScans(o: {
     return `Found ${count(here, 'device')}${known.size && fresh ? `, including ${count(fresh, 'new one')}` : ''}.`;
   };
 
-  const start = (siteId: string, request: ScanRequest, by: 'person' | 'watch'): Scan => {
+  /** `last` is what to compare the report with when it isn't sure yet that this is the site's network. Someone who asks for a scan is always right. */
+  const start = (siteId: string, request: ScanRequest, by: 'person' | 'watch', last: Look | null = null): Scan => {
     if (running.has(siteId)) throw new Refusal(409, 'already-scanning', 'This site is being scanned already. Wait for that to finish, or stop it first.');
     if (running.size >= AT_ONCE) throw new Refusal(409, 'busy', `${count(AT_ONCE, 'other site')} are being scanned right now. Wait for one to finish, then try again.`);
-    const logins = by === 'watch' ? credentials.useWhatIsLeft(request.credentialIds) : request.credentialIds.map(credentials.use);
+    const logins = by === 'watch' ? credentials.useWhatIsLeft(siteId, request.credentialIds) : credentials.use(siteId, request.credentialIds);
+    live.looked(siteId); // a full disk stops the scan here, while there is nothing to tidy up yet
     const secrets = logins.flatMap(secretsIn);
     const hide = (text: string): string => hideSecrets(text, secrets);
     const whyOf = (e: unknown): string => hide((e instanceof Error ? e.stack : undefined) ?? String(e));
@@ -76,14 +88,15 @@ export function createScans(o: {
     const tell = paced(PACE, () => { if (running.get(siteId) === scan) events.send(siteId, progress(scan)); });
     const scan: Scan = {
       id: newId('scan'), targets: request.targets, stages: [], found: 0, names: new Map(), begun: begun.promise, done: Promise.resolve(),
-      stop: (reason) => { why ??= reason; control.abort(); },
+      stop: (reason) => { if (!why || reason === 'removed') why = reason; control.abort(); }, // nothing can be saved about a site that is gone
     };
-    const limit = setTimeout(() => scan.stop('time'), o.limitMs);
+    const limitMs = o.limitMs ?? longestScan(request);
+    const limit = setTimeout(() => scan.stop('time'), limitMs);
     const settled = setTimeout(begin, SETTLE);
     if (by === 'watch') begin();
     const stopped: Record<Why, string> = {
       asked: 'The scan was stopped. Nothing from it was saved.',
-      time: `The scan was still going after ${waitWords(o.limitMs)}, so it was stopped. Try fewer addresses at a time.`,
+      time: `The scan was still going after ${waitWords(limitMs)}, so it was stopped. Try fewer addresses at a time.`,
       removed: 'The site was removed.',
       closing: 'Farend was closed, so the scan was stopped.',
     };
@@ -102,25 +115,32 @@ export function createScans(o: {
         });
         const report = readReport(await Promise.race([work, tooLong(control.signal)]), scan.id, hide);
         if (why) return { ok: false, message: stopped[why] };
+        if (placeOf(last, report) === 'elsewhere') {
+          away.set(siteId, report);
+          throw elsewhere();
+        }
+        from.set(siteId, report.vantage);
+        if (by === 'person') away.delete(siteId); // whoever asks for a scan says that this is the place
         // Remember what was asked for, so a watch knows what to repeat. One that is already on keeps its own networks.
-        const remember = (l: SiteLive): SiteLive => (l.watch.on ? l : { ...l, watch: { ...l.watch, request } });
+        const remember = (l: SiteLive): SiteLive => (l.watch.on ? l : { ...l, watch: { ...l.watch, request: { ...request, credentialIds: credentials.known(siteId, request.credentialIds) } } });
         return { ok: true, message: take(siteId, report, by === 'person' ? remember : undefined) };
       } catch (e) {
         if (why) return { ok: false, message: stopped[why] };
         if (e instanceof ScanError) return { ok: false, message: hide(e.message), refused: true };
-        log(`A scan failed: ${whyOf(e)}`);
-        return { ok: false, message: 'The scan stopped because something went wrong inside Farend. Nothing from it was saved.' };
+        const said = asRefusal(e)?.message; // it could not be saved, for example because the disk is full
+        log(`A scan failed: ${said ?? whyOf(e)}`);
+        return { ok: false, message: said ?? 'The scan stopped because something went wrong inside Farend. Nothing from it was saved.' };
       }
     };
 
     running.set(siteId, scan);
-    live.looked(siteId);
     scan.done = run().then(({ ok, message, refused }) => {
       clearTimeout(limit);
       clearTimeout(settled);
       tell.cancel();
       running.delete(siteId);
-      if (why !== 'removed') live.looked(siteId); // the next look is counted from the end of this one
+      // The next look is counted from the end of this one, or from the start of it when the end can't be saved.
+      try { if (why !== 'removed') live.looked(siteId); } catch (e) { log(`When a scan ended could not be saved: ${whyOf(e)}`); }
       if (refused && !isBegun) begun.reject(badRequest(message)); // whoever pressed the button is told directly
       else { begin(); events.send(siteId, { type: 'scan-ended', scanId: scan.id, ok, message }); }
     });
@@ -134,15 +154,28 @@ export function createScans(o: {
       await scan.begun;
       return { scanId: scan.id };
     },
-    /** Repeats a watched site's scan and waits for it to end. */
+    /** Repeats a watched site's scan and waits for it to end. Nobody asked for this one, and a laptop may be in a cafe by now, so it makes sure of the place first. */
     look: async (siteId: string): Promise<void> => {
-      const { request } = live.get(siteId).watch;
-      if (request) await start(siteId, request, 'watch').done;
+      const { watch: { request, every }, hosts, lastScan } = live.get(siteId);
+      if (!request) return;
+      const covered = covering(request.targets); // what a helper has found somewhere else says nothing about here
+      const last = lastScan && { vantage: from.get(siteId) ?? lastScan.vantage, hosts: hosts.filter((h) => h.ips.some(covered)) };
+      const at = async (known: Look | null): Promise<Place> => await scanner.placeNow?.(known, request.targets) ?? 'unsure';
+      const place = await at(last);
+      const isAway = place === 'elsewhere' || (place === 'unsure' && await at(away.get(siteId) ?? null) === 'same');
+      // That took a moment. Someone may have pressed the button, or turned the watch off.
+      if (!live.get(siteId).watch.on || running.has(siteId) || running.size >= AT_ONCE) return;
+      if (isAway) {
+        live.looked(siteId, Math.max(0, every - BACK_YET) * 60_000);
+        throw elsewhere();
+      }
+      await start(siteId, request, 'watch', place === 'unsure' ? last : null).done;
     },
     async stop(siteId: string, why: Why = 'asked'): Promise<void> {
       const scan = running.get(siteId);
       scan?.stop(why);
       await scan?.done;
+      if (why === 'removed') { from.delete(siteId); away.delete(siteId); }
     },
     stopAll: async (): Promise<void> => { await Promise.all([...running.values()].map((s) => { s.stop('closing'); return s.done; })); },
     take,

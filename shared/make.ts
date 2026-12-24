@@ -17,6 +17,11 @@ export function newId(prefix: string): string {
 }
 
 export const nowIso = (): string => new Date().toISOString();
+/** '2026-12-20', by this computer's own clock, because that is how people will look for it. */
+export function dayOf(at: number): string {
+  const d = new Date(at);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
 
 export const RACK_UNIT = 44.45; // mm
 export const RACK_WIDTH = { 19: 482.6, 10: 254 } as const; // mm, across the ears

@@ -6,6 +6,7 @@ import { Button } from '../../../ui/index.ts';
 import s from './ask.module.css';
 import { useKeepFocus } from './focus.ts';
 import { Outcome } from './pieces.tsx';
+import { whose } from './whose.ts';
 
 /** What it said the last time someone tried it from this page. */
 export type Tried = { tone: 'good' | 'bad' | 'plain'; message: string };
@@ -27,7 +28,7 @@ export function LoginRow({ login, mayChange, tried, onTest, onRemove }: {
   };
   return (
     <li className={s.row}>
-      <div className={s.rowText}><b>{login.name}</b><span className="num">{about(login)}</span></div>
+      <div className={s.rowText}><b>{login.name}</b><span className="num">{about(login)}, {whose(login)}</span></div>
       <span className={s.rowWhen}>{login.lastUsedAt ? `Last used ${ago(login.lastUsedAt, now)}` : 'Not used yet'}</span>
       {mayChange && (
         <div className={s.rowButtons}>

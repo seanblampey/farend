@@ -8,15 +8,13 @@ import type { Events } from './events.ts';
 import type { Photos } from './photos.ts';
 import { Refusal, siteGone } from './problems.ts';
 
-/** The most a site may hold, as set in shared/schema.ts. Checked after each change, because changes arrive a few at a time. */
-export const MOST = { rooms: 500, racks: 200, devices: 5000, cables: 20_000, photos: 5000 } as const;
 const MOST_TEXT = 64_000_000;
 const PAGE = 50;
 
 export type SiteStore = ReturnType<typeof createSites>;
 
 export function createSites({ db, events, photos, now }: { db: Db; events: Events; photos: Photos; now: () => number }) {
-  const cache = createCache<Site>(48_000_000);
+  const cache = createCache<Site>(MOST_TEXT); // or the biggest one there can be would be read again for every list
   const iso = (): string => new Date(now()).toISOString();
 
   const get = (id: string): Site => {
@@ -31,10 +29,7 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
   const note = (site: Site, who: string, text: string): void => {
     db.run('INSERT INTO activity (site_id, at, who, text, version) VALUES (?, ?, ?, ?, ?)', site.id, site.updatedAt, who, text, site.version);
   };
-  const checkSize = (site: Site, doc: string): void => {
-    for (const part of Object.keys(MOST) as (keyof typeof MOST)[]) {
-      if (site[part].length > MOST[part]) throw new Refusal(409, 'too-many', `A site can hold ${MOST[part].toLocaleString('en-AU')} ${part} at most. Split it into two sites.`);
-    }
+  const checkSize = (doc: string): void => {
     if (doc.length > MOST_TEXT) throw new Refusal(409, 'too-many', 'This site has grown too big to save. Split it into two sites, or shorten the longest notes.');
   };
 
@@ -46,7 +41,7 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
     /** Puts a whole new site in place. `also` runs in the same all-or-nothing step. */
     add(site: Site, who: string, text: string, also: () => void = () => {}): Site {
       const doc = JSON.stringify(site);
-      checkSize(site, doc);
+      checkSize(doc);
       db.tx(() => {
         db.run('INSERT INTO sites (id, version, doc) VALUES (?, ?, ?)', site.id, site.version, doc);
         note(site, who, text);
@@ -63,7 +58,7 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
         const { site } = applyOps(before, ops, iso());
         photos.follow(id, before, site);
         const doc = JSON.stringify(site);
-        checkSize(site, doc);
+        checkSize(doc);
         db.run('UPDATE sites SET version = ?, doc = ? WHERE id = ?', site.version, doc, id);
         note(site, who, describeOps(before, site, ops));
         return { after: site, size: doc.length };

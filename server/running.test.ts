@@ -125,6 +125,25 @@ describe('stopping', () => {
   });
 });
 
+describe('the messages it writes down', () => {
+  it('may go nowhere, for example because the window it was started from has been closed', async () => {
+    const [ask, first] = [browser(), await start()];
+    const set = { name: 'Ada Admin', email: 'ada@example.com', password: PASSWORD, code: '' };
+    await ask(`${first.url}/api/setup`, 'POST', set);
+    first.child.kill('SIGTERM');
+    await first.ended;
+    const db = new DatabaseSync(join(dir, 'data', 'farend.db'));
+    db.exec("CREATE TRIGGER t BEFORE INSERT ON sites BEGIN SELECT RAISE(ABORT, 'no room'); END");
+    db.close();
+    const farend = await start();
+    farend.child.stdout?.destroy();
+    farend.child.stderr?.destroy();
+    const add = (): Promise<unknown> => ask(`${farend.url}/api/sites`, 'POST', { name: 'Saltbush Brewing', code: '', address: '', starter: 'office' });
+    for (let i = 0; i < 4; i++) await expect(add()).rejects.toThrow('server-fault'); // each one is written down
+    expect(await ask(`${farend.url}/api/sites`)).toEqual([]);
+  }, 10_000);
+});
+
 describe('starting', () => {
   it('says where to open it, what the code is and how to let others in', async () => {
     const farend = await start();
@@ -136,6 +155,17 @@ describe('starting', () => {
     const second = run();
     expect(await second.ended).toBe(1);
     expect(second.said()).toContain('Another Farend is already using');
+  });
+
+  it('isn’t held up by clearing away that doesn’t work, such as on a full disk', async () => {
+    const before = await start();
+    await browser()(`${before.url}/api/setup`, 'POST', { name: 'Ada Admin', email: 'ada@example.com', password: PASSWORD, code: '' });
+    before.child.kill('SIGTERM');
+    await before.ended;
+    const db = new DatabaseSync(join(dir, 'data', 'farend.db'));
+    db.exec("UPDATE sessions SET expires_at = 0; CREATE TRIGGER t BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'no room'); END");
+    db.close();
+    expect((await start()).said()).toContain('Sign-ins that had run out could not be cleared away');
   });
 
   it('says plainly why it can’t', async () => {

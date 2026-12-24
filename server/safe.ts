@@ -1,9 +1,10 @@
 // Locks away the keys and passwords for switches, so a copy of the database alone can't give them up.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NewCredential } from '../shared/schema.ts';
 import { StartProblem } from './config.ts';
+import { inWords } from './db.ts';
 
 const FORMAT = 1;
 const TAG = 16;
@@ -17,7 +18,7 @@ export type Safe = {
 };
 
 export function createSafe(dataDir: string): Safe {
-  const key = readKey(join(dataDir, 'secret.key'));
+  const key = readKey(dataDir);
   return {
     lock: (id, text) => {
       const iv = randomBytes(IV);
@@ -34,19 +35,25 @@ export function createSafe(dataDir: string): Safe {
   };
 }
 
-function readKey(file: string): Buffer {
+function readKey(dataDir: string): Buffer {
+  const file = join(dataDir, 'secret.key');
   try {
     const key = readFileSync(file);
     if (key.length === 32) return key;
-    throw new StartProblem(`${file} is damaged. Put back the copy from your last backup. If you don’t have one, delete the file and add your saved logins again.`);
+    throw new StartProblem(`${file} is damaged. Put back the copy from your last backup. If you don’t have one, move the file somewhere else and add your saved logins again.`);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw inWords(e, dataDir);
   }
   // Written beside it first, so stopping halfway can't leave half a key.
   const key = randomBytes(32);
-  const part = openSync(`${file}.part`, 'w', 0o600);
-  try { writeSync(part, key); fsyncSync(part); } finally { closeSync(part); }
-  renameSync(`${file}.part`, file);
+  try {
+    const part = openSync(`${file}.part`, 'w', 0o600);
+    try { writeSync(part, key); fsyncSync(part); } finally { closeSync(part); }
+    renameSync(`${file}.part`, file);
+  } catch (e) {
+    rmSync(`${file}.part`, { force: true });
+    throw inWords(e, dataDir);
+  }
   return key;
 }
 

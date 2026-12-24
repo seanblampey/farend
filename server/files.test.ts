@@ -1,13 +1,21 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoSite } from '../shared/demo/site.ts';
 import { makePhoto } from '../shared/make.ts';
 import { SiteFile, special } from '../shared/routes.ts';
 import type { PhotoOn, Site } from '../shared/schema.ts';
-import { checkFits, fileName } from './files.ts';
+import { MOST_PHOTO, checkFits, fileName, writeSiteFile } from './files.ts';
+import type { Photos } from './photos.ts';
 import { JPG, PNG, PRIVATE, WEBP, form, jpgWithNotes } from './test-pictures.ts';
-import { addSite, change, read, startKit, type Answer, type Kit } from './testkit.ts';
+import { ASK, addSite, change, read, startKit, until, type Answer, type Kit } from './testkit.ts';
+
+/** Something to do first when the next photo is about to be written. */
+const disk = vi.hoisted(() => ({ first: null as (() => Promise<unknown>) | null }));
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof import('node:fs/promises')>();
+  return { ...fs, open: async (...a: Parameters<typeof fs.open>) => { const { first } = disk; disk.first = null; await first?.(); return fs.open(...a); } };
+});
 
 let kit: Kit;
 beforeEach(async () => { kit = await startKit(); });
@@ -52,6 +60,19 @@ describe('saving a site to a file', () => {
     expect([named('Café Zoë / Bar #2'), named('../../etc'), named('東京'), named('"; x="'), named('x'.repeat(200))]).toEqual(['cafe-zoe-bar-2.farend.json', 'etc.farend.json', 'site.farend.json', 'x.farend.json', `${'x'.repeat(60)}.farend.json`]);
   });
 
+  it('takes little room at a time, however big the photos are', async () => {
+    const picture = Buffer.from(Array.from({ length: MOST_PHOTO - 1 }, (_, i) => i % 251));
+    const site = { ...demoSite(), photos: ['p1', 'p2', 'gone'].map((id) => makePhoto({ id, on: { type: 'site' }, width: 5, height: 5 })) };
+    const rows = site.photos.map(({ id }) => ({ id, ext: 'png' as const, bytes: picture.length, hash: '' }));
+    const photos = { read: async (_: string, { id }: { id: string }) => { if (id === 'gone') throw new Error('No such file'); return picture; } } as unknown as Photos;
+    const pieces: string[] = [];
+    for await (const piece of writeSiteFile(site, rows, photos, new Date().toISOString())) pieces.push(piece);
+    expect(Math.max(...pieces.slice(0, -1).map((p) => p.length))).toBeLessThan(100_000);
+    const file = SiteFile.parse(JSON.parse(pieces.join('')));
+    expect(file.site.photos.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(Object.entries(file.photos).map(([id, url]) => [id, Buffer.from(url.replace(/^data:image\/png;base64,/, ''), 'base64').equals(picture)])).toEqual([['p1', true], ['p2', true]]);
+  });
+
   it('says so before starting when it could never be opened again', () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, ext: 'jpg' as const, bytes: 10 * 1024 * 1024, hash: '' }));
     expect(() => checkFits(demoSite(), rows)).toThrow('too big to fit in one file');
@@ -72,7 +93,8 @@ describe('bringing a site in from a file', () => {
       const there = (await other.app.inject({ url: special.photo(back.body.id, p.id), headers: { cookie: other.viewer.cookie } })).rawPayload;
       expect(there.equals(await picture(site.id, p.id))).toBe(true);
     }
-    expect((await other.viewer.call('activity', { id: back.body.id })).body[0].text).toMatch(/^Brought in from a file saved on \d{4}-\d\d-\d\d$/);
+    const early = { ...file, exportedAt: new Date(2026, 11, 24, 7, 30).toISOString() }; // still the day before in London
+    expect((await other.viewer.call('activity', { id: (await other.editor.call('importSite', {}, { body: early })).body.id })).body[0].text).toBe('Brought in from a file saved on 2026-12-24');
     // And a file made from that is the same again.
     const again = (await other.viewer.send('GET', special.exportSite(back.body.id))).body;
     expect({ ...again, exportedAt: '', site: same(again.site) }).toEqual({ ...file, exportedAt: '', site: same(file.site) });
@@ -90,6 +112,20 @@ describe('bringing a site in from a file', () => {
     await kit.admin.call('removeSite', { id: copy.id });
     expect((await read(kit.viewer, site.id)).site).toEqual(site);
     for (const p of site.photos) expect((await picture(site.id, p.id)).length).toBeGreaterThan(50);
+  });
+
+  it('keeps its photos when the same site was removed a moment ago and a scan of it is still stopping', async () => {
+    const site = await siteWithPhotos();
+    const file = (await save(site.id)).body;
+    kit.scanner.deaf = true;
+    await kit.editor.call('startScan', { id: site.id }, { body: ASK });
+    const removing = kit.admin.call('removeSite', { id: site.id });
+    await until(async () => (await kit.viewer.call('site', { id: site.id })).status === 404);
+    expect((await bring(file)).body.id).toBe(site.id);
+    kit.scanner.runs[0].finish({});
+    expect((await removing).status).toBe(200);
+    expect(existsSync(join(kit.dir, 'photos', site.id)) && readdirSync(join(kit.dir, 'photos', site.id)).length).toBe(3);
+    expect(folders()).toEqual([site.id]);
   });
 
   it('cleans the photos again and measures them', async () => {
@@ -121,6 +157,14 @@ describe('bringing a site in from a file', () => {
     expect(await refused({ ...good, farend: 2 })).toMatch(/./);
     expect(await refused({ hello: 'there' })).toMatch(/./);
     expect((await bring(good)).status).toBe(200);
+  });
+
+  it('comes to nothing when whoever brought it is removed before it is done', async () => {
+    const file = (await save((await siteWithPhotos()).id)).body;
+    const before = [folders(), (await kit.viewer.call('sites')).body.length];
+    disk.first = () => kit.admin.call('removePerson', { id: kit.editor.user?.id ?? '' });
+    expect((await bring(file)).body).toEqual({ error: 'signed-out', message: 'Sign in to do that.' });
+    expect([folders(), (await kit.viewer.call('sites')).body.length]).toEqual(before);
   });
 
   it('never uses an id from the file to name a file somewhere else', async () => {

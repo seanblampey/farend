@@ -180,6 +180,19 @@ describe('requests that make no sense', () => {
     expect([r.status, r.body.error, r.body.message]).toEqual([413, 'too-big', 'That is too big to send. The most Farend takes here is 1 MB.']);
   });
 
+  it('takes no more from someone who isn’t signed in than the longest form they could fill in', async () => {
+    const theirs = ALL.filter((x) => x.access === 'anyone' && x.method !== 'GET' && x.name !== 'probeReport'); // helpers prove who they are first
+    for (const { method, url } of [...theirs, { method: 'POST', url: '/api/nope' }, { method: 'PUT', url: '/anywhere/else' }]) {
+      const r = await kit.stranger().send(method, url, { body: { email: 'x'.repeat(5000) } });
+      expect([url, r.status, r.body.error]).toEqual([url, 413, 'too-big']);
+    }
+    const long = (n: number): string => '\u0001'.repeat(n); // six characters each by the time it is sent
+    const said = async (name: RouteName, body: object, who = kit.stranger()): Promise<string> => (await who.call(name, {}, { body })).body.error;
+    expect(await said('signIn', { email: long(200), password: long(200) })).toBe('wrong-password');
+    expect(await said('changePassword', { current: long(200), next: long(200) }, kit.viewer)).toBe('wrong-password');
+    expect(await said('setup', { name: 'é'.repeat(120), email: `${'a'.repeat(60)}@${'b.'.repeat(90)}example.com`, password: long(200), code: long(40) })).toBe('already-set-up');
+  });
+
   it('keeps its own faults to itself, but writes them down', async () => {
     kit.scanner.networks = null as never;
     const r = await kit.editor.call('networks');

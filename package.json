@@ -5,7 +5,7 @@
   "type": "module",
   "description": "See your network closet in 3D, and what is on the far end of every cable.",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.18 <26 || >=26.15.1"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",

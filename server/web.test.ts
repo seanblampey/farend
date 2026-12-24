@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startKit, type Answer, type Kit } from './testkit.ts';
+import { startKit, until, type Answer, type Kit } from './testkit.ts';
 
 const PAGE = '<!doctype html><title>Farend</title><script src="/theme.js"></script><script>document.title = "hi"</script><script type="module" src="/assets/index-DkX3_a-9.js"></script>';
 const CODE = 'console.log("the website")';
@@ -18,6 +19,7 @@ beforeAll(async () => {
   put('web/assets/index-DkX3_a-9.js.gz', gzipSync(CODE));
   put('web/assets/mona-sans-latin-wght-normal-Ba12Cd34.woff2', 'font');
   put('web/theme.js', '/* theme */');
+  put('web/big.js', 'x'.repeat(8 * 1024 * 1024));
   put('web/.env', 'SECRET=1');
   put('secret.txt', 'nobody should see this');
   put('probe.mjs', '#!/usr/bin/env node\n');
@@ -74,6 +76,17 @@ describe('the website', () => {
     }
   });
 
+  it.runIf(process.platform === 'linux')('leaves none of its files open once whoever wanted them has gone', async () => {
+    await kit.app.listen({ host: '127.0.0.1', port: 0 });
+    const open = (): number => readdirSync('/proc/self/fd').length;
+    const before = open();
+    const visitor = connect((kit.app.server.address() as AddressInfo).port, '127.0.0.1').on('error', () => {}).pause();
+    visitor.write('GET /big.js HTTP/1.1\r\nHost: localhost\r\n\r\n'.repeat(10));
+    await until(() => open() > before + 2); // both ends of the connection, and a file
+    visitor.destroy();
+    await until(() => open() === before);
+  });
+
   it('allows only the scripts that were built into the page', async () => {
     const policy = String((await get('/')).headers['content-security-policy']);
     expect(policy).toMatch(/script-src 'self' 'sha256-[\w+/]+=*';/);
@@ -85,6 +98,11 @@ describe('the website', () => {
     expect([r.status, r.text]).toEqual([200, '#!/usr/bin/env node\n']);
     expect(r.headers).toMatchObject({ 'content-type': 'text/javascript; charset=utf-8', 'content-disposition': 'attachment; filename="farend-probe.mjs"', 'cache-control': 'no-cache' });
   });
+
+  it('reads the helper once, so a crowd fetching it takes up no more room than one person does', async () => {
+    rmSync(join(folder, 'probe.mjs'));
+    expect((await get('/probe.mjs')).text).toBe('#!/usr/bin/env node\n');
+  });
 });
 
 describe('before it has been built', () => {
@@ -95,7 +113,7 @@ describe('before it has been built', () => {
     expect(page.text).toContain('website hasn’t been built yet');
     expect(page.text).toContain('npm run build');
     const helper = await bare.stranger().send('GET', '/probe.mjs');
-    expect([helper.status, helper.text]).toEqual([404, 'The on-site helper hasn’t been built yet. In the Farend folder, run: npm run build\n']);
+    expect([helper.status, helper.text]).toEqual([404, 'The on-site helper hasn’t been built yet. In the Farend folder, run npm run build, then start Farend again.\n']);
     expect((await bare.stranger().call('state')).status).toBe(200);
     await bare.close();
   });

@@ -17,7 +17,8 @@ It works with any make of gear, on any private network. Nothing is sent anywhere
 
 ## Start it
 
-You need [Node](https://nodejs.org) 22.18 or newer. In this folder, type:
+You need [Node](https://nodejs.org) 22.18 or newer. Version 26 has to be 26.15.1 or newer, because the ones before it have a
+security hole. In this folder, type:
 
 ```
 npm install
@@ -31,7 +32,7 @@ To look around first, open http://localhost:4870/demo. It is a made-up brewery w
 and you can change whatever you like: it is all back to normal when you reload the page.
 
 To open it from a phone, run it in Docker, on a NAS or on a Raspberry Pi, or start it with the computer, see
-[docs/RUNNING.md](docs/RUNNING.md). Backups and every setting are in there too.
+[docs/RUNNING.md](docs/RUNNING.md). Backups, going back to yesterday and every setting are in there too.
 
 ## The first ten minutes
 
@@ -55,8 +56,8 @@ It reads. It calls each address in the network you chose, asks what answers for 
 anything with a web page. It never signs in to a device, never guesses a password, never changes a setting, sends nothing to
 printers' print ports, and leaves industrial controllers' own ports alone.
 
-Private addresses are all it will scan, unless you decide otherwise. Keys and logins you give it are encrypted on the disk and
-never shown again.
+Private addresses are all it will scan, unless you decide otherwise. Keys and logins you give it are encrypted on the disk,
+never shown again, and used only at the site you add them to unless you say every site.
 
 ## For whoever works on it
 

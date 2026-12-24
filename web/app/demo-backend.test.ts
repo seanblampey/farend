@@ -1,7 +1,7 @@
 import { resolveObjectURL } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_SITE_ID, demoSite } from '../../shared/demo/site.ts';
-import { emptyLive, makeCable, makeDevice, portEnd } from '../../shared/make.ts';
+import { emptyLive, makeCable, makeDevice, makeRack, portEnd } from '../../shared/make.ts';
 import { applyOps } from '../../shared/ops.ts';
 import { SiteBundle, SiteFile, routes } from '../../shared/routes.ts';
 import { AppState, SiteEvent, type NewCredential, type Op, type ScanRequest, type Site, type Template } from '../../shared/schema.ts';
@@ -135,6 +135,13 @@ describe('changing the record', () => {
     expect(await refused(b.addCredential({ type: 'snmp-community', name: 'Switches', community: '' }))).toMatchObject({ message: 'The community is missing.' });
     expect(await refused(b.saveSettings({ publicUrl: 'nonsense' }))).toMatchObject({ message: 'The web address isn’t written the right way.' });
     expect(await nameOf(b)).toBe('Till 1');
+  });
+  it('stops at what a site can hold, as the server does', async () => {
+    const b = start();
+    const racks = (n: number): Op[] => Array.from({ length: n }, () => ({ op: 'rack.add', rack: makeRack({ name: 'One more' }) }));
+    await b.change(id, racks(198)); // with the two it has, that is every one a site can hold
+    expect(await refused(b.change(id, racks(1)))).toMatchObject({ kind: 'too-many', message: 'A site can hold 200 racks at most. Split it into two sites.' });
+    expect((await b.site(id)).site.racks).toHaveLength(200);
   });
   it('keeps the history in pages of fifty, newest first', async () => {
     const b = start();
@@ -332,6 +339,7 @@ describe('photos', () => {
   it('turns away files that are not photos, and photos it has never seen', async () => {
     const b = start();
     expect(await refused(b.addPhoto(id, newPhoto({ file: new Blob(['hello'], { type: 'text/plain' }) })))).toMatchObject({ kind: 'bad-request', message: 'That file isn’t a photo Farend can use. Choose a JPEG, PNG or WebP.' });
+    expect(await refused(b.addPhoto(id, newPhoto({ file: new Blob([], { type: 'image/jpeg' }) })))).toMatchObject({ kind: 'bad-request', message: 'Choose a photo to add.' });
     expect(await refused(b.addPhoto(id, newPhoto({ file: new Blob([new Uint8Array(15 * 1024 * 1024 + 1)], { type: 'image/png' }) })))).toMatchObject({ kind: 'too-big' });
     expect(await refused(b.addPhoto(id, newPhoto({ width: 0 })))).toMatchObject({ kind: 'bad-request' });
     const photo = { id: 'p1', on: { type: 'site' as const }, caption: '', width: 1, height: 1, takenAt: '2026-12-01T00:00:00.000Z', by: '' };
@@ -356,13 +364,13 @@ describe('sites', () => {
     const b = start();
     const photo = await b.addPhoto(id, newPhoto());
     await b.change(id, rename('Till one'));
-    const file = SiteFile.parse(await b.exportSite(id));
+    const file = { ...SiteFile.parse(await b.exportSite(id)), exportedAt: new Date(2026, 11, 24, 7, 30).toISOString() }; // still the day before in London
     expect(file.photos).toEqual({ [photo.id]: 'data:image/jpeg;base64,AQID+g==' });
     const copy = await b.importSite(file); // the original is still here, so this one needs an id of its own
     expect(copy.id).not.toBe(id);
     expect(copy).toEqual({ ...file.site, id: copy.id, version: 1, updatedAt: copy.updatedAt });
     expect(await stored(b, copy)).toEqual([1, 2, 3, 250]);
-    expect((await b.activity(copy.id))[0].text).toBe(`Brought in from a file saved on ${file.exportedAt.slice(0, 10)}`);
+    expect((await b.activity(copy.id))[0].text).toBe('Brought in from a file saved on 2026-12-24');
     await b.removeSite(id);
     expect((await b.importSite(file)).id).toBe(id);
     async function stored(from: Backend, s: Site) { const f = resolveObjectURL(from.photoUrl(s.id, s.photos[0].id)); return f && [...new Uint8Array(await f.arrayBuffer())]; }
@@ -427,6 +435,33 @@ describe('people, logins, helpers and equipment', () => {
     await b.removeCredential(login.id);
     expect(await b.credentials()).toEqual([]);
     for (const work of [b.removeCredential(login.id), b.testCredential(login.id, '10.20.0.1')]) expect(await refused(work)).toMatchObject({ kind: 'not-found' });
+  });
+  const login = (name: string, siteId?: string): NewCredential => ({ type: 'snmp-community', name, siteId, community: 'example' });
+  const watchesWith = async (b: Backend) => (await b.site(id)).live.watch.request?.credentialIds;
+  it('keeps a login for one site to that site', async () => {
+    const b = start();
+    const shop = await b.addSite({ name: 'Shop', code: '', address: '', starter: 'blank' });
+    const [theirs, ours, shared] = [await b.addCredential(login('Theirs', shop.id)), await b.addCredential(login('Ours', id)), await b.addCredential(login('Shared'))];
+    expect([theirs, ours, shared].map((c) => c.siteId)).toEqual([shop.id, id, null]);
+    const all = { ...request, credentialIds: [shared.id, ours.id, theirs.id] };
+    expect(await refused(b.startScan(id, all))).toMatchObject({ kind: 'bad-request', message: 'The saved login “Theirs” belongs to another site, so it can’t be used here. Choose another one.' });
+    await b.setWatch(id, { on: false, every: 15, request: all });
+    expect(await watchesWith(b)).toEqual([shared.id, ours.id]);
+    expect(await refused(b.addCredential(login('Lost', 'nowhere')))).toMatchObject({ kind: 'not-found' });
+    await b.removeSite(shop.id);
+    expect(await b.credentials()).toEqual([ours, shared]);
+  });
+  it('takes a removed login out of the watch, and doesn’t put it back when a scan that used it ends', async () => {
+    const b = start();
+    const [gone, kept] = [await b.addCredential(login('Gone')), await b.addCredential(login('Kept'))];
+    const both = { ...request, credentialIds: [gone.id, kept.id] };
+    await b.setWatch(id, { on: false, every: 15, request: both });
+    const page = hear(b);
+    await Promise.all([b.startScan(id, both), b.removeCredential(gone.id)]); // it is gone before the scan can end
+    expect(await page.until('live')).toMatchObject({ live: { watch: { request: { credentialIds: [kept.id] } } } });
+    await page.until('scan-ended');
+    expect(await watchesWith(b)).toEqual([kept.id]);
+    expect(await refused(b.startScan(id, both))).toMatchObject({ kind: 'not-found', message: 'That saved login isn’t here any more. Choose another one.' });
   });
   it('adds and removes on-site helpers, with a token that is clearly for show', async () => {
     const b = start();

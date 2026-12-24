@@ -2,15 +2,16 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { Refusal } from './problems.ts';
 
-/** How much work one check takes. Uses 128 × N × r bytes of memory: 32 MB as set here, which a small computer can spare. */
+/** How much work one check takes. Uses 128 × N × r bytes of memory: 32 MB as set here. At most two go on at once, which a small computer can spare. */
 export type Cost = { N: number; r: number; p: number };
 const NORMAL: Cost = { N: 2 ** 15, r: 8, p: 3 };
 const LENGTH = 32;
 
 export type Passwords = {
+  /** Always gets its turn, because only people we know get as far as setting a password. */
   hash: (password: string) => Promise<string>;
-  /** Takes just as long when there is nobody to check against, so an attacker can't learn who has an account. */
-  matches: (password: string, stored: string | null) => Promise<boolean>;
+  /** Takes just as long when there is nobody to check against, so an attacker can't learn who has an account. Refuses when too many are waiting. */
+  matches: (password: string, stored: string | null, isKnown?: boolean) => Promise<boolean>;
   /** True when a stored hash was made with less work than we use now. */
   isDated: (stored: string) => boolean;
 };
@@ -26,27 +27,37 @@ function read(stored: string): { cost: Cost; salt: Buffer; key: Buffer } {
   return { cost: { N: Number(N), r: Number(r), p: Number(p) }, salt: Buffer.from(salt, 'base64url'), key: Buffer.from(key, 'base64url') };
 }
 
-export function createPasswords(cost: Cost = NORMAL): Passwords {
-  // One at a time, because each needs so much memory. A flood of sign-ins waits its turn instead of filling a Raspberry Pi.
+/** Each needs so much memory that only one is worked on at a time. A flood of sign-ins waits its turn instead of filling a Raspberry Pi. */
+function createQueue() {
   let turn: Promise<unknown> = Promise.resolve();
   let waiting = 0;
-  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
-    if (waiting >= 20) throw new Refusal(503, 'busy', 'Farend is busy checking other sign-ins. Try again in a moment.', { wait: 5 });
-    waiting++;
-    const mine = turn.then(work).finally(() => { waiting--; });
-    turn = mine.catch(() => {});
-    return mine;
+  return {
+    isFull: (): boolean => waiting >= 20,
+    add: <T>(work: () => Promise<T>): Promise<T> => {
+      waiting++;
+      const mine = turn.then(work).finally(() => { waiting--; });
+      turn = mine.catch(() => {});
+      return mine;
+    },
   };
+}
+
+export function createPasswords(cost: Cost = NORMAL): Passwords {
+  const [strangers, known] = [createQueue(), createQueue()]; // so a crowd at the door never keeps people we know waiting
   const nobody = write(randomBytes(16), randomBytes(LENGTH), cost);
   return {
-    hash: (password) => inTurn(async () => {
+    hash: (password) => known.add(async () => {
       const salt = randomBytes(16);
       return write(salt, await stretch(password, salt, cost), cost);
     }),
-    matches: (password, stored) => inTurn(async () => {
-      const was = read(stored ?? nobody);
-      return timingSafeEqual(await stretch(password, was.salt, was.cost), was.key) && stored !== null;
-    }),
+    matches: async (password, stored, isKnown = false) => {
+      const queue = isKnown ? known : strangers;
+      if (queue.isFull()) throw new Refusal(503, 'busy', 'Farend is busy checking other sign-ins. Try again in a moment.', { wait: 5 });
+      return queue.add(async () => {
+        const was = read(stored ?? nobody);
+        return timingSafeEqual(await stretch(password, was.salt, was.cost), was.key) && stored !== null;
+      });
+    },
     isDated: (stored) => { const was = read(stored).cost; return was.N * was.r * was.p < cost.N * cost.r * cost.p; },
   };
 }

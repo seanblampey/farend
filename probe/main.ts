@@ -2,4 +2,4 @@
 // People get it as one file instead, which scripts/build-server.mjs makes.
 import { start } from './helper.ts';
 
-start();
+start(''); // no note in here: this folder belongs to the project

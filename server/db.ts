@@ -1,7 +1,9 @@
 // The one place that talks to the database file.
-import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, closeSync, mkdirSync, openSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
+import { setTimeout as pause } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { StartProblem } from './config.ts';
 
 export type Db = {
@@ -11,11 +13,13 @@ export type Db = {
   all: <T>(sql: string, ...values: SQLInputValue[]) => T[];
   /** All or nothing. The work can't wait for anything, so nobody else's change can slip into the middle of it. */
   tx: <T>(work: () => T) => T;
+  /** Puts a copy of everything in another file, a little at a time, so nobody has to wait for it. */
+  copyTo: (file: string, signal: AbortSignal) => Promise<void>;
   close: () => void;
 };
 
 /** Each entry takes the database from one version to the next. Never edit one that has been released: add another. */
-const STEPS: string[] = [
+export const STEPS: string[] = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, role TEXT NOT NULL, password TEXT NOT NULL,
@@ -55,44 +59,92 @@ const STEPS: string[] = [
   CREATE TABLE equipment (id TEXT PRIMARY KEY, doc TEXT NOT NULL) STRICT;
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
   `,
+  // A login without a site is for every site.
+  'ALTER TABLE credentials ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE CASCADE',
 ];
 
-const BUSY = 5;
+/** SQLite's own numbers for what went wrong. */
+const SQLITE = { busy: 5, readOnly: 8, diskError: 10, damaged: 11, full: 13, cantOpen: 14, notADatabase: 26 };
+/** The number on an error may say more in its higher bits. */
+const kindOf = (e: unknown): number => ((e as { errcode?: number }).errcode ?? 0) & 0xff;
+export const isDamage = (e: unknown): boolean => [SQLITE.damaged, SQLITE.notADatabase].includes(kindOf(e));
+export const isInUse = (e: unknown): boolean => kindOf(e) === SQLITE.busy;
+
+/** Says what is wrong with the data folder in words that lead to a fix, and never to losing anything. An error we have no words for stays as it is. */
+export function inWords(e: unknown, dataDir: string): unknown {
+  const kind = kindOf(e);
+  const { code = '', message } = e as NodeJS.ErrnoException;
+  if (isInUse(e)) return new StartProblem(`Another Farend is already using ${dataDir}. Stop that one first, or choose another folder with FAREND_DATA.`);
+  if (code === 'EBUSY') return new StartProblem(`Another program is using a file in ${dataDir}. Close it, then try again.`);
+  if (isDamage(e)) return new StartProblem(`${join(dataDir, 'farend.db')} is damaged. Don’t delete it. Farend makes a copy every day: start it once with --restore to see them and to put one back. If there is none, rename ${dataDir}, then put your last backup of that folder in its place.`);
+  if (kind === SQLITE.full || code === 'ENOSPC') return new StartProblem(`The disk that ${dataDir} is on is full. Make some room on it, then try again.`);
+  if (kind === SQLITE.diskError || code === 'EIO') return new StartProblem(`The disk that ${dataDir} is on may be failing (${message}). Copy the whole folder to another disk before you do anything else.`);
+  if (kind === SQLITE.readOnly || kind === SQLITE.cantOpen || ['EACCES', 'EPERM', 'EROFS'].includes(code)) {
+    return new StartProblem(`Farend isn’t allowed to read and write in ${dataDir}. Give the account it runs as the right to do that, for the folder and every file in it, or choose another folder with FAREND_DATA.`);
+  }
+  return e;
+}
 
 /** Makes sure the data folder is there and that only the person running Farend can look inside it. */
-export function makeDataFolder(dataDir: string): void {
+function makeDataFolder(dataDir: string): void {
   try {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     makePrivate(join(dataDir, 'farend.db'));
   } catch (e) {
-    const { code } = e as NodeJS.ErrnoException;
-    const why = code === 'EACCES' || code === 'EPERM' || code === 'EROFS' ? 'Farend isn’t allowed to write there' : code === 'ENOSPC' ? 'the disk is full' : (e as Error).message;
-    throw new StartProblem(`Farend can’t keep its data in ${dataDir}: ${why}. Choose another folder with FAREND_DATA.`);
+    const known = inWords(e, dataDir);
+    throw known === e ? new StartProblem(`Farend can’t keep its data in ${dataDir}: ${(e as Error).message}. Choose another folder with FAREND_DATA.`) : known;
   }
 }
 
 /** Creates a file if needed, readable by its owner only. The database's companion files copy these permissions. */
-function makePrivate(file: string): void {
+export function makePrivate(file: string): void {
   closeSync(openSync(file, 'a', 0o600));
   try { chmodSync(file, 0o600); } catch { /* some network drives have no permissions to set */ }
 }
 
+/** After a crash the latest changes are in a second file. Without the first to go with it, SQLite would start afresh and throw them away. */
+function checkForChanges(dataDir: string): void {
+  const size = (name: string): number => statSync(join(dataDir, name), { throwIfNoEntry: false })?.size ?? 0;
+  if (size('farend.db') || !size('farend.db-wal')) return;
+  throw new StartProblem(`farend.db in ${dataDir} is missing or empty, but farend.db-wal is still there, and it holds the latest changes. Put farend.db back beside it, then try again. If you moved farend.db away on purpose, move farend.db-wal to the same place.`);
+}
+
 export function openDb(dataDir: string, steps: string[] = STEPS): Db {
-  makeDataFolder(dataDir);
+  try {
+    checkForChanges(dataDir);
+    makeDataFolder(dataDir);
+    return openFile(join(dataDir, 'farend.db'), steps);
+  } catch (e) { throw inWords(e, dataDir); }
+}
+
+/** Opens a database, makes sure it is sound, and brings it up to this version. */
+export function openFile(file: string, steps: string[] = STEPS): Db {
   // Loaded here rather than imported, so main.ts can first quieten Node's 'experimental' notice.
   const sqlite = process.getBuiltinModule('node:sqlite');
-  const db = new sqlite.DatabaseSync(join(dataDir, 'farend.db'), { timeout: 2000 });
+  const db = new sqlite.DatabaseSync(file, { timeout: 2000 });
   try {
     // Keeping the file to ourselves means two copies of Farend can never write over each other.
     db.exec('PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;');
     db.exec('BEGIN EXCLUSIVE; COMMIT');
+    // A damaged one can seem fine until somebody asks for the wrong part of it, and every change could make it worse.
+    const { integrity_check: found } = db.prepare('PRAGMA integrity_check(1)').get() as { integrity_check: string };
+    if (found !== 'ok') throw Object.assign(new Error(found), { errcode: SQLITE.damaged });
     migrate(db, steps);
   } catch (e) {
     db.close();
-    if ((e as { errcode?: number }).errcode === BUSY) throw new StartProblem(`Another Farend is already using ${dataDir}. Stop that one first, or choose another folder with FAREND_DATA.`);
     throw e;
   }
   return wrap(db);
+}
+
+/**
+ * Reads from a database and leaves it exactly as it is, sound or not. Complains when a Farend is using it.
+ * With `isFinished`, for one nobody writes to any more, no files are left beside it either.
+ */
+export function peek<T>(file: string, sql: string, isFinished = false): T[] {
+  const sqlite = process.getBuiltinModule('node:sqlite');
+  const db = new sqlite.DatabaseSync(new URL(isFinished ? '?immutable=1' : '', pathToFileURL(file)), { readOnly: true, timeout: 2000 });
+  try { return db.prepare(sql).all() as T[]; } finally { db.close(); }
 }
 
 function migrate(db: DatabaseSync, steps: string[]): void {
@@ -124,6 +176,20 @@ function wrap(db: DatabaseSync): Db {
         if (db.isTransaction) db.exec('ROLLBACK');
         throw e;
       }
+    },
+    copyTo: async (file, signal) => {
+      const { backup } = process.getBuiltinModule('node:sqlite');
+      for (let tries = 0; tries < 100; tries++) {
+        try {
+          await backup(db, file, { progress: () => signal.throwIfAborted() });
+          return;
+        } catch (e) {
+          // It can't begin while something is being saved. SQLite's number for that has gone by the time Node asks for it, so it is 0.
+          if ((e as { errcode?: number }).errcode !== 0) throw e;
+          await pause(20, undefined, { signal });
+        }
+      }
+      throw new Error('Farend was too busy saving things.');
     },
     close: () => { if (db.isOpen) db.close(); },
   };

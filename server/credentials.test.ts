@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScanError } from '../discovery/index.ts';
 import { special } from '../shared/routes.ts';
-import type { NewCredential, Site } from '../shared/schema.ts';
+import type { Credential, NewCredential, Site } from '../shared/schema.ts';
 import { ASK, addSite, host, listen, report, stages, startKit, until, type Answer, type Kit } from './testkit.ts';
 
 let kit: Kit;
@@ -27,7 +27,7 @@ describe('saved logins', () => {
     for (const c of LOGINS) await add(c);
     const list = (await kit.editor.call('credentials')).body;
     expect(list.map((c: { name: string; type: string; hint: string }) => [c.name, c.type, c.hint])).toEqual([['All switches', 'snmp-community', ''], ['Console', 'unifi', '10.20.0.1'], ['Core switch', 'snmp-v3', 'user monitor']]);
-    expect(Object.keys(list[0]).sort()).toEqual(['createdAt', 'hint', 'id', 'lastUsedAt', 'name', 'type']);
+    expect(Object.keys(list[0]).sort()).toEqual(['createdAt', 'hint', 'id', 'lastUsedAt', 'name', 'siteId', 'type']);
   });
 
   it('reach the scanner exactly as they were typed, even after a restart', async () => {
@@ -61,6 +61,49 @@ describe('saved logins', () => {
   });
 });
 
+describe('a saved login for one site', () => {
+  let [harbour, brewery]: Site[] = [];
+  beforeEach(async () => { [harbour, brewery] = [await addSite(kit, 'Harbour Office'), await addSite(kit)]; });
+  const scan = (site: Site, ...ids: string[]): Promise<Answer> => kit.editor.call('startScan', { id: site.id }, { body: { ...ASK, credentialIds: ids } });
+  const list = async (): Promise<Credential[]> => (await kit.editor.call('credentials')).body;
+
+  it('is refused at any other site, and one for every site is not', async () => {
+    const [theirs, shared] = [await add({ ...LOGINS[0], siteId: harbour.id }), await add({ ...LOGINS[1], siteId: null })];
+    const no = await scan(brewery, shared.id, theirs.id);
+    expect([no.status, no.body.message]).toEqual([400, 'The saved login “All switches” belongs to another site, so it can’t be used here. Choose another one.']);
+    expect(kit.scanner.runs).toEqual([]);
+    expect((await list()).map((c) => [c.siteId, c.lastUsedAt])).toEqual([[harbour.id, null], [null, null]]);
+    for (const r of [await scan(harbour, shared.id, theirs.id), await scan(brewery, shared.id)]) expect(r.status).toBe(200);
+    expect(kit.scanner.runs.map((r) => r.options.credentials)).toEqual([[LOGINS[1], LOGINS[0]], [LOGINS[1]]]);
+  });
+
+  it('is for every site when nobody says which', async () => {
+    const { id } = await add(LOGINS[0]);
+    expect((await list())[0].siteId).toBeNull();
+    for (const site of [harbour, brewery]) expect((await scan(site, id)).status).toBe(200);
+  });
+
+  it('goes when its site does, and doesn’t come back with the site', async () => {
+    const [theirs, ours, shared] = [await add({ ...LOGINS[0], siteId: harbour.id }), await add({ ...LOGINS[1], siteId: brewery.id }), await add(LOGINS[2])];
+    const { body: file } = await kit.viewer.send('GET', special.exportSite(harbour.id));
+    await kit.admin.call('removeSite', { id: harbour.id });
+    expect((await kit.editor.call('importSite', {}, { body: file })).body.id).toBe(harbour.id);
+    expect((await list()).map((c) => c.id).sort()).toEqual([ours.id, shared.id].sort());
+    expect((await scan(harbour, theirs.id)).status).toBe(404);
+  });
+
+  it('can only be added for a site that is here', async () => {
+    const r = await kit.admin.call('addCredential', {}, { body: { ...LOGINS[0], siteId: 'nowhere' } });
+    expect([r.status, r.body.message]).toEqual([404, 'That site isn’t here. It may have been removed.']);
+    expect(await list()).toEqual([]);
+  });
+
+  it('can still be tried', async () => {
+    expect((await tryIt((await add({ ...LOGINS[0], siteId: harbour.id })).id)).body.ok).toBe(true);
+    expect(kit.scanner.tried[0].credential).toEqual(LOGINS[0]);
+  });
+});
+
 describe('trying a saved login', () => {
   it('uses the address typed for SNMP, and the console’s own for UniFi', async () => {
     const [snmp, , unifi] = [await add(LOGINS[0]), null, await add({ ...LOGINS[2], address: '10.20.0.1' } as NewCredential)];
@@ -79,6 +122,22 @@ describe('trying a saved login', () => {
     const { id } = (await open.admin.call('addCredential', {}, { body: LOGINS[0] })).body;
     expect((await open.admin.call('testCredential', { id }, { body: { address: '198.51.100.7' } })).body.ok).toBe(true);
     await open.close();
+  });
+
+  it.each([
+    '198.51.100.7:161', '2001:db8::7', '[2001:db8::7]', '[2001:db8::7]:161', '::ffff:198.51.100.7', '3325256711', '0xc6336407', '0306.51.0144.7:161', '198.51.25607',
+    'https://198.51.100.7/login?x=1', 'snmp://198.51.100.7', '//198.51.100.7', 'me:pass@198.51.100.7', '10.20.0.2@198.51.100.7:161', '198.51.100.7#@10.20.0.2', '１９８。51.100.7',
+  ])('knows an address on the internet when it is written as %s', async (address) => {
+    const r = await tryIt((await add(LOGINS[0])).id, address);
+    expect([r.status, r.body.message]).toEqual([400, expect.stringContaining('out on the internet')]);
+    expect(kit.scanner.tried).toEqual([]);
+  });
+
+  it('leaves every other address as it was typed', async () => {
+    const { id } = await add(LOGINS[0]);
+    const near = ['10.20.0.2:161', '[fd00::9]:161', 'fe80::9%eth0', '0x0a140002', 'https://10.20.0.1/login', 'switch.example', 'switch.example:161', 'https://unifi.example:8443/login', 'not an address'];
+    for (const address of near) expect((await tryIt(id, address)).status).toBe(200);
+    expect(kit.scanner.tried.map((t) => t.address)).toEqual(near);
   });
 
   it('gives up after half a minute', async () => {

@@ -12,7 +12,7 @@ import { checkParams, type Handlers } from './http.ts';
 import { cleanPicture } from './images.ts';
 import type { LiveStore } from './live.ts';
 import type { Photos } from './photos.ts';
-import { Refusal, badRequest, check } from './problems.ts';
+import { asRefusal, badRequest, check } from './problems.ts';
 import type { Scans } from './scans.ts';
 import type { Shares } from './shares.ts';
 import { freshSiteId, type SiteStore } from './sites.ts';
@@ -23,7 +23,6 @@ const MOST_HITS = 50;
 
 export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools): Pick<Handlers, Names> {
   const iso = (): string => new Date(now()).toISOString();
-  let importing = false;
   return {
     sites: () => sites.all().map((s) => siteCard(s, live.get(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true })),
 
@@ -34,24 +33,15 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
       return sites.add(site, user.name, 'Started this site');
     },
 
-    importSite: async ({ body, user }) => {
-      // Each file can be 200 MB, so one at a time.
-      if (importing) throw new Refusal(409, 'busy', 'Another site is being brought in right now. Wait a minute, then try again.');
-      importing = true;
-      try {
-        return await readSiteFile(body as SiteFile, { sites, photos, who: user.name, at: iso() });
-      } finally {
-        importing = false;
-      }
-    },
+    importSite: ({ body, user, req }) => readSiteFile(body as SiteFile, { sites, photos, who: user.name, at: iso(), checkAgain: req.checkAgain }),
 
     site: ({ params, req }) => ({ site: sites.get(params.id), live: live.get(params.id), share: shares.get(params.id, req) }),
 
     removeSite: async ({ params }) => {
       sites.remove(params.id);
       live.forget(params.id);
-      await scans.stop(params.id, 'removed');
-      await photos.remove(params.id);
+      // Photos first, because the same site may be brought back while its scan is still stopping.
+      await Promise.all([photos.remove(params.id), scans.stop(params.id, 'removed')]);
       return { ok: true };
     },
 
@@ -69,10 +59,14 @@ export async function addPhoto({ sites, photos, now }: Tools, req: FastifyReques
   if (!req.isMultipart()) throw badRequest('Choose a photo to add.');
   let file: Buffer | null = null;
   let meta: unknown;
-  for await (const part of req.parts({ limits: { fileSize: MOST_PHOTO, files: 1, fields: 4, parts: 5, fieldSize: 20_000 } })) {
-    if (part.type === 'file' && part.fieldname === 'photo') file = await part.toBuffer();
-    else if (part.type === 'file') part.file.resume();
-    else if (part.fieldname === 'meta') meta = part.value;
+  try {
+    for await (const part of req.parts({ limits: { fileSize: MOST_PHOTO, files: 1, fields: 4, parts: 5, fieldSize: 20_000 } })) {
+      if (part.type === 'file' && part.fieldname === 'photo') file = await part.toBuffer();
+      else if (part.type === 'file') part.file.resume();
+      else if (part.fieldname === 'meta') meta = part.value;
+    }
+  } catch (e) {
+    throw asRefusal(e) ? e : badRequest('Only part of that photo arrived. Try again.');
   }
   if (!file?.length) throw badRequest('Choose a photo to add.');
   const details = check(PhotoUpload, readJson(meta));
@@ -82,6 +76,7 @@ export async function addPhoto({ sites, photos, now }: Tools, req: FastifyReques
   const photo = makePhoto({ on: details.on, caption: details.caption, width: picture.width, height: picture.height, takenAt: at, by: req.caller.user?.name ?? '' });
   const row = await photos.write(siteId, photo.id, picture);
   try {
+    req.checkAgain();
     sites.change(siteId, [{ op: 'photo.add', photo }], photo.by, '', () => photos.record(siteId, row));
   } catch (e) {
     await photos.removeOne(siteId, row);
@@ -95,11 +90,19 @@ function readJson(text: unknown): unknown {
   try { return JSON.parse(text); } catch { throw badRequest('The details sent with that photo were damaged. Try again.'); }
 }
 
+/** Stops partway when whoever is still being sent something may not have it any more. */
+async function* whileAllowed(req: FastifyRequest, pieces: AsyncIterable<string>): AsyncGenerator<string> {
+  for await (const piece of pieces) {
+    req.checkAgain();
+    yield piece;
+  }
+}
+
 /** Sends the whole site as a file to keep. */
 export function exportSite({ sites, photos, now }: Tools, req: FastifyRequest, reply: FastifyReply): FastifyReply {
   const site = sites.get(checkParams(req.params).id);
   const rows = photos.rows(site.id);
   checkFits(site, rows);
   return reply.type('application/json; charset=utf-8').header('content-disposition', `attachment; filename="${fileName(site)}"`)
-    .send(Readable.from(writeSiteFile(site, rows, photos, new Date(now()).toISOString()), { objectMode: false }));
+    .send(Readable.from(whileAllowed(req, writeSiteFile(site, rows, photos, new Date(now()).toISOString())), { objectMode: false }));
 }

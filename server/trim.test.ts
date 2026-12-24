@@ -6,7 +6,7 @@ import { portLight } from '../shared/light.ts';
 import { deviceLive, matchHosts } from '../shared/live.ts';
 import { portsOf, templateOf } from '../shared/lookup.ts';
 import { emptyLive, internetEnd, makeCable, makeDevice, makeGroup, makePhoto, makeRack, makeSite, makeTemplate, placeEnd, portEnd } from '../shared/make.ts';
-import { Site, SiteLive, type Host, type SwitchPort } from '../shared/schema.ts';
+import { Site, SiteLive, type Host, type Neighbour, type SwitchPort } from '../shared/schema.ts';
 import { host as aHost, report } from './testkit.ts';
 import { trimForSharing } from './trim.ts';
 
@@ -60,12 +60,12 @@ const live: SiteLive = SiteLive.parse({
 
 const ALWAYS = [
   'typeMaker', 'typeModel', 'siteName', 'siteCode', 'roomName', 'rackName', 'deviceName', 'portLabel', 'farDeviceName', 'deviceSpot', 'cableLabel', 'farEndPlace', 'farEndInternet',
-  'switchMaker', 'switchModel', 'strangerPortName', 'hiddenPortName', // what the switch calls its sockets, such as 'Port 4'
+  'strangerPortName',
 ];
 const WITH_DETAILS = [
   'siteAddress', '10.20.0.1', '00:00:5e:00:53:01', 'deviceHostname', 'portVlan', '10.20.0.2', 'photoCaption', 'photoId',
   'recordedName', 'recordedOtherName', 'recordedMaker', 'recordedModel', 'strangerName', 'strangerOtherName', 'strangerMaker', 'strangerModel', '00:00:5e:00:53:03', '10.20.0.3',
-  'switchName', 'strangerPortAlias', 'hiddenPortAlias', 'strangerPortVlan', 'hiddenPortVlan', 'strangerNeighbourPort', 'strangerNeighbourAbout', 'strangerFarPort',
+  'switchName', 'switchMaker', 'switchModel', 'strangerPortAlias', 'strangerPortVlan', 'strangerNeighbourPort', 'strangerFarPort',
 ];
 /** Values such as '10.20.0.2' are also the start of '10.20.0.254', so each has to stand alone. */
 const shows = (details: boolean): string[] => {
@@ -100,8 +100,113 @@ describe('what someone with only the code can see', () => {
       expect(deviceLive(t.site, t.live, 'd4').state).toBe('up');
       expect(t.live.hosts.find((h) => h.key === 'd4')).toMatchObject({ name: 'Pump controller', mac: '', ips: [], names: [], maker: '', model: '' });
       const text = JSON.stringify(t.live);
-      expect([...words].filter((x) => /^hidden|\.4$|:04$/.test(x) && text.includes(`"${x}"`))).toEqual(['hiddenPortName', ...(details ? ['hiddenPortAlias', 'hiddenPortVlan'] : [])]); // what the switch calls the socket it is in
+      expect([...words].filter((x) => /^hidden|\.4$|:04$/.test(x) && text.includes(`"${x}"`))).toEqual([]);
+      expect(t.live.links.map((l) => l.hostKey)).not.toContain('d4');
     }
+  });
+  it('says when each switch was last asked, because its lights are as old as that', () => {
+    const readAt = '2026-12-01T00:00:00.000Z';
+    expect(trimForSharing(site, { ...live, switches: live.switches.map((v) => ({ ...v, readAt })) }, false).live.switches.map((v) => v.readAt)).toEqual([readAt]);
+  });
+  it('leaves out anything added later, until somebody decides about it', () => {
+    const each = (x: object, change: (v: unknown, k: string) => unknown): object => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, change(v, k)]));
+    /** Puts something new in every part of it, apart from the sockets on a type of equipment and what a photo is of. */
+    const grown = (x: unknown): unknown => {
+      if (Array.isArray(x)) return x.map(grown);
+      if (!x || typeof x !== 'object') return x;
+      const isById = (v: unknown, k: string): v is object => k === 'templates' || (k === 'ports' && !Array.isArray(v));
+      return { ...each(x, (v, k) => (['groups', 'on'].includes(k) ? v : isById(v, k) ? each(v, grown) : grown(v))), later: 'addedLater' };
+    };
+    const [s, l] = [grown(site) as Site, grown({ ...live, hidden: [] }) as SiteLive];
+    expect(JSON.stringify([s, l]).match(/addedLater/g)!.length).toBeGreaterThan(40);
+    for (const details of [true, false]) expect(JSON.stringify(trimForSharing(s, l, details))).not.toContain('addedLater');
+  });
+});
+
+describe('something somebody has hidden', () => {
+  const KEY = '00-00-5e-00-53-04';
+  const camera = aHost(4, { key: KEY, name: 'safe-room-cam.shop.example', names: [{ source: 'dns', name: 'safe-room-cam.shop.example' }], kind: 'camera' });
+  const socket = (n: number, p: Partial<SwitchPort> = {}): SwitchPort => ({ ...port(n, 'x'), name: `Gi1/0/${n}`, alias: `Desk ${n}`, vlan: 'Office (10)', macs: [], neighbour: null, ...p });
+  const heard = (p: Partial<Neighbour>): Neighbour => ({ source: 'cdp', name: '', port: 'eth0', mac: '', ip: '', about: '', ...p });
+  /** A switch in the record with the camera on port 4 and a phone on port 3. */
+  const start = (): { s: Site; l: SiteLive } => structuredClone({
+    s: { ...site, devices: site.devices.map((d) => ({ ...d, ip: '', mac: d.id === 'd1' ? '00:00:5e:00:53:01' : '' })) },
+    l: {
+      ...emptyLive('s1'), hidden: [KEY], hosts: [aHost(1, { kind: 'switch' }), aHost(3, { name: 'desk-phone-3', kind: 'phone' }), camera],
+      switches: [{ hostKey: aHost(1).key, name: 'core', maker: '', model: '', serial: '', firmware: '', source: 'snmp' as const, ports: [3, 4, 5].map((n) => socket(n, n < 5 ? { macs: [aHost(n).mac] } : {})) }],
+      links: [3, 4].map((n) => ({ switchKey: aHost(1).key, portIndex: n, hostKey: n === 4 ? KEY : aHost(3).key, farPort: 'eth0', confidence: 'certain' as const, because: '' })),
+    },
+  });
+  const GIVEN_AWAY = /safe\W*room\W*cam|10\.20\.0\.4\b|53[:-]04|192\.0\.2\.4/i;
+  const at = (l: SiteLive, n: number): SwitchPort => l.switches[0].ports.find((p) => p.index === n)!;
+
+  it.each<[where: string, put: (s: Site, l: SiteLive) => void]>([
+    ['what the switch hears it call itself', (_, l) => { at(l, 4).neighbour = heard({ name: 'Safe-Room-Cam', ip: '192.0.2.4' }); }],
+    ['what another port hears it call itself', (_, l) => { at(l, 5).neighbour = heard({ name: 'SAFE-ROOM-CAM.other.example' }); }],
+    ['what another port hears from its address', (_, l) => { at(l, 5).neighbour = heard({ name: 'Axis', ip: '10.20.0.4' }); }],
+    ['what is typed on the switch for its port', (_, l) => { at(l, 4).alias = 'The camera in the safe room'; at(l, 4).vlan = 'Cameras (30)'; at(l, 4).name = 'cam4'; }],
+    ['what is typed on the switch for its port when no link was worked out', (_, l) => { l.links = []; Object.assign(at(l, 4), { alias: 'The camera in the safe room', vlan: 'Cameras (30)', name: 'cam4' }); }],
+    ['what is typed on the switch for another port', (_, l) => { at(l, 5).alias = 'Old spot of Safe Room Camera'; }],
+    ['its address typed on the switch', (_, l) => { at(l, 5).alias = 'Was 10.20.0.4'; at(l, 3).alias = 'not 0000.5e00.5304'; }],
+    ['the name of another port', (_, l) => { at(l, 5).name = 'ether5-saferoomcam'; }],
+    ['the name of a network', (_, l) => { at(l, 5).vlan = 'safe room cam only (31)'; }],
+    ['the addresses learned on a shared port', (_, l) => { at(l, 5).macs = [aHost(3).mac, camera.mac]; }],
+    ['the addresses learned, when it was last seen so long ago that only its key is left', (_, l) => { l.hosts = l.hosts.filter((h) => h.key !== KEY); at(l, 5).macs = [aHost(3).mac, camera.mac]; }],
+    ['another device’s name for its own port', (_, l) => { at(l, 3).neighbour = heard({ name: 'desk-phone-3', port: 'To Safe-Room-Cam' }); l.links[0].farPort = 'To Safe-Room-Cam'; }],
+    ['a second name of another device', (_, l) => { l.hosts[1].names = [{ source: 'mdns', name: 'Safe Room Cam' }]; }],
+    ['the name of another device', (_, l) => { l.hosts[1].name = 'SAFE-ROOM-CAM'; l.switches[0].name = 'safe-room-cam'; }],
+    ['the access point another device is on', (_, l) => { l.hosts[1].wifiVia = KEY; }],
+    ['the label of a port', (s) => { s.devices[0].ports['lan-1'].label = 'Safe room cam'; s.devices[0].ports['lan-1'].vlan = 'Safe room cam'; }],
+    ['the label of a cable', (s) => { s.cables[0].label = 'SAFE-ROOM-CAM 1'; }],
+    ['the far end of a cable', (s) => { s.cables[1].b = placeEnd('The safe room camera'); s.cables[2].b = internetEnd('Safe room cam uplink'); }],
+    ['where something is', (s) => { s.devices[1].place = { type: 'room', roomId: 'r1', spot: 'Under Safe-Room-Cam' }; }],
+    ['what is written with a photo', (s) => { s.photos[0].caption = 'Safe room cam, front'; }],
+  ])('isn’t mentioned in %s', (_, put) => {
+    const { s, l } = start();
+    put(s, l);
+    for (const details of [true, false]) {
+      const t = trimForSharing(s, l, details);
+      expect(JSON.stringify(t)).not.toMatch(GIVEN_AWAY);
+      expect(JSON.stringify(at(t.live, 4))).not.toMatch(/cam/i);
+      expect(t.live.links.map((k) => k.portIndex)).not.toContain(4);
+      expect([Site.parse(t.site), SiteLive.parse(t.live)]).toEqual([t.site, t.live]);
+    }
+  });
+  it.each(['Gi1/0/4', 'GigabitEthernet2/0/4', 'ge-0/0/4', '4', 'A4', 'Port 4', 'ether4', 'sfp-sfpplus4', 'wan4', 'dmz', 'mgmt0', 'Slot: 0 Port: 4 Gigabit - Level', '10GE1/0/4'])('doesn’t cost its port the name a switch gives it, such as %s', (name) => {
+    const { s, l } = start();
+    at(l, 4).name = name;
+    expect(at(trimForSharing(s, l, false).live, 4)).toMatchObject({ name, up: true, speed: 1000, watts: 4 });
+  });
+  it('leaves everything else as it is', () => {
+    const { s, l } = start();
+    s.devices[0].ports['lan-1'].label = 'Camera, safe';
+    const t = trimForSharing(s, l, true);
+    expect(t.site.devices[0].ports['lan-1'].label).toBe('Camera, safe');
+    expect([3, 5].map((n) => at(t.live, n))).toMatchObject([{ alias: 'Desk 3', vlan: 'Office (10)', macs: [aHost(3).mac] }, { alias: 'Desk 5', vlan: 'Office (10)' }]);
+    expect(t.live.hosts.map((h) => h.name)).toEqual(['thing-1', 'desk-phone-3']);
+  });
+  it.each<[name: string, mentioned: string[], not: string[]]>([
+    ['bar', ['The bar', 'BAR 2', 'behind-bar'], ['Barrel room', 'Minibar']],
+    ['till-1', ['Till 1', 'TILL1.', 'till-1.shop.example'], ['Till 12', 'Till 2', 'Still 1']],
+    ['Zoë’s iPhone', ['Zoes iPhone', 'zoe-s-iphone'], ['iPhone', 'Zoo']],
+    ['camera', [], ['Camera 3', 'camera']], // half of all cameras call themselves that
+  ])('is found by the name %s in what people type, but not in other words', (name, mentioned, not) => {
+    const { s, l } = start();
+    Object.assign(l.hosts[2], { name, names: [] });
+    const label = (text: string): string => { s.cables[0].label = text; return trimForSharing({ ...s }, l, false).site.cables[0].label; };
+    expect(mentioned.map(label)).toEqual(mentioned.map(() => ''));
+    expect(not.map(label)).toEqual(not);
+  });
+  it('gives nothing away by a name that is on the page anyway', () => {
+    const { s, l } = start();
+    s.rooms[0].name = 'Safe room cam';
+    s.cables[0].label = 'To safe room cam';
+    expect(trimForSharing(s, l, false).site.cables[0].label).toBe('To safe room cam');
+    // The same thing found twice, on two of its addresses. Somebody hid the one they didn't need.
+    const twice = start();
+    twice.l.hosts[0].name = 'safe-room-cam';
+    at(twice.l, 5).neighbour = heard({ name: 'Safe-Room-Cam', mac: aHost(1).mac });
+    expect(at(trimForSharing(twice.s, twice.l, true).live, 5)).toMatchObject({ alias: 'Desk 5', neighbour: { name: 'Safe-Room-Cam', mac: aHost(1).mac } });
   });
 });
 
@@ -131,6 +236,19 @@ describe('lights on the shared page', () => {
     const t = trimForSharing(demo, now, details);
     expect(new Set(colours(ports(demo, now)).map((x) => x.split(' ').at(-1)))).toEqual(new Set(['good', 'slow', 'bad', 'off'])); // so there is something to compare
     expect(colours(ports(t.site, t.live))).toEqual(colours(ports(demo, now)));
+  });
+  it.each([true, false])('are the same colour when what is on some ports has been hidden (details %s)', (details) => {
+    const hidden = now.hosts.filter((h) => !matchHosts(demo, now).device.has(h.key)).map((h) => h.key);
+    expect(hidden.length).toBeGreaterThan(1);
+    const some = { ...now, hidden };
+    const t = trimForSharing(demo, some, details);
+    expect(colours(ports(t.site, t.live))).toEqual(colours(ports(demo, some)));
+  });
+  it('are never wrong when something was hidden and written down later', () => {
+    const all = { ...now, hidden: now.hosts.map((h) => h.key) };
+    const [real, shown] = [ports(demo, all), ports(...(({ site: s, live: l }) => [s, l] as const)(trimForSharing(demo, all, true)))];
+    for (const [id, { light }] of shown) if (light !== 'off') expect([id, light]).toEqual([id, real.get(id)!.light]);
+    expect([...shown.values()].filter((x) => x.light !== 'off').length).toBeGreaterThan([...real.values()].filter((x) => x.light !== 'off').length * 0.9);
   });
   it('leave the speed out where it would look slow only because the page isn’t told what is there', () => {
     const [on, off] = [true, false].map((details) => { const t = trimForSharing(demo, now, details); return ports(t.site, t.live); });

@@ -1,8 +1,10 @@
-# Never sent to Docker: things it makes for itself, and anything private.
+# Never sent to Docker: things it makes for itself, and anything private, such as the data and its backups.
 node_modules
 dist
 dist-demo
-data
+data*
+*.tar
+*.tar.gz
 .git
 .vite
 .vitest

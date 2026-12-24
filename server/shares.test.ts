@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { routes, special } from '../shared/routes.ts';
+import { gunzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pathTo, routes, special } from '../shared/routes.ts';
 import type { Share, Site } from '../shared/schema.ts';
 import { JPG, form } from './test-pictures.ts';
 import { ASK, addSite, change, host, read, report, startKit, until, type Answer, type Kit } from './testkit.ts';
@@ -80,15 +81,14 @@ describe('the page behind a QR code', () => {
     expect((await read(kit.viewer, site.id)).site.version).toBe(1); // looking is not a change
   });
 
-  it('stops anyone trying codes, and anyone asking far too often', async () => {
+  it('stops anyone asking far too often, but never keeps a code from working because of someone else’s wrong ones', async () => {
     const token = tokenOf(await share());
-    for (let i = 0; i < 20; i++) expect((await visit(`GUESSGUESSGUESSGUESS${i}`)).status).toBe(404);
+    for (let i = 0; i < 60; i++) expect((await visit(`GUESSGUESSGUESSGUESS${i}`)).status).toBe(404);
+    for (let i = 0; i < 60; i++) expect((await visit(token)).status).toBe(200);
     const r = await visit(token);
-    expect([r.status, r.body.message]).toEqual([429, 'Too many codes that don’t work. Wait 15 minutes, then try again.']);
+    expect([r.status, r.body.message]).toEqual([429, 'This page has been opened too many times in a row. Wait 1 minute, then try again.']);
     expect((await visit(token, '10.20.0.5')).status).toBe(200);
-    for (let i = 0; i < 119; i++) await visit(token, '10.20.0.5');
-    expect((await visit(token, '10.20.0.5')).body.message).toBe('This page has been opened too many times in a row. Wait 1 minute, then try again.');
-    kit.clock.pass(15 * MINUTE);
+    kit.clock.pass(MINUTE);
     expect((await visit(token)).status).toBe(200);
   });
 
@@ -120,5 +120,55 @@ describe('the page behind a QR code', () => {
     const full = await visit(tokenOf(await share({ details: true })));
     expect(full.body.live.hosts).toHaveLength(2);
     expect(full.text).toContain('10.20.0.2');
+  });
+});
+
+describe('when many people open the page', () => {
+  type Sent = { isSquashed: boolean; text: string };
+  /** The page as it is sent to someone whose browser can or can't take it squashed. */
+  const fetched = async (token: string, squashed: boolean, person = 1): Promise<Sent> => {
+    const r = await kit.app.inject({ url: pathTo(routes.shared, { token }), headers: squashed ? { 'accept-encoding': 'gzip, deflate, br' } : {}, remoteAddress: `10.20.1.${person}` });
+    const isSquashed = r.headers['content-encoding'] === 'gzip';
+    return { isSquashed, text: (isSquashed ? gunzipSync(r.rawPayload) : r.rawPayload).toString() };
+  };
+  const crowd = (token: string, squashed: boolean): Promise<Sent[]> => Promise.all(Array.from({ length: 30 }, (_, i) => fetched(token, squashed, i)));
+
+  it('is written out once, and everybody is sent that', async () => {
+    const token = tokenOf(await share());
+    const written = vi.spyOn(routes.shared.reply, 'parse');
+    const squashed = await crowd(token, true);
+    await crowd(token, true);
+    expect(written).toHaveBeenCalledTimes(1);
+    const plain = await crowd(token, false);
+    await crowd(token, false);
+    expect(written).toHaveBeenCalledTimes(2);
+    written.mockRestore();
+    const page = plain[0].text;
+    expect(squashed.filter((s) => s.isSquashed && s.text === page)).toHaveLength(30);
+    expect(plain.filter((s) => !s.isSquashed && s.text === page)).toHaveLength(30);
+  });
+
+  it('is never an older one, or one with more in it than it should have', async () => {
+    const token = tokenOf(await share());
+    const page = async (): Promise<string> => {
+      const [first, second, plain] = [await fetched(token, true), await fetched(token, true), await fetched(token, false)];
+      expect([first.isSquashed, second.isSquashed, plain.isSquashed, first.text === plain.text, second.text === plain.text]).toEqual([true, true, false, true, true]);
+      return plain.text;
+    };
+    const has = async (words: string): Promise<boolean> => (await page()).includes(words);
+    const less = await page();
+    expect(less.includes('Example Street')).toBe(false);
+    await share({ details: true });
+    expect(await has('Example Street')).toBe(true);
+    await share({ details: false });
+    expect(await page() === less).toBe(true);
+    await change(kit.editor, site.id, [{ op: 'site.update', patch: { name: 'New name' } }]);
+    expect(await has('New name')).toBe(true);
+    await share({ details: true });
+    expect(await has('10.20.0.1')).toBe(false);
+    kit.scanner.answer = () => report({ hosts: [host(1)] });
+    await kit.editor.call('startScan', { id: site.id }, { body: ASK });
+    await until(async () => (await read(kit.viewer, site.id)).live.hosts.length);
+    expect(await has('10.20.0.1')).toBe(true);
   });
 });

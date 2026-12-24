@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ScanOptions } from '../discovery/index.ts';
+import type { Look, Place } from '../discovery/place.ts';
 import { nowIso } from '../shared/make.ts';
 import { pathTo, routes, special, type RouteName } from '../shared/routes.ts';
 import { STAGES, type Host, type NetworkChoice, type Op, type Role, type ScanReport, type Site, type SiteEvent, type Stage, type User } from '../shared/schema.ts';
@@ -36,6 +37,10 @@ export type FakeScanner = {
   /** Ignores being told to stop. */
   deaf: boolean;
   networks: NetworkChoice[];
+  /** What a glance round says about where this computer is, when there is something to go by. */
+  place: (last: Look) => Place;
+  /** What there was to go by, each time. */
+  glances: Look[];
   tried: { credential: unknown; address: string }[];
   test: (credential: unknown, address: string) => Promise<{ ok: boolean; message: string }>;
 };
@@ -74,7 +79,7 @@ export async function startKit(options: Partial<AppOptions> & { people?: boolean
   const open = (): Promise<FastifyInstance> => createApp({
     passwordCost: { N: 2, r: 1, p: 1 }, adapters: () => ({}), webRoot: join(dir, 'no-website'), probeFile: join(dir, 'no-helper.mjs'),
     now: () => clock.now, log: (line) => logs.push(line),
-    scanner: { runScan: scanner.runScan, listNetworks: async () => scanner.networks, testCredential: async (credential, address) => { scanner.tried.push({ credential, address }); return scanner.test(credential, address); } },
+    scanner: { runScan: scanner.runScan, listNetworks: async () => scanner.networks, placeNow: async (last) => { if (!last) return 'unsure'; scanner.glances.push(last); return scanner.place(last); }, testCredential: async (credential, address) => { scanner.tried.push({ credential, address }); return scanner.test(credential, address); } },
     ...rest, dataDir: dir,
   });
 
@@ -142,7 +147,7 @@ export const ASK = { targets: ['10.20.0.0/24'], speed: 'normal', services: true,
 
 function fakeScanner(): FakeScanner & { runScan: (o: ScanOptions) => Promise<ScanReport> } {
   const s: FakeScanner & { runScan: (o: ScanOptions) => Promise<ScanReport> } = {
-    runs: [], answer: null, deaf: false, networks: [], tried: [], test: async () => ({ ok: true, message: 'It answered.' }),
+    runs: [], answer: null, deaf: false, networks: [], place: () => 'unsure', glances: [], tried: [], test: async () => ({ ok: true, message: 'It answered.' }),
     runScan: (o) => {
       const { promise, resolve, reject } = Promise.withResolvers<ScanReport>();
       s.runs.push({ options: o, finish: (r) => resolve(report(r)), fail: reject });

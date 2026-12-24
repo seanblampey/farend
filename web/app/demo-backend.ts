@@ -9,11 +9,11 @@ import { DEMO_PEOPLE, demoHistory } from '../../shared/demo/history.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
 import { mergeScan } from '../../shared/live.ts';
-import { emptyLive, makePhoto, newId, nowIso } from '../../shared/make.ts';
+import { dayOf, emptyLive, makePhoto, newId, nowIso } from '../../shared/make.ts';
 import { OpError, applyOps, describeOps } from '../../shared/ops.ts';
 import { PhotoUpload, SiteFile, routes } from '../../shared/routes.ts';
 import {
-  NewCredential, NewUser, Ops, ScanRequest, Settings, Template, Watch, type Activity, type Credential, type NetworkChoice, type Op, type Probe,
+  NewCredential, NewUser, Ops, ScanRequest, Settings, Template, Watch, isForSite, type Activity, type Credential, type NetworkChoice, type Op, type Probe,
   type ScanReport, type Share, type Site, type SiteEvent, type SiteLive, type User,
 } from '../../shared/schema.ts';
 import { searchSites } from '../../shared/search.ts';
@@ -115,11 +115,19 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
 
   /* ------------------------------------------------------------------ the network */
 
+  /** Why a saved login can't be used at a site, or null when it can. */
+  const whyNot = (entry: Entry, id: string): BackendError | null => {
+    const login = credentials.get(id);
+    if (!login) return gone('That saved login isn’t here any more. Choose another one.');
+    return isForSite(login, entry.site.id) ? null : bad(`The saved login “${login.name}” belongs to another site, so it can’t be used here. Choose another one.`);
+  };
+  /** What a watch will repeat: the same request, without any login it couldn't use. */
+  const forWatch = (entry: Entry, request: ScanRequest): ScanRequest => ({ ...request, credentialIds: request.credentialIds.filter((id) => !whyNot(entry, id)) });
   const take = (entry: Entry, report: ScanReport, request: ScanRequest): string => {
     const known = new Set(entry.live.hosts.map((h) => h.key));
     const live = mergeScan(entry.live, report);
     // Remember what was asked for, so a watch knows what to repeat.
-    setLive(entry, live.watch.on ? live : { ...live, watch: { ...live.watch, request } });
+    setLive(entry, live.watch.on ? live : { ...live, watch: { ...live.watch, request: forWatch(entry, request) } });
     const fresh = report.hosts.filter((h) => !known.has(h.key)).length;
     return `Found ${count(report.hosts.filter((h) => h.online).length, 'device')}${known.size && fresh ? `, including ${count(fresh, 'new one')}` : ''}.`;
   };
@@ -213,7 +221,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
       let site: Site;
       try { site = rebuildSite(from); } catch (e) { throw e instanceof OpError ? bad(`This file doesn’t add up, so it wasn’t used. ${e.message}`) : e; }
       const id = sites.has(from.id) ? newId('s') : from.id;
-      return add({ ...site, id }, emptyLive(id), `Brought in from a file saved on ${exportedAt.slice(0, 10)}`, pictures);
+      return add({ ...site, id }, emptyLive(id), `Brought in from a file saved on ${dayOf(Date.parse(exportedAt))}`, pictures);
     }),
     exportSite: answer(async (id) => {
       const { site, pictures } = open(id);
@@ -223,6 +231,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     removeSite: answer((id) => {
       const entry = open(id);
       sites.delete(id);
+      for (const login of credentials.values()) if (login.siteId === id) credentials.delete(login.id);
       entry.listeners.clear();
       entry.scan?.control.abort();
       clearInterval(entry.watching);
@@ -251,6 +260,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
       const request = check(ScanRequest, r);
       if (!request.targets.every(inNetwork)) throw bad(`The sample can only scan its own made-up network, ${NETWORK.cidr}. Farend on your own computer can scan yours.`);
       if (entry.scan) throw new BackendError('already-scanning', 'This site is being scanned already. Wait for that to finish, or stop it first.');
+      for (const login of request.credentialIds) { const no = whyNot(entry, login); if (no) throw no; }
       return { scanId: scan(entry, request) };
     }),
     stopScan: answer(async (id) => {
@@ -281,13 +291,14 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
       const watch = check(Watch, w);
       const request = watch.request ?? entry.live.watch.request;
       if (watch.on && !request) throw bad('Scan this network once first, so Farend knows where to look.');
-      setLive(entry, { ...entry.live, watch: { ...watch, request } });
+      setLive(entry, { ...entry.live, watch: { ...watch, request: request && forWatch(entry, request) } });
       keepWatch(entry);
     }),
 
     addPhoto: answer((id, { file, ...p }) => {
       const entry = open(id);
       const { on, caption, width, height } = check(PhotoUpload, p);
+      if (!file.size) throw bad('Choose a photo to add.');
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw bad('That file isn’t a photo Farend can use. Choose a JPEG, PNG or WebP.');
       if (file.size > MOST_PHOTO) throw new BackendError('too-big', 'That is too big to send. The most Farend takes here is 15 MB.');
       const photo = makePhoto({ on, caption, width, height, by: you().name });
@@ -309,14 +320,21 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
 
     credentials: answer(() => [...credentials.values()].sort(byName)),
     addCredential: answer((c) => {
-      const given = check(NewCredential, c);
+      const { siteId = null, ...given } = check(NewCredential, c);
+      if (siteId) open(siteId);
       // Only what is safe to show is kept. There is nothing here to use the rest on.
       const hint = given.type === 'unifi' ? given.address.replace(/^.*@/, '') : given.type === 'snmp-v3' ? `user ${given.user}` : '';
-      const made: Credential = { id: newId('login'), name: given.name, type: given.type, hint, createdAt: nowIso(), lastUsedAt: null };
+      const made: Credential = { id: newId('login'), name: given.name, type: given.type, siteId, hint, createdAt: nowIso(), lastUsedAt: null };
       credentials.set(made.id, made);
       return made;
     }),
-    removeCredential: answer((id) => { if (!credentials.delete(id)) throw gone('That saved login has already been removed.'); }),
+    removeCredential: answer((id) => {
+      if (!credentials.delete(id)) throw gone('That saved login has already been removed.');
+      for (const entry of sites.values()) {
+        const { watch } = entry.live;
+        if (watch.request?.credentialIds.includes(id)) setLive(entry, { ...entry.live, watch: { ...watch, request: forWatch(entry, watch.request) } });
+      }
+    }),
     testCredential: answer((id) => {
       if (!credentials.has(id)) throw gone('That saved login isn’t here any more. Choose another one.');
       return { ok: false, message: 'This is the sample, so there is no real network to try this login on. Farend on your own computer can try it on yours.' };

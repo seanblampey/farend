@@ -49,6 +49,29 @@ await step('Every cable the console knows about goes into the record', async () 
   await sam.sees('Study switch', sam.page.getByRole('complementary'));
 });
 
+await step('The key is for this house only, so no other site can use it', async () => {
+  const house = sam.page.url();
+  await sam.page.goto('/sites?new=1');
+  const adding = sam.page.getByRole('dialog', { name: 'Add a site' });
+  await sam.types('Name', 'Holiday house', adding);
+  await sam.presses('Add the site', adding);
+  await sam.sees('Holiday house');
+  await sam.follows('Network');
+  await sam.sees('Add a UniFi console');
+  if (await sam.page.getByRole('list', { name: 'Saved logins' }).count()) throw new Error('The other site was offered the key to this house');
+  sam.expects(400);
+  const said = await sam.page.evaluate(async (home) => {
+    const [login] = await (await fetch('/api/credentials')).json() as { id: string; siteId: string | null }[];
+    const here = location.pathname.split('/')[2];
+    const r = await fetch(`/api/sites/${here}/scan`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-farend': '1' }, body: JSON.stringify({ targets: ['10.20.0.0/24'], speed: 'normal', services: true, credentialIds: [login.id] }) });
+    return { isTheirs: home.includes(`/sites/${login.siteId}/`), isElsewhere: here !== login.siteId, answer: await r.text() };
+  }, house);
+  if (!said.isTheirs || !said.isElsewhere || !said.answer.includes('belongs to another site')) throw new Error(`It should have been refused: ${JSON.stringify(said)}`);
+  sam.expects();
+  await sam.page.goto(house);
+  await sam.sees('Lounge TV');
+});
+
 await step('Nothing gives the key away', async () => {
   const pages = await sam.page.evaluate(async () => {
     const get = async (at: string): Promise<string> => (await fetch(at)).text();

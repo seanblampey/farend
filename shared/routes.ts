@@ -46,12 +46,15 @@ export type SiteFile = z.infer<typeof SiteFile>;
 export const SiteBundle = z.object({ site: Site, live: SiteLive, share: Share });
 export type SiteBundle = z.infer<typeof SiteBundle>;
 
+/** Room for the longest name, email address and password there can be, and little more: most of these can be sent by anyone at all. */
+const FORM = 4096;
+
 export const routes = {
   state: route('GET', '/api/state', 'anyone', { reply: AppState }),
-  setup: route('POST', '/api/setup', 'anyone', { body: z.object({ name: User.shape.name, email: Email, password: Password, code: z.string().max(40) }), reply: User }),
-  signIn: route('POST', '/api/sign-in', 'anyone', { body: z.object({ email: z.string().max(200), password: z.string().max(200) }), reply: User }),
-  signOut: route('POST', '/api/sign-out', 'anyone', { reply: Ok }),
-  changePassword: route('POST', '/api/me/password', 'viewer', { body: z.object({ current: z.string().max(200), next: Password }), reply: Ok }),
+  setup: route('POST', '/api/setup', 'anyone', { body: z.object({ name: User.shape.name, email: Email, password: Password, code: z.string().max(40) }), reply: User, limit: FORM }),
+  signIn: route('POST', '/api/sign-in', 'anyone', { body: z.object({ email: z.string().max(200), password: z.string().max(200) }), reply: User, limit: FORM }),
+  signOut: route('POST', '/api/sign-out', 'anyone', { reply: Ok, limit: FORM }),
+  changePassword: route('POST', '/api/me/password', 'viewer', { body: z.object({ current: z.string().max(200), next: Password }), reply: Ok, limit: FORM }),
 
   people: route('GET', '/api/people', 'admin', { reply: z.array(User) }),
   addPerson: route('POST', '/api/people', 'admin', { body: NewUser, reply: User }),

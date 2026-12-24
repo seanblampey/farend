@@ -1,14 +1,28 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { special } from '../shared/routes.ts';
 import type { Site } from '../shared/schema.ts';
 import { JPG, PNG, PRIVATE, WEBP, form, jpgWithNotes } from './test-pictures.ts';
-import { DAY, addSite, change, read, startKit, type Answer, type Client, type Kit } from './testkit.ts';
+import { DAY, PASSWORD, addSite, change, read, startKit, type Answer, type Client, type Kit } from './testkit.ts';
+
+/** While `isFull` is set, a file takes a few bytes and then there is no room for the rest. */
+const disk = vi.hoisted(() => ({ isFull: false }));
+vi.mock('node:fs/promises', async (original) => {
+  const { open, ...rest } = await original<typeof import('node:fs/promises')>();
+  return {
+    ...rest,
+    open: async (...a: Parameters<typeof open>) => {
+      const file = await open(...a);
+      if (disk.isFull) file.writeFile = async () => { await file.write('half'); throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }); };
+      return file;
+    },
+  };
+});
 
 let kit: Kit;
 let site: Site;
-beforeEach(async () => { kit = await startKit(); site = await addSite(kit); });
+beforeEach(async () => { disk.isFull = false; kit = await startKit(); site = await addSite(kit); });
 afterEach(() => kit.close());
 const said = (r: Answer): [number, string] => [r.status, r.body.error];
 
@@ -67,6 +81,14 @@ describe('adding a photo', () => {
     expect((await read(kit.viewer, site.id)).site.version).toBe(1);
   });
 
+  it('leaves no half a photo behind on a full disk, where it would take the last of the room', async () => {
+    disk.isFull = true;
+    expect(said(await send(kit.editor, JPG))).toEqual([507, 'disk-full']);
+    expect(files()).toEqual([]);
+    disk.isFull = false;
+    expect((await send(kit.editor, JPG)).status).toBe(200);
+  });
+
   it('stops at 15 MB', async () => {
     const big = (extra: number): Buffer => Buffer.concat([JPG, Buffer.alloc(15 * 1024 * 1024 - JPG.length + extra)]);
     expect((await send(kit.editor, big(0))).status).toBe(200);
@@ -115,16 +137,132 @@ describe('taking a photo away', () => {
 });
 
 describe('clearing up', () => {
-  it('sweeps away what a power cut left half done, and nothing else', async () => {
+  const saved = (name: string): string => join(kit.dir, name);
+  /** Farend clears up as it starts, and once a day after that. */
+  const run = async (days: number): Promise<void> => { for (let n = 0; n < days; n++) { kit.clock.pass(DAY); await kit.restart(); } };
+  /** Stops Farend and keeps its database under another name. */
+  const keepAs = async (name: string): Promise<void> => { await kit.app.close(); copyFileSync(saved('farend.db'), saved(name)); kit.clock.pass(1000); await kit.restart(); };
+  /** Starts Farend with another database in the place of its own, or with none. */
+  const startWith = async (name: string | null): Promise<void> => {
+    await kit.app.close();
+    rmSync(saved('farend.db'));
+    if (name) copyFileSync(saved(name), saved('farend.db'));
+    kit.clock.pass(1000);
+    await kit.restart();
+  };
+
+  it('keeps every photo for a week when an older database is put in, even one removed at the time', async () => {
+    const back = (await send(kit.editor, JPG)).body;
+    await change(kit.editor, site.id, [{ op: 'photo.remove', id: back.id }]);
+    await keepAs('older.db');
+    await change(kit.editor, site.id, [{ op: 'photo.add', photo: back }]);
+    const later = (await send(kit.editor, PNG)).body;
+    const both = [`${back.id}.jpg`, `${later.id}.png`].sort();
+    kit.clock.pass(20 * DAY);
+    await keepAs('right.db');
+
+    await startWith('older.db');
+    await run(6);
+    expect(files()).toEqual(both);
+    await startWith('right.db');
+    await run(9);
+    expect(files()).toEqual(both);
+    for (const p of [back, later]) expect((await get(await kit.signIn('vera@example.com'), p.id)).status).toBe(200);
+
+    // The week starts when nobody needs them, and doesn't go on from last time.
+    await startWith('older.db');
+    await run(6);
+    expect(files()).toEqual(both);
+    await run(2);
+    expect(files()).toEqual([]);
+    expect(kit.logs).toEqual(['Cleared away 2 photos nobody had needed for a week.']);
+  });
+
+  it('keeps them for as long as the database is an empty one, until somebody starts again with it', async () => {
+    await send(kit.editor, JPG);
+    kit.clock.pass(20 * DAY);
+    await startWith(null);
+    await run(10);
+    expect(files()).toHaveLength(1);
+    await kit.stranger().call('setup', {}, { body: { name: 'Ada Admin', email: 'ada@example.com', password: PASSWORD, code: kit.app.farend.setupCode() } });
+    await run(7);
+    expect(files()).toHaveLength(1);
+    await run(2);
+    expect(files()).toEqual([]);
+  });
+
+  it('sweeps away what a power cut left half done after a week, and nothing else', async () => {
     const { id } = (await send(kit.editor, JPG)).body;
     const old = new Date(Date.now() - 8 * DAY);
-    const put = (path: string, when: Date): string => { const f = join(kit.dir, 'photos', path); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, 'x'); utimesSync(f, when, when); utimesSync(join(f, '..'), when, when); return f; };
-    const gone = [put(`${site.id}/p_half.jpg.part`, old), put(`${site.id}/p_unknown.jpg`, old), put('import-w1/p_one.png', old)];
-    const kept = [put(`${site.id}/p_new.jpg`, new Date()), put('@eaDir/thumbnail.jpg@x', old), put(`${site.id}/notes.txt`, old), join(folder(), `${id}.jpg`)];
-    await kit.restart();
+    const put = (path: string): string => { const f = join(kit.dir, 'photos', path); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, 'x'); utimesSync(f, old, old); utimesSync(join(f, '..'), old, old); return f; };
+    const gone = [put(`${site.id}/p_half.jpg.part`), put(`${site.id}/p_unknown.jpg`), put('import-w1/p_one.png')];
+    const kept = [put('@eaDir/thumbnail.jpg@x'), put(`${site.id}/notes.txt`), join(folder(), `${id}.jpg`)];
+    await run(1); // sees them for the first time
+    await run(7);
+    expect([...gone, ...kept].filter((f) => !existsSync(f))).toEqual([]);
+    await run(1);
     expect(gone.filter((f) => existsSync(f))).toEqual([]);
     expect(kept.filter((f) => !existsSync(f))).toEqual([]);
-    expect(kit.logs).toEqual([]);
+    expect(kit.logs).toEqual(['Cleared away 3 photos nobody had needed for a week.']);
+  });
+
+  it('isn’t hurried by a clock that jumps ahead, as on a small computer that has just been started', async () => {
+    const spare = join(folder(), 'p_spare.jpg');
+    mkdirSync(folder(), { recursive: true });
+    writeFileSync(spare, 'x');
+    await run(1);
+    kit.clock.pass(300 * DAY);
+    await run(5);
+    expect(existsSync(spare)).toBe(true);
+    await run(3);
+    expect(existsSync(spare)).toBe(false);
+  });
+
+  describe('while a copy of the database lists a photo', () => {
+    const copy = (): string => saved('copies/farend-2026-12-20.db');
+    beforeEach(() => mkdirSync(saved('copies')));
+
+    it('keeps it, whether the photo or its whole site was removed, and lets it go with the copy', async () => {
+      const { id } = (await send(kit.editor, JPG)).body;
+      await keepAs('copies/farend-2026-12-20.db');
+      await change(kit.editor, site.id, [{ op: 'photo.remove', id }]);
+      await run(10);
+      expect(files()).toEqual([`${id}.jpg`]);
+      await kit.admin.call('removeSite', { id: site.id });
+      await run(10);
+      expect(files()).toEqual([`${id}.jpg`]);
+      expect(kit.logs).toEqual([]);
+      rmSync(copy());
+      await run(1);
+      expect(files()).toEqual([]);
+    });
+
+    it('keeps it when that site comes back from a file without it', async () => {
+      const { id } = (await send(kit.editor, JPG)).body;
+      await keepAs('copies/farend-2026-12-20.db');
+      await change(kit.editor, site.id, [{ op: 'photo.remove', id }]);
+      const other = (await send(kit.editor, PNG)).body;
+      const file = (await kit.viewer.send('GET', special.exportSite(site.id))).body;
+      await kit.admin.call('removeSite', { id: site.id });
+      expect((await kit.admin.call('importSite', {}, { body: file })).body.id).toBe(site.id);
+      expect(files()).toEqual([`${id}.jpg`, `${other.id}.png`].sort());
+      expect((await get(kit.viewer, other.id)).status).toBe(200);
+    });
+
+    it('isn’t put off by a damaged copy, and clears nothing away while there is one it can’t read', async () => {
+      await send(kit.editor, JPG);
+      writeFileSync(copy(), 'not a database, or not any more'.repeat(50));
+      await kit.admin.call('removeSite', { id: site.id });
+      expect(existsSync(folder())).toBe(false);
+      const spare = join(kit.dir, 'photos', 'import-w1', 'p_spare.jpg');
+      mkdirSync(join(spare, '..'));
+      writeFileSync(spare, 'x');
+      rmSync(copy());
+      mkdirSync(copy());
+      await run(10);
+      expect(existsSync(spare)).toBe(true);
+      expect(kit.logs.at(-1)).toContain('Old photos could not be cleared away');
+    });
   });
 
   it('says a photo isn’t there when its file has been lost', async () => {

@@ -37,16 +37,19 @@ export function check<T>(shape: z.ZodType<T>, value: unknown): T {
 
 /* ------------------------------------------------------------------ from any error to a reply */
 
-const megabytes = (bytes: number): string => `${Math.floor(bytes / (1024 * 1024))} MB`;
+const sizeWords = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} kB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
 type Coded = Error & { code?: string; errcode?: number; statusCode?: number };
 
 /** What to send back, or null when this is a fault in Farend rather than in what was asked. */
 export function asRefusal(error: unknown, limit = 0): Refusal | null {
   if (error instanceof Refusal) return error;
   if (error instanceof OpError) return new Refusal(409, error.problem, error.message, { index: error.index });
-  const { code = '', errcode, statusCode = 500 } = (error ?? {}) as Coded;
-  if (code === 'ENOSPC' || errcode === 13) return new Refusal(507, 'disk-full', 'The disk is full, so that could not be saved. Free up some space where Farend is running, then try again.');
-  if (code === 'FST_ERR_CTP_BODY_TOO_LARGE' || code === 'FST_REQ_FILE_TOO_LARGE') return new Refusal(413, 'too-big', `That is too big to send. The most Farend takes here is ${megabytes(limit)}.`);
+  const { code = '', errcode = 0, statusCode = 500 } = (error ?? {}) as Coded;
+  const kind = errcode & 0xff; // SQLite puts the details in the rest
+  if (code === 'ENOSPC' || kind === 13) return new Refusal(507, 'disk-full', 'The disk is full, so that could not be saved. Free up some space where Farend is running, then try again.');
+  if (code === 'EROFS' || kind === 8) return new Refusal(507, 'disk-locked', 'Farend isn’t allowed to save anything in its data folder. Its disk may have been locked after a fault. Look into that where Farend is running, then try again.');
+  if (code === 'EIO' || kind === 10) return new Refusal(507, 'disk-failing', 'The disk Farend keeps its data on isn’t working properly, so that could not be saved. Save a copy of your sites while you still can, then have that disk looked at.');
+  if (code === 'FST_ERR_CTP_BODY_TOO_LARGE' || code === 'FST_REQ_FILE_TOO_LARGE') return new Refusal(413, 'too-big', `That is too big to send. The most Farend takes here is ${sizeWords(limit)}.`);
   if (code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE') return new Refusal(415, 'wrong-type', 'Farend can’t read that kind of request.');
   if (code === 'FST_ERR_CTP_INVALID_JSON_BODY') return badRequest('That request arrived damaged. Try again.');
   // Whatever else the web framework turned away. Its own words are for programmers, so they stay out of the reply.

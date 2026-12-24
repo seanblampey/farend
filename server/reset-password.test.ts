@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -52,6 +52,11 @@ describe('a forgotten password', () => {
 
   it('waits until Farend has been stopped', async () => {
     await expect(resetPassword(kit.dir, 'ada@example.com', quick)).rejects.toThrow('Another Farend is already using');
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('doesn’t say nothing is there when this account may not look', async () => {
+    chmodSync(kit.dir, 0);
+    try { await expect(resetPassword(kit.dir, 'ada@example.com', quick)).rejects.toThrow('Farend isn’t allowed to read and write in'); } finally { chmodSync(kit.dir, 0o700); }
   });
 });
 

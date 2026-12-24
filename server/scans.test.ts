@@ -1,7 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScanError } from '../discovery/index.ts';
 import type { NewCredential, Site, SiteEvent, SiteLive } from '../shared/schema.ts';
-import { ASK, addSite, host, listen, read, report, stages, startKit, until, type Answer, type Kit, type Listener } from './testkit.ts';
+import { ASK, HOUR, addSite, host, listen, read, report, stages, startKit, until, type Answer, type Kit, type Listener } from './testkit.ts';
+
+/** Changes that match it no longer fit on the disk. The database then turns them away like this. */
+const disk = vi.hoisted(() => ({ full: null as RegExp | null }));
+vi.mock('./db.ts', async (original) => {
+  const { openDb, ...rest } = await original<typeof import('./db.ts')>();
+  const makeRoom = (sql: string): void => { if (disk.full?.test(sql)) throw Object.assign(new Error('database or disk is full'), { errcode: 13 }); };
+  return {
+    ...rest,
+    openDb: (...a: Parameters<typeof openDb>) => {
+      const db = openDb(...a);
+      return { ...db, run: (...x: Parameters<typeof db.run>) => { makeRoom(x[0]); return db.run(...x); }, all: (...x: Parameters<typeof db.all>) => { if (!x[0].startsWith('SELECT')) makeRoom(x[0]); return db.all(...x); } };
+    },
+  };
+});
 
 let kit: Kit;
 let site: Site;
@@ -90,6 +104,19 @@ describe('scanning', () => {
     page.close();
   });
 
+  it('gives a scan with a lot to do longer than a small one', async () => {
+    await kit.close();
+    await open({ scanLimitMs: undefined });
+    const second = await addSite(kit, 'Second');
+    kit.scanner.answer = (o) => { o.onStages?.(stages('running')); return new Promise(() => {}); };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await scan();
+    await scan({ targets: ['10.20.0.0/16'], speed: 'gentle' }, second.id);
+    vi.advanceTimersByTime(HOUR);
+    vi.useRealTimers();
+    expect(runs().map((r) => r.options.signal?.aborted)).toEqual([true, false]);
+  });
+
   it('lets go of a scan that won’t stop when it is told to', async () => {
     const page = await listen(kit, kit.viewer, site.id);
     kit.scanner.deaf = true;
@@ -101,6 +128,17 @@ describe('scanning', () => {
     expect((await live()).hosts).toEqual([]);
     kit.scanner.deaf = false;
     page.close();
+  });
+
+  it('can be stopped just as its site is removed', async () => {
+    kit.scanner.deaf = true;
+    await scan();
+    const stop = kit.editor.call('stopScan', { id: site.id });
+    await until(() => runs()[0].options.signal?.aborted);
+    const remove = kit.admin.call('removeSite', { id: site.id });
+    await until(async () => (await kit.viewer.call('site', { id: site.id })).status === 404);
+    runs()[0].finish({ hosts: [host(1)] });
+    expect([(await stop).body, (await remove).body, kit.logs]).toEqual([{ ok: true }, { ok: true }, []]);
   });
 
   it('explains when the scanner itself breaks, and carries on', async () => {
@@ -133,6 +171,71 @@ describe('scanning', () => {
     expect(runs()[0].options.signal?.aborted).toBe(true);
     expect(kit.logs).toEqual([]);
     expect((await live()).lastScan).toBeNull();
+  });
+});
+
+describe('scanning when the disk is full', () => {
+  afterEach(() => { disk.full = null; });
+  const FULL = 'The disk is full, so that could not be saved. Free up some space where Farend is running, then try again.';
+
+  it('doesn’t start, and leaves nothing in the way of the next one', async () => {
+    const second = await addSite(kit, 'Second');
+    disk.full = /./;
+    for (const id of [site.id, second.id, site.id]) expect((await scan({}, id)).body).toEqual({ error: 'disk-full', message: FULL });
+    expect(runs()).toEqual([]);
+    disk.full = null;
+    for (const id of [site.id, second.id]) expect((await scan({}, id)).status).toBe(200);
+  });
+
+  it('says so when it fills up on the way, and then can be done again', async () => {
+    const page = await listen(kit, kit.viewer, site.id);
+    kit.scanner.answer = () => { disk.full = /./; return report({ hosts: [host(1)] }); };
+    const { scanId } = (await scan()).body;
+    expect(await ended(page)).toEqual({ type: 'scan-ended', scanId, ok: false, message: FULL });
+    disk.full = null;
+    kit.scanner.answer = null;
+    expect((await scan()).status).toBe(200);
+    page.close();
+  });
+
+  it('goes on watching by itself once there is room again, and only mentions it once', async () => {
+    await kit.close();
+    await open({ watchMs: 5 });
+    kit.scanner.answer = () => report({ hosts: [host(1)] });
+    await kit.editor.call('setWatch', { id: site.id }, { body: { on: true, every: 15, request: ASK } });
+    await until(async () => (await live()).lastScan);
+    for (let looks = 1; looks < 3; looks++) {
+      disk.full = /./;
+      kit.clock.pass(HOUR);
+      await until(() => kit.logs.length === looks);
+      await new Promise((r) => setTimeout(r, 60));
+      expect([runs().length, kit.logs]).toEqual([looks, Array(looks).fill(`A watched site could not be looked at: ${FULL}`)]);
+      disk.full = null;
+      await until(() => runs().length === looks + 1);
+    }
+  });
+
+  it('waits rather than watch without its saved logins', async () => {
+    await kit.close();
+    await open({ watchMs: 5 });
+    const login = (await kit.admin.call('addCredential', {}, { body: { type: 'snmp-community', name: 'Switches', community: 'hush-hush' } })).body;
+    disk.full = /credentials/;
+    await kit.editor.call('setWatch', { id: site.id }, { body: { on: true, every: 15, request: { ...ASK, credentialIds: [login.id] } } });
+    await until(() => kit.logs.length);
+    disk.full = null;
+    await until(() => runs().length);
+    expect(runs()[0].options.credentials).toHaveLength(1);
+  });
+
+  it('keeps a saved login that can’t be taken out of every watch', async () => {
+    const { id } = (await kit.admin.call('addCredential', {}, { body: { type: 'snmp-community', name: 'Switches', community: 'hush-hush' } })).body;
+    await kit.editor.call('setWatch', { id: site.id }, { body: { on: false, every: 15, request: { ...ASK, credentialIds: [id] } } });
+    disk.full = /UPDATE live/;
+    expect((await kit.admin.call('removeCredential', { id })).body).toEqual({ error: 'disk-full', message: FULL });
+    disk.full = null;
+    expect([(await kit.editor.call('credentials')).body.length, (await live()).watch.request?.credentialIds]).toEqual([1, [id]]);
+    expect((await kit.admin.call('removeCredential', { id })).status).toBe(200);
+    expect((await live()).watch.request?.credentialIds).toEqual([]);
   });
 });
 

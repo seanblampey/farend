@@ -94,6 +94,7 @@ export function Logins({ heading, logins, problem, mayChange, onChange, onKept, 
           {open.login.type === 'unifi'
             ? 'Farend forgets the key and stops asking that console. To use it again you would have to make a new key, because this one can’t be shown.'
             : 'Farend forgets it and stops using it on your switches. Nothing changes on the switches themselves.'}
+          {!open.login.siteId && ' It’s for every site, so it goes from all of them.'}
         </Confirm>
       )}
     </>

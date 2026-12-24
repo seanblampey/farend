@@ -43,4 +43,19 @@ describe('passwords', () => {
     expect(refused[0].reason).toMatchObject({ status: 503, kind: 'busy' });
     expect(await real.matches('x', null)).toBe(false); // and carries on afterwards
   });
+
+  it('never makes people it knows wait behind strangers', async () => {
+    const some = createPasswords({ N: 2 ** 13, r: 8, p: 1 });
+    let done = 0;
+    const strangers = Array.from({ length: 20 }, () => some.matches('x', null).then(() => { done++; }));
+    expect(await some.matches('x', null, true)).toBe(false);
+    expect(done).toBeLessThan(10);
+    await Promise.all(strangers);
+  });
+
+  it('never turns away a new password, however busy it is', async () => {
+    const tries = Promise.allSettled(Array.from({ length: 30 }, () => quick.matches('x', null, true)));
+    expect(await quick.hash('correct horse battery')).toMatch(/^scrypt/);
+    expect((await tries).filter((t) => t.status === 'rejected')).toHaveLength(10);
+  });
 });

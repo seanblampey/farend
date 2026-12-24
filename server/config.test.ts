@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import { StartProblem, checkNode, readConfig, type Trusts } from './config.ts';
-import { countAs, isLocalName, isNearby, isPublicAddress, isThisComputer, tidyAddress } from './ip.ts';
 
 const read = (env: Record<string, string>) => readConfig(env, '/somewhere');
 
@@ -37,27 +36,12 @@ describe('the Node it runs on', () => {
   it('has to be new enough, and says so when it isn’t', () => {
     for (const old of ['18.20.4', '20.19.0', '22.4.0', '22.17.9']) expect(() => checkNode(old)).toThrow(`It needs Node 22.18 or newer, and this computer has ${old}.`);
     for (const fine of ['22.18.0', '22.24.0', '23.0.0', '24.1.0']) expect(() => checkNode(fine)).not.toThrow();
-    expect(pkg.engines.node).toBe('>=22.18');
+    expect(pkg.engines.node).toBe('>=22.18 <26 || >=26.15.1');
   });
-});
-
-describe('addresses', () => {
-  it('knows this computer however it is written', () => {
-    expect(['127.0.0.1', '127.9.9.9', '::1', '::ffff:127.0.0.1'].every(isThisComputer)).toBe(true);
-    expect(['10.0.0.1', '::ffff:10.0.0.1', '', undefined, 'localhost'].some((x) => isThisComputer(x))).toBe(false);
-    expect(['localhost', 'LOCALHOST:4870', 'farend.localhost', '127.0.0.1:4870', '[::1]:4870'].every(isLocalName)).toBe(true);
-    expect(['evil.example', 'localhost.evil.example', '10.20.0.5:4870', '127.0.0.1.evil.example', ''].some(isLocalName)).toBe(false);
-  });
-  it('tells private from public', () => {
-    expect(['10.20.0.1', '172.31.0.1', '192.168.8.1', '169.254.1.1', '100.64.0.1', 'fe80::1%eth0', 'fd12::1'].every(isNearby)).toBe(true);
-    expect(['203.0.113.7', '2001:db8::1', '172.32.0.1'].every(isPublicAddress)).toBe(true);
-    expect(['10.20.0.1', 'unifi.example.com', ''].some(isPublicAddress)).toBe(false);
-  });
-  it('counts a whole IPv6 network as one caller', () => {
-    expect(tidyAddress('::ffff:10.20.0.9')).toBe('10.20.0.9');
-    expect(countAs('10.20.0.9')).toBe('10.20.0.9');
-    expect(countAs('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
-    expect(countAs('2001:0db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
-    expect(countAs('::1')).toBe('0:0:0:0::/64');
+  it('can’t be one with a hole that lets strangers in, and says which to get', () => {
+    for (const open of ['26.0.0', '26.4.1', '26.15.0', '27.0.0-alpha.0.3.0']) {
+      expect(() => checkNode(open)).toThrow(`This computer has Node ${open}, which has a security hole that others on the network could use to break in. Get 26.15.1 or newer from https://nodejs.org, then try again.`);
+    }
+    for (const fine of ['24.12.0', '25.2.0', '26.15.1', '26.16.0', '27.0.0-alpha.0.4.0', '27.0.0', '28.1.0']) expect(() => checkNode(fine)).not.toThrow();
   });
 });

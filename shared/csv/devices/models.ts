@@ -1,5 +1,6 @@
 // Which equipment a maker and a model in a sheet mean, and what to draw when nobody has heard of it.
 import { portsOf } from '../../faceplate.ts';
+import { GENERIC } from '../../library/generic.ts';
 import { findModel, LIBRARY, standIn } from '../../library/index.ts';
 import { codeFor } from '../../live/suggest/ids.ts';
 import { lookup } from '../../lookup.ts';
@@ -37,9 +38,10 @@ export class Models {
     return this.withNames(drawn && !isGeneral(drawn) ? drawn : findModel(maker, model) ?? drawn ?? this.general(kind, model), maker, model, kind);
   }
 
-  /** What to draw for something nobody has named the model of. */
-  general(kind: DeviceKind, words = ''): Template {
-    const t = standIn(kind, Number(/\b(\d{1,2})[ -]?ports?\b/i.exec(words)?.[1] ?? 0));
+  /** What to draw for something nobody has named the model of. The words can say how many ports it has, and whether they give power. */
+  general(kind: DeviceKind, words: string): Template {
+    const usual = standIn(kind, Number(/\b(\d{1,2})(?:[ -]?(?:ports?|way)|p)\b/i.exec(words)?.[1] ?? 0));
+    const t = (/(?<!\b(?:no|non|not|without)[ -])\bpoe\b/i.test(words) && GENERIC.find((x) => x.id === `${usual.id}-poe`)) || usual;
     return this.templates[t.id] ?? t;
   }
 

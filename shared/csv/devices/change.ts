@@ -76,7 +76,7 @@ export class Changes {
       return !t || t.id === now.id ? null : fits(t) ? t : this.models.withNames(now, s.maker, s.model, kind);
     }
     if (kind === d.kind || !isGeneral(now) || s.model) return null;
-    const t = this.models.general(kind, d.name);
+    const t = this.models.general(kind, `${s.kindWords} ${d.name}`);
     return t.id !== now.id && fits(t) ? t : null;
   }
 }

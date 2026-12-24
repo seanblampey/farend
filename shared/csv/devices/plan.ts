@@ -80,7 +80,7 @@ export function planDevices(site: Site, sheet: Opened, { flip = [], racks }: Cho
   const add = (s: Said): void => {
     const model = models.named(s, s.kind ?? 'other', null);
     const kind = s.kind ?? (model && model.kind !== 'other' ? model.kind : [s.name, s.model, s.hostname].map(guessKind).find((k) => k !== 'other') ?? 'other');
-    const t = models.use(models.named(s, kind, null) ?? models.general(kind, `${s.model} ${s.name}`));
+    const t = models.use(models.named(s, kind, null) ?? models.general(kind, `${s.kindWords} ${s.name}`));
     const { name, flag, ip, mac, hostname, serial, asset, firmware, link } = s;
     const notes = [s.notes, s.extra].filter(Boolean).join('\n').slice(0, 4000);
     const m = places.read(s);

@@ -1,5 +1,5 @@
 // Every device at a site: made for finding one quickly, and for tidying up several at once.
-import { Bell, BellOff, ChevronDown, CircleCheck, DoorOpen, Ellipsis, FileDown, FileUp, ListChecks, Plus, Printer, Trash2 } from 'lucide-react';
+import { Bell, BellOff, ChevronDown, CircleCheck, DoorOpen, Ellipsis, FileDown, FileUp, ListChecks, Move, Plus, Printer, Trash2 } from 'lucide-react';
 import { useDeferredValue, useLayoutEffect, useMemo } from 'react';
 import { Link, useSearch } from 'wouter';
 import { devicesToCsv } from '../../../shared/csv.ts';
@@ -8,11 +8,11 @@ import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, saveFile, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, RackIcon, saveFile, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { deviceBlock, deviceCols } from './device-cells.tsx';
-import { DEVICE_TODO, EVERY_DEVICE, confirmDevices, deviceRows, matchDevices, moveDevices, removeDevices, siftDevices, watchDevices, type DeviceFilter, type DeviceRow } from './devices.ts';
+import { DEVICE_TODO, EVERY_DEVICE, confirmDevices, deviceRows, matchDevices, moveDevices, rackDevices, removeDevices, siftDevices, watchDevices, type DeviceFilter, type DeviceRow } from './devices.ts';
 import { Finding, NothingFits, Pick } from './Finding.tsx';
 import s from './list.module.css';
 import { byWords, sortBy } from './lists.ts';
@@ -101,9 +101,12 @@ function Devices() {
             <Picked many={chosen.length} total={rows.length} one="device" onAll={() => l.pick(new Set(rows.map((r) => r.id)))} onNone={l.pickNone}>
               <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(confirmDevices(chosen), 'They were all confirmed already')}>Confirm</Button>
               <Button size="small" icon={watchOn || !answer.length ? <Bell size={16} /> : <BellOff size={16} />} disabled={!answer.length} onClick={() => bulk(watchDevices(chosen, watchOn), 'Nothing to change')}>{watchOn || !answer.length ? 'Watch' : 'Stop watching'}</Button>
-              <Menu label="Move to a room" button={<Button size="small" icon={<DoorOpen size={16} />} disabled={!chosen.length}>Move to a room<ChevronDown size={14} aria-hidden="true" /></Button>}>
-                {[...site.rooms].sort((a, b) => byWords(a.name, b.name)).map((r) => <MenuItem key={r.id} onSelect={() => bulk(moveDevices(chosen, r), `They are all in ${r.name} already`)}>{r.name}</MenuItem>)}
+              <Menu label="Move them to a rack or a room" button={<Button size="small" icon={<Move size={16} />} disabled={!chosen.length}>Move<ChevronDown size={14} aria-hidden="true" /></Button>}>
+                {[...site.racks].sort((a, b) => a.order - b.order).map((r) => <MenuItem key={r.id} icon={<RackIcon size={17} />} onSelect={() => { const b = rackDevices(site, chosen, r); bulk(b, b.nothing); }}>{r.name}</MenuItem>)}
+                {site.racks.length > 0 && <MenuRule />}
+                {[...site.rooms].sort((a, b) => byWords(a.name, b.name)).map((r) => <MenuItem key={r.id} icon={<DoorOpen size={17} />} onSelect={() => bulk(moveDevices(chosen, r), `They are all in ${r.name} already`)}>{r.name}</MenuItem>)}
                 {site.rooms.length > 0 && <MenuRule />}
+                <MenuItem icon={<Plus size={17} />} onSelect={() => openEditor({ type: 'rack-new' })}>Add a rack</MenuItem>
                 <MenuItem icon={<Plus size={17} />} onSelect={() => openEditor({ type: 'rooms' })}>Add a room</MenuItem>
               </Menu>
               <Button size="small" look="danger" icon={<Trash2 size={16} />} disabled={!chosen.length} onClick={() => bulk(removeDevices(site, chosen), '')}>Remove</Button>

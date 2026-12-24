@@ -6,7 +6,7 @@ import { count } from '../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { Button, Check, DeviceIcon, Menu, MenuItem, RackIcon, say } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
-import { fillRack, nowhereToGo, sayFilled } from '../rack/fill.ts';
+import { fillRack, goesIn, nowhereToGo, sayFilled } from '../rack/fill.ts';
 import { useFrame } from './Card.tsx';
 import s from './inspect.module.css';
 import { Section } from './parts.tsx';
@@ -29,17 +29,18 @@ export function Unracked({ gear }: { gear: Device[] }) {
   const words = putWords(chosen.length, gear.length);
 
   const put = async (rack: Rack) => {
-    const fill = fillRack(site, rack.id, chosen);
-    if (fill.left.length === chosen.length) { say(`There is no room left in ${rack.name}. Try another rack`, { tone: 'bad' }); return; }
+    const going = goesIn(rack, chosen);
+    const fill = fillRack(site, rack.id, going);
+    if (fill.left.length === going.length) { say(`There is no room left in ${rack.name}. Try another rack`, { tone: 'bad' }); return; }
     setBusy(true);
-    const done = await store.getState().change(fill.ops, sayFilled(rack.name, chosen, fill));
+    const done = await store.getState().change(fill.ops, sayFilled(rack.name, going, fill));
     setBusy(false);
     // Straight on to dragging them where they really are, where the picture allows it.
     if (done && zoomTo) store.getState().setMode('edit');
   };
   return (
     <Section title="Not in a rack yet" end={<span className="quiet num">{gear.length}</span>}>
-      <p className="quiet">The network can’t say where things stand. Put {gear.length === 1 ? 'it' : 'them'} in a rack here, then drag {gear.length === 1 ? 'it' : 'each one'} to where it really is.</p>
+      <p className="quiet">{gear.length === 1 ? 'This usually stands in a rack. Put it in one here, then drag it to where it really is.' : 'These usually stand in a rack. Put them in one here, then drag each one to where it really is.'}</p>
       <ul className={s.waiting}>
         {(showAll ? gear : gear.slice(0, FIRST)).map((d) => (
           <li key={d.id}>
@@ -57,7 +58,10 @@ export function Unracked({ gear }: { gear: Device[] }) {
             ? <Button look="main" busy={busy} disabled={!chosen.length} onClick={() => void put(racks[0])}>{words} in {racks[0].name}</Button>
             : (
               <Menu label="Which rack" button={<Button look="main" busy={busy} disabled={!chosen.length}>{words} in a rack</Button>}>
-                {racks.map((r) => <MenuItem key={r.id} icon={<RackIcon size={17} />} onSelect={() => void put(r)}>{r.name}</MenuItem>)}
+                {racks.map((r) => {
+                  const n = goesIn(r, chosen).length;
+                  return <MenuItem key={r.id} icon={<RackIcon size={17} />} disabled={!n} end={n < chosen.length && `${n || 'none'} of them`} onSelect={() => void put(r)}>{r.name}</MenuItem>;
+                })}
               </Menu>
             )}
       </div>

@@ -5,7 +5,7 @@ import { FIRST_RACK, makeDevice, makeRack, makeSite } from '../../../shared/make
 import { applyOps } from '../../../shared/ops.ts';
 import { GENERIC } from '../../../shared/library/generic.ts';
 import type { Device, Site } from '../../../shared/schema.ts';
-import { fillRack, nowhereToGo, sayFilled, unracked } from './fill.ts';
+import { fillRack, goesIn, nowhereToGo, sayFilled, unracked } from './fill.ts';
 
 const NOWHERE = { type: 'room', roomId: null, spot: '' } as const;
 const gear = (name: string, templateId: string): Device => {
@@ -27,6 +27,25 @@ describe('gear waiting for a rack', () => {
     expect(unracked(s).map((d) => d.name)).toEqual(['Switch', 'Battery']);
   });
   it('is empty once everything has a place', () => { expect(unracked(demoSite())).toEqual([]); });
+  it('takes in rack gear that came with only a room, as from a spreadsheet, where that room has a rack', () => {
+    const inRoom = (d: Device, roomId: string, spot = ''): Device => ({ ...d, place: { type: 'room', roomId, spot } });
+    const s: Site = {
+      ...site([
+        inRoom(gear('Switch 1', 'gen-switch-24-poe'), 'cupboard'), inRoom(gear('Switch 2', 'gen-switch-24-poe'), 'office'), inRoom(gear('Switch 3', 'gen-switch-24-poe'), 'cupboard', 'On the wall'),
+        inRoom(gear('Little switch', 'gen-switch-8-poe'), 'cupboard'), inRoom(gear('Access point', 'gen-ap'), 'cupboard'), gear('Switch 4', 'gen-switch-24-poe'),
+      ]),
+      rooms: [{ id: 'cupboard', name: 'Comms cupboard' }, { id: 'office', name: 'Office' }],
+      racks: [makeRack({ id: 'main', name: 'Main rack', units: 24, roomId: 'cupboard' })],
+    };
+    expect(unracked(s).map((d) => d.name)).toEqual(['Switch 1', 'Switch 4']);
+    expect(unracked({ ...s, racks: [] }).map((d) => d.name)).toEqual(['Switch 4']);
+  });
+  it('only goes in a rack in the room it is in, when it has one', () => {
+    const [here, anywhere] = [{ ...gear('Switch 1', 'gen-switch-24-poe'), place: { type: 'room', roomId: 'cupboard', spot: '' } as const }, gear('Switch 2', 'gen-switch-24-poe')];
+    const [inIt, elsewhere] = [makeRack({ name: 'Main rack', roomId: 'cupboard' }), makeRack({ name: 'Second rack', roomId: 'office' })];
+    expect(goesIn(inIt, [here, anywhere])).toEqual([here, anywhere]);
+    expect(goesIn(elsewhere, [here, anywhere])).toEqual([anywhere]);
+  });
   it('starts with the switch that has the most plugged into it', () => {
     const demo = demoSite();
     const loose = { ...demo, devices: demo.devices.map((d) => (d.kind === 'switch' ? { ...d, place: NOWHERE } : d)) };

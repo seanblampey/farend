@@ -22,6 +22,7 @@ function join(a: Said, b: Said, problems: Problem[]): void {
     if (fact === 'model' ? !a.model : !a[fact]) Object.assign(a, fact === 'model' ? { maker: b.maker, model: b.model } : { [fact]: b[fact] });
     else if (key(wordsFor(a, fact)) !== key(wordsFor(b, fact))) problems.push({ row: b.n, message: `Row ${a.n} gives this device another ${WORDS[fact]}, so ${wordsFor(b, fact)} was left out.` });
   }
+  a.kindWords ||= b.kindWords;
   if (!Object.values(a.where).some(Boolean)) a.where = b.where;
   if (b.notes && !a.notes.includes(b.notes)) a.notes = [a.notes, b.notes].filter(Boolean).join('\n').slice(0, 4000);
   a.extra ||= b.extra;

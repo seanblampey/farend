@@ -24,6 +24,8 @@ export type Said = {
   /** What it goes by when the sheet has no name for it. '' when it has. */
   namedBy: '' | 'hostname' | 'asset tag' | 'address' | 'serial number';
   kind: DeviceKind | null;
+  /** The words the kind was read from. '24-port switch' says more than that it is a switch. */
+  kindWords: string;
   maker: string; model: string;
   where: Where;
   ip: string; mac: string; hostname: string; serial: string; asset: string; firmware: string; link: string;
@@ -54,7 +56,7 @@ export function deviceRows(sheet: Opened, problems: Problem[]): Said[] {
     const facts = Object.fromEntries((['maker', 'model', 'mac', 'ip', 'hostname', 'serial', 'asset', 'firmware', 'link', 'flag'] as const).map((f) => [f, cell(f)])) as Pick<Said, 'maker' | 'model' | 'mac' | 'ip' | 'hostname' | 'serial' | 'asset' | 'firmware' | 'link' | 'flag'>;
     const place = cell('place');
     return {
-      n, ours: true, name: cell('name').slice(0, 120).trim(), namedBy: '', ...facts, ip: facts.ip.toLowerCase(), kind: KIND_OF.get(cell('kind')) ?? null, status: STATUS_OF.get(cell('status')) ?? null,
+      n, ours: true, name: cell('name').slice(0, 120).trim(), namedBy: '', ...facts, ip: facts.ip.toLowerCase(), kind: KIND_OF.get(cell('kind')) ?? null, kindWords: '', status: STATUS_OF.get(cell('status')) ?? null,
       where: { place: place === 'Not placed yet' ? '' : place, room: '', rack: '', u: 0 }, notes: raw(cells, at('notes')[0] ?? -1), extra: '',
     };
   };
@@ -96,7 +98,7 @@ export function deviceRows(sheet: Opened, problems: Problem[]): Said[] {
     const [name, namedBy]: [string, Said['namedBy']] = typed && !isAddress ? [typed, ''] : hostname ? [(ipsIn(hostname).length ? hostname : hostname.split('.')[0]).slice(0, 120), 'hostname'] : asset ? [asset.slice(0, 120), 'asset tag'] : ip || mac ? [ip || mac, 'address']
       : serial ? [`${kind ? `${DEVICE_KINDS[kind].one} ` : ''}${serial}`.slice(0, 120), 'serial number'] : ['', ''];
     return {
-      n, ours: false, name: name.trim(), namedBy, kind: kind === 'other' ? null : kind, maker: model ? maker : '', model, ip, mac, hostname, serial, asset, firmware, link, flag,
+      n, ours: false, name: name.trim(), namedBy, kind: kind === 'other' ? null : kind, kindWords, maker: model ? maker : '', model, ip, mac, hostname, serial, asset, firmware, link, flag,
       status: status === 'passing' ? null : status ?? (flag ? 'flagged' : null),
       where: { place, room: withHeading(heads[roomAt] ?? '', clean(roomAt)), rack: withHeading(heads[rackAt] ?? '', clean(rackAt)), u: readUnit(cell('u')) },
       notes: [...notes, lost.join(' ')].filter(Boolean).join('\n').slice(0, 4000), extra,

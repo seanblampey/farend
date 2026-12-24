@@ -1,10 +1,11 @@
 // What the devices page knows about each device: what there is to do about it and why, how the filters count, and what choosing several can do.
 import { deviceLive, mainIp, type Suggestion } from '../../../shared/live.ts';
 import { canAnswer, describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
-import type { Device, DeviceKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
+import type { Device, DeviceKind, Op, Rack, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
 import { farEnd, networkMap } from '../../../shared/trace.ts';
 import { DEVICE_KINDS, count, isPowerPort, takesPower } from '../../../shared/words.ts';
+import { fillRack, inRackOrder, sayFilled } from '../rack/fill.ts';
 import { byWords, sift, tally } from './lists.ts';
 import { isWanted, todoOptions, type Want } from './todo.ts';
 
@@ -148,6 +149,14 @@ export function moveDevices(rows: DeviceRow[], room: { id: string; name: string 
   const ops = rows.filter(({ d }) => d.place.type !== 'room' || d.place.roomId !== room.id)
     .map(({ id }): Op => ({ op: 'device.update', id, patch: { place: { type: 'room', roomId: room.id, spot: '' } } }));
   return { ops, said: `${devices(ops.length)} moved to ${room.name}` };
+}
+
+/** Into the free units of a rack, in the order most people rack things. What is in there already stays where it is. `nothing` is why nothing is left to do. */
+export function rackDevices(site: Site, rows: DeviceRow[], rack: Rack): Bulk & { nothing: string } {
+  const gear = inRackOrder(site, rows.flatMap(({ d }) => (d.place.type === 'rack' && d.place.rackId === rack.id ? [] : [d])));
+  const fill = fillRack(site, rack.id, gear);
+  const isFull = gear.length > 0 && fill.left.length === gear.length;
+  return { ops: isFull ? [] : fill.ops, said: sayFilled(rack.name, gear, fill), nothing: isFull ? `There is no room for ${gear.length === 1 ? 'it' : 'any of them'} in ${rack.name}` : `They are all in ${rack.name} already` };
 }
 
 export function removeDevices(site: Site, rows: DeviceRow[]): Bulk {

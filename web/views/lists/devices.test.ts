@@ -4,10 +4,10 @@ import { demoSite } from '../../../shared/demo/site.ts';
 import { suggestions, type Suggestion } from '../../../shared/live.ts';
 import { findModel } from '../../../shared/library/index.ts';
 import { cord, device, siteOf } from '../../../shared/live/test-kit.ts';
-import { emptyLive, makeCable, makeDevice, portEnd } from '../../../shared/make.ts';
+import { emptyLive, makeCable, makeDevice, makeRack, portEnd } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Site } from '../../../shared/schema.ts';
-import { EVERY_DEVICE, NOWHERE, confirmDevices, deviceRows, matchDevices, moveDevices, pluggedInto, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
+import { EVERY_DEVICE, NOWHERE, confirmDevices, deviceRows, matchDevices, moveDevices, pluggedInto, rackDevices, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
 
 const site = demoSite();
 const live = emptyLive(site.id);
@@ -129,6 +129,22 @@ describe('changing several at once', () => {
     expect(confirmDevices(some('core')).ops).toEqual([]);
     expect(moveDevices(some('till-1', 'printer'), { id: 'room-taproom', name: 'Taproom' })).toMatchObject({ said: '1 device moved to Taproom', ops: [{ id: 'printer' }] });
   });
+  it('goes into a rack in one change, from whatever room it came with', () => {
+    const inRoom = { type: 'room', roomId: 'office', spot: 'Under the desk' } as const;
+    const [main, other] = [makeRack({ id: 'main', name: 'Main rack', units: 4 }), makeRack({ id: 'other', name: 'Second rack' })];
+    const s = siteOf([...[1, 2, 3].map((n) => device(`sw-${n}`, 'switch', { name: `Switch ${n}`, templateId: 'gen-switch-24', place: inRoom })), device('ups', 'ups', { name: 'Battery', templateId: 'gen-ups-2u', place: inRoom })],
+      { rooms: [{ id: 'office', name: 'Office' }], racks: [main, other] });
+    const all = (now: Site) => deviceRows(now, live, []);
+    const first = rackDevices(s, all(s), main);
+    expect(first.said).toBe('3 devices put in Main rack. 1 didn’t fit');
+    const { site: after, undo } = applyOps(s, first.ops);
+    expect(after.devices.map((d) => (d.place.type === 'rack' ? d.place.u : d.place.spot))).toEqual([4, 3, 2, 'Under the desk']);
+    expect(applyOps(after, undo).site.devices).toEqual(s.devices);
+    // Again, now that there is no room for the last one, and what is in there stays where it is.
+    expect(rackDevices(after, all(after), main)).toMatchObject({ ops: [], nothing: 'There is no room for it in Main rack' });
+    expect(rackDevices(after, all(after).slice(0, 3), main)).toMatchObject({ ops: [], nothing: 'They are all in Main rack already' });
+    expect(rackDevices(after, all(after), other).said).toBe('4 devices put in Second rack');
+  });
   it('only watches what can go quiet', () => {
     expect(watchDevices(some('panel-a', 'printer', 'core'), true)).toMatchObject({ said: 'Watching 1 device', ops: [{ id: 'printer', patch: { watch: true } }] });
     expect(watchDevices(some('panel-a', 'printer', 'core'), false)).toMatchObject({ said: 'No longer watching 1 device', ops: [{ id: 'core' }] });
@@ -152,6 +168,14 @@ describe('changing several at once', () => {
   it('counts a cable between two of them once', () => {
     expect(removeDevices(site, some('ups', 'pdu')).said).toBe('2 devices and 11 cables removed');
   });
+});
+
+it('fills a rack from thousands of devices without a wait', () => {
+  const s = siteOf(Array.from({ length: 5000 }, (_, i) => device(`d${i}`, i % 2 ? 'switch' : 'router', { name: `Box ${i}` })), { racks: [makeRack({ id: 'main', name: 'Main rack', units: 48 })] });
+  const start = performance.now();
+  const { said } = rackDevices(s, deviceRows(s, live, []), s.racks[0]);
+  expect(performance.now() - start).toBeLessThan(2000);
+  expect(said).toMatch(/^\d+ devices (?:and \d+ shelves )?put in Main rack\. 4,\d+ didn’t fit$/);
 });
 
 it('stays quick with 5,000 devices', () => {

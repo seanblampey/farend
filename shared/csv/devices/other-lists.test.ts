@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { planCsv } from '../../csv.ts';
 import { demoSite } from '../../demo/site.ts';
-import { whereIs } from '../../lookup.ts';
+import { templateOf, whereIs } from '../../lookup.ts';
 import { applyOps } from '../../ops.ts';
 import type { Site } from '../../schema.ts';
 import { empty, lines, load, named } from '../test-kit.ts';
@@ -177,6 +177,15 @@ describe('an inventory', () => {
     const { plan } = load(site, lines('Name,IP', 'POS terminal by the door,10.20.0.131'));
     expect(plan.summary).toBe('1 new device');
     expect(plan.problems).toEqual([{ row: 2, message: 'Till 1 has the address 10.20.0.131 too. If they are the same thing, give it the same name in both.' }]);
+  });
+  it('draws as many ports as the kind says, when no model is given', () => {
+    const drawn = (text: string) => { const { site: done, plan } = load(empty, text); expect(plan.problems).toEqual([]); return done.devices.map((d) => templateOf(done, d).model); };
+    expect(drawn(lines('Name,Kind', 'A,24-port switch', 'B,48 port PoE switch', 'C,24p switch', 'D,Switch (16 ports)', 'E,"Patch panel, 48 way"', 'F,PoE switch', 'G,Switch')))
+      .toEqual(['24-port switch', '48-port PoE switch', '24-port switch', '16-port switch', '48-port patch panel', '8-port PoE switch', '8-port switch']);
+    // A name can say it too. The kind comes first, and a model before both.
+    expect(drawn(lines('Name,Kind,Model', 'Shed 24 port,Switch,', 'Shed 8 port,24-port switch,', 'Old one,24-port switch,48-port switch'))).toEqual(['24-port switch', '24-port switch', '48-port switch']);
+    // On a second row about the same thing too.
+    expect(drawn(lines('Name,Kind,Serial', 'Shed,,SN-0001', 'Shed,24-port switch,SN-0001'))).toEqual(['24-port switch']);
   });
   it('skips rows that are about nothing', () => {
     const { plan } = load(empty, lines('Name,Type,IP', 'Spare,,', ',Switch,', 'n/a,n/a,n/a', 'Till 1,Till,'));

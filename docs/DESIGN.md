@@ -174,6 +174,10 @@ out in code, such as how much of the sheet shows on a phone while it is down. Wh
 and so does the width at which the page changes its whole layout (940 px). Where two things no longer fit beside each other, one goes
 under the other before any word is cut short. The story `journey` goes through every page this way.
 
+**Words beside a drawing.** A drawing gets as small as its room, and the words beside it don't. The names next to a flat rack are the
+size of small text everywhere else (`web/draw/beside.ts`), whether the rack is as wide as a laptop's screen or a phone's. Where two
+lines no longer fit beside one unit, the second one goes, and only a rack with more in it than there are lines makes the names smaller.
+
 **A window with little height**, such as on a phone on its side or a laptop with everything enlarged, gives its room to what it
 was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be
 seen above the keyboard, at once and not smoothly, because the browser stops a smooth move at the next letter.

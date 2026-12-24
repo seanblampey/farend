@@ -24,7 +24,7 @@
 .post { fill: #353d40; }
 .hollow { fill: #2a3134; }
 .back { fill: var(--sunk); }
-.unit { font-size: 9px; font-stretch: var(--narrow); font-weight: 560; fill: #a9b4b1; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.unit { font-size: 13px; font-stretch: var(--narrow); font-weight: 560; fill: #a9b4b1; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .gap { stroke: var(--line); stroke-width: 0.6; }
 .device { outline: none; }
 .device[data-click] { cursor: pointer; }
@@ -37,9 +37,10 @@
 .device[data-dim]:not(:focus-visible) { opacity: 0.4; }
 .lead { fill: none; stroke-linecap: round; }
 .leadEdge { fill: none; stroke: rgb(16 21 22 / 0.55); stroke-linecap: round; }
-.names { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
-.namesMore { font-size: 10px; font-weight: 440; fill: var(--ink-3); }
-.pointer { stroke: var(--line-2); stroke-width: 0.8; fill: none; }
+/* No wider than label tape, which is what they are measured as. */
+.names { font-stretch: 87.5%; font-weight: 640; fill: var(--ink); }
+.namesMore { font-stretch: 87.5%; font-weight: 460; fill: var(--ink-3); }
+.pointer { stroke: var(--line-2); stroke-width: 1px; vector-effect: non-scaling-stroke; fill: none; }
 .watchBad { fill: var(--led-bad); }
 @media print {
   .back { fill: #ffffff; }

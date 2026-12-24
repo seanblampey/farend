@@ -12,7 +12,7 @@ import { useCanEdit, useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff } from '../../app/theme.ts';
 import { siteLink } from '../../app/where.ts';
 import { notch, useBeside, useWide } from '../../app/wide.ts';
-import { RackDrawing } from '../../draw/RackDrawing.tsx';
+import { NamedRack } from '../../draw/NamedRack.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
 import type { Events3D, Hover3D, Jack3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
@@ -183,7 +183,7 @@ function Workspace() {
     : { top: 60, right: 14, bottom: low + bar.current + 20, left: 14 };
   const drawing = (
     <div className={s.drawings}>
-      {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><RackDrawing site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} names /></figure>)}
+      {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><NamedRack site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} /></figure>)}
     </div>
   );
   const room = box.current?.getBoundingClientRect();

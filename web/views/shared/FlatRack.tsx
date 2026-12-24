@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Target } from '../../../shared/live.ts';
 import { useSite } from '../../app/site.tsx';
+import { NamedRack } from '../../draw/NamedRack.tsx';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import type { Padding } from '../../draw/RackView.tsx';
 import s from './shared.module.css';
@@ -24,9 +25,10 @@ export function FlatRack({ rackId, side, selected, followed, near, padding: { to
     const [room, at] = [b.getBoundingClientRect(), it.getBoundingClientRect()];
     b.scrollBy({ left: shift(at.left, at.width, room.left + left, room.width - left - right, near), top: shift(at.top, at.height, room.top + top, room.height - top - bottom, near) });
   }, [near, selected, rackId, side, top, right, bottom, left]);
+  const Drawing = near ? RackDrawing : NamedRack;
   return (
     <div ref={box} className={s.flat} data-near={near || undefined} style={{ padding: `${top}px ${right}px ${bottom}px ${left}px` }}>
-      <RackDrawing className={s.drawing} site={site} rackId={rackId} live={live} side={side} selected={selected} followed={followed} onPick={onPick} names={!near} />
+      <Drawing className={s.drawing} site={site} rackId={rackId} live={live} side={side} selected={selected} followed={followed} onPick={onPick} />
     </div>
   );
 }

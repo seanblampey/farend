@@ -60,7 +60,7 @@ describe('the names beside a rack line up with the drawing', () => {
       const plan = planRack(rack, papers[0][1], 150);
       expect(plan.drawing.width / plan.drawing.scale).toBeCloseTo(width, 1);
       expect(plan.drawing.height / plan.drawing.scale).toBeCloseTo(height, 1);
-      const units = [...drawn.matchAll(/<text x="11" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)].map((m) => ({ y: Number(m[1]) - 3.2, u: Number(m[2]) }));
+      const units = [...drawn.matchAll(/<text x="11" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)].map((m) => ({ y: Number(m[1]) - 4.7, u: Number(m[2]) })); // a number stands that far under the middle of its unit
       expect(units).toHaveLength(rack.units);
       for (const { y, u } of units) expect(middleOf(rack, u, 1)).toBeCloseTo(y, 1);
     });

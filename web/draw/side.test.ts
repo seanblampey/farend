@@ -40,7 +40,7 @@ function rackWith(gear: (Partial<Device> & Pick<Device, 'name' | 'place'>)[], ki
 }
 const at = (u: number, side: 'front' | 'rear', offset = 0): Device['place'] => ({ type: 'rack', rackId: 'r', u, side, offset });
 const seen = (site: Site, side: 'front' | 'rear'): string[] => inView(site, 'r', side).map((x) => `${x.d.id} ${x.face}`);
-const drawn = (site: Site, side: 'front' | 'rear'): string => renderToStaticMarkup(createElement(RackDrawing, { site, rackId: 'r', side, names: true, onPick: () => {} }));
+const drawn = (site: Site, side: 'front' | 'rear'): string => renderToStaticMarkup(createElement(RackDrawing, { site, rackId: 'r', side, names: { px: 620, rem: 16 }, onPick: () => {} }));
 /** How far across the inside of the rack something is drawn, in millimetres. */
 const across = (site: Site, side: 'front' | 'rear', name: string): number => {
   const [, x] = new RegExp(`<g transform="translate\\(([\\d.]+) [^>]*aria-label="${name}[",]`).exec(drawn(site, side)) ?? [];

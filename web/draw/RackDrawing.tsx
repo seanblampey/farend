@@ -7,14 +7,16 @@ import { endKey, lookup, unitAt, unitsHigh } from '../../shared/lookup.ts';
 import { RACK_UNIT, RACK_WIDTH } from '../../shared/make.ts';
 import type { Device, Site, SiteLive, Template } from '../../shared/schema.ts';
 import { DEVICE_KINDS, capital, isRackBit } from '../../shared/words.ts';
+import { roomBeside } from './beside.ts';
 import s from './draw.module.css';
 import { Face, type Jack } from './Face.tsx';
 import { boxesOf, type Side } from './flat.ts';
 import { plugOf } from './lead.ts';
+import { measure } from './print.ts';
 import { inView, type InView } from './side.ts';
 import { spreadOut } from './spread.ts';
 
-type RackDrawingProps = {
+export type RackDrawingProps = {
   site: Site;
   rackId: string;
   live?: SiteLive | null;
@@ -24,8 +26,8 @@ type RackDrawingProps = {
   followed?: string[] | null;
   /** Makes it clickable. Devices can also be reached and chosen from the keyboard. */
   onPick?: (t: Target | null) => void;
-  /** Names of the gear down the right-hand side. */
-  names?: boolean;
+  /** Puts the names of the gear down the right-hand side. For that it has to know how wide the drawing is on the page, and what a `rem` comes to there, both in pixels. */
+  names?: { px: number; rem: number } | null;
   className?: string;
 };
 
@@ -56,7 +58,7 @@ function frameOf(t: Template) {
   return { x: inset, y: inset, width: t.width - 2 * inset, height: t.height - 2 * inset };
 }
 
-export function RackDrawing({ site, rackId, live = null, side = 'front', selected = null, followed = null, onPick, names = false, className }: RackDrawingProps) {
+export function RackDrawing({ site, rackId, live = null, side = 'front', selected = null, followed = null, onPick, names = null, className }: RackDrawingProps) {
   const l = lookup(site);
   const rack = l.rack.get(rackId);
   const chosen = useMemo(() => (followed ? new Set(followed) : null), [followed]);
@@ -67,8 +69,9 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
   if (!rack) return null;
   const inside = RACK_WIDTH[rack.inches];
   const tall = rack.units * RACK_UNIT;
-  const namesWide = names ? 250 : 0;
-  const total = inside + 2 * POST + namesWide;
+  const outside = inside + 2 * POST;
+  const named = names ? gear.filter((g) => !isRackBit(g.d.kind)).map((g) => ({ g, at: TOP + g.y + g.t.height / 2 })).sort((a, b) => a.at - b.at || a.g.x - b.g.x) : [];
+  const beside = names && roomBeside({ ...names, rack: outside, tall, count: named.length });
 
   const jackOf = ({ d, face }: InView) => (portId: string): Jack => {
     const panel = d.kind === 'patch-panel';
@@ -96,15 +99,14 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
     return a && b ? [{ id, d: leadPath(a, b) }] : [];
   });
 
-  const named = names ? spreadOut(gear.filter((g) => !isRackBit(g.d.kind)).map((g) => ({ g, at: TOP + g.y + g.t.height / 2 })).sort((a, b) => a.at - b.at || a.g.x - b.g.x), 28, TOP + 10, TOP + tall - 6) : [];
   return (
-    <svg viewBox={`0 0 ${total} ${tall + TOP * 2}`} className={`${s.rack} ${className ?? ''}`} role={onPick ? 'group' : 'img'} aria-label={`${rack.name}, ${side === 'front' ? 'from the front' : 'from behind'}`} onClick={onPick && (() => onPick(null))}>
-      <rect x={0} y={0} width={inside + 2 * POST} height={tall + TOP * 2} rx={5} className={s.post} />
+    <svg viewBox={`0 0 ${outside + (beside?.wide ?? 0)} ${tall + TOP * 2}`} className={`${s.rack} ${className ?? ''}`} role={onPick ? 'group' : 'img'} aria-label={`${rack.name}, ${side === 'front' ? 'from the front' : 'from behind'}`} onClick={onPick && (() => onPick(null))}>
+      <rect x={0} y={0} width={outside} height={tall + TOP * 2} rx={5} className={s.post} />
       <rect x={POST} y={TOP} width={inside} height={tall} className={s.back} />
       {Array.from({ length: rack.units }, (_, i) => (
         <g key={i}>
           {i > 0 && <path d={`M${POST} ${TOP + i * RACK_UNIT}h${inside}`} className={s.gap} />}
-          <text x={POST / 2} y={TOP + (i + 0.5) * RACK_UNIT + 3.2} className={s.unit}>{rack.units - i}</text>
+          <text x={POST / 2} y={TOP + (i + 0.5) * RACK_UNIT + 4.7} className={s.unit}>{rack.units - i}</text>
         </g>
       ))}
       {gear.map(({ d, t, face, x, y }) => (
@@ -118,15 +120,18 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
         </g>
       ))}
       {leads.map((k) => <g key={k.id} pointerEvents="none"><path d={k.d} className={s.leadEdge} strokeWidth={7.4} /><path d={k.d} className={s.lead} stroke="var(--jacket)" strokeWidth={5} /></g>)}
-      {named.map(({ g, at, y }) => {
+      {beside && spreadOut(named, beside.step, TOP + beside.step / 2, TOP + tall - beside.step / 2).map(({ g, at, y }) => {
         const quiet = live && deviceLive(site, live, g.d.id).state === 'quiet';
-        const left = inside + 2 * POST;
+        const { name, more } = beside;
+        const left = outside + 21;
+        const lamp = quiet ? name * 1.05 : 0;
+        const base = more ? y - name * 0.14 : y + name * 0.36;
         return (
           <g key={g.d.id}>
-            <path d={`M${left - POST + 2} ${at}H${left + 6}L${left + 16} ${y}`} className={s.pointer} />
-            {quiet && <rect x={left + 21} y={y - 9} width={8} height={5} rx={1} className={s.watchBad} />}
-            <text x={left + (quiet ? 34 : 21)} y={y - 1.5} className={s.names}>{clip(g.d.name, quiet ? 30 : 32)}</text>
-            <text x={left + 21} y={y + 9.5} className={`${s.namesMore} num`}>{[capital(unitAt(site, g.d)), g.d.ip].filter(Boolean).join(', ')}</text>
+            <path d={`M${outside - POST + 2} ${at}H${outside + 6}L${outside + 16} ${y}`} className={s.pointer} />
+            {quiet && <rect x={left} y={base - name * 0.56} width={name * 0.64} height={name * 0.4} rx={name * 0.08} className={s.watchBad} />}
+            <text x={left + lamp} y={base} fontSize={name} className={s.names}>{clip(g.d.name, (beside.wide - 21 - lamp) / name)}</text>
+            {more > 0 && <text x={left} y={y + more * 0.98} fontSize={more} className={`${s.namesMore} num`}>{clip([capital(unitAt(site, g.d)), g.d.ip].filter(Boolean).join(', '), (beside.wide - 21) / more)}</text>}
           </g>
         );
       })}
@@ -134,7 +139,13 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
   );
 }
 
-const clip = (t: string, n: number): string => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+/** Cuts words short to fit into `room`, which is counted in letters' sizes. */
+function clip(words: string, room: number): string {
+  if (measure(words, 'tape') <= room) return words;
+  const letters = [...words];
+  while (letters.length && measure(`${letters.join('')}…`, 'tape') > room) letters.pop();
+  return `${letters.join('').trimEnd()}…`;
+}
 
 /** A lead hanging between two jacks. */
 function leadPath(a: { x: number; y: number }, b: { x: number; y: number }): string {

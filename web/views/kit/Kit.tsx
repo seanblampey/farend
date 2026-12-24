@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { demoSite } from '../../../shared/demo/site.ts';
 import { emptyLive } from '../../../shared/make.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
-import { RackDrawing } from '../../draw/RackDrawing.tsx';
+import { NamedRack } from '../../draw/NamedRack.tsx';
 import {
   Bone, Button, Check, Confirm, Copy, DeviceIcon, Dialog, Empty, Fact, Facts, Field, IconButton, Key, LightSwitch, Logo, Menu, MenuItem, MenuRule, Page, Panel, PortLight, RecordStatus, SearchInput,
   Segments, Select, State, Swatch, Table, Tape, TextArea, TextInput, Waiting, say,
@@ -75,8 +75,8 @@ export function Kit() {
         <DeviceFace template={site.templates['gen-switch-24-poe']} label="A 24-port switch" name="Office switch" />
         <DeviceFace template={site.templates['gen-panel-24']} label="A patch panel" />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
-          <RackDrawing site={site} live={live} rackId="rack-main" names onPick={setPick} selected={pick} followed={run} />
-          <RackDrawing site={site} live={live} rackId="rack-pack" names onPick={setPick} selected={pick} />
+          <NamedRack site={site} live={live} rackId="rack-main" onPick={setPick} selected={pick} followed={run} />
+          <NamedRack site={site} live={live} rackId="rack-pack" onPick={setPick} selected={pick} />
         </div>
       </Panel>
       {open === 'dialog' && <Dialog title="Add a cable" onClose={() => setOpen(null)} foot={<><Button look="plain" onClick={() => setOpen(null)}>Cancel</Button><Button look="main">Add the cable</Button></>}><Field label="Label"><TextInput /></Field></Dialog>}

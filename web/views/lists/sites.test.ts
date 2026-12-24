@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteCard } from '../../../shared/schema.ts';
-import { byNeed, codeFrom, findSites, needsOf, sizeOf, summary } from './sites.ts';
+import { byNeed, codeFrom, copyName, findSites, needsOf, sameName, sizeOf, summary } from './sites.ts';
 
 const card = (name: string, p: Partial<SiteCard> = {}): SiteCard => ({ id: name.toLowerCase().replace(/\W+/g, '-'), name, code: '', address: '', updatedAt: '2026-12-01T01:00:00.000Z', racks: 1, devices: 12, cables: 20, toCheck: 0, quiet: 0, lastScanAt: '2026-12-20T01:00:00.000Z', uses: {}, ...p });
 
@@ -61,4 +61,31 @@ describe('a short code from the name', () => {
     expect(codeFrom('Depot', ['DEP', 'DEP2'])).toBe('DEP3');
     expect(codeFrom('Shop 1', ['S1'])).toBe('S1-2'); // S12 would look like shop 12
   });
+});
+
+describe('a copy of a site that is still here', () => {
+  it('gets a name that nothing else has', () => {
+    expect(copyName('Saltbush Brewing', ['Saltbush Brewing', 'Depot'])).toBe('Saltbush Brewing (copy)');
+    expect(copyName('Saltbush Brewing', ['Saltbush Brewing', 'saltbush  brewing (Copy)'])).toBe('Saltbush Brewing (copy 2)');
+    expect(copyName('Depot', ['Depot', 'Depot (copy)', 'Depot (copy 2)', 'Depot (copy 3)'])).toBe('Depot (copy 4)');
+  });
+  it('says so once, for a copy of a copy', () => {
+    expect(copyName('Depot (copy)', ['Depot', 'Depot (copy)'])).toBe('Depot (copy 2)');
+    expect(copyName('Depot (copy 2)', ['Depot (copy)', 'Depot (copy 2)'])).toBe('Depot (copy 3)');
+    expect(copyName('(copy)', ['(copy)'])).toBe('(copy) (copy)'); // that is all there is to its name
+  });
+  it('says so even when the one that is here has another name by now', () => {
+    expect(copyName('Saltbush Brewing', ['Saltbush Brewing Co'])).toBe('Saltbush Brewing (copy)');
+  });
+  it('fits, however long the name is', () => {
+    const long = 'Brewery '.repeat(15).trim(); // 119 letters
+    const name = copyName(long, [long]);
+    const second = copyName(long, [long, name]);
+    expect([name.length, name.slice(100), second.slice(100)]).toEqual([120, 'ery Brewery B (copy)', 'ery Brewery (copy 2)']);
+  });
+});
+
+it('takes two names for the same one when only capitals and spaces differ', () => {
+  expect(sameName(' Saltbush  Brewing', 'saltbush brewing')).toBe(true);
+  expect(sameName('Saltbush Brewing', 'Saltbush Brewing (copy)')).toBe(false);
 });

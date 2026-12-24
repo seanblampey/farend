@@ -42,7 +42,6 @@ export function SitesPage() {
 
   const cards = useMemo(() => byNeed(data ?? []), [data]);
   const shown = useMemo(() => findSites(cards, q), [cards, q]);
-  const taken = useMemo(() => cards.map((c) => c.code).filter(Boolean), [cards]);
   const openSite = (site: Site) => go(siteLink(site.id), { replace: adding }); // so Back goes to the list and not to a filled-in form
   const back = useBringBack({ cards, onMade: openSite });
   const onDo = useCallback((what: SiteDeed, card: SiteCard) => {
@@ -53,8 +52,8 @@ export function SitesPage() {
   const windows = (
     <>
       {back.window}
-      {adding && data && <NewSite taken={taken} onMade={openSite} onClose={() => go('/sites', { replace: true })} />}
-      {doing?.what === 'rename' && <RenameSite card={doing.card} taken={cards.flatMap((c) => (c.id !== doing.card.id && c.code) || [])} onChanged={() => void reload()} onClose={() => setDoing(null)} />}
+      {adding && data && <NewSite others={cards} onMade={openSite} onClose={() => go('/sites', { replace: true })} />}
+      {doing?.what === 'rename' && <RenameSite card={doing.card} others={cards.filter((c) => c.id !== doing.card.id)} onChanged={() => void reload()} onClose={() => setDoing(null)} />}
       {doing?.what === 'remove' && <RemoveSite card={doing.card} onRemoved={() => void reload()} onClose={() => setDoing(null)} />}
     </>
   );

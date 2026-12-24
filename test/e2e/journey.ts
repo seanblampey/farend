@@ -279,10 +279,10 @@ await step('A site saved to a file can be brought back beside itself', async () 
   const choosing = sam.page.waitForEvent('filechooser');
   await sam.presses('Bring back a saved site');
   await (await choosing).setFiles({ name: 'saltbush-brewing.farend.json', mimeType: 'application/json', buffer: readFileSync(file) });
-  await sam.sees('Add a second Saltbush Brewing?');
+  await sam.sees('Add a copy of Saltbush Brewing?');
   await sam.sees(/37 devices, 33 cables/);
-  await sam.presses('Add a second copy');
-  await sam.sees('Saltbush Brewing is back');
+  await sam.presses('Add the copy');
+  await sam.sees('Saltbush Brewing (copy) added');
   await sam.page.waitForURL('**/sites/*');
 });
 

@@ -39,6 +39,23 @@ export const partsOf = (c: Pick<SiteCard, 'racks' | 'devices' | 'cables'>): stri
   [c.racks && count(c.racks, 'rack'), c.devices && count(c.devices, 'device'), c.cables && count(c.cables, 'cable')].filter((x) => typeof x === 'string');
 export const sizeOf = (c: SiteCard): string => partsOf(c).join(', ') || 'Nothing written down yet';
 
+/** How many letters each box takes. */
+export const MOST = { name: 120, code: 12, address: 300 } as const;
+
+const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+/** Capitals and spaces make no difference to anybody reading a list. */
+export const sameName = (a: string, b: string): boolean => tidy(a) === tidy(b);
+
+/** 'Depot (copy)', or with the next number: what to call a site that goes in beside itself, so that nobody opens or removes the wrong one. */
+export function copyName(name: string, names: string[]): string {
+  const base = name.trim().replace(/(?<=\S) \(copy(?: \d+)?\)$/i, '');
+  for (let n = 1; ; n++) {
+    const end = n === 1 ? ' (copy)' : ` (copy ${n})`;
+    const next = base.slice(0, MOST.name - end.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + end;
+    if (!names.some((x) => sameName(x, next))) return next;
+  }
+}
+
 const plain = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[\p{M}'’‘]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Every word has to start a word of the name, code or address. */
 export function findSites(cards: SiteCard[], q: string): SiteCard[] {

@@ -63,6 +63,14 @@ export const STEPS: string[] = [
   'ALTER TABLE credentials ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE CASCADE',
   // Where a UniFi console was when its login first worked, and what its certificate showed. '' while it hasn't yet.
   "ALTER TABLE credentials ADD COLUMN certificate TEXT NOT NULL DEFAULT ''",
+  // What it takes to go back on a change, for as long as there is room for it. `size` is in letters.
+  `
+  CREATE TABLE past_changes (
+    activity_id INTEGER PRIMARY KEY REFERENCES activity(id) ON DELETE CASCADE,
+    site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, size INTEGER NOT NULL, doc TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX past_changes_by_site ON past_changes(site_id, activity_id);
+  `,
 ];
 
 /** SQLite's own numbers for what went wrong. */

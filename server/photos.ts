@@ -60,6 +60,8 @@ export function createPhotos({ db, dataDir, now, log }: { db: Db; dataDir: strin
       }
       for (const id of left) db.run('UPDATE photos SET dropped_at = ? WHERE site_id = ? AND id = ?', now(), siteId, id);
     },
+    /** Whether its picture is still here, though it may have been taken off the site. */
+    has: (siteId: string, photoId: string): boolean => db.get('SELECT 1 FROM photos WHERE site_id = ? AND id = ?', siteId, photoId) !== undefined,
     rows: (siteId: string): PhotoRow[] => db.all('SELECT id, ext, bytes, hash FROM photos WHERE site_id = ? AND dropped_at IS NULL', siteId),
     read: (siteId: string, p: PhotoRow): Promise<Buffer> => readFile(fileOf(siteId, p)),
     isTaken: (id: string): boolean => db.get('SELECT 1 FROM photos WHERE id = ? COLLATE NOCASE', id) !== undefined,

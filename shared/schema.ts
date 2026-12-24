@@ -580,6 +580,8 @@ export const Activity = z.object({
   id: z.int(), siteId: Id, at: iso, who: z.string(), text: z.string(),
   /** Which record version this produced. */
   version: z.int(),
+  /** Farend still has what it takes to go back on it. */
+  canUndo: z.boolean(),
 });
 export type Activity = z.infer<typeof Activity>;
 

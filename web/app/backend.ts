@@ -1,5 +1,6 @@
 // The one doorway between the pages and wherever the data lives: a Farend server, or the sample site held in memory.
 import { OpError } from '../../shared/ops.ts';
+import type { PastChange } from '../../shared/past-change.ts';
 import type { Problem, SiteBundle, SiteFile, Starter } from '../../shared/routes.ts';
 import type {
   Activity, AppState, Credential, NetworkChoice, NewCredential, NewUser, Op, Photo, PhotoOn, Probe, Role, ScanRequest, SearchHit, Settings, Share,
@@ -55,6 +56,8 @@ export interface Backend {
   /** `id` is a name for this one change. It comes back in the live update, and the same change sent twice under one name is only made once. */
   change(siteId: string, ops: Op[], id?: string): Promise<{ version: number }>;
   activity(siteId: string, before?: number): Promise<Activity[]>;
+  /** What it takes to go back on one of them. */
+  pastChange(siteId: string, activityId: number): Promise<PastChange>;
   /** Live updates for one site until the returned function is called. Reconnects by itself; `onLink` says when it drops and returns. */
   listen(siteId: string, onEvent: (e: SiteEvent) => void, onLink?: (up: boolean) => void): () => void;
 

@@ -2,6 +2,7 @@
 // so it is worded the way Farend words everything, and the last of them leaves exactly the site that is on the screen.
 import { applyOps } from '../ops.ts';
 import { describeOps } from '../ops.words.ts';
+import { pastOf, type PastChange } from '../past-change.ts';
 import type { Activity, Cable, Device, Op, Role, Site } from '../schema.ts';
 import { demoSite } from './site.ts';
 
@@ -81,17 +82,19 @@ function when(now: string, { ago, at }: Step): string {
   return d.toISOString();
 }
 
-/** Newest first, as Farend keeps it. */
-export const demoHistory = (now: string): Activity[] => demoPast(now).history;
-
-/** The same, with the site they add up to. */
-export function demoPast(now: string): { site: Site; history: Activity[] } {
+/** Newest first, as Farend keeps it, with the site they add up to and what it takes to go back on each. */
+export function demoPast(now: string): { site: Site; history: Activity[]; changes: Map<number, PastChange> } {
   const whole = demoSite();
   let site: Site = { ...whole, rooms: [], racks: [], devices: [], cables: [], version: 1 };
+  const changes = new Map<number, PastChange>();
   const history = inOrder(whole).map((step, i): Activity => {
     const before = site;
-    if (step.ops.length) site = applyOps(before, step.ops).site;
-    return { id: i + 1, siteId: site.id, at: when(now, step), who: step.who, text: step.ops.length ? describeOps(before, site, step.ops) : 'Started this site', version: site.version };
+    if (step.ops.length) {
+      const { site: after, undo } = applyOps(before, step.ops);
+      site = after;
+      changes.set(i + 1, pastOf(undo, after));
+    }
+    return { id: i + 1, siteId: site.id, at: when(now, step), who: step.who, text: step.ops.length ? describeOps(before, site, step.ops) : 'Started this site', version: site.version, canUndo: changes.has(i + 1) };
   });
-  return { site, history: history.reverse() };
+  return { site, history: history.reverse(), changes };
 }

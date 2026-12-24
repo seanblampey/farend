@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mentions, namesIn } from '../../web/views/lists/history.ts';
 import { Activity, type Site } from '../schema.ts';
-import { DEMO_PEOPLE, demoHistory, demoPast } from './history.ts';
+import { DEMO_PEOPLE, demoPast } from './history.ts';
 import { demoSite } from './site.ts';
 
 const NOW = '2026-12-23T08:30:00.000Z';
@@ -21,7 +21,7 @@ describe('the history of the sample site', () => {
     expect([...history].sort((a, b) => b.at.localeCompare(a.at))).toEqual(history);
     expect(history.at(-1)?.text).toBe('Started this site');
     for (const now of [NOW, '2027-03-01T16:00:00.000Z', '2027-10-04T15:59:00.000Z']) {
-      const newest = new Date(demoHistory(now)[0].at);
+      const newest = new Date(demoPast(now).history[0].at);
       expect(newest.toDateString()).not.toBe(new Date(now).toDateString());
       expect(newest.getTime()).toBeLessThan(Date.parse(now));
     }

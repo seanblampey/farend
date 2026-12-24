@@ -20,7 +20,7 @@ import type { Shares } from './shares.ts';
 import { freshSiteId, type SiteStore } from './sites.ts';
 
 type Tools = { sites: SiteStore; live: LiveStore; photos: Photos; scans: Scans; shares: Shares; now: () => number };
-type Names = 'sites' | 'addSite' | 'importSite' | 'site' | 'removeSite' | 'changeSite' | 'activity' | 'search';
+type Names = 'sites' | 'addSite' | 'importSite' | 'site' | 'removeSite' | 'changeSite' | 'activity' | 'pastChange' | 'search';
 const MOST_HITS = 50;
 
 export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools): Pick<Handlers, Names> {
@@ -60,6 +60,7 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
 
     changeSite: ({ params, body, user }) => ({ version: sites.change(params.id, body.ops, user.name, body.from).version }),
     activity: ({ params, query }) => sites.activity(params.id, query.before),
+    pastChange: ({ params }) => sites.pastChange(params.id, params.entry),
 
     search: async ({ query }) => {
       await oneByOne((id) => readyToSearch(sites.get(id), live.get(id)));

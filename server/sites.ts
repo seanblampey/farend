@@ -2,16 +2,19 @@
 import { newId } from '../shared/make.ts';
 import { applyOps } from '../shared/ops.ts';
 import { describeOps } from '../shared/ops.words.ts';
+import { pastOf, type PastChange } from '../shared/past-change.ts';
 import type { Activity, Op, Site } from '../shared/schema.ts';
 import { createCache } from './cache.ts';
 import type { Db } from './db.ts';
 import type { Events } from './events.ts';
 import type { Photos } from './photos.ts';
-import { Refusal, siteGone } from './problems.ts';
+import { Refusal, notFound, siteGone } from './problems.ts';
 
 /** The biggest one there can be, in letters. Five thousand devices and twenty thousand cables with a few words on each take a third of this. */
 const MOST_TEXT = 32_000_000;
 const PAGE = 50;
+/** How far back each site's changes can be undone: so many of them, and so many letters altogether. Every daily copy holds them too. */
+export const MOST_PAST = { changes: 500, letters: 16_000_000 };
 
 export type SiteStore = ReturnType<typeof createSites>;
 
@@ -30,6 +33,16 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
   };
   const note = (site: Site, who: string, text: string): void => {
     db.run('INSERT INTO activity (site_id, at, who, text, version) VALUES (?, ?, ?, ?, ?)', site.id, site.updatedAt, who, text, site.version);
+  };
+  /** Keeps what it takes to go back on the change just noted. The oldest make room for it. */
+  const keepPast = (site: Site, undo: Op[]): void => {
+    const doc = JSON.stringify(pastOf(undo, site));
+    if (!undo.length || doc.length > MOST_PAST.letters) return; // one that big would push out all the others
+    db.run('INSERT INTO past_changes (activity_id, site_id, size, doc) VALUES (last_insert_rowid(), ?, ?, ?)', site.id, doc.length, doc);
+    let letters = 0;
+    const kept = db.all<{ id: number; size: number }>('SELECT activity_id AS id, size FROM past_changes WHERE site_id = ? ORDER BY activity_id DESC', site.id);
+    const last = kept.find(({ size }, i) => (letters += size) > MOST_PAST.letters || i >= MOST_PAST.changes);
+    if (last) db.run('DELETE FROM past_changes WHERE site_id = ? AND activity_id <= ?', site.id, last.id);
   };
   const checkSize = (doc: string): void => {
     if (doc.length > MOST_TEXT) throw new Refusal(409, 'too-many', 'This site has grown too big to save. Split it into two sites, or shorten the longest notes.');
@@ -57,12 +70,13 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
       const { after, size } = db.tx(() => {
         const before = get(id);
         also();
-        const { site } = applyOps(before, ops, iso());
+        const { site, undo } = applyOps(before, ops, iso());
         photos.follow(id, before, site);
         const doc = JSON.stringify(site);
         checkSize(doc);
         db.run('UPDATE sites SET version = ?, doc = ? WHERE id = ?', site.version, doc, id);
         note(site, who, describeOps(before, site, ops));
+        keepPast(site, undo);
         return { after: site, size: doc.length };
       });
       cache.set(id, after, size); // only once it is safely on disk
@@ -79,7 +93,20 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
     /** History, newest first, a page at a time. */
     activity(id: string, before: number | undefined): Activity[] {
       get(id);
-      return db.all('SELECT id, site_id AS siteId, at, who, text, version FROM activity WHERE site_id = ? AND id < ? ORDER BY id DESC LIMIT ?', id, before ?? Number.MAX_SAFE_INTEGER, PAGE);
+      return db.all<Omit<Activity, 'canUndo'> & { past: number }>(`
+        SELECT id, site_id AS siteId, at, who, text, version, EXISTS (SELECT 1 FROM past_changes WHERE activity_id = activity.id) AS past
+        FROM activity WHERE site_id = ? AND id < ? ORDER BY id DESC LIMIT ?`, id, before ?? Number.MAX_SAFE_INTEGER, PAGE).map(({ past, ...a }) => ({ ...a, canUndo: past === 1 }));
+    },
+
+    /** What it takes to go back on a change from the history, less any photos whose pictures are gone for good. */
+    pastChange(id: string, entry: string): PastChange {
+      get(id);
+      const row = db.get<{ doc: string }>('SELECT doc FROM past_changes WHERE site_id = ? AND activity_id = ?', id, Number(entry));
+      if (!row) throw notFound('That change was too long ago. Farend no longer has what it takes to undo it.');
+      const past = JSON.parse(row.doc) as PastChange;
+      const gone = new Set(past.undo.flatMap((op) => (op.op === 'photo.add' && !photos.has(id, op.photo.id) ? [op.photo.id] : [])));
+      const undo = past.undo.filter((op) => !(op.op === 'photo.add' ? gone.has(op.photo.id) : op.op === 'photo.update' && gone.has(op.id)));
+      return { ...past, undo, lost: gone.size };
     },
   };
 }

@@ -50,7 +50,7 @@ export function RackCard({ id }: { id: string }) {
         </ul>
       </Section>
       <Photos on={{ type: 'rack', rackId: id }} />
-      {removing && <Confirm title={`Remove ${rack.name}?`} action="Remove the rack" onYes={() => change([{ op: 'rack.remove', id }], `${rack.name} removed`)} onClose={() => setRemoving(false)}>{gear.length ? `The ${count(gear.length, 'device')} in it will stay in the record, without a place in a rack.` : 'There is nothing in it.'} You can undo this afterwards.</Confirm>}
+      {removing && <Confirm title={`Remove ${rack.name}?`} action="Remove the rack" onYes={() => change([{ op: 'rack.remove', id }], `${rack.name} removed`)} onClose={() => setRemoving(false)}>{gear.length ? `The ${count(gear.length, 'device')} in it will stay in the record, without a place in a rack.` : 'There is nothing in it.'} You can undo this straight away, or later from History.</Confirm>}
     </Card>
   );
 }

@@ -176,6 +176,12 @@ One TypeScript package. Node 22.18 or newer runs the server's `.ts` files direct
 **A site is one document** (`Site` in `shared/schema.ts`). It only changes through `applyOps()` in `shared/ops.ts`. The
 server, the website and the sample site run the same function, which gives instant edits, undo and history for free.
 
+**A change can be undone long after the page it was made on is closed.** With each line of the history the server keeps what
+takes it back, and how the change left the few things that touches (`shared/past-change.ts`): the last 500 changes of a site,
+as long as they fit in 16 million letters. The website works out what can still be undone, the same way for a change made a
+moment ago as for one from last month (`wayBack` in `web/app/undo.ts`). Whatever somebody has changed since stays as it is, and
+that is said before anything happens. Undoing is a change like any other, so it can be undone too.
+
 **What the network says is kept apart** (`SiteLive`). Nothing from a scan touches the record until a person says yes.
 
 **The record holds only what somebody said, or what the sockets settle.** A switch can tell what a cable joins, never what it

@@ -1,6 +1,7 @@
 // Every address the website can call on the server: what it takes, what it gives back and who may use it.
 // The server registers handlers from this list and the website calls through it, so the two can't drift apart.
 import { z } from 'zod';
+import { PastChange } from './past-change.ts';
 import {
   Activity, AppState, Credential, Email, Id, MOST_IN_SITE, NetworkChoice, NewCredential, NewUser, Ops, Password, Photo, Probe, Role, ScanReport, ScanRequest,
   SearchHit, Settings, Share, Site, SiteCard, SiteLive, Template, User, Watch, byId,
@@ -69,6 +70,9 @@ export const routes = {
   /** `from` is a random id for the browser tab, so it can ignore its own echo. */
   changeSite: route('POST', '/api/sites/:id/changes', 'editor', { body: z.object({ ops: Ops, from: z.string().max(40) }), reply: z.object({ version: z.int() }), limit: 20 * 1024 * 1024 }),
   activity: route('GET', '/api/sites/:id/activity', 'viewer', { query: z.object({ before: z.coerce.number().int().optional() }), reply: z.array(Activity) }),
+
+  /** What it takes to go back on one of them. */
+  pastChange: route('GET', '/api/sites/:id/activity/:entry', 'editor', { reply: PastChange }),
 
   networks: route('GET', '/api/networks', 'editor', { reply: z.array(NetworkChoice) }),
   startScan: route('POST', '/api/sites/:id/scan', 'editor', { body: ScanRequest, reply: z.object({ scanId: Id }) }),

@@ -16,7 +16,7 @@ const SPECIAL: Record<Exclude<keyof typeof special, 'probeScript'>, Omit<Entry, 
   photo: { method: 'GET', url: special.photo('x', 'y'), access: 'viewer' },
   sharedPhoto: { method: 'GET', url: special.sharedPhoto('x', 'y'), access: 'anyone' },
 };
-const PARAMS = { id: 'x', key: 'x', token: 'x', probeId: 'x' };
+const PARAMS = { id: 'x', key: 'x', token: 'x', probeId: 'x', entry: 'x' };
 const ALL: Entry[] = [
   ...(Object.keys(routes) as RouteName[]).map((name) => ({ name, method: routes[name].method, url: pathTo(routes[name], PARAMS), access: routes[name].access })),
   ...Object.entries(SPECIAL).map(([name, x]) => ({ name, ...x })),

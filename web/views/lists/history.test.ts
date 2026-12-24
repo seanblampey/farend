@@ -5,7 +5,7 @@ import { PAGE, addNewest, byDay, deed, mentions, namesIn, whoDidIt } from './his
 
 const now = new Date(2026, 11, 23, 16, 0).getTime();
 const at = (days: number, hour = 9): string => new Date(2026, 11, 23 - days, hour).toISOString();
-const entry = (id: number, days = 0, who = 'Ada', text = 'Added Till 4'): Activity => ({ id, siteId: 's', at: at(days), who, text, version: id });
+const entry = (id: number, days = 0, who = 'Ada', text = 'Added Till 4'): Activity => ({ id, siteId: 's', at: at(days), who, text, version: id, canUndo: true });
 
 it('puts changes under the day they happened', () => {
   const days = byDay([entry(9), entry(8), entry(7, 1), entry(6, 2), entry(5, 2), entry(1, 30)], now);

@@ -1,4 +1,4 @@
-// Who changed what, newest first, and a way back from the steps you have just taken.
+// Who changed what, newest first, and a way back from it.
 import { Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -6,18 +6,21 @@ import type { Activity } from '../../../shared/schema.ts';
 import { count } from '../../../shared/words.ts';
 import type { BackendError } from '../../app/backend.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
-import { useSite } from '../../app/site.tsx';
+import { useCanEdit, useSite } from '../../app/site.tsx';
 import { timeOfDay, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
-import { Bone, Busy, Button, Empty, Page, useTitle } from '../../ui/index.ts';
+import { Bone, Busy, Button, Empty, IconButton, Page, useTitle } from '../../ui/index.ts';
 import { Pick } from './Finding.tsx';
 import { PAGE, addNewest, byDay, deed, mentions, namesIn, whoDidIt } from './history.ts';
 import s from './history.module.css';
+import { usePastUndo } from './usePastUndo.tsx';
 
 export function HistoryPage() {
   const site = useSite((x) => x.site);
   const now = useNow();
   const h = useHistory();
+  const canEdit = useCanEdit();
+  const { ask, waitingFor, question } = usePastUndo();
   const [who, setWho] = useState<string | null>(null);
   useTitle(`History, ${site.name}`);
   const people = useMemo(() => whoDidIt(h.entries ?? []), [h.entries]);
@@ -34,7 +37,7 @@ export function HistoryPage() {
         : <Bones />)}
       {h.entries?.length === 0 && <Empty title="Nothing has changed yet">Everything anyone adds, moves or removes at {site.name} will be listed here, with their name and the time.</Empty>}
       {days.length > 0 && (
-        <div className={s.days}>
+        <div className={s.days} data-can-edit={canEdit || undefined}>
           {days.map((d) => (
             <section key={d.name} aria-label={d.name}>
               <h2>{d.name}</h2>
@@ -42,7 +45,8 @@ export function HistoryPage() {
                 {d.entries.map((a) => (
                   <li key={a.id} data-new={h.arrived.has(a.id) || undefined}>
                     <time dateTime={a.at}>{timeOfDay(a.at)}</time>
-                    <p><b>{a.who}</b> {mentions(deed(a.text), names).map((x, i) => (typeof x === 'string' ? x : <Link key={i} to={siteLink(site.id, x.to.type === 'rack' ? 'rack' : 'devices', x.to)}>{x.text}</Link>))}</p>
+                    <p id={`change-${a.id}`}><b>{a.who}</b> {mentions(deed(a.text), names).map((x, i) => (typeof x === 'string' ? x : <Link key={i} to={siteLink(site.id, x.to.type === 'rack' ? 'rack' : 'devices', x.to)}>{x.text}</Link>))}</p>
+                    {canEdit && a.canUndo && <IconButton icon={waitingFor === a ? <Busy /> : <Undo2 size={16} />} label="Undo this" aria-describedby={`change-${a.id}`} onClick={() => void ask(a)} />}
                   </li>
                 ))}
               </ol>
@@ -51,11 +55,12 @@ export function HistoryPage() {
         </div>
       )}
       {h.entries && h.entries.length > 0 && <Older h={h} found={shown.length} who={who} />}
+      {question}
     </Page>
   );
 }
 
-/** Your own latest step, and the way back from it. Only this visit's steps can be taken back, which is all the store remembers. */
+/** Your own latest step on this visit, and the quick way back from it. Everything else in the list has a button of its own, for as long as Farend can undo it. */
 function Steps() {
   const undos = useSite((x) => x.undos);
   const redos = useSite((x) => x.redos);

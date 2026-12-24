@@ -108,6 +108,19 @@ describe('changing the record', () => {
     expect(byId(site)).toEqual(byId(first));
     expect(site.version).toBe(first.version + 6);
   });
+  it('keeps what it takes to go back on every change, the made-up ones too', async () => {
+    const b = start();
+    const old = await b.activity(id);
+    expect(old.filter((a) => !a.canUndo).map((a) => a.text)).toEqual(['Started this site']);
+    await b.change(id, [{ op: 'device.remove', id: 'ap-taproom' }]);
+    const [removed] = await b.activity(id);
+    const { undo, left, lost } = await b.pastChange(id, removed.id);
+    expect(removed.canUndo).toBe(true);
+    expect(undo.map((op) => op.op)).toEqual(['device.add', 'cable.add']);
+    expect([left.devices, lost]).toEqual([[], 0]);
+    expect((await b.pastChange(id, old[0].id)).left.devices.map((d) => d.id)).toEqual(['core']);
+    expect(await refused(b.pastChange(id, 1))).toMatchObject({ kind: 'not-found', message: 'That change was too long ago. Farend no longer has what it takes to undo it.' });
+  });
   it('refuses all of a change when any part can’t be done, and says which', async () => {
     const b = start();
     const page = hear(b);

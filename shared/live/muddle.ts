@@ -52,6 +52,9 @@ const RECORD: ((s: Site, d: Dice) => Op | Op[])[] = [
   (s, d) => { const at = d.pick(s.devices); return { op: 'port.update', deviceId: at.id, portId: d.pick([...portsOf(templateOf(s, at)).keys(), 'lan-1']), patch: { off: d.chance(0.7) } }; },
 ];
 
+/** One of those, which the record may refuse. */
+export const anyChange = (site: Site, d: Dice): Op[] => [d.pick(RECORD)(site, d)].flat();
+
 const change = <T>(list: T[], i: number, p: Partial<T>): T[] => list.map((x, n) => (n === i ? { ...x, ...p } : x));
 const withHost = (l: SiteLive, d: Dice, p: (h: Host) => Partial<Host>): SiteLive => { const i = d.under(l.hosts.length); return l.hosts.length ? { ...l, hosts: change(l.hosts, i, p(l.hosts[i])) } : l; };
 const withPort = (l: SiteLive, d: Dice, p: (x: SwitchPort, v: SwitchView) => Partial<SwitchPort>): SiteLive => {
@@ -127,7 +130,7 @@ export function muddle(site: Site, live: SiteLive, seed: number, most = 12): { s
   const d = dice(seed);
   let [s, l] = [site, live];
   for (let n = d.under(most + 1); n > 0; n--) {
-    try { s = applyOps(s, [d.pick(RECORD)(s, d)].flat()).site; } catch (e) { if (!(e instanceof OpError)) throw e; }
+    try { s = applyOps(s, anyChange(s, d)).site; } catch (e) { if (!(e instanceof OpError)) throw e; }
   }
   for (let n = d.under(most + 1); n > 0; n--) l = d.pick(NETWORK)(l, d);
   return { site: s, live: l };

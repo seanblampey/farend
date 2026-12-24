@@ -4,7 +4,9 @@ import { demoLive } from '../../shared/demo/live.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { emptyLive } from '../../shared/make.ts';
 import { applyOps } from '../../shared/ops.ts';
-import { Ops, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
+import { describeOps } from '../../shared/ops.words.ts';
+import { pastOf, type PastChange } from '../../shared/past-change.ts';
+import { Ops, type Activity, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
 import { BackendError, type Backend } from './backend.ts';
 import { createSiteStore, stillThere, type SiteStore } from './site-store.ts';
 
@@ -346,6 +348,87 @@ describe('undo', () => {
     expect(firstName()).toBe(original);
     expect(now().undos).toHaveLength(0);
     expect(now().redos).toHaveLength(2);
+  });
+});
+
+describe('undo from the history', () => {
+  const LONG_AGO = '2026-02-03T01:00:00.000Z';
+  /** Somebody else makes a change, and this is what the history has about it. */
+  const theirs = (ops: Op[]): [Activity, PastChange] => {
+    const before = server.record();
+    const { site, undo } = applyOps(before, ops, LONG_AGO);
+    server.someoneElse(ops);
+    return [{ id: 7, siteId: site.id, at: LONG_AGO, who: 'Jo', text: describeOps(before, site, ops), version: site.version, canUndo: true }, pastOf(undo, site)];
+  };
+  const sizes = () => [now().site.devices.length, now().site.cables.length];
+
+  it('goes back on somebody else’s change, and can itself be undone', async () => {
+    const before = sizes();
+    const change = theirs([{ op: 'device.remove', id: 'core' }]);
+    const without = sizes();
+    await now().undoPast(...change);
+    expect(sizes()).toEqual(before);
+    expect(record(server.record())).toEqual(record(now().site));
+    expect(heard.now).toEqual([{ text: expect.stringMatching(/^Undone: removed Core switch/), about: 'change', tone: 'plain' }]);
+    expect(now().undos.map((s) => s.label)).toEqual([expect.stringMatching(/^Added Core switch/)]);
+    await now().undo();
+    expect(sizes()).toEqual(without);
+    await now().redo();
+    expect(sizes()).toEqual(before);
+  });
+  it('changes nothing when that has been done already, and says so', async () => {
+    const change = theirs(rename(now().site, 'Theirs'));
+    await now().undoPast(...change);
+    const { version } = server.record();
+    await now().undoPast(...change);
+    expect(server.record().version).toBe(version);
+    expect(heard.now).toEqual([{ text: 'That has already been undone.', about: 'change', tone: 'plain' }]);
+    expect(now().undos).toHaveLength(1);
+  });
+  it('leaves what has been changed since, and says so', async () => {
+    const [first, second] = now().site.devices;
+    const change = theirs([first, second].map((d) => ({ op: 'device.update', id: d.id, patch: { notes: 'Theirs' } })));
+    await now().change([{ op: 'device.update', id: first.id, patch: { notes: 'Mine' } }]);
+    await now().undoPast(...change);
+    expect(server.record().devices.slice(0, 2).map((d) => d.notes)).toEqual(['Mine', second.notes]);
+    expect(heard.now).toEqual([{ text: `Undone, but not all of it. ${first.name} has been changed since, so that stays as it is.`, about: 'change', tone: 'plain' }]);
+    await now().undoPast(...change); // the second one is back as it was, so there is nothing left to do
+    expect(heard.now).toEqual([{ text: `That can’t be undone any more. ${first.name} has been changed since, so that stays as it is.`, about: 'change', tone: 'bad' }]);
+  });
+  it('says which photos are gone for good', async () => {
+    const [change, past] = theirs([{ op: 'device.remove', id: 'core' }]);
+    await now().undoPast(change, { ...past, lost: 2 });
+    expect(heard.now.map((m) => m.text)).toEqual(['Undone, but not all of it. 2 photos can’t come back, because Farend only keeps a removed photo for a week.']);
+    await now().undoPast(change, { ...past, undo: [], lost: 1 });
+    expect(heard.now.map((m) => m.text)).toEqual(['That can’t be undone any more. 1 photo can’t come back, because Farend only keeps a removed photo for a week.']);
+  });
+  it('that is refused leaves everything as it was', async () => {
+    const change = theirs(rename(now().site, 'Theirs'));
+    server.slowDown();
+    const undone = now().undoPast(...change);
+    expect(firstName()).toBe(original); // at once
+    (await server.next()).refuse('Farend had a problem.', 'failed');
+    await undone;
+    expect(firstName()).toBe('Theirs');
+    expect(now()).toMatchObject({ undos: [], saving: 0 });
+    expect(heard.now.map((m) => m.text)).toEqual(['Farend had a problem.']);
+  });
+  it('clears away what could have been done again', async () => {
+    const change = theirs([{ op: 'site.update', patch: { name: 'Theirs' } }]);
+    await now().change(rename(now().site, 'Mine'));
+    await now().undo();
+    expect(now().redos).toHaveLength(1);
+    await now().undoPast(...change);
+    expect([now().undos.length, now().redos.length]).toEqual([1, 0]);
+  });
+  it('sends one that is too big for a single request in parts', async () => {
+    const many: Op[] = Array.from({ length: 4999 }, (_, i) => ({ op: 'port.update', deviceId: 'core', portId: 'lan-1', patch: { label: `Try ${i}` } }));
+    const before = sizes();
+    const change = theirs([...many, { op: 'device.remove', id: 'core' }]);
+    await now().undoPast(...change);
+    expect(sizes()).toEqual(before);
+    expect(now().undos[0].parts).toHaveLength(2);
+    expect(record(server.record())).toEqual(record(now().site));
   });
 });
 

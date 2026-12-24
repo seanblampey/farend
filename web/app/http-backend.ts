@@ -142,6 +142,7 @@ export function createHttpBackend(base = ''): Backend {
       return send(base + pathTo(routes.changeSite, { id }), reply, { method, body, headers: { 'content-type': 'application/json' }, keepalive: body.length < 20_000 }, patienceForChange(body.length));
     },
     activity: (id, before) => ask('activity', { params: { id }, query: { before } }),
+    pastChange: (id, entry) => ask('pastChange', { params: { id, entry: String(entry) } }),
     listen: (id, onEvent, onLink) => listenTo(base + special.events(id), onEvent, onLink),
 
     networks: () => ask('networks'),
@@ -193,7 +194,7 @@ export function createSharedBackend(token: string, base = ''): Backend {
 
     setup: no, signIn: no, signOut: no, changePassword: no, saveSettings: no,
     people: no, addPerson: no, updatePerson: no, removePerson: no,
-    sites: no, addSite: no, importSite: no, exportSite: no, removeSite: no, change: no, activity: no,
+    sites: no, addSite: no, importSite: no, exportSite: no, removeSite: no, change: no, activity: no, pastChange: no,
     networks: no, startScan: no, stopScan: no, hideHost: no, forgetHost: no, dismiss: no, setWatch: no,
     addPhoto: no, setShare: no, credentials: no, addCredential: no, removeCredential: no, testCredential: no,
     probes: no, addProbe: no, removeProbe: no, equipment: no, saveEquipment: no, removeEquipment: no, search: no,

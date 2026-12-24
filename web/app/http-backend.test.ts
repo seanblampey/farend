@@ -47,7 +47,7 @@ async function serveSample() {
     changePassword: ({ b }) => ok(demo.changePassword(b.current, b.next)), saveSettings: ({ b }) => demo.saveSettings(b),
     people: () => demo.people(), addPerson: ({ b }) => demo.addPerson(b), updatePerson: ({ p, b }) => demo.updatePerson(p.id, b), removePerson: ({ p }) => ok(demo.removePerson(p.id)),
     sites: () => demo.sites(), addSite: ({ b }) => demo.addSite(b), importSite: ({ b }) => demo.importSite(b), site: ({ p }) => demo.site(p.id), removeSite: ({ p }) => ok(demo.removeSite(p.id)),
-    changeSite: ({ p, b }) => demo.change(p.id, b.ops, b.from), activity: ({ p, q }) => demo.activity(p.id, q.before),
+    changeSite: ({ p, b }) => demo.change(p.id, b.ops, b.from), activity: ({ p, q }) => demo.activity(p.id, q.before), pastChange: ({ p }) => demo.pastChange(p.id, Number(p.entry)),
     networks: () => demo.networks(), startScan: ({ p, b }) => demo.startScan(p.id, b), stopScan: ({ p }) => ok(demo.stopScan(p.id)),
     hideHost: ({ p, b }) => ok(demo.hideHost(p.id, p.key, b.hidden)), forgetHost: ({ p }) => ok(demo.forgetHost(p.id, p.key)), dismiss: ({ p, b }) => ok(demo.dismiss(p.id, b.id, b.dismissed)), setWatch: ({ p, b }) => ok(demo.setWatch(p.id, b)),
     setShare: ({ p, b }) => demo.setShare(p.id, b), shared: async ({ p }) => { const { site, live } = await demo.site(p.token); return { site, live }; },
@@ -110,6 +110,7 @@ describe('talking to a Farend server', () => {
     const history = await http.activity(id);
     expect(history).toEqual(await demo.activity(id));
     expect(await http.activity(id, history[0].id)).toEqual(history.slice(1));
+    expect(await http.pastChange(id, history[0].id)).toEqual(await demo.pastChange(id, history[0].id));
 
     expect(await http.networks()).toEqual(await demo.networks());
     const request = { targets: ['10.20.0.0/24'], speed: 'normal' as const, services: true, credentialIds: [] };

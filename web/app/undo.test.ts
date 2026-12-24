@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../shared/demo/site.ts';
+import { anyChange, dice } from '../../shared/live/muddle.ts';
 import { makeCable, makeDevice, makePhoto, makeRack, portEnd } from '../../shared/make.ts';
-import { applyOps } from '../../shared/ops.ts';
+import { OpError, applyOps } from '../../shared/ops.ts';
 import { describeOps } from '../../shared/ops.words.ts';
 import type { Op, Site } from '../../shared/schema.ts';
+import { pastOf } from '../../shared/past-change.ts';
 import { openRecord } from './open-record.ts';
 import { same } from './same.ts';
-import { wayBack, wayBackWords, type Step } from './undo.ts';
+import { pastStep, wayBack, wayBackWords, type Step } from './undo.ts';
 
 const device = (id: string, patch: Extract<Op, { op: 'device.update' }>['patch']): Op => ({ op: 'device.update', id, patch });
 const lead = (id: string, a: string, b: string): Op => ({ op: 'cable.add', cable: makeCable({ id, a: portEnd('core', a), b: portEnd('storage', b) }) });
@@ -19,6 +21,9 @@ function after(mine: Op[], theirs: Op[] = [], start: Site = demoSite()) {
   const step: Step = { label: describeOps(start, change.after, mine), parts: [change], at: 1 };
   const now = theirs.length ? applyOps(change.after, theirs).site : change.after;
   const way = wayBack(step, now);
+  // The history keeps only the part of the record that a change was about, and has to come to the same.
+  const past = pastStep({ id: 1, siteId: start.id, at: '', who: '', text: step.label, version: change.after.version, canUndo: true }, pastOf(change.undo, change.after));
+  expect(wayBack(past, now)).toEqual(way);
   const undone = way.ops.length ? applyOps(now, way.ops) : { site: now, undo: [] };
   return { start, now, way, says: wayBackWords(step, way, false).text, site: undone.site, step, redo: undone.undo };
 }
@@ -164,4 +169,30 @@ it('goes back on two thousand things without making anybody wait', () => {
   const { site } = after(mine, [], start);
   expect(content(site)).toEqual(content(start));
   expect(performance.now() - began).toBeLessThan(2000);
+});
+
+describe('undoing something from the history', () => {
+  it('comes to the same as it would have on the page, whatever has happened since', () => {
+    const counts = { all: 0, some: 0, none: 0 };
+    for (let seed = 1; seed <= 400; seed++) {
+      const d = dice(seed);
+      const more = (s: Site): Op[] => d.pick<() => Op[]>([
+        () => anyChange(s, d), () => anyChange(s, d), () => anyChange(s, d), () => [{ op: 'rack.remove', id: d.pick(s.racks).id }], () => [{ op: 'room.remove', id: d.pick(s.rooms).id }],
+        () => [{ op: 'rack.update', id: d.pick(s.racks).id, patch: { name: `Rack ${d.under(9)}`, roomId: d.pick(s.rooms).id } }], () => [{ op: 'site.update', patch: { name: `Site ${d.under(9)}` } }],
+        () => [camera(`cam-${d.under(1e6)}`, 'Camera')], () => [device(d.pick(s.devices).id, { place: { type: 'room', roomId: d.pick(s.rooms).id, spot: '' } })],
+      ])();
+      /** So many changes, one after another. What the record would refuse is left out. */
+      const some = (site: Site, n: number): { site: Site; ops: Op[] } => {
+        const ops: Op[] = [];
+        for (let s = site; n > 0; n--) { try { const next = s.racks.length && s.rooms.length ? more(s) : []; s = site = applyOps(s, next).site; ops.push(...next); } catch (e) { if (!(e instanceof OpError)) throw e; } }
+        return { site, ops };
+      };
+      const { ops: mine } = some(demoSite(), 1 + d.under(4));
+      const { ops: theirs } = some(applyOps(demoSite(), mine).site, d.under(8));
+      if (!mine.length) continue;
+      const { way } = after(mine, theirs); // which holds one against the other
+      counts[!way.ops.length ? 'none' : way.changed.length + way.removed.length + way.misfits.length ? 'some' : 'all']++;
+    }
+    for (const n of Object.values(counts)) expect(n).toBeGreaterThan(15);
+  });
 });

@@ -2,13 +2,14 @@
 import { describeEnd, lookup } from '../../shared/lookup.ts';
 import { EMPTY_NOTE } from '../../shared/make.ts';
 import { OpError, applyOps } from '../../shared/ops.ts';
-import type { Op, Site } from '../../shared/schema.ts';
+import type { PastChange } from '../../shared/past-change.ts';
+import type { Activity, Op, Site } from '../../shared/schema.ts';
 import { count, listOf } from '../../shared/words.ts';
 import type { Mine } from './open-record.ts';
 import { same } from './same.ts';
 
-/** Something I did and can undo, or undid and can do again. A very long one goes to the server in parts. `at` keeps steps in order. */
-export type Step = { label: string; parts: Mine[]; at: number };
+/** Something I did and can undo, or undid and can do again. A very long one goes to the server in parts. `at` keeps steps in order, and `lost` counts photos that are gone for good. */
+export type Step = { label: string; parts: Mine[]; at: number; lost?: number };
 export type WayBack = {
   ops: Op[];
   /** What somebody has changed or removed since, by name. It stays as it is. */
@@ -16,7 +17,12 @@ export type WayBack = {
   removed: string[];
   /** Why something couldn't go back where it was, in whole sentences. */
   misfits: string[];
+  /** Photos whose pictures have been cleared away. */
+  lost: number;
 };
+
+/** A change from the history, whoever made it, as a step to go back on. */
+export const pastStep = (a: Activity, { undo, left, lost }: PastChange): Step => ({ label: a.text, parts: [{ id: '', ops: [], undo, after: left, version: a.version, fits: true }], at: 0, lost });
 
 type What = 'room' | 'rack' | 'device' | 'cable' | 'photo';
 type Fields = Record<string, unknown>;
@@ -42,7 +48,7 @@ function restingOn(site: Site, what: What, id: string): string[] {
 /** What it takes to go back on a step, given how the record is by now. */
 export function wayBack(step: Step, now: Site): WayBack {
   const was = step.parts.at(-1)!.after;
-  const way: WayBack = { ops: [], changed: [], removed: [], misfits: [] };
+  const way: WayBack = { ops: [], changed: [], removed: [], misfits: [], lost: step.lost ?? 0 };
   /** Named last, by what they are called once this is done. */
   const changed: ((site: Site) => string)[] = [];
   /** Fields that the list has put back so far, and things it has taken away or moved. */
@@ -145,17 +151,23 @@ function elsewhere(site: Site, op: Op): Op | null {
   return { ...op, device: { ...op.device, place: { type: 'room', roomId: rack?.roomId ?? null, spot: rack ? `Was in ${rack.name}`.slice(0, 160) : '' } } };
 }
 
-/** What to say about it: that it is done, how much of it, or why it can't be. `again` is for doing something once more. */
-export function wayBackWords(step: Step, way: WayBack, again: boolean): { text: string; isAll: boolean } {
-  const [did, done] = again ? ['Done again', 'done again'] : ['Undone', 'undone'];
+/** Why some of it can't be done, in whole sentences. Nothing when all of it can. */
+export function whyNotAll(way: WayBack): string {
   const reasons: string[] = [...way.misfits.slice(0, 1)];
   if (way.misfits.length > 1) reasons.push(`${count(way.misfits.length - 1, 'other thing')} didn’t fit either.`);
   const changed = [...new Set(way.changed)];
   const removed = [...new Set(way.removed)];
   if (changed.length) reasons.unshift(`${startOf(listOf(changed))} ${changed.length === 1 ? 'has been changed since, so that stays as it is' : 'have been changed since, so those stay as they are'}.`);
   if (removed.length) reasons.push(`${startOf(listOf(removed))} ${removed.length === 1 ? 'has' : 'have'} been removed since.`);
-  if (!reasons.length) return { isAll: true, text: way.ops.length ? `${did}: ${step.label.charAt(0).toLowerCase()}${step.label.slice(1)}` : `That has already been ${done}.` };
-  return { isAll: false, text: `${way.ops.length ? `${did}, but not all of it.` : `That can’t be ${done} any more.`} ${reasons.join(' ')}` };
+  if (way.lost) reasons.push(`${count(way.lost, 'photo')} can’t come back, because Farend only keeps a removed photo for a week.`);
+  return reasons.join(' ');
+}
+/** What to say about it: that it is done, how much of it, or why it can't be. `again` is for doing something once more. */
+export function wayBackWords(step: Step, way: WayBack, again: boolean): { text: string; isAll: boolean } {
+  const [did, done] = again ? ['Done again', 'done again'] : ['Undone', 'undone'];
+  const why = whyNotAll(way);
+  if (!why) return { isAll: true, text: way.ops.length ? `${did}: ${step.label.charAt(0).toLowerCase()}${step.label.slice(1)}` : `That has already been ${done}.` };
+  return { isAll: false, text: `${way.ops.length ? `${did}, but not all of it.` : `That can’t be ${done} any more.`} ${why}` };
 }
 /** Our own words get a capital at the start of a sentence. A name stays as it was typed. */
 const startOf = (text: string): string => text.replace(/^the /, 'The ');

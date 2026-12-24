@@ -5,13 +5,14 @@ import { version } from '../../package.json';
 import { checkShape } from '../../shared/checking.ts';
 import { demoLive } from '../../shared/demo/live.ts';
 import { playScan } from '../../shared/demo/scan.ts';
-import { DEMO_PEOPLE, demoHistory } from '../../shared/demo/history.ts';
+import { DEMO_PEOPLE, demoPast } from '../../shared/demo/history.ts';
 import { demoSite } from '../../shared/demo/site.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
 import { mergeScan } from '../../shared/live.ts';
 import { dayOf, emptyLive, makePhoto, newId, nowIso } from '../../shared/make.ts';
 import { OpError, applyOps } from '../../shared/ops.ts';
 import { describeOps } from '../../shared/ops.words.ts';
+import { pastOf, type PastChange } from '../../shared/past-change.ts';
 import { PhotoUpload, SiteFile, routes } from '../../shared/routes.ts';
 import {
   NewCredential, NewUser, Ops, ScanRequest, Settings, Template, Watch, isForSite, type Activity, type Credential, type NetworkChoice, type Op, type Probe,
@@ -28,7 +29,7 @@ type Picture = { file: Blob; url: string };
 type Running = { id: string; control: AbortController; latest: SiteEvent; done: Promise<void> };
 type Entry = {
   site: Site; live: SiteLive; share: { on: boolean; made: boolean; details: boolean; code: string };
-  history: Activity[]; probes: Probe[]; pictures: Map<string, Picture>; listeners: Set<(e: SiteEvent) => void>;
+  history: Activity[]; changes: Map<number, PastChange>; probes: Probe[]; pictures: Map<string, Picture>; listeners: Set<(e: SiteEvent) => void>;
   scan: Running | null; watching: ReturnType<typeof setInterval> | undefined;
 };
 
@@ -73,8 +74,9 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     if (!entry) throw gone('That site isn’t here. It may have been removed.');
     return entry;
   };
-  const note = (entry: Entry, text: string): void => {
-    entry.history.unshift({ id: ++notes, siteId: entry.site.id, at: entry.site.updatedAt, who: you().name, text, version: entry.site.version });
+  const note = (entry: Entry, text: string, undo: Op[] = []): void => {
+    entry.history.unshift({ id: ++notes, siteId: entry.site.id, at: entry.site.updatedAt, who: you().name, text, version: entry.site.version, canUndo: undo.length > 0 });
+    if (undo.length) entry.changes.set(notes, pastOf(undo, entry.site));
   };
   /** News arrives a moment later, as it would from a server, and each page gets a copy of its own. */
   const tell = (entry: Entry, event: SiteEvent): void => {
@@ -87,8 +89,8 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     entry.live = live;
     tell(entry, { type: 'live', live });
   };
-  const add = (site: Site, live: SiteLive, text: string | Activity[], pictures: Entry['pictures'] = new Map()): Site => {
-    const entry: Entry = { site, live, share: { on: false, made: false, details: false, code: newId('sample') }, history: typeof text === 'string' ? [] : text, probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
+  const add = (site: Site, live: SiteLive, text: string | Pick<Entry, 'history' | 'changes'>, pictures: Entry['pictures'] = new Map()): Site => {
+    const entry: Entry = { site, live, share: { on: false, made: false, details: false, code: newId('sample') }, ...(typeof text === 'string' ? { history: [], changes: new Map() } : text), probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
     sites.set(site.id, entry);
     if (typeof text === 'string') note(entry, text);
     keepWatch(entry);
@@ -104,11 +106,11 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
   };
   const change = (entry: Entry, ops: Op[], name = ''): void => {
     const before = entry.site;
-    const after = applyOps(before, ops).site;
+    const { site: after, undo } = applyOps(before, ops);
     if (ops.some((op) => op.op === 'photo.add' && !entry.pictures.has(op.photo.id))) throw new BackendError('missing', 'Farend no longer has the picture for that photo, so it can’t be put back.');
     entry.site = after;
     tidyPictures(entry);
-    note(entry, describeOps(before, entry.site, ops));
+    note(entry, describeOps(before, entry.site, ops), undo);
     tell(entry, { type: 'ops', ops, version: entry.site.version, who: you().name, from: name });
   };
   /** `.example` can never be a real address, so nobody can mistake this code for one that works. */
@@ -169,12 +171,12 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
   const mustKnow = (entry: Entry, key: string): void => { if (!entry.live.hosts.some((h) => h.key === key)) throw gone('That device isn’t in the list any more.'); };
 
   // The brewery, as three people who look after it have written it down over the last few weeks.
-  const past = demoHistory(nowIso());
-  const [newest, first] = [past[0], past[past.length - 1]];
-  notes = past.length;
-  add({ ...demoSite(), version: newest.version, createdAt: first.at, updatedAt: newest.at }, demoLive(nowIso()), past);
+  const { history, changes } = demoPast(nowIso());
+  const [newest, first] = [history[0], history[history.length - 1]];
+  notes = history.length;
+  add({ ...demoSite(), version: newest.version, createdAt: first.at, updatedAt: newest.at }, demoLive(nowIso()), { history, changes });
   for (const { id, name, role } of DEMO_PEOPLE) {
-    const theirs = past.filter((a) => a.who === name);
+    const theirs = history.filter((a) => a.who === name);
     people.set(id, { id, name, email: `${id}@saltbush.example`, role, createdAt: theirs[theirs.length - 1].at, lastSeenAt: theirs[0].at });
   }
 
@@ -241,6 +243,11 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     site: answer((id) => { const entry = open(id); return { site: entry.site, live: entry.live, share: shareOf(entry) }; }),
     change: answer((id, ops, name) => { const entry = open(id); change(entry, check(Ops, ops), name); return { version: entry.site.version }; }),
     activity: answer((id, before = Infinity) => open(id).history.filter((a) => a.id < before).slice(0, PAGE)),
+    pastChange: answer((id, entryId) => {
+      const past = open(id).changes.get(entryId);
+      if (!past) throw gone('That change was too long ago. Farend no longer has what it takes to undo it.');
+      return past;
+    }),
     listen(id, onEvent, onLink) {
       const entry = sites.get(id);
       if (!entry) return () => {};

@@ -6,7 +6,8 @@ import { lookup, portInfo } from '../../shared/lookup.ts';
 import { newId } from '../../shared/make.ts';
 import { OpError } from '../../shared/ops.ts';
 import { describeOps } from '../../shared/ops.words.ts';
-import { Ops, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
+import type { PastChange } from '../../shared/past-change.ts';
+import { Ops, type Activity, type Op, type ScanRequest, type Share, type Site, type SiteEvent, type SiteLive } from '../../shared/schema.ts';
 import { pathToInternet, wholeRun } from '../../shared/trace.ts';
 import { count } from '../../shared/words.ts';
 import { say, unsay } from '../ui/Toast.tsx';
@@ -14,7 +15,7 @@ import { BackendError, type Backend } from './backend.ts';
 import { followScan, type ScanState } from './follow-scan.ts';
 import { openLine } from './line.ts';
 import { openRecord, type Mine } from './open-record.ts';
-import { wayBack, wayBackWords, type Step } from './undo.ts';
+import { pastStep, wayBack, wayBackWords, type Step } from './undo.ts';
 import { sameTarget } from './where.ts';
 
 export type Mode = 'look' | 'edit' | 'connect';
@@ -52,6 +53,8 @@ export type SiteState = ScanState & {
   change: (ops: Op[], said?: string) => Promise<boolean>;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
+  /** Goes back on a change from the history, whoever made it and however long ago. It is a change of mine, so it can be undone like any other. */
+  undoPast: (a: Activity, past: PastChange) => Promise<void>;
   setShare: (s: Share) => void;
   /** Starts a scan of the network. Throws when it is turned down. */
   startScan: (r: ScanRequest) => Promise<void>;
@@ -133,22 +136,28 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
     };
 
     let steps = 0;
+    /** Makes a list of changes of any length, in parts that fit in a request. */
+    const addAll = (ops: Op[]): Mine[] => {
+      const parts: Mine[] = [];
+      for (let i = 0; i < ops.length; i += AT_ONCE) parts.push(record.add(newId('c'), ops.slice(i, i + AT_ONCE)));
+      return parts;
+    };
+    /** Sends them, and says what came of it once they are saved. */
+    const sendAll = async (parts: Mine[], text: string, isFine: boolean): Promise<void> => {
+      const ends = await Promise.all(parts.map((c) => line.add(c)));
+      if (ends.every((e) => e === 'saved')) say(text, { about: 'change', tone: isFine ? 'plain' : 'bad' });
+    };
     const goBack = (from: 'undos' | 'redos') => async (): Promise<void> => {
       const step = get()[from].at(-1);
       if (!step) return;
       const way = wayBack(step, get().site);
       const { text, isAll } = wayBackWords(step, way, from === 'redos');
       set((s) => ({ [from]: s[from].filter((x) => x !== step) }));
-      const parts: Mine[] = [];
-      for (let i = 0; i < way.ops.length; i += AT_ONCE) {
-        const c = record.add(newId('c'), way.ops.slice(i, i + AT_ONCE));
-        goesBackOn.set(c, { step, from });
-        parts.push(c);
-      }
+      const parts = addAll(way.ops);
+      for (const c of parts) goesBackOn.set(c, { step, from });
       const back: Step = { label: step.label, parts, at: ++steps };
       show(!parts.length ? {} : from === 'undos' ? { redos: [...get().redos, back] } : { undos: [...get().undos, back] });
-      const ends = await Promise.all(parts.map((c) => line.add(c)));
-      if (ends.every((e) => e === 'saved')) say(text, { about: 'change', tone: isAll ? 'plain' : 'bad' });
+      await sendAll(parts, text, isAll);
     };
 
     /* ---------------------------------------------------------------- whole copies */
@@ -199,6 +208,16 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
       },
       undo: goBack('undos'),
       redo: goBack('redos'),
+      undoPast: async (a, past) => {
+        const before = get().site;
+        const step = pastStep(a, past);
+        const way = wayBack(step, before);
+        const { text, isAll } = wayBackWords(step, way, false);
+        const parts = addAll(way.ops);
+        const mine = parts.at(-1);
+        show(mine ? { undos: [...get().undos, { label: describeOps(before, mine.after, way.ops), parts, at: ++steps }].slice(-STEPS), redos: [] } : {});
+        await sendAll(parts, text, isAll || parts.length > 0); // what has to stay as it is was said before this was agreed to
+      },
       setShare: (share) => set({ share }),
       startScan: async (r) => {
         scans.ask(r.targets);

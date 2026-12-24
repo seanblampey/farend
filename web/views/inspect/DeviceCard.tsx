@@ -125,7 +125,7 @@ export function DeviceCard({ id }: { id: string }) {
           <Fact name="On watch">{d.watch ? 'Yes, Farend says so when it goes quiet' : 'No'}</Fact>
         </Facts>
       </Fold>
-      {removing && <Confirm title={`Remove ${d.name}?`} action="Remove it" onYes={remove} onClose={() => setRemoving(false)}>The {count(cables.length, 'cable')} recorded on it will go too. You can undo this afterwards.</Confirm>}
+      {removing && <Confirm title={`Remove ${d.name}?`} action="Remove it" onYes={remove} onClose={() => setRemoving(false)}>The {count(cables.length, 'cable')} recorded on it will go too. You can undo this straight away, or later from History.</Confirm>}
     </Card>
   );
 }

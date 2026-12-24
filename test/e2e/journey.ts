@@ -195,6 +195,34 @@ await step('Farend is stopped and started again, and nothing is lost', async () 
   await sam.sees('35 devices');
 });
 
+await step('They remove the wrong thing, and find that out too late for Undo, but the history can still put it back', async () => {
+  await sam.presses(/^sbc-core/);
+  const panel = sam.page.getByRole('complementary');
+  await sam.presses('More', panel);
+  await sam.page.getByRole('menuitem', { name: 'Remove from the record' }).click();
+  await sam.sees('You can undo this straight away, or later from History.');
+  await sam.presses('Remove it');
+  await sam.sees('34 devices');
+  await sam.page.reload();
+  await sam.sees('34 devices');
+  await sam.follows('History');
+  await sam.seesNo('Your last change'); // the page has forgotten, but Farend hasn't
+  await sam.presses('Undo this', sam.page.getByRole('listitem').filter({ hasText: 'removed sbc-core' }));
+  await sam.sees('Undo this change?');
+  await sam.presses('Undo it');
+  await sam.sees(/^Undone: removed sbc-core/);
+  await sam.follows('Cables');
+  await sam.sees('33 cables');
+  await sam.follows('Devices');
+  await sam.sees('35 devices');
+
+  await jo.page.goto(sam.page.url().replace(/devices.*/, 'history'));
+  await jo.sees('removed sbc-core');
+  if (await jo.page.getByRole('button', { name: 'Undo this' }).count()) throw new Error('Someone who can only look was offered an undo');
+  await jo.page.goBack();
+  await jo.sees('35 devices');
+});
+
 await step('A copy of the data folder brings back what was there', async () => {
   await stopFarend();
   cpSync(data, `${data}-copy`, { recursive: true });

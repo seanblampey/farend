@@ -1,9 +1,10 @@
 // Pick a room, or name a new one without leaving the window.
+import { X } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { makeRoom } from '../../../../shared/make.ts';
 import type { Room, Site } from '../../../../shared/schema.ts';
-import { Button, Field, Select, TextInput } from '../../../ui/index.ts';
-import { readName, roomNamed } from './checks.ts';
+import { Field, IconButton, Select, TextInput } from '../../../ui/index.ts';
+import { roomFor, roomNamed } from './checks.ts';
 import s from './place.module.css';
 
 const NEW = '+';
@@ -18,31 +19,34 @@ type RoomFieldProps = {
 };
 
 export function RoomField({ site, value, onChange, label = 'Room', none = 'Not sure yet' }: RoomFieldProps) {
-  const [naming, setNaming] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ text: string; fresh: Room; before: Room | null } | null>(null);
+  const known = (r: Room): boolean => site.rooms.some((x) => x.id === r.id);
+  // Once the window is saved the new room is one like any other, for the next device that goes in it.
+  const naming = asked && !known(asked.fresh) ? asked : null;
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
-  const ask = () => { setNaming(''); requestAnimationFrame(() => box.current?.focus()); };
-  const stop = () => { setNaming(null); setError(null); requestAnimationFrame(() => document.getElementById(id)?.querySelector('select')?.focus()); };
-  const use = () => {
-    const name = readName(naming ?? '', 'the room');
-    if (name.error) { setError(name.error); return; }
-    onChange(roomNamed(site, name.value) ?? makeRoom(name.value));
-    stop();
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    // Enter belongs to this little question and not to the whole window, and so does Escape.
-    if (e.key === 'Enter') { e.preventDefault(); use(); }
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); }
-  };
-  if (naming !== null) return (
-    <div className={s.newRoom}>
-      <Field label="New room" error={error}><TextInput ref={box} value={naming} maxLength={120} onChange={(e) => { setNaming(e.target.value); setError(null); }} onKeyDown={onKeyDown} /></Field>
-      <Button look="solid" onClick={use}>Use it</Button>
-      <Button look="plain" onClick={stop}>Cancel</Button>
-    </div>
-  );
-  const isNew = value && !site.rooms.some((r) => r.id === value.id);
+  const ask = () => { setAsked({ text: '', fresh: makeRoom(''), before: value }); requestAnimationFrame(() => box.current?.focus()); };
+  const stop = () => { setAsked(null); requestAnimationFrame(() => document.getElementById(id)?.querySelector('select')?.focus()); };
+  if (naming) {
+    // It counts from the first letter, so nobody can save the window and lose what they typed.
+    const type = (text: string) => { setAsked({ ...naming, text }); onChange(roomFor(site, text, naming)); };
+    const cancel = () => { onChange(naming.before); stop(); };
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Enter belongs to this little question and not to the whole window, and so does Escape.
+      if (e.key === 'Enter') { e.preventDefault(); stop(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+    };
+    const same = roomNamed(site, naming.text);
+    return (
+      <div className={s.newRoom}>
+        <Field label="New room" hint={same ? `${same.name} is in the record already, so it goes in there.` : 'Added when you save.'}>
+          <TextInput ref={box} value={naming.text} maxLength={120} onChange={(e) => type(e.target.value)} onKeyDown={onKeyDown} />
+        </Field>
+        <IconButton icon={<X size={17} />} label="Back to the list of rooms" onClick={cancel} />
+      </div>
+    );
+  }
+  const isNew = value && !known(value);
   return (
     <div id={id} className={s.roomField}>
       <Field label={label} hint={isNew ? `${value.name} will be added as a new room.` : undefined}>

@@ -5,8 +5,8 @@
 .wrong { max-width: none; padding: var(--s3) var(--s5); background: var(--bad-wash); color: var(--bad); font-size: 0.875rem; font-weight: 560; }
 
 .fields { display: grid; gap: var(--s3); padding: 2px var(--s5) var(--s4); }
-.newRoom { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s2); align-items: end; }
-.newRoom:has([role='alert']) { align-items: center; }
+.newRoom { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1); align-items: start; }
+.newRoom > button { margin-top: calc(1.5 * var(--t-small) + 6px); } /* level with the box, under its title */
 .roomField { min-width: 0; }
 
 .bench { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; container-type: inline-size; background: var(--sunk); border-top: 1px solid var(--line); padding: 0 var(--s5) var(--s4); }
@@ -20,8 +20,3 @@
 .thing figcaption span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .thing[data-chosen] .face { outline: 3px solid var(--jacket); outline-offset: 2px; border-radius: 3px; }
 .more { padding-top: var(--s2); color: var(--ink-3); font-size: var(--t-small); }
-
-@media (max-width: 560px) {
-  .newRoom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .newRoom > :first-child { grid-column: 1 / -1; }
-}

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../../../shared/demo/site.ts';
 import { LIBRARY } from '../../../../shared/library/index.ts';
-import { makeRack } from '../../../../shared/make.ts';
+import { makeRack, makeRoom } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
 import type { Device, Template } from '../../../../shared/schema.ts';
-import { alsoHas, changes, inRoom, readIp, readLink, readMac, readName, roomNamed, tryOut } from './checks.ts';
+import { alsoHas, changes, inRoom, readIp, readLink, readMac, readName, roomFor, roomNamed, tryOut } from './checks.ts';
 import { shelfOps, templateOps } from './groundwork.ts';
 
 const site = demoSite();
@@ -63,6 +63,17 @@ it('counts what is in a room, and finds a room by name', () => {
   expect(inRoom(site, 'room-comms').racks).toBe(1);
   expect(roomNamed(site, ' cold STORE ')?.id).toBe('room-cold');
   expect(roomNamed(site, 'Cold store', 'room-cold')).toBeNull();
+});
+
+it('takes the name of a new room from the first letter, so nothing typed is ever lost', () => {
+  const fresh = makeRoom('');
+  const office = site.rooms.find((r) => r.id === 'room-office')!;
+  const say = (text: string) => roomFor(site, text, { fresh, before: office });
+  expect(say('  ')).toBe(office);
+  expect(say('K')).toEqual({ id: fresh.id, name: 'K' });
+  expect(say(' Keg store ')).toEqual({ id: fresh.id, name: 'Keg store' });
+  expect(say('cold store')?.id).toBe('room-cold');
+  expect(roomFor(site, '', { fresh, before: null })).toBeNull();
 });
 
 describe('what goes in first', () => {

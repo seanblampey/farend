@@ -3,7 +3,7 @@ import { plainIp } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { tidyMac } from '../../../../shared/make.ts';
 import { OpError, applyOps } from '../../../../shared/ops.ts';
-import { DevicePatch, Ip, type Device, type Op, type Site } from '../../../../shared/schema.ts';
+import { DevicePatch, Ip, type Device, type Op, type Room, type Site } from '../../../../shared/schema.ts';
 
 export type Read = { value: string; error: string | null };
 const fine = (value: string): Read => ({ value, error: null });
@@ -53,6 +53,12 @@ export function tryOut(site: Site, ops: Op[]): OpError | null {
 
 /** 'Office' and ' office ' are the same room. */
 export const roomNamed = (site: Site, name: string, self = '') => site.rooms.find((r) => r.id !== self && r.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
+
+/** The room somebody means while they type its name: one that is there already, otherwise the new one. With nothing typed yet, still the one from before. */
+export function roomFor(site: Site, text: string, { fresh, before }: { fresh: Room; before: Room | null }): Room | null {
+  const name = text.trim();
+  return name ? roomNamed(site, name) ?? { ...fresh, name } : before;
+}
 
 /** How many racks and devices are in a room. Gear in a rack counts with its rack. */
 export function inRoom(site: Site, roomId: string): { racks: number; devices: number } {

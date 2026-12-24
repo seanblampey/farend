@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERIC } from '../../../../shared/library/generic.ts';
 import type { Suggestion } from '../../../../shared/live.ts';
 import { cord, device, live, siteOf } from '../../../../shared/live/test-kit.ts';
+import { movesTo, swapOps } from '../../../../shared/carry.ts';
 import { makeSite } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
 import type { DeviceKind, Op, Site, SiteLive } from '../../../../shared/schema.ts';
@@ -47,6 +48,24 @@ describe('saying yes to many at once', () => {
     expect(kindsOf(plan.ops)).toEqual(['template.put', 'device.add', 'device.add', 'template.put', 'device.add']);
     expect(plan).toMatchObject({ devices: 3, cables: 0, left: 0 });
     expect(applyOps(empty, plan.ops).site.devices.map((d) => d.id)).toEqual(['cam-1', 'cam-2', 'printer']);
+  });
+  it('keeps the drawing that is only there for a moment while cables cross over to another one, and the one that comes after it', () => {
+    const [small, big] = ['gen-switch-8', 'gen-switch-24'].map((id) => GENERIC.find((t) => t.id === id)!);
+    const site = siteOf([device('sw', 'other'), device('till', 'till')], { cables: [cord('sw/lan-2', 'till/lan-1')] });
+    const renumbered = { ...big, id: 'shop-switch', groups: big.groups.map((g) => ({ ...g, id: g.id === 'lan' ? 'port' : g.id })) };
+    for (const t of [small, renumbered]) {
+      const d = site.devices[0];
+      const becomes = find('sw', { kind: 'details', ops: swapOps(site, d, t, movesTo(site, d, t), { op: 'device.update', id: 'sw', patch: { kind: 'switch', templateId: t.id } }) });
+      const more = find('shed', { ops: [{ op: 'template.put', template: structuredClone(t) }, { op: 'device.add', device: device('shed', 'switch', { templateId: t.id }) }] });
+      for (const list of [[becomes, more], [more, becomes]]) {
+        const plan = planAll({ ...site, templates: { ...site.templates, ...(t === small && { [t.id]: t }) } }, live({}), list);
+        const after = applyOps(site, plan.ops).site;
+        expect(plan.left).toBe(0);
+        expect(after.templates[t.id]).toEqual(t);
+        expect(after.devices.map((x) => x.templateId)).toEqual([t.id, 'gen-till', t.id]);
+        expect(after.cables[0].a).toMatchObject({ deviceId: 'sw', portId: t === small ? 'lan-2' : 'port-2' });
+      }
+    }
   });
   it('leaves out one that no longer fits instead of spoiling the rest', () => {
     const site = siteOf([device('sw', 'switch', { templateId: 'gen-switch-48-poe' }), device('a', 'camera'), device('b', 'camera'), device('c', 'camera')]);

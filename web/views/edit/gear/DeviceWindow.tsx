@@ -1,5 +1,6 @@
 // Edits the details of one device: what it is, where it is, and everything written down about it.
 import { useMemo, useRef, useState } from 'react';
+import { movesTo, sayMoves } from '../../../../shared/carry.ts';
 import { lookup, templateOf, whereIs } from '../../../../shared/lookup.ts';
 import type { Device, Site, Template } from '../../../../shared/schema.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
@@ -7,7 +8,6 @@ import { Button, Dialog } from '../../../ui/index.ts';
 import { Gone } from '../leads/Gone.tsx';
 import { DeviceForm } from './DeviceForm.tsx';
 import { EquipmentPicker } from './EquipmentPicker.tsx';
-import { movesTo, sayMoves } from './carry.ts';
 import { draftOf } from './draft.ts';
 import { arrive, focusSlip } from './focus.ts';
 import s from './gear.module.css';

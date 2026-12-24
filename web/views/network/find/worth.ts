@@ -1,7 +1,7 @@
 // Sorts what is worth a look into groups, and turns a yes to many findings into one change.
 import { suggestions, type Suggestion } from '../../../../shared/live.ts';
 import { OpError, applyOps } from '../../../../shared/ops.ts';
-import type { DeviceKind, Op, Site, SiteLive } from '../../../../shared/schema.ts';
+import type { DeviceKind, Op, Site, SiteLive, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS, count } from '../../../../shared/words.ts';
 
 export type GroupId = 'fault' | 'new' | 'look' | 'tidy';
@@ -38,9 +38,12 @@ const ROUNDS = 4;
 
 type BulkPlan = { ops: Op[]; devices: number; cables: number; /** Findings that no longer fit, or didn't fit in one change. */ left: number };
 
+const isSame = (a: Template | undefined, b: Template): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * One change that says yes to all of these. Every finding was worked out by itself, so two of them can want the same socket or bring
  * the same drawing of a device: repeats are dropped, and one that no longer fits is left for another time instead of spoiling the rest.
+ * A drawing can also change for a moment while cables cross over to it. Both of those stay, because the second one puts it right.
  */
 export function planAll(site: Site, live: SiteLive, chosen: Suggestion[], shown: Suggestion[] = chosen): BulkPlan {
   const ops: Op[] = [];
@@ -50,10 +53,10 @@ export function planAll(site: Site, live: SiteLive, chosen: Suggestion[], shown:
     let batch = list.filter((s) => s.ops.length > 0);
     while (batch.length) {
       const owners: number[] = [];
-      const drawn = new Set(Object.keys(at.templates));
+      const drawn = new Map(Object.entries(at.templates));
       const next = batch.flatMap((s, i) => s.ops.filter((o) => {
-        if (o.op === 'template.put' && drawn.has(o.template.id)) return false;
-        if (o.op === 'template.put') drawn.add(o.template.id);
+        if (o.op === 'template.put' && isSame(drawn.get(o.template.id), o.template)) return false;
+        if (o.op === 'template.put') drawn.set(o.template.id, o.template);
         owners.push(i);
         return true;
       }));

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { demoSite } from '../../../../shared/demo/site.ts';
-import { portsOf } from '../../../../shared/faceplate.ts';
-import { LIBRARY } from '../../../../shared/library/index.ts';
-import { lookup } from '../../../../shared/lookup.ts';
-import { makeCable, makeGroup, makePhoto, makeTemplate, portEnd } from '../../../../shared/make.ts';
-import { applyOps } from '../../../../shared/ops.ts';
-import { describeOps } from '../../../../shared/ops.words.ts';
-import { Ops, type DeviceKind, type Op, type PortGroup, type PortKind, type Site, type Template } from '../../../../shared/schema.ts';
+import { demoSite } from './demo/site.ts';
+import { portsOf } from './faceplate.ts';
+import { LIBRARY } from './library/index.ts';
+import { lookup } from './lookup.ts';
+import { makeCable, makeGroup, makePhoto, makeTemplate, portEnd } from './make.ts';
+import { applyOps } from './ops.ts';
+import { describeOps } from './ops.words.ts';
+import { Ops, type DeviceKind, type Op, type PortGroup, type PortKind, type Site, type Template } from './schema.ts';
 import { movesTo, sayMoves, swapOps } from './carry.ts';
 
 const demo = demoSite();

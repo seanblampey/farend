@@ -4,7 +4,7 @@ import type { SimGearPort, SimSite } from '../sim/unifi-console.ts';
 import { brewery, LATER, NOTICED } from './brewery.ts';
 import type { Checks, Outcome, Truth } from './check.ts';
 import { macBy, privateMac } from './makers.ts';
-import { fromNothing, noFalseAlarms, whatChanged } from './record.ts';
+import { fromNothing, inTwoGoes, noFalseAlarms, whatChanged } from './record.ts';
 import type { Order } from './scan.ts';
 import type { Thing } from './things.ts';
 import type { Plug } from './wires.ts';
@@ -187,15 +187,22 @@ export const NETWORKS: Net[] = [
     const withConsole = (mode: 'full' | 'official-only'): Thing[] => things.map((t) => (t.unifi ? { ...t, unifi: { sites: [site], mode, key } } : t));
     const hosts = all(things, {
       '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: things[0].mac, name: 'Gateway', kind: ['router', 'firewall'] }, '10.20.0.2': { mac: things[1].mac, name: 'Study switch', kind: ['switch'] }, '10.20.0.3': { mac: things[2].mac, name: 'Garage switch', kind: ['switch'] },
-      '10.20.0.4': { mac: things[3].mac, name: 'Lounge access point', kind: ['access-point'] }, '10.20.0.32': { mac: things[8].mac, name: 'Games console' }, '10.20.0.60': { mac: things[9].mac, name: 'Kitchen tablet' },
+      '10.20.0.4': { mac: things[3].mac, name: 'Lounge access point', kind: ['access-point'] }, '10.20.0.32': { mac: things[8].mac, name: 'Games console' }, '10.20.0.60': { mac: things[9].mac, name: 'Kitchen tablet', visits: true },
+      '10.20.0.61': { mac: things[10].mac, name: 'laptop', kind: ['laptop'] },
     });
+    /** What can be found out without the console. The garage switch gives nothing away, and neither does the laptop. */
+    const strangers = Object.fromEntries(Object.entries(hosts).map(([ip, h]) => [ip, ['10.20.0.3', '10.20.0.32', '10.20.0.60', '10.20.0.61'].includes(ip) ? { mac: h.mac, visits: h.visits } : h]));
     const onWifi = (o: Outcome, t: Checks): void => {
       const via = (at: string): string => o.answer.report?.hosts.find((h) => h.ips.includes(at))?.wifiVia ?? '';
       t.ok('It knows what is on Wi-Fi, and through which access point', via('10.20.0.60') === things[3].mac.replaceAll(':', '-') && via('10.20.0.61') === things[4].mac.replaceAll(':', '-') && !via('10.20.0.20'), `${via('10.20.0.60')} and ${via('10.20.0.61')}`);
     };
     return [
-      lan('unifi', 'A house full of UniFi. Its switches keep SNMP off, so only the console knows what is plugged in where', withConsole('full'), { order: login, truth: { hosts, links }, also: onWifi }),
-      lan('unifi-names-only', 'The same house, with a key that can read names but not ports', withConsole('official-only'), {
+      lan('unifi-no-key', 'A house full of UniFi. Its switches keep SNMP off, so nobody can say what is plugged in where', withConsole('full'), { truth: { hosts: strangers } }),
+      lan('unifi', 'The same house, now that Farend has a key to the console, which knows', withConsole('full'), {
+        follows: 'unifi-no-key', order: login, truth: { hosts, links },
+        also: (o, t) => { onWifi(o, t); if (!o.answer.report || !o.before) return; fromNothing(t, o.answer.report, { hosts, links }); inTwoGoes(t, o.before, o.answer.report, { hosts, links }); },
+      }),
+      lan('unifi-names-only', 'And with a key that can read names but not ports', withConsole('official-only'), {
         order: login, truth: { hosts }, also: (o, t) => { onWifi(o, t); advises(t, o, 'It says that the ports are missing, and what would help', /which port/i); },
       }),
     ];

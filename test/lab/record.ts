@@ -9,10 +9,11 @@ import type { Checks, Truth } from './check.ts';
 
 const worded = (list: Suggestion[]): string[] => list.map((s) => `${s.kind}: ${s.title} (${s.detail})`);
 
-/** Starts with nothing, scans once, and says yes to everything until there is nothing left to say yes to. */
-export function fromNothing(t: Checks, report: ScanReport, truth: Truth): Site {
-  let site = makeSite({ id: 'rebuilt', name: 'Rebuilt from a scan' });
-  const live = mergeScan(emptyLive(site.id), report);
+const NOTHING = makeSite({ id: 'rebuilt', name: 'Rebuilt from a scan' });
+
+/** Says yes to everything until there is nothing left to say yes to. */
+function sayYes(t: Checks, start: Site, live: SiteLive): Site {
+  let site = start;
   const refused: string[] = [];
   let presses = 0;
   for (; presses < 6; presses++) {
@@ -25,14 +26,29 @@ export function fromNothing(t: Checks, report: ScanReport, truth: Truth): Site {
   }
   t.none('Every suggestion can be accepted', refused);
   t.ok('Saying yes to everything settles down', presses < 6, `still asking after ${presses} goes: ${worded(suggestions(site, live).filter((s) => s.ops.length)).slice(0, 4).join('; ')}`);
-  compareSite(t, site, live, truth);
   return site;
+}
+
+/** Starts with nothing, scans once, and puts everything in the record. */
+export function fromNothing(t: Checks, report: ScanReport, truth: Truth): void {
+  const live = mergeScan(emptyLive(NOTHING.id), report);
+  compareSite(t, sayYes(t, NOTHING, live), live, truth);
+}
+
+/** Puts everything in the record after a scan that couldn't find out much, and again after one that could. It should end up as good as if the first one had known it all. */
+export function inTwoGoes(t: Checks, first: ScanReport, second: ScanReport, truth: Truth): void {
+  const before = mergeScan(emptyLive(NOTHING.id), first);
+  const live = mergeScan(before, second);
+  compareSite(t, sayYes(t, sayYes(t, NOTHING, before), live), live, truth);
 }
 
 function compareSite(t: Checks, site: Site, live: SiteLive, truth: Truth): void {
   const at = (ip: string) => site.devices.find((d) => d.ip === ip);
   t.none('Every device is in the record', Object.keys(truth.hosts).filter((ip) => !at(ip) && !truth.hosts[ip].visits));
   t.none('Phones passing through are not', Object.keys(truth.hosts).filter((ip) => at(ip) && truth.hosts[ip].visits));
+  const known = Object.entries(truth.hosts).flatMap(([ip, h]) => { const d = at(ip); return d ? [{ ip, d, h }] : []; });
+  t.none('Devices are written down by name', known.filter(({ d, h }) => h.name && !(typeof h.name === 'string' ? d.name === h.name : h.name.test(d.name))).map(({ ip, d, h }) => `${ip} is written down as '${d.name}', should be ${h.name}`));
+  t.none('And as what they are', known.filter(({ d, h }) => h.kind && !h.kind.includes(d.kind)).map(({ ip, d, h }) => `${ip} is written down as '${d.kind}', should be ${h.kind!.join(' or ')}`));
   const twice = site.devices.filter((d) => d.mac && site.devices.some((x) => x !== d && x.mac === d.mac));
   t.none('No device is in the record twice', twice.map((d) => d.name));
   const joined = networkMap(site).links;

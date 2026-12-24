@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /** Each story, and the pretend network from the lab it happens on. */
-const STORIES: Record<string, string> = { journey: 'brewery', stranger: 'brewery', unifi: 'unifi' };
+const STORIES: Record<string, string> = { journey: 'brewery', stranger: 'brewery', unifi: 'unifi-no-key' };
 
 const root = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);

@@ -1,11 +1,11 @@
 // Takes whatever is in a device's ports along when its equipment type changes, so a stand-in can become the exact model
 // once someone knows it. Cables keep their printed numbers. Where the two count their sockets differently, as in
 // 'SFP+ 1' on one and '49' on the other, they keep their place in the row instead.
-import { portsOf, type PortInfo } from '../../../../shared/faceplate.ts';
-import { endKey, lookup, templateOf } from '../../../../shared/lookup.ts';
-import { EMPTY_NOTE, makeGroup } from '../../../../shared/make.ts';
-import type { Cable, CableEnd, Device, Op, Site, Template } from '../../../../shared/schema.ts';
-import { count, takesPower } from '../../../../shared/words.ts';
+import { portsOf, type PortInfo } from './faceplate.ts';
+import { endKey, lookup, templateOf } from './lookup.ts';
+import { EMPTY_NOTE, makeGroup } from './make.ts';
+import type { Cable, CableEnd, Device, Op, Site, Template } from './schema.ts';
+import { count, takesPower } from './words.ts';
 
 export type Moves = {
   /** From a port's id on the old type to its id on the new one. */

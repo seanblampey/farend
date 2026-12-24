@@ -69,5 +69,14 @@ export function hostTitle(h: Host): string {
   return (own || model || `${DEVICE_KINDS[h.kind].one} ${ip ? `at ${ip}` : h.mac || h.key}`).slice(0, 120).trim();
 }
 
+/** The last word, when it could be an address of either sort. */
+const ENDS_IN_ADDRESS = / (at )?([0-9a-f.:]+)$/i;
+const WHOLE_MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
+/** Whether it goes by what it is and where it was found, as in 'Camera at 10.20.0.41', because nobody knew a name for it. Farend makes those up. */
+export function isNameless(name: string): boolean {
+  const [, at, last] = ENDS_IN_ADDRESS.exec(name) ?? [];
+  return last !== undefined && (WHOLE_MAC.test(last) || (at !== undefined && plainIp(last) !== ''));
+}
+
 /** A web page to log in to it, if what it gave us is one we can store. */
 export const linkOf = (h: Host): string => (DevicePatch.shape.link.safeParse(h.link).success ? h.link : '');

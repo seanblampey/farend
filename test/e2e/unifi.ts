@@ -49,6 +49,24 @@ await step('Every cable the console knows about goes into the record', async () 
   await sam.sees('Study switch', sam.page.getByRole('complementary'));
 });
 
+await step('What nobody could put a name to gets one, and then so do the cables that had to wait for it', async () => {
+  await sam.follows(/^Network/);
+  await sam.sees('The network knows what Device at 10.20.0.3 is');
+  await sam.sees('The network has a name for TV or streamer at 10.20.0.32');
+  await sam.picture('names-at-last');
+  await sam.presses(/^Update all \d+$/);
+  await sam.sees(/^Games console is plugged into Garage switch port 3/);
+  await sam.picture('cables-that-waited');
+  await sam.presses(/^Add (both|all \d+) to the record$/);
+  await sam.sees(/^Nothing right now/);
+  await sam.follows('Devices');
+  await sam.presses('Show all'); // it was still looking for the television
+  await sam.sees('Games console');
+  await sam.seesNo(/ at 10\.20\.0\./);
+  await sam.presses(/^Games console/);
+  await sam.sees('Garage switch', sam.page.getByRole('complementary'));
+});
+
 await step('The key is for this house only, so no other site can use it', async () => {
   const house = sam.page.url();
   await sam.page.goto('/sites?new=1');

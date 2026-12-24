@@ -1,6 +1,6 @@
 // Muddles up copies of a site and its live picture for tests, because real records and real networks are wrong in ways nobody thinks of.
 // The same number always gives the same muddle, so a failure can be looked at again.
-import { findModel } from '../library/index.ts';
+import { findModel, standIn } from '../library/index.ts';
 import { portsOf, templateOf } from '../lookup.ts';
 import { placeEnd, portEnd } from '../make.ts';
 import { applyOps, OpError } from '../ops.ts';
@@ -28,7 +28,7 @@ function anyEnd(site: Site, d: Dice): CableEnd {
 }
 
 /** Things people get wrong, or do and never write down. */
-const RECORD: ((s: Site, d: Dice) => Op)[] = [
+const RECORD: ((s: Site, d: Dice) => Op | Op[])[] = [
   (s, d) => ({ op: 'device.remove', id: d.pick(s.devices).id }),
   (s, d) => ({ op: 'device.update', id: d.pick(s.devices).id, patch: { [d.pick(['mac', 'ip', 'hostname', 'serial', 'link'] as const)]: '' } }),
   (s, d) => ({ op: 'device.update', id: d.pick(s.devices).id, patch: { ip: d.pick(s.devices).ip } }),
@@ -43,6 +43,12 @@ const RECORD: ((s: Site, d: Dice) => Op)[] = [
   (s, d) => { const at = d.pick(s.devices); return { op: 'device.update', id: at.id, patch: { templateId: d.pick(Object.values(s.templates).filter((t) => t.kind === at.kind)).id } }; },
   // A switch with sockets that share a port. Its ports have the same ids as the everyday drawings, so cables stay put.
   (s, d) => { const t = d.pick(Object.values(s.templates).filter((x) => x.kind === 'switch')); return { op: 'template.put', template: { ...(findModel('D-Link', portsOf(t).size > 40 ? 'DGS-1210-52' : 'DGS-1210-28') as Template), id: t.id } }; },
+  // What Farend writes down when it has no name for something, and may not know what it is either.
+  ...[0, 0.5, 1].map((unknown) => (s: Site, d: Dice): Op[] => {
+    const at = d.pick(s.devices);
+    const is = d.chance(unknown) ? standIn('other') : null;
+    return [...(is ? [{ op: 'template.put' as const, template: is }] : []), { op: 'device.update', id: at.id, patch: { name: `${DEVICE_KINDS[is ? 'other' : at.kind].one} at ${at.ip || '10.20.0.9'}`, hostname: d.chance(0.5) ? '' : at.hostname, serial: '', ...(is && { kind: 'other' as const, templateId: is.id }) } }];
+  }),
   (s, d) => { const at = d.pick(s.devices); return { op: 'port.update', deviceId: at.id, portId: d.pick([...portsOf(templateOf(s, at)).keys(), 'lan-1']), patch: { off: d.chance(0.7) } }; },
 ];
 
@@ -121,7 +127,7 @@ export function muddle(site: Site, live: SiteLive, seed: number, most = 12): { s
   const d = dice(seed);
   let [s, l] = [site, live];
   for (let n = d.under(most + 1); n > 0; n--) {
-    try { s = applyOps(s, [d.pick(RECORD)(s, d)]).site; } catch (e) { if (!(e instanceof OpError)) throw e; }
+    try { s = applyOps(s, [d.pick(RECORD)(s, d)].flat()).site; } catch (e) { if (!(e instanceof OpError)) throw e; }
   }
   for (let n = d.under(most + 1); n > 0; n--) l = d.pick(NETWORK)(l, d);
   return { site: s, live: l };

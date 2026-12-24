@@ -5,6 +5,7 @@ import type { Suggestion } from '../types.ts';
 import { cableFindings } from './cables.ts';
 import { detailFindings } from './details.ts';
 import { factsFor, promise, type Facts } from './facts.ts';
+import { knownNowFindings } from './known-now.ts';
 import { loopFindings } from './loops.ts';
 import { newDeviceFindings } from './new-devices.ts';
 import { quietFindings } from './quiet.ts';
@@ -17,17 +18,16 @@ const SURENESS: Suggestion['confidence'][] = ['certain', 'likely', 'guess'];
 const KINDS: Suggestion['kind'][] = ['quiet', 'loop', 'different-far-end', 'moved', 'slow-link', 'new-device', 'new-cable', 'new-address', 'details'];
 
 /** Details go last, because a device can't become a different model if a new cable needs a port that model doesn't have. */
-const FINDERS: ((f: Facts) => Suggestion[])[] = [quietFindings, cableFindings, slowFindings, loopFindings, newDeviceFindings, detailFindings];
+const FINDERS: ((f: Facts) => Suggestion[])[] = [quietFindings, cableFindings, slowFindings, loopFindings, newDeviceFindings, knownNowFindings, detailFindings];
 
 const findings = remember((site: Site, live: SiteLive): Suggestion[] => {
   const f = factsFor(site, live);
   const all = FINDERS.flatMap((find) => {
     const found = find(f);
-    promise(f, found.flatMap((s) => s.ops));
+    promise(f, found);
     return found;
   });
-  const no = new Set(live.dismissed);
-  const wanted = all.filter((s) => !no.has(s.id));
+  const wanted = all.filter((s) => !f.isTurnedDown(s.id));
   const behind = (s: Suggestion): number => (s.kind === 'quiet' && s.about.type === 'device' ? countBehind(f.site, s.about.id) : 0);
   const rank = (s: Suggestion): number => ((TONES.indexOf(s.tone) * 10 + SURENESS.indexOf(s.confidence)) * 10 + KINDS.indexOf(s.kind)) * 1e6 - behind(s);
   return wanted.map((s) => ({ s, at: rank(s) }))

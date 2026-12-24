@@ -10,6 +10,7 @@ import { lookup, portsOf, templateOf } from './lookup.ts';
 import { hostKey } from './make.ts';
 import { applyOps } from './ops.ts';
 import type { Cable, Device, Op, Site, SiteLive } from './schema.ts';
+import { DEVICE_KINDS } from './words.ts';
 
 const brewery = demoSite();
 const network = demoLive(AT);
@@ -79,13 +80,16 @@ describe('over hundreds of muddled-up copies of the sample', () => {
       expect(toDo(s).map((x) => x.title)).toEqual([]);
     });
   });
-  it('only calls something quiet when somebody is watching it, and never a phone or a laptop', () => {
+  it('only calls something quiet when somebody is watching it, and never a phone, a laptop or anything else that hides its address and may have gone home', () => {
     forAll((site, live) => {
       for (const s of suggestions(site, live)) {
         if (s.kind !== 'quiet' || s.about.type !== 'device') continue;
         const d = lookup(site).device.get(s.about.id) as Device;
         const h = matchHosts(site, live).host.get(d.id);
-        if (!d.watch || !h || h.online || h.privateMac || d.kind === 'mobile' || d.kind === 'laptop') throw new Error(s.title);
+        const kind = d.kind === 'other' ? h?.kind ?? 'other' : d.kind;
+        // A camera stays where it was put, whatever it does with its address.
+        const mayHaveLeft = kind === 'mobile' || kind === 'laptop' || (h?.privateMac && !DEVICE_KINDS[kind].steady && kind !== 'other');
+        if (!d.watch || !h || h.online || mayHaveLeft) throw new Error(s.title);
       }
       const nobodyWatching = { ...site, devices: site.devices.map((d) => ({ ...d, watch: false })) };
       expect(suggestions(nobodyWatching, live).filter((s) => s.kind === 'quiet' && s.about.type !== 'site')).toEqual([]);

@@ -1,10 +1,9 @@
 // Starts a record from something found on the network, so people confirm rather than type.
 import { findModel, standIn } from '../../../../shared/library/index.ts';
-import { hostTitle, hostnameOf, isNetwork, isUnreal, linkOf, mainIp, modelWords, type Suggestion } from '../../../../shared/live.ts';
+import { hostTitle, hostnameOf, isNameless, isNetwork, isUnreal, linkOf, mainIp, modelWords, type Suggestion } from '../../../../shared/live.ts';
 import { portsOf } from '../../../../shared/lookup.ts';
 import { tidyMac } from '../../../../shared/make.ts';
 import type { Cable, Device, Host, SiteLive, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS } from '../../../../shared/words.ts';
 
 export type Found = {
   host: Host;
@@ -30,7 +29,7 @@ export function readFound(live: SiteLive, hostKey: string): Found | null {
     template: match ?? standIn(host.kind, view?.ports.filter((p) => isNetwork(p.kind) && !isUnreal(p.name)).length),
     about: aboutWords(maker, model, !!match),
     // 'Printer at 10.20.0.70' describes it, but it isn't a name.
-    name: title.startsWith(`${DEVICE_KINDS[host.kind].one} `) && /\d/.test(title) || title === [host.maker, host.model].filter(Boolean).join(' ') ? '' : title,
+    name: isNameless(title) || title === modelWords(host.maker.trim(), host.model.trim()) ? '' : title,
     fields: {
       kind: match?.kind ?? host.kind, ip: mainIp(host), mac: tidyMac(host.mac), hostname: cut(hostnameOf(host)),
       serial: cut(view?.serial ?? ''), firmware: cut(view?.firmware ?? ''), link: linkOf(host),

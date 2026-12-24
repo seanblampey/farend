@@ -1,17 +1,14 @@
 // Things on the network that nobody has written down.
-import { findModel, standIn } from '../../library/index.ts';
 import { makeDevice, tidyMac } from '../../make.ts';
-import type { Device, DeviceKind, Host, Op, SwitchView, Template } from '../../schema.ts';
+import type { Device, Host, Op, SwitchView, Template } from '../../schema.ts';
 import { DEVICE_KINDS, aKind, listOf } from '../../words.ts';
-import { isNetwork } from '../equipment.ts';
-import { SILENT } from '../match.ts';
-import { hostTitle, hostnameOf, linkOf, mainIp, modelWords, plainIp } from '../names.ts';
+import { hostTitle, hostnameOf, linkOf, mainIp, plainIp } from '../names.ts';
 import { isSharedMac, networkOf, seenThrough } from '../network.ts';
 import { leadingTo, recordedFarEnd, socketOn, socketsFor, type HeardAt } from '../paths.ts';
-import { isUnreal } from '../port-names.ts';
 import { once } from '../remember.ts';
 import type { Suggestion } from '../types.ts';
 import { isVisitor } from '../visitors.ts';
+import { drawnAs } from './drawn-as.ts';
 import { nameOf, socketOf, type Facts, type Place } from './facts.ts';
 import { findingId, idFor } from './ids.ts';
 import { join, leadIn, looseEnd } from './leads.ts';
@@ -50,27 +47,16 @@ function isWorthAdding(h: Host): boolean {
   return !isSharedMac(h.mac) && !isVisitor(h);
 }
 
-/** What to draw it as: the real model when we have it, otherwise something of the right kind and size. */
-function equipmentFor(f: Facts, h: Host, view: SwitchView | undefined): { kind: DeviceKind; template: Template; isNew: boolean; /** What it says it is, when we have no drawing of that. */ saysItIs: string } {
-  const ports = view?.ports.filter((p) => isNetwork(p.kind) && !isUnreal(p.name)).length ?? 0;
-  const [maker, name] = [(h.maker || view?.maker || '').trim(), (h.model || view?.model || '').trim()];
-  const model = name ? findModel(maker, name) : null;
-  const kind = model?.kind ?? (SILENT.has(h.kind) ? 'other' : h.kind);
-  const drawn = model ?? standIn(kind, ports);
-  const template = f.site.templates[drawn.id];
-  return { kind, template: template ?? drawn, isNew: !template, saysItIs: model ? '' : modelWords(maker, name) };
-}
-
 function newDevice(f: Facts, h: Host, { views, owners, leads, isOneOfMany }: Around): Suggestion {
   const view = views.get(h.key);
-  const { kind, template, isNew, saysItIs } = equipmentFor(f, h, view);
+  const { kind, template, isNew, note } = drawnAs(f.site, h, view);
   const { title, ip, mac, hostname, link } = about(h);
   const owner = ip && owners.get(plainIp(ip));
   const name = isOneOfMany(title) && !title.includes(ip || h.mac) ? `${title.slice(0, 70).trim()} at ${ip || h.mac}` : title;
   const device = makeDevice({
     id: idFor('d', h.key, (id) => f.l.device.has(id)), name, kind, templateId: template.id, place: { type: 'room', roomId: null, spot: '' },
     ip, mac, hostname, link, serial: view?.serial.trim() ?? '', firmware: view?.firmware.trim().slice(0, 160).trim() ?? '',
-    notes: saysItIs && `Model, as it gave it to the network: ${saysItIs}`,
+    notes: note,
   });
   const place = h.wifiVia ? null : provenPlace(f, h);
   const cable = place && cableTo(f, h, place, device, template);

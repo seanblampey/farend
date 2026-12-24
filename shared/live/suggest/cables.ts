@@ -47,7 +47,7 @@ export function cableFindings(f: Facts): Suggestion[] {
   };
   return [...moveFindings(f, moves), ...[...others].flatMap(([cable, sides]) => {
     const found = settled.has(cable) ? null : aboutOthers(sides);
-    if (found) promise(f, found.ops); // so the next one picks another socket
+    if (found) promise(f, [found]); // so the next one picks another socket
     return found ?? [];
   })];
 }

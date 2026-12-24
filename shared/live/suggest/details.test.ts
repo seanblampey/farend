@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Device, DevicePatch, Host, Op, Site, SiteLive } from '../../schema.ts';
 import { AT, CORE, CORE_HOST, cord, device, host, live, mac, port, sayYes, scanned, siteOf, view } from '../test-kit.ts';
 import type { Suggestion } from '../types.ts';
-import { detailFindings, serialIn } from './details.ts';
+import { detailFindings } from './details.ts';
 import { factsFor } from './facts.ts';
+import { serialIn } from './fill-in.ts';
 
 const find = (devices: Device[], hosts: Host[], p: Partial<SiteLive> = {}, site: Partial<Site> = {}): Suggestion[] => {
   const s = siteOf(devices, site);
@@ -97,6 +98,63 @@ describe('blanks the network can fill', () => {
   });
 });
 
+describe('things that had no name of their own when they were written down', () => {
+  const nameless = (n: number, p: Partial<Device> = {}): Device => device(`d${n}`, 'tv', { name: `TV or streamer at 10.20.0.${n}`, mac: mac(n), ip: `10.20.0.${n}`, ...p });
+  const known = (n: number, p: Partial<Host> = {}): Host => host({ mac: mac(n), ips: [`10.20.0.${n}`], kind: 'tv', name: `Screen ${n}`, ...p });
+  it('get the one the network has for them now', () => {
+    const [s, ...more] = find([nameless(32)], [known(32, { name: 'Games console' })]);
+    expect(more).toEqual([]);
+    expect(s).toMatchObject({ kind: 'details', title: 'The network has a name for TV or streamer at 10.20.0.32', detail: 'It goes by Games console. The record leaves that out.', tone: 'tidy', action: 'Update the record', about: { type: 'device', id: 'd32' } });
+    expect(patchOf(s)).toEqual({ name: 'Games console', hostname: 'Games console' });
+    expect(detailFindings(factsFor(sayYes(siteOf([nameless(32)]), [s]), live({ hosts: [known(32, { name: 'Games console' })] })))).toEqual([]);
+  });
+  it('are told about in one go with whatever else is missing', () => {
+    const [s] = find([nameless(32, { mac: '' })], [known(32, { name: 'Games console', names: [{ source: 'mdns', name: 'gc-01' }] })]);
+    expect(s).toMatchObject({ title: 'The network has a name for TV or streamer at 10.20.0.32', detail: `Its hardware address (MAC) is ${mac(32)}, it goes by Games console and it calls itself gc-01. The record leaves that out.` });
+    const [t] = find([nameless(33)], [known(33, { name: 'Games console', system: 'serial number SMP-1234' })]);
+    expect(t).toMatchObject({ title: 'The network knows the serial number of TV or streamer at 10.20.0.33', detail: 'Its serial number is SMP-1234 and it goes by Games console. The record leaves that out.' });
+    expect(patchOf(t)).toMatchObject({ serial: 'SMP-1234', name: 'Games console' });
+  });
+  it('are never called what somebody else already is', () => {
+    const found = find([nameless(32), nameless(33), nameless(34), device('tv', 'tv', { name: 'Screen' })], [known(32, { name: 'Lounge' }), known(33, { name: 'Lounge' }), known(34, { name: 'Screen' })]);
+    expect(found.map((s) => patchOf(s).name)).toEqual(['Lounge at 10.20.0.32', 'Lounge at 10.20.0.33', 'Screen at 10.20.0.34']);
+    const site = sayYes(siteOf([nameless(32), nameless(33)]), find([nameless(32), nameless(33)], [known(32, { name: 'Lounge' }), known(33, { name: 'Lounge' })]));
+    // Not even when the other one has gone since.
+    expect(find([site.devices[0]], [known(32, { name: 'Lounge' })])).toEqual([]);
+  });
+  it('are left alone when all the network has is a model, and when somebody has named them', () => {
+    expect(find([nameless(32, { notes: 'It is a TuneBox 2' })], [known(32, { name: '', model: 'TuneBox 2' })])).toEqual([]);
+    expect(find([nameless(32, { name: 'Telly', hostname: 'telly' })], [known(32, { name: 'Games console' })])).toEqual([]);
+  });
+  it('get a name somebody chose in place of their model, but not one a machine made up', () => {
+    const printer = device('d31', 'printer', { name: 'Sample Print Co LP-20', mac: mac(31), ip: '10.20.0.31', hostname: 'prn' });
+    const says = (name: string): Suggestion[] => find([printer], [host({ mac: mac(31), ips: ['10.20.0.31'], kind: 'printer', maker: 'Sample Print Co', model: 'LP-20', name })]).filter((s) => !s.title.includes('knows the model'));
+    expect(says('Office printer')).toEqual([expect.objectContaining({ title: 'The network has a name for Sample Print Co LP-20', detail: 'It goes by Office printer. The record leaves that out.', ops: [{ op: 'device.update', id: 'd31', patch: { name: 'Office printer' } }] })]);
+    expect([says('PRN0053'), says('Sample Print Co LP-20 (F2A1B3)'), says('')]).toEqual([[], [], []]);
+  });
+  it('go by their model until they have a name, once that is known', () => {
+    expect(patchOf(find([nameless(32)], [known(32, { name: '', maker: 'Sample Sound Co', model: 'TuneBox 2' })])[0])).toMatchObject({ name: 'Sample Sound Co TuneBox 2' });
+  });
+  it('are put together when there are more than a few', () => {
+    const list = [36, 35, 34, 33, 32];
+    const [s, ...more] = find(list.map((n) => nameless(n)), list.map((n) => known(n)));
+    expect(more).toEqual([]);
+    expect(s).toMatchObject({ id: 'details:names', title: 'The network has names for 5 devices', action: 'Update the record', about: { type: 'site' } });
+    expect(s.detail).toBe('TV or streamer at 10.20.0.32 goes by Screen 32, TV or streamer at 10.20.0.33 goes by Screen 33, TV or streamer at 10.20.0.34 goes by Screen 34 and 2 more. The record leaves that out.');
+    expect(s.ops).toHaveLength(5);
+  });
+  it('keep the new name when they have moved to another address as well', () => {
+    const [moved, named] = find([nameless(32)], [known(32, { ips: ['10.20.0.77'], name: 'Games console' })]);
+    expect(moved).toMatchObject({ kind: 'new-address', ops: [{ op: 'device.update', id: 'd32', patch: { ip: '10.20.0.77', name: 'Games console' } }] });
+    expect(patchOf(named)).toMatchObject({ name: 'Games console' });
+  });
+  it('are still offered it after a no to something else about them', () => {
+    const [device, now] = [nameless(33), known(33, { name: 'Games console', system: 'serial number SMP-1234' })];
+    const [serial] = find([device], [now]);
+    expect(find([device], [now], { dismissed: [serial.id] }).filter((s) => s.id !== serial.id)).toEqual([expect.objectContaining({ title: 'The network has a name for TV or streamer at 10.20.0.33' })]);
+  });
+});
+
 describe('addresses that have changed', () => {
   const printer = device('printer', 'printer', { name: 'Office printer', mac: mac(30), ip: '10.20.0.30', hostname: 'office-printer', link: 'http://10.20.0.30/status' });
   const now = (p: Partial<Host> = {}): Host => host({ mac: mac(30), ips: ['10.20.0.77'], name: 'office-printer', kind: 'printer', ...p });
@@ -108,7 +166,7 @@ describe('addresses that have changed', () => {
     expect(s.because).toEqual([`Its hardware address (MAC) is still ${mac(30)}`]);
   });
   it('takes the old one out of its name too, where Farend put it when the thing had no name of its own', () => {
-    const patchFor = (name: string): unknown => find([{ ...printer, name, link: '' }], [now()])[0].ops[0];
+    const patchFor = (name: string): unknown => find([{ ...printer, name, link: '' }], [now({ name: '' })])[0].ops[0];
     expect(patchFor('Printer at 10.20.0.30')).toMatchObject({ patch: { ip: '10.20.0.77', name: 'Printer at 10.20.0.77' } });
     for (const name of ['Printer', 'Printer at 10.20.0.3', 'Printer at 10.20.0.301', 'Printer at 110.20.0.30']) expect(patchFor(name)).toMatchObject({ patch: { ip: '10.20.0.77' } });
     for (const name of ['Printer', 'Printer at 10.20.0.3', 'Printer at 10.20.0.301', 'Printer at 110.20.0.30']) expect(patchFor(name)).not.toHaveProperty('patch.name');

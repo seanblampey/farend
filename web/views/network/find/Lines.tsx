@@ -11,20 +11,21 @@ export function Line({ light, onClick, children }: { light: Light; onClick?: () 
   return <li className={s.line}><PortLight state={light} />{onClick ? <button type="button" onClick={onClick}>{children}</button> : <span>{children}</span>}</li>;
 }
 
-export type Go = 'faults' | 'new' | 'checks' | 'quiet' | 'passing';
+export type Go = 'faults' | 'new' | 'checks' | 'tidy' | 'quiet' | 'passing';
 type LinesProps = {
   tally: Tally;
   faults: Suggestion[];
   /** New devices, and cables a switch can prove that nobody wrote down. Without the ones someone said no to. */
   fresh: Suggestion[];
   checks: Suggestion[];
+  tidy: Suggestion[];
   go: (to: Go) => void;
   /** Good news that comes before the rest. */
   lead?: ReactNode;
   /** Whatever else matters right now. */
   children?: ReactNode;
 };
-export function Lines({ tally, faults, fresh, checks, go, lead, children }: LinesProps) {
+export function Lines({ tally, faults, fresh, checks, tidy, go, lead, children }: LinesProps) {
   const { counts, answered, earlier } = tally;
   const devices = fresh.filter((x) => x.kind === 'new-device').length;
   const cables = fresh.length - devices;
@@ -40,6 +41,7 @@ export function Lines({ tally, faults, fresh, checks, go, lead, children }: Line
       {checks.length > 0 && <Line light="slow" onClick={() => go('checks')}>{count(checks.length, 'thing needs', 'things need')} checking</Line>}
       {counts.quiet > 0 && !isQuietSaid && <Line light="off" onClick={() => go('quiet')}>{count(counts.quiet, 'has', 'have')} gone quiet</Line>}
       {isAllWell && !lead && <Line light="good"><b>{tally.allRecorded ? 'Everything that answered is in the record' : 'Nothing to add'}, and nothing looks wrong</b></Line>}
+      {tidy.length > 0 && <Line light="off" onClick={() => go('tidy')}>{count(tidy.length, 'small thing', 'small things')} to tidy up</Line>}
       <Passing n={counts.passing} go={go} />
       {earlier > 0 && <Line light="off">{count(earlier, 'more', 'more')} answered an earlier scan of other addresses</Line>}
       {children}

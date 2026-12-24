@@ -7,6 +7,7 @@ import { useSession } from '../../app/session.tsx';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { passOn, printLink, siteLink, type Section, type Sheet } from '../../app/where.ts';
 import { Button, ButtonLink, IconButton, Menu, MenuItem, MenuRule, TextInput, say, writeClipboard } from '../../ui/index.ts';
+import { viewOf } from '../rack/views.ts';
 import s from './inspect.module.css';
 import { SidePanel, type SheetSize } from './SidePanel.tsx';
 
@@ -45,11 +46,12 @@ export function Card({ subject, icon, title, sub, menu, children }: CardProps) {
   );
 }
 
-/** 'Zoom to it' beside the rack, 'Show in the rack' everywhere else. */
+/** 'Zoom to it' beside the rack, 'Show in the rack' everywhere else. Nothing for a television in the lounge that no lead in a rack goes to. */
 export function Find({ to }: { to: Target }) {
   const { zoomTo, section } = useFrame();
-  const id = useSite((x) => x.site.id);
-  if (section === 'rack' && !zoomTo) return null; // the flat drawing already shows all of it
+  const site = useSite((x) => x.site);
+  const { id } = site;
+  if ((section === 'rack' && !zoomTo) || !viewOf(site, to)) return null; // the flat drawing already shows all of it
   return zoomTo ? <Button size="small" onClick={() => zoomTo(to)}>Zoom to it</Button> : <ButtonLink size="small" to={siteLink(id, 'rack', to)}>Show in the rack</ButtonLink>;
 }
 

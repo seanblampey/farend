@@ -3,6 +3,7 @@ import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, Hist
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { closeEditor, openEditor, useEditor } from '../views/edit/open.ts';
+import { groupWorth } from '../views/network/find/worth.ts';
 import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
@@ -48,7 +49,8 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const [, go] = useLocation();
   const [searching, setSearching] = useState(false);
   const [helping, setHelping] = useState(false);
-  const toCheck = useSuggestions().length;
+  const worth = useSuggestions();
+  const isSmall = groupWorth(worth).every((g) => g.id === 'tidy');
   const editing = useEditor() !== null;
   useEffect(() => closeEditor, []); // a window belongs to the site it was opened on
   useScanNews(section);
@@ -60,7 +62,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const link = (x: (typeof SECTIONS)[number], className: string, withIcon: boolean) => (
     <Link key={x.id} to={siteLink(site.id, x.id)} className={className} aria-current={x.id === section ? 'page' : undefined}>
       {withIcon && <x.Icon size={20} />}<span>{x.name}</span>
-      {x.id === 'network' && toCheck > 0 && <span className={s.count}>{toCheck.toLocaleString('en-AU')}<span className="only-read-aloud"> to look at</span></span>}
+      {x.id === 'network' && worth.length > 0 && <span className={s.count} data-small={isSmall || undefined}>{worth.length.toLocaleString('en-AU')}<span className="only-read-aloud"> to look at</span></span>}
     </Link>
   );
   return (

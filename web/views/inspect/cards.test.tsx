@@ -108,6 +108,17 @@ it('draws the way back to the internet in the colours of the leads it goes by', 
   expect([...path.matchAll(/--c:(#\w+)/g)].map((m) => m[1])).toEqual(['#3f8f4f', '#2f6fb7', '#f2c230']);
 });
 
+describe('the button that shows something in the rack', () => {
+  const canShow = (t: Target, of = site): boolean => words(draw(t, { site: of })).includes('Zoom to it');
+  it('is there for gear in one, and for whatever has a lead that goes through one', () => {
+    expect([{ type: 'device', id: 'core' }, { type: 'device', id: 'ap-taproom' }, { type: 'cable', id: 'lead-core-17' }, at('core', 'lan-4'), at('ap-taproom', 'lan-1'), { type: 'rack', id: 'rack-main' }].map((t) => canShow(t as Target))).toEqual(Array(6).fill(true));
+  });
+  it('is not there for things that no lead in a rack goes to', () => {
+    const lounge = siteOf([device('tv', 'tv'), device('sw', 'switch')], { cables: [cord('tv/lan-1', 'sw/lan-2')] });
+    expect([{ type: 'device', id: 'tv' }, at('sw', 'lan-2'), { type: 'cable', id: lounge.cables[0].id }].map((t) => canShow(t as Target, lounge))).toEqual([false, false, false]);
+  });
+});
+
 describe('how old the lights are', () => {
   const later = (switches: SiteLive['switches']): SiteLive => ({ ...live, switches });
   it('is only said when a scan has finished since the switch was last asked', () => {

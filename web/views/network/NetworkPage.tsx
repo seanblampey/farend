@@ -75,7 +75,7 @@ function Network() {
   const showOnly = (only: Filter): void => { found.set({ q: '', only }); goToId('found'); };
   const go = (to: Go): void => {
     if (to === 'quiet' || to === 'passing') showOnly(to);
-    else goToId(`worth-${to === 'faults' ? 'fault' : to === 'checks' ? 'look' : 'new'}`);
+    else goToId(`worth-${to === 'faults' ? 'fault' : to === 'checks' ? 'look' : to}`);
   };
   // Without a switch to ask, Farend can't know what is plugged in where. Say what that costs, why, and where to do something about it.
   const trouble = canEdit ? advice.switches.find((a) => a.tone === 'warning') : undefined;
@@ -103,7 +103,7 @@ function Network() {
           lines={isScanned && (isFill
             ? <FirstLines tally={tally} go={go}>{askLine}</FirstLines>
             : (
-              <Lines tally={tally} faults={inGroup('fault')} fresh={fresh} checks={inGroup('look')} go={go}
+              <Lines tally={tally} faults={inGroup('fault')} fresh={fresh} checks={inGroup('look')} tidy={inGroup('tidy')} go={go}
                 lead={isRackNext && <Line light="good"><b>{amounts(there)} {there.devices + there.cables === 1 ? 'is' : 'are'} in the record now.</b> The network can’t say where things stand, so next, put the gear in its rack.</Line>}>
                 {toRack > 0 && !isRackNext && <Line light="off">{count(toRack, 'device isn’t', 'devices aren’t')} in a rack yet. <Link to={siteLink(site.id)}>Put {toRack === 1 ? 'it' : 'them'} in place</Link></Line>}
                 {askLine}

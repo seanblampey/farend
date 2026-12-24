@@ -22,8 +22,9 @@ It never needs the internet once it is built, and it never sends anything out.
 
 This is the same on Windows, Mac and Linux.
 
-1. Install [Node](https://nodejs.org) 22.18 or newer. Type `node --version` to see which one you have. Version 26 has to be
-   26.15.1 or newer, because the ones before it have a security hole.
+1. Install [Node](https://nodejs.org) 22.18 or newer, and the newest one is best. Type `node --version` to see which one you
+   have. Farend won't start with 23 or 25, which no longer get security fixes, or with one before 26.15.1 in version 26, which
+   has a security hole.
 2. Open a terminal in the Farend folder and type these, one at a time:
 
    ```
@@ -174,7 +175,7 @@ running on any computer there. It looks at that network the same way, and sends 
 It only calls out to your Farend. Nothing has to be opened in the firewall at the other end, but the helper does have to be able
 to reach your Farend's address, over a VPN or [over the internet](#behind-another-web-server-or-on-the-internet).
 
-1. On the computer there, install [Node](https://nodejs.org) 22.18 or newer. Version 26 has to be 26.15.1 or newer.
+1. On the computer there, install [Node](https://nodejs.org), the same as [for Farend itself](#on-a-pc).
 2. In Farend, open the site and go to *Network*. Under *A network this computer can't reach*, choose *Add a helper* and say where
    it will be.
 3. Farend shows one command, which fetches the helper and starts it. Copy it now, because the token inside it is shown only once.

@@ -1,10 +1,11 @@
 // The on-site helper with a pretend scanner, a pretend Farend on 127.0.0.1 and a clock that can be moved.
 // server/helper.test.ts has it talk to a real Farend.
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScanOptions } from '../discovery/index.ts';
 import { type Look, placeOf } from '../discovery/place.ts';
@@ -18,7 +19,7 @@ const HOUR = 3_600_000;
 let farend: Server;
 let address: string;
 let folder: string;
-let answer: { status: number; body: string; headers?: Record<string, string>; never?: boolean };
+let answer: { status: number; body: string | Buffer; headers?: Record<string, string>; never?: boolean };
 let said: string[];
 /** Every look so far, and how often it was sent. */
 let looks: { options: ScanOptions; sent: number }[];
@@ -281,8 +282,8 @@ describe('what a helper makes of each answer', () => {
   const refusal = (error: string, message: string): string => JSON.stringify({ error, message });
   const PAGE = '<!doctype html><h1>Welcome</h1>';
   /** Starts a new helper with this answer waiting for it. */
-  const meet = async (status: number, body: string, headers = {}, args: string[] = []): Promise<{ says: string; tries: number; ends: boolean }> => {
-    answer = { status, body, headers };
+  const meet = async (status: number, body: string, headers = {}, args: string[] = [], packed?: Buffer): Promise<{ says: string; tries: number; ends: boolean }> => {
+    answer = { status, body: packed ?? body, headers };
     let ends = false;
     const going = run(args).then((code) => { ends = true; return code; });
     await soon(() => expect(ends || looks.length > 1).toBe(true));
@@ -332,6 +333,28 @@ describe('what a helper makes of each answer', () => {
     const sent = async (location: string): Promise<string> => { [said, looks] = [[], []]; return (await meet(302, '', { location })).says; };
     expect(await sent('https://farend.example/api/probe/report')).toBe('http://nas:4870 sends visitors on to https://farend.example. Use that address for --server instead.');
     expect(await sent('https://login.example/?next=farend')).toBe('http://nas:4870 sends visitors on to https://login.example/?next=farend. If that is your Farend, use that address for --server. If it is a page to sign in at, the helper has to be let through without it.');
+  });
+
+  it.each([['br', brotliCompressSync], ['gzip', gzipSync]] as const)('never unpacks an answer (%s), because whatever answers there may be anybody', async (kind, pack) => {
+    const asked: IncomingHttpHeaders[] = [];
+    farend.prependListener('request', (q) => { asked.push(q.headers); });
+    expect(await meet(401, '', { 'content-encoding': kind }, [], pack(refusal('signed-out', 'This was packed.')))).toEqual({ says: WRONG_PLACE, tries: 1, ends: true });
+    expect(asked[0]['accept-encoding']).toBeUndefined();
+  });
+
+  it('stops listening to an answer that never ends', async () => {
+    let sent = 0;
+    farend.removeAllListeners('request');
+    farend.on('request', (q, r) => {
+      looks.at(-1)!.sent++;
+      q.resume();
+      r.writeHead(200, { 'content-type': 'application/json' });
+      const more = (): void => { while (!r.destroyed && r.write('x'.repeat(65_536))) sent += 65_536; };
+      r.on('drain', more).on('error', () => {});
+      more();
+    });
+    expect((await meet(200, '')).says).toBe(WRONG_PLACE);
+    expect(sent).toBeLessThan(20_000_000); // what was on its way already
   });
 
   it('notices a page of Farend’s in the address', async () => {

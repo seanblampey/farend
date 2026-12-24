@@ -35,13 +35,16 @@ describe('settings from the environment', () => {
 describe('the Node it runs on', () => {
   it('has to be new enough, and says so when it isn’t', () => {
     for (const old of ['18.20.4', '20.19.0', '22.4.0', '22.17.9']) expect(() => checkNode(old)).toThrow(`It needs Node 22.18 or newer, and this computer has ${old}.`);
-    for (const fine of ['22.18.0', '22.24.0', '23.0.0', '24.1.0']) expect(() => checkNode(fine)).not.toThrow();
-    expect(pkg.engines.node).toBe('>=22.18 <26 || >=26.15.1');
+    for (const fine of ['22.18.0', '22.24.0', '24.1.0']) expect(() => checkNode(fine)).not.toThrow();
+    expect(pkg.engines.node).toBe('>=22.18 <23 || 24 || >=26.15.1');
+  });
+  it('can’t be one that nobody looks after any more', () => {
+    for (const old of ['23.0.0', '23.11.1', '25.9.0']) expect(() => checkNode(old)).toThrow(`This computer has Node ${old}, which no longer gets security fixes. Get a newer one from https://nodejs.org, then try again.`);
   });
   it('can’t be one with a hole that lets strangers in, and says which to get', () => {
     for (const open of ['26.0.0', '26.4.1', '26.15.0', '27.0.0-alpha.0.3.0']) {
       expect(() => checkNode(open)).toThrow(`This computer has Node ${open}, which has a security hole that others on the network could use to break in. Get 26.15.1 or newer from https://nodejs.org, then try again.`);
     }
-    for (const fine of ['24.12.0', '25.2.0', '26.15.1', '26.16.0', '27.0.0-alpha.0.4.0', '27.0.0', '28.1.0']) expect(() => checkNode(fine)).not.toThrow();
+    for (const fine of ['24.12.0', '26.15.1', '26.16.0', '27.0.0-alpha.0.4.0', '27.0.0', '28.1.0']) expect(() => checkNode(fine)).not.toThrow();
   });
 });

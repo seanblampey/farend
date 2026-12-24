@@ -18,8 +18,8 @@ It works with any make of gear, on any private network. Nothing is sent anywhere
 
 ## Start it
 
-You need [Node](https://nodejs.org) 22.18 or newer. Version 26 has to be 26.15.1 or newer, because the ones before it have a
-security hole. In this folder, type:
+You need [Node](https://nodejs.org) 22.18 or newer, and the newest one is best. Farend won't start with 23 or 25, which no longer
+get security fixes, or with one before 26.15.1 in version 26, which has a security hole. In this folder, type:
 
 ```
 npm install

@@ -20,7 +20,9 @@ export type Config = {
 /** Raspberry Pis and older PCs often have a Node from years ago, which would fail in ways that explain nothing. */
 export function checkNode(version = process.versions.node): void {
   const [major, minor, patch] = version.split('.').map((n) => Number.parseInt(n, 10));
-  if (major < 22 || (major === 22 && minor < 18)) throw new StartProblem(`It needs Node 22.18 or newer, and this computer has ${version}. Get a newer one from https://nodejs.org, then try again.`);
+  const get = 'Get a newer one from https://nodejs.org, then try again.';
+  if (major < 22 || (major === 22 && minor < 18)) throw new StartProblem(`It needs Node 22.18 or newer, and this computer has ${version}. ${get}`);
+  if (major === 23 || major === 25) throw new StartProblem(`This computer has Node ${version}, which no longer gets security fixes. ${get}`);
   // In these, a broken bit of JSON from anybody who can reach us damages memory while it is being read (CVE-2026-143945).
   const isOpen = (major === 26 && (minor < 15 || (minor === 15 && patch < 1))) || /^27\.0\.0-alpha\.0\.[0-3]\./.test(version);
   if (isOpen) throw new StartProblem(`This computer has Node ${version}, which has a security hole that others on the network could use to break in. Get 26.15.1 or newer from https://nodejs.org, then try again.`);

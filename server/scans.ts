@@ -1,10 +1,12 @@
 // Runs scans: one at a time for each site, two at most altogether, with progress sent to every open page.
-import { ScanError, longestScan, type listNetworks, type runScan, type testCredential } from '../discovery/index.ts';
-import { type Look, type Place, type placeNow, placeOf } from '../discovery/place.ts';
+import type { runScan } from '../discovery/index.ts';
+import { type Look, type Place, placeOf } from '../discovery/place.ts';
+import { ScanError, type listNetworks, longestScan } from '../discovery/plan.ts';
+import type { Tested } from '../discovery/unifi/index.ts';
 import { mergeScan } from '../shared/live.ts';
 import { covering } from '../shared/live/targets.ts';
 import { newId } from '../shared/make.ts';
-import { ScanReport, type ScanRequest, type SiteEvent, type SiteLive, type Stage } from '../shared/schema.ts';
+import { type NewCredential, ScanReport, type ScanRequest, type SiteEvent, type SiteLive, type Stage } from '../shared/schema.ts';
 import { count } from '../shared/words.ts';
 import type { Credentials } from './credentials.ts';
 import type { Events } from './events.ts';
@@ -13,8 +15,12 @@ import type { LiveStore } from './live.ts';
 import { Refusal, asRefusal, badRequest } from './problems.ts';
 import { hideSecrets, secretsIn } from './safe.ts';
 
-/** Without `placeNow`, a watch takes every network for the site's own. */
-export type Scanner = { runScan: typeof runScan; listNetworks: typeof listNetworks; testCredential: typeof testCredential; placeNow?: typeof placeNow };
+/** The real one is in apart.ts. Without `placeNow`, a watch takes every network for the site's own. */
+export type Scanner = {
+  runScan: typeof runScan; listNetworks: typeof listNetworks;
+  testCredential: (login: NewCredential, address: string, signal?: AbortSignal) => Promise<Tested>;
+  placeNow?: (last: Look | null, targets: string[], signal?: AbortSignal) => Promise<Place>;
+};
 
 type Why = 'asked' | 'time' | 'removed' | 'closing';
 type Scan = {

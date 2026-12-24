@@ -29,6 +29,13 @@ services:
     volumes:
       - farend-data:/data
 
+    # The most memory Farend may take. Anything on a network can send a scan far more than it needs, and this way the rest of this
+    # computer never notices. Only a very large network needs more.
+    mem_limit: 2g
+
+    # Clears up after the programs that scans use.
+    init: true
+
     # Farend needs no special powers, so it gets none.
     read_only: true
     cap_drop: [ALL]

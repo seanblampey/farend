@@ -13,6 +13,7 @@ import type { SiteStore } from './sites.ts';
 
 type Names = 'networks' | 'startScan' | 'stopScan' | 'hideHost' | 'forgetHost' | 'dismiss' | 'setWatch' | 'credentials' | 'addCredential' | 'removeCredential' | 'testCredential';
 const MOST_DISMISSED = 5000;
+const LONGEST_TRY = 30_000; // ms
 
 const withOrWithout = (list: string[], item: string, wanted: boolean): string[] => {
   const rest = list.filter((x) => x !== item);
@@ -85,14 +86,16 @@ function hostIn(address: string): string {
 
 async function tryLogin(scanner: Scanner, login: NewCredential, address: string, log: (line: string) => void): Promise<Tested> {
   const secrets = secretsIn(login);
-  const tooSlow = new Promise<Tested>((resolve) => {
-    setTimeout(() => resolve({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' }), 30_000).unref();
-  });
+  const [control, tooSlow] = [new AbortController(), Promise.withResolvers<Tested>()];
+  const timer = setTimeout(() => {
+    tooSlow.resolve({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' });
+    control.abort();
+  }, LONGEST_TRY).unref();
   try {
-    const { message, ...rest } = await Promise.race([scanner.testCredential(login, address), tooSlow]);
+    const { message, ...rest } = await Promise.race([scanner.testCredential(login, address, control.signal), tooSlow.promise]);
     return { ...rest, message: hideSecrets(message, secrets) };
   } catch (e) {
     log(`Trying a saved login failed: ${hideSecrets(e instanceof Error ? e.stack ?? e.message : String(e), secrets)}`);
     return { ok: false, message: 'Something went wrong while trying that login. Check the address, then try again.' };
-  }
+  } finally { clearTimeout(timer); }
 }

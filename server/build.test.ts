@@ -1,4 +1,4 @@
-// Builds the two finished programs into a folder with nothing else in it, and runs them there.
+// Builds the finished programs into a folder with nothing else in it, and runs them there.
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
+import { SCENARIOS, startSnmp } from '../test/sim/snmp-switch.ts';
+import { PASSWORD, browser } from './testkit.ts';
 
 const run = promisify(execFile);
 const CODE = `console.log(${JSON.stringify('the website '.repeat(200))});`;
@@ -41,6 +43,16 @@ it('runs with nothing installed beside it, and keeps its data where it was start
   expect(await (await fetch(`${url}/api/state`)).json()).toMatchObject({ setupNeeded: true, version: pkg.version });
   expect(existsSync(join(dir, 'data/farend.db'))).toBe(true);
   expect(readdirSync(dir).sort()).toEqual(['data', 'dist']);
+});
+
+it('looks at a network with a program of its own, from the same folder', async () => {
+  expect(readdirSync(join(dir, 'dist')).sort()).toEqual(['farend.mjs', 'makers.txt', 'probe.mjs', 'scanner.mjs', 'web']);
+  const [ask, sim] = [browser(), await startSnmp(SCENARIOS.bar(), { communities: ['hush-hush'] })];
+  try {
+    await ask(`${url}/api/setup`, 'POST', { name: 'Ada Admin', email: 'ada@example.com', password: PASSWORD, code: '' });
+    const { id } = await ask(`${url}/api/credentials`, 'POST', { type: 'snmp-community', name: 'Switches', community: 'hush-hush' });
+    expect(await ask(`${url}/api/credentials/${id}/test`, 'POST', { address: `127.0.0.1:${sim.port}` })).toMatchObject({ ok: true });
+  } finally { await sim.stop(); }
 });
 
 it('serves the website, squashed ahead of time', async () => {

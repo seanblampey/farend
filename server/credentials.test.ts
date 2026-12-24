@@ -149,6 +149,23 @@ describe('trying a saved login', () => {
     while (!kit.scanner.tried.length) await new Promise((r) => setImmediate(r));
     vi.advanceTimersByTime(30_000);
     expect((await asked).body).toEqual({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' });
+    expect(kit.scanner.tried[0].signal?.aborted).toBe(true); // nothing goes on asking when nobody is waiting
+  });
+
+  it('tries only a few at once, because each is a program of its own', async () => {
+    const { id } = await add(LOGINS[0]);
+    const done: (() => void)[] = [];
+    kit.scanner.test = () => new Promise((resolve) => { done.push(() => resolve({ ok: true, message: 'It answered.' })); });
+    const first = [1, 2, 3].map(() => tryIt(id));
+    await until(() => done.length === 3);
+    const r = await tryIt(id);
+    expect([r.status, r.body]).toEqual([409, { error: 'busy', message: 'Farend is trying 3 logins already. Wait until one of them is done, then try again.' }]);
+    done[0]();
+    await first[0];
+    const next = tryIt(id);
+    await until(() => done.length === 4);
+    for (const finish of done) finish();
+    expect((await Promise.all([...first, next])).map((x) => x.body.ok)).toEqual([true, true, true, true]);
   });
 });
 

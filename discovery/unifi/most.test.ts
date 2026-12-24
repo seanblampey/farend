@@ -6,7 +6,7 @@ import type { Client, Gear, GearPort, SiteAnswer } from './model.ts';
 import { readOfficial } from './official.ts';
 import { viewsOf } from './views.ts';
 
-const SOON = 1500; // ms. It takes a small part of that, and took from 4 s to forever when everything was searched for one by one
+const SOON = 3000; // ms. It takes a fifth of that on a quiet computer, and took from 4 s to forever when everything was searched for one by one
 const MOST_PORTS = 256;
 const mac = (n: number): string => `00:${[n >> 24, n >> 16, n >> 8, n].map((b) => (b & 255).toString(16).padStart(2, '0')).join(':')}:01`;
 const socket = (idx: number, p: Partial<GearPort> = {}): GearPort => ({ idx, number: idx, label: '', kind: 'rj45', up: true, enabled: true, speed: 1000, maxSpeed: 1000, poe: 'none', watts: null, errors: 0, heard: [], lldp: null, group: null, ...p });

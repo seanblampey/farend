@@ -1,8 +1,9 @@
 // Farend as people run it: a program of its own, which can be stopped, started twice by mistake, or have the plug pulled on it.
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
-import { connect } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeDevice, makeTemplate } from '../shared/make.ts';
 import type { Op, Photo, Site } from '../shared/schema.ts';
 import { JPG } from './test-pictures.ts';
-import { PASSWORD } from './testkit.ts';
+import { PASSWORD, browser, until } from './testkit.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 type Running = { child: ChildProcess; url: string; said: () => string; ended: Promise<number | null> };
@@ -36,21 +37,6 @@ async function start(env?: Record<string, string>): Promise<Running> {
   const ready = new Promise<string>((resolve) => { r.child.stdout?.on('data', () => { const m = /On this computer: +http:\/\/localhost:(\d+)/.exec(r.said()); if (m) resolve(`http://127.0.0.1:${m[1]}`); }); });
   const url = await Promise.race([ready, r.ended.then(() => { throw new Error(`Farend didn’t start: ${r.said()}`); })]);
   return { ...r, url };
-}
-
-/** One browser. */
-function browser() {
-  let cookie = '';
-  const ask = async (url: string, method = 'GET', body?: object): Promise<any> => {
-    const isForm = body instanceof FormData;
-    const type: Record<string, string> = body && !isForm ? { 'content-type': 'application/json' } : {};
-    const r = await fetch(url, { method, headers: { 'x-farend': '1', cookie, ...type }, body: isForm ? body : body && JSON.stringify(body) });
-    cookie = r.headers.getSetCookie()[0]?.split(';')[0] ?? cookie;
-    const answer = r.headers.get('content-type')?.startsWith('application/json') ? await r.json() : Buffer.from(await r.arrayBuffer());
-    if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${JSON.stringify(answer)}`);
-    return answer;
-  };
-  return ask;
 }
 
 describe('pulling the plug', () => {
@@ -122,6 +108,39 @@ describe('stopping', () => {
     expect(await farend.ended).toBe(0);
     expect(performance.now() - asked).toBeLessThan(1500);
     spare.destroy();
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the program it looks at the network with', () => {
+  /** Farend while it tries a login on a switch that never says a word. */
+  async function trying() {
+    const [ask, farend, quiet] = [browser(), await start(), createSocket('udp4').bind(0, '127.0.0.1')];
+    await once(quiet, 'listening');
+    await ask(`${farend.url}/api/setup`, 'POST', { name: 'Ada Admin', email: 'ada@example.com', password: PASSWORD, code: '' });
+    const { id } = await ask(`${farend.url}/api/credentials`, 'POST', { type: 'snmp-community', name: 'Switches', community: 'hush-hush' });
+    const answer: Promise<unknown> = ask(`${farend.url}/api/credentials/${id}/test`, 'POST', { address: `127.0.0.1:${(quiet.address() as AddressInfo).port}` }).catch((e: unknown) => e);
+    await once(quiet, 'message');
+    quiet.close();
+    const all = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,args='], { encoding: 'utf8' }).split('\n').map((l) => l.trim().split(/\s+/));
+    const scanners = all.filter(([, parent, ...args]) => Number(parent) === farend.child.pid && args.join(' ').includes('scanner.ts'));
+    expect(scanners).toHaveLength(1);
+    return { ask, farend, answer, scanner: Number(scanners[0][0]) };
+  }
+
+  it('may fall over, and takes nothing with it', async () => {
+    const { ask, farend, answer, scanner } = await trying();
+    process.kill(scanner, 'SIGSEGV');
+    expect(await answer).toEqual({ ok: false, message: 'Something went wrong while trying that login. Check the address, then try again.' });
+    expect(await ask(`${farend.url}/api/sites`)).toEqual([]);
+    expect(farend.said()).toMatch(/Trying a saved login failed: .*SIGSEGV/);
+    expect(farend.said()).not.toContain('hush-hush');
+  });
+
+  it('is gone when Farend is, even in the middle of something', async () => {
+    const { farend, scanner } = await trying();
+    farend.child.kill('SIGTERM');
+    expect(await farend.ended).toBe(0);
+    await until(() => { try { process.kill(scanner, 0); return false; } catch { return true; } });
   });
 });
 

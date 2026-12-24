@@ -1,4 +1,4 @@
-// Packs the server and the on-site helper into one file each, so they run anywhere Node does with nothing else to install.
+// Packs the server, its scanner and the on-site helper into one file each, so they run anywhere Node does with nothing else to install.
 // 'npm run build' builds the website first and then runs this. To build somewhere other than dist: node scripts/build-server.mjs <folder>
 import { build } from 'esbuild';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -42,10 +42,12 @@ function squash(folder) {
 }
 
 mkdirSync(out, { recursive: true });
-const [serverParts, helperParts] = await Promise.all([pack({ entryPoints: ['server/main.ts'] }, 'farend.mjs'), pack(helper, 'probe.mjs')]);
+const [serverParts, scannerParts, helperParts] = await Promise.all([
+  pack({ entryPoints: ['server/main.ts'] }, 'farend.mjs'), pack({ entryPoints: ['server/scanner.ts'] }, 'scanner.mjs'), pack(helper, 'probe.mjs'),
+]);
 appendFileSync(join(out, 'probe.mjs'), `\n/*\n${toText(licencesOf(helperParts)).replaceAll('*/', '* /')}*/\n`);
 // The website is built first, with a list of its own that people can open from Settings. The server's go on the same list.
 const list = join(out, 'web/licences.txt');
-if (existsSync(list)) writeFileSync(list, toText([...fromText(readFileSync(list, 'utf8')), ...licencesOf(serverParts)]));
+if (existsSync(list)) writeFileSync(list, toText([...fromText(readFileSync(list, 'utf8')), ...licencesOf([...serverParts, ...scannerParts])]));
 if (existsSync(makers)) copyFileSync(makers, join(out, 'makers.txt'));
 squash(join(out, 'web'));

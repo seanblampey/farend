@@ -41,7 +41,7 @@ export type FakeScanner = {
   place: (last: Look) => Place;
   /** What there was to go by, each time. */
   glances: Look[];
-  tried: { credential: unknown; address: string }[];
+  tried: { credential: unknown; address: string; signal: AbortSignal | undefined }[];
   test: (credential: unknown, address: string) => Promise<{ ok: boolean; message: string }>;
 };
 
@@ -79,7 +79,7 @@ export async function startKit(options: Partial<AppOptions> & { people?: boolean
   const open = (): Promise<FastifyInstance> => createApp({
     passwordCost: { N: 2, r: 1, p: 1 }, adapters: () => ({}), webRoot: join(dir, 'no-website'), probeFile: join(dir, 'no-helper.mjs'),
     now: () => clock.now, log: (line) => logs.push(line),
-    scanner: { runScan: scanner.runScan, listNetworks: async () => scanner.networks, placeNow: async (last) => { if (!last) return 'unsure'; scanner.glances.push(last); return scanner.place(last); }, testCredential: async (credential, address) => { scanner.tried.push({ credential, address }); return scanner.test(credential, address); } },
+    scanner: { runScan: scanner.runScan, listNetworks: async () => scanner.networks, placeNow: async (last) => { if (!last) return 'unsure'; scanner.glances.push(last); return scanner.place(last); }, testCredential: async (credential, address, signal) => { scanner.tried.push({ credential, address, signal }); return scanner.test(credential, address); } },
     ...rest, dataDir: dir,
   });
 
@@ -126,6 +126,21 @@ function client(kit: Kit, cookie: string): Client {
     },
   };
   return c;
+}
+
+/** One browser, for a Farend that runs as a program of its own. */
+export function browser() {
+  let cookie = '';
+  const ask = async (url: string, method = 'GET', body?: object): Promise<any> => {
+    const isForm = body instanceof FormData;
+    const type: Record<string, string> = body && !isForm ? { 'content-type': 'application/json' } : {};
+    const r = await fetch(url, { method, headers: { 'x-farend': '1', cookie, ...type }, body: isForm ? body : body && JSON.stringify(body) });
+    cookie = r.headers.getSetCookie()[0]?.split(';')[0] ?? cookie;
+    const answer = r.headers.get('content-type')?.startsWith('application/json') ? await r.json() : Buffer.from(await r.arrayBuffer());
+    if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${JSON.stringify(answer)}`);
+    return answer;
+  };
+  return ask;
 }
 
 export const stages = (state: Stage['state'] = 'done'): Stage[] => STAGES.map((id) => ({ id, state, progress: state === 'done' ? 1 : 0, note: '' }));

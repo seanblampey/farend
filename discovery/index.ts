@@ -2,8 +2,8 @@
 //
 // There are eight steps, always in the same order. A step that goes wrong is marked as such, and the rest carry on with
 // whatever there is.
-import { type TargetPlan, inCidr, inPlan, intToIp, isLoopback, planTargets, reservedIn, touchesNetwork } from '../shared/addresses.ts';
-import { type Advice, type Host, type NetworkChoice, type NewCredential, ScanReport, SeenLink, type Stage, type StageId, SwitchView, type Vantage } from '../shared/schema.ts';
+import { type TargetPlan, inCidr, inPlan, intToIp, isLoopback, reservedIn, touchesNetwork } from '../shared/addresses.ts';
+import { type Advice, type Host, type NewCredential, ScanReport, SeenLink, type Stage, type StageId, SwitchView, type Vantage } from '../shared/schema.ts';
 import { newId, nowIso } from '../shared/make.ts';
 import { count } from '../shared/words.ts';
 import { adviseOn } from './fingerprint/advice.ts';
@@ -13,7 +13,6 @@ import { type OnFound, type Roster, openRoster } from './fingerprint/roster.ts';
 import type { Clue } from './names/clues.ts';
 import { askNames } from './names/index.ts';
 import { clean } from './names/text.ts';
-import { ScanError } from './net/errors.ts';
 import type { Gateway } from './net/gateway.ts';
 import { type Grouped, isHere } from './net/group.ts';
 import { type Adapter, chooseNetworks, gatewayOn, isTunnel, partToScan } from './net/interfaces.ts';
@@ -22,10 +21,11 @@ import { type Ended, type Move, skip, trackProgress } from './net/progress.ts';
 import { type Swept, sweep } from './net/sweep.ts';
 import { type System, realSystem } from './net/system.ts';
 import { checkStopped, orStop, pause } from './net/timing.ts';
+import { planFor } from './plan.ts';
 import { askSwitches } from './switches.ts';
 import { workOutLinks } from './topology.ts';
 
-export { ScanError };
+export { ScanError, listNetworks, longestScan } from './plan.ts';
 /** Checks one saved login. `address` is required for SNMP and ignored for UniFi, which carries its own. */
 export { testCredential } from './switches.ts';
 
@@ -50,23 +50,8 @@ export type ScanOptions = {
 /** The parts of a scan that tests swap for pretend ones. */
 export type Parts = { system: System; askSwitches: typeof askSwitches; workOutLinks: typeof workOutLinks };
 
-/** Networks this machine is connected to, best guess first. */
-export async function listNetworks(system: System = realSystem()): Promise<NetworkChoice[]> {
-  return chooseNetworks(await system.adapters(), await system.gateways().catch(() => []));
-}
-
 /** Runs all eight steps. Rejects with ScanError (plain message) for bad targets, or an AbortError when stopped. */
 export const runScan = (options: ScanOptions): Promise<ScanReport> => scanWith(options, { system: realSystem(), askSwitches, workOutLinks });
-
-const HALF_AN_HOUR = 30 * 60_000;
-/** The longest one address can take, in ms: it belongs to a device beyond a router that never answers a door. */
-const SLOWEST = { gentle: 10_000, normal: 500 };
-
-/** How long a scan may take, in ms. One that is still going after that is stuck. */
-export function longestScan({ targets, speed }: Pick<ScanOptions, 'targets' | 'speed'>): number {
-  const plan = planTargets(targets, { public: true, own: true });
-  return plan.problem ? HALF_AN_HOUR : Math.max(HALF_AN_HOUR, plan.count * SLOWEST[speed]); // the scan will say what is wrong with them
-}
 
 /* ------------------------------------------------------------------ one scan */
 
@@ -105,13 +90,6 @@ const STEPS: [id: StageId, sorry: string, work: (s: Scan, move: Move) => Promise
   ['cables', 'Couldn’t work out the cables', matchCables],
   ['kinds', 'Couldn’t work out what everything is', describeEverything],
 ];
-
-/** The addresses to call, or a ScanError that says what to change. */
-function planFor({ targets, allowPublic, allowOwn }: ScanOptions): TargetPlan {
-  const plan = planTargets(targets, { public: allowPublic, own: allowOwn });
-  if (plan.problem || !plan.count) throw new ScanError(plan.problem || 'Choose a network to scan first.');
-  return plan;
-}
 
 export async function scanWith(o: ScanOptions, parts: Parts): Promise<ScanReport> {
   checkStopped(o.signal);

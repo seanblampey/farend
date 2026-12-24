@@ -52,7 +52,7 @@ async function start(): Promise<void> {
   process.on('SIGTERM', stop);
   if (process.platform === 'win32') process.on('SIGHUP', stop); // someone closed its window
 
-  // A scan talks to all sorts of gear, and one odd reply shouldn't close Farend for everyone. Whatever is saved is safe either way.
+  // The last resort. One request that goes wrong in a way nobody thought of shouldn't close Farend for everyone. Whatever is saved is safe either way.
   process.on('uncaughtException', (e) => log(`Something unexpected went wrong. Farend is still running. ${e instanceof Error ? e.stack : String(e)}`));
 }
 

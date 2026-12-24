@@ -178,6 +178,12 @@ out of the front. null means nobody has said, and the drawing guesses.
 
 Every step can fail or be skipped without stopping the next.
 
+**Whatever listens to a network runs apart from the website.** `server/apart.ts` starts a program (`server/scanner.ts`) for each
+scan, each login that is tried and each look at where this computer is. It gets its job, logins included, as a message, and says
+how it is going the same way. It may use 2 GB, ignores Ctrl+C, and leaves as soon as the line to Farend closes. So when it runs
+out of memory, gets stuck or falls over, only that job is lost, and the person is told. The helper and `discovery/cli.ts` are
+programs of their own already. `discovery/plan.ts` holds the few questions that send nothing, for the website to ask itself.
+
 ### Networks it must cope with
 
 Any private range and any mask from /32 to /16 (bigger needs a smaller range chosen). Several adapters on one network.

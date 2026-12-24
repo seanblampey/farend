@@ -5,11 +5,10 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { listNetworks, runScan, testCredential } from '../discovery/index.ts';
-import { placeNow } from '../discovery/place.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { special } from '../shared/routes.ts';
 import { linkBase, listAddresses, ourAdapters, type Adapters } from './addresses.ts';
+import { scannerApart } from './apart.ts';
 import type { Config } from './config.ts';
 import { createCopies } from './copies.ts';
 import { createCredentials } from './credentials.ts';
@@ -79,7 +78,7 @@ const built = (name: string): string => [join(import.meta.dirname, name), join(i
 
 export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   const o = {
-    host: '127.0.0.1', port: 4870, allowPublic: false, trustProxy: false as const, scanner: { runScan, listNetworks, testCredential, placeNow },
+    host: '127.0.0.1', port: 4870, allowPublic: false, trustProxy: false as const, scanner: scannerApart(),
     webRoot: built('web'), probeFile: built('probe.mjs'), log: (line: string) => console.error(line), now: Date.now, adapters: ourAdapters,
     passwordCost: undefined, beatMs: 20_000, watchMs: 15_000, copyMs: MINUTE, scanLimitMs: undefined, graceMs: 2000, ...options,
   };
@@ -168,6 +167,7 @@ async function assemble(app: FastifyInstance, db: Db, headers: Record<string, st
   // The second kind is counted for each person, so nobody's slow download keeps somebody else waiting.
   const bringing = atMost(1, 'Another site is being brought in right now. Wait a minute, then try again.');
   const saving = atMost(2, 'Farend is saving two files for you already. Wait until one of them is done, then try again.');
+  const trying = atMost(3, 'Farend is trying 3 logins already. Wait until one of them is done, then try again.'); // each in a program of its own
   addRoutes(app, sessions, {
     ...peopleHandlers({
       db, passwords: createPasswords(o.passwordCost), sessions, now, setupCode, isHere,
@@ -175,7 +175,7 @@ async function assemble(app: FastifyInstance, db: Db, headers: Record<string, st
       about: (req, user) => ({ version: pkg.version, ...(user || isHere(req) ? { addresses: addresses(), settings: readSettings(db) } : { addresses: [], settings: { publicUrl: '' } }) }),
     }),
     ...settingsHandlers({ db }), ...siteHandlers(siteTools), ...networkHandlers({ sites, live, scans, credentials, scanner, allowPublic, log }), ...probes, ...sharing,
-  }, { probeReport: checkToken, importSite: (_req, reply) => bringing('', reply) });
+  }, { probeReport: checkToken, importSite: (_req, reply) => bringing('', reply), testCredential: (_req, reply) => trying('', reply) });
 
   addDoor(app, sessions, {
     method: 'GET', path: special.events(':id'), access: 'viewer',

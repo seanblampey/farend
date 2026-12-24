@@ -148,6 +148,8 @@ WorkingDirectory=/home/pi/farend
 Environment=FAREND_HOST=0.0.0.0
 ExecStart=/usr/bin/env node dist/farend.mjs
 Restart=on-failure
+MemoryMax=2G
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target
@@ -156,13 +158,20 @@ WantedBy=multi-user.target
 Then type `sudo systemctl enable --now farend`. To see what it has printed, including the code for the first account, type
 `journalctl -u farend`.
 
+The two lines about memory keep a scan of a strange network from taking all there is. If a scan does run out, only that scan stops.
+
 **Windows.** Save this as `farend.cmd` in the Farend folder, with your own folder and settings in it:
 
 ```
 cd /d C:\farend
 set FAREND_HOST=0.0.0.0
+:start
 node dist\farend.mjs
+ping -n 11 127.0.0.1 >nul
+goto start
 ```
+
+The last two lines wait ten seconds and start Farend again, should it ever stop by itself.
 
 In Task Scheduler, choose *Create Task*. Under *General*, choose *Run whether user is logged on or not*. Under *Triggers*, add
 *At startup*. Under *Actions*, start that file. Under *Settings*, untick *Stop the task if it runs longer than*.
@@ -336,6 +345,9 @@ server that does HTTPS in front of it, or use a VPN. Never open Farend's own por
    one visitor guessing passwords can keep everyone who is on a new browser waiting for a while.
 3. Set up the web server to pass on the address people typed (the `Host` header). Farend refuses changes without it.
 
+Give Farend a name of its own, as below, rather than a port on a name that something else uses too. Browsers send a sign-in to
+every program at the same name, whatever its port, so one you don't fully trust could borrow yours.
+
 With [Caddy](https://caddyserver.com) this is the whole file, certificate included:
 
 ```
@@ -370,6 +382,9 @@ one is kept as well.
 
 **A scan finds only a few things, or strange ones.** Check which network you chose. Farend may be on guest Wi-Fi, on a VPN, or
 in Docker without `network_mode: host`.
+
+**A scan says there was more than fits in memory.** Scan fewer addresses at a time. If this computer has memory to spare, you can
+let Farend use more: `mem_limit` in `compose.yaml`, or `MemoryMax` in the systemd service.
 
 **A page says something other than Farend answered.** The address goes to a different program, or to a Wi-Fi sign-in page.
 

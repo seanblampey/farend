@@ -4,7 +4,8 @@ import { faceplate, portsOf } from './faceplate.ts';
 import { GENERIC } from './library/generic.ts';
 import { aboutDevice, describeEnd, freeSpace, lookup, templateOf, whereIs } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
-import { OpError, applyOps, describeOps } from './ops.ts';
+import { OpError, applyOps } from './ops.ts';
+import { describeOps } from './ops.words.ts';
 import { DevicePatch, Op, Site, Template } from './schema.ts';
 import { dependsOn, dependsOnCable, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
 

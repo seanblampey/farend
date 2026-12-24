@@ -10,7 +10,8 @@ import { demoSite } from '../../shared/demo/site.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
 import { mergeScan } from '../../shared/live.ts';
 import { dayOf, emptyLive, makePhoto, newId, nowIso } from '../../shared/make.ts';
-import { OpError, applyOps, describeOps } from '../../shared/ops.ts';
+import { OpError, applyOps } from '../../shared/ops.ts';
+import { describeOps } from '../../shared/ops.words.ts';
 import { PhotoUpload, SiteFile, routes } from '../../shared/routes.ts';
 import {
   NewCredential, NewUser, Ops, ScanRequest, Settings, Template, Watch, isForSite, type Activity, type Credential, type NetworkChoice, type Op, type Probe,

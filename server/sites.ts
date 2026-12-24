@@ -1,6 +1,7 @@
 // The record of each site. It only changes through applyOps(), one change at a time, and every change is written down.
 import { newId } from '../shared/make.ts';
-import { applyOps, describeOps } from '../shared/ops.ts';
+import { applyOps } from '../shared/ops.ts';
+import { describeOps } from '../shared/ops.words.ts';
 import type { Activity, Op, Site } from '../shared/schema.ts';
 import { createCache } from './cache.ts';
 import type { Db } from './db.ts';

@@ -2,7 +2,7 @@
 import { networkPorts } from '../equipment.ts';
 import { templateOf } from '../../lookup.ts';
 import type { Device, DeviceKind, Host } from '../../schema.ts';
-import { dependsOn, networkMap } from '../../trace.ts';
+import { networkMap } from '../../trace.ts';
 import { DEVICE_KINDS, count, listOf } from '../../words.ts';
 import { matchIsCertain } from '../match.ts';
 import { mainIp } from '../names.ts';
@@ -14,6 +14,7 @@ import { comesAndGoes } from '../visitors.ts';
 import { moment } from '../when.ts';
 import { nameOf, type Facts } from './facts.ts';
 import { findingId } from './ids.ts';
+import { reliesOn } from './rely.ts';
 import { byName, portWords, reasons, sentences } from './say.ts';
 
 /** Often too simple to have an address, so the only sign of trouble is everything on them going at once. */
@@ -52,12 +53,6 @@ function chain(f: Facts): (id: string) => string[] {
   const isRecorded = (key: string): string | undefined => { const h = hosts.get(key); return h && f.deviceOf(h)?.id; };
   const forwards = (id: string): boolean => { const d = f.l.device.get(id); return d !== undefined && DEVICE_KINDS[d.kind].forwards; };
   const lastKnown = new Map(f.live.links.filter((k) => k.confidence !== 'guess').map((k) => [k.hostKey, isRecorded(k.switchKey)]));
-  const cut = new Map<string, Set<string>>();
-  const cutOffBy = (id: string): Set<string> => {
-    let set = cut.get(id);
-    if (!set) cut.set(id, (set = new Set(dependsOn(f.site, id))));
-    return set;
-  };
   /** One step towards the internet. `only` means there is no other way for it to go. */
   const step = (id: string): { up: string; only: boolean } | null => {
     const parent = map.parent.get(id);
@@ -73,11 +68,18 @@ function chain(f: Facts): (id: string) => string[] {
     let from = id;
     for (let at = step(id); at && !passed.has(at.up); at = step(at.up)) {
       if (at.only) from = at.up;
-      if (at.only || cutOffBy(at.up).has(from)) list.push(at.up);
+      if (at.only || reliesOn(f.site, from, at.up)) list.push(at.up);
       passed.add(at.up);
     }
     return list;
   };
+}
+
+/** Turns it round: everything that relies on each device. */
+function behindEach(relied: Map<string, string[]>): Map<string, string[]> {
+  const behind = new Map<string, string[]>();
+  for (const [id, list] of relied) for (const up of list) { const others = behind.get(up); if (others) others.push(id); else behind.set(up, [id]); }
+  return behind;
 }
 
 /** Watched things that went quiet together. */
@@ -105,10 +107,10 @@ export function outages(f: Facts): Outage[] {
   }
   if (![...all.values()].some((q) => q.device.watch)) return [];
 
-  const reliesOn = chain(f);
-  const relied = new Map([...all.keys(), ...answering].map((id) => [id, reliesOn(id)]));
-  const behind = (id: string, among: Iterable<string>): string[] => [...among].filter((x) => relied.get(x)?.includes(id));
-  const isSuspect = (id: string): boolean => !f.hostOf(id) && MAY_NEVER_ANSWER.has((f.l.device.get(id) as Device).kind) && behind(id, all.keys()).length > 1 && !behind(id, answering).length;
+  const upFrom = chain(f);
+  const relied = new Map([...all.keys()].map((id) => [id, upFrom(id)]));
+  const [quietBehind, upBehind] = [behindEach(relied), behindEach(new Map([...answering].map((id) => [id, upFrom(id)])))];
+  const isSuspect = (id: string): boolean => !f.hostOf(id) && MAY_NEVER_ANSWER.has((f.l.device.get(id) as Device).kind) && (quietBehind.get(id)?.length ?? 0) > 1 && !upBehind.has(id);
 
   /** By the device that most likely caused it, or the quiet device itself when nothing else explains it. */
   const groups = new Map<string, Quiet[]>();
@@ -120,7 +122,7 @@ export function outages(f: Facts): Outage[] {
     groups.set(cause, [...(groups.get(cause) ?? []), q]);
   }
   return [...groups].filter(([, members]) => members.some((q) => q.device.watch)).map(([cause, members]) => ({
-    cause: f.l.device.get(cause) as Device, first: all.get(cause), stillUp: behind(cause, answering),
+    cause: f.l.device.get(cause) as Device, first: all.get(cause), stillUp: upBehind.get(cause) ?? [],
     others: members.filter((q) => q.device.id !== cause).sort((a, b) => byName(a.device, b.device)),
   }));
 }

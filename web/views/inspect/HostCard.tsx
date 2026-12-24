@@ -1,6 +1,6 @@
 // Something the scan found. It may not be in the record yet.
 import { EyeOff, Plus } from 'lucide-react';
-import { matchHosts } from '../../../shared/live.ts';
+import { hostTitle, matchHosts } from '../../../shared/live.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import { DEVICE_KINDS, aKind } from '../../../shared/words.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
@@ -34,7 +34,7 @@ export function HostCard({ hostKey }: { hostKey: string }) {
     } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); }
   };
   const via = live.hosts.find((x) => x.key === h.wifiVia);
-  const title = h.name || h.model || h.maker || h.ips[0] || 'Something with no name';
+  const title = hostTitle(h);
   return (
     <Card subject={h.key} icon={<DeviceIcon kind={h.kind} size={21} />} title={title} sub={[DEVICE_KINDS[h.kind].one, h.maker].filter((x) => x && x !== title).join(', ')}>
       <Section>

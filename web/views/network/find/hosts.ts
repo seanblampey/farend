@@ -1,7 +1,5 @@
 // Everything on the network as rows for a table: what it is, whether it is in the record, and which of them to show.
-import { matchHosts } from '../../../../shared/live.ts';
-import { hostTitle, mainIp } from '../../../../shared/live/names.ts';
-import { isVisitor } from '../../../../shared/live/visitors.ts';
+import { hostTitle, isVisitor, mainIp, matchHosts } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import type { Device, Host, Site, SiteLive } from '../../../../shared/schema.ts';
 import { searchSite } from '../../../../shared/search.ts';

@@ -6,7 +6,8 @@ import { LIBRARY } from './library/index.ts';
 import { dice } from './live/muddle.ts';
 import { lookup, templateOf } from './lookup.ts';
 import { makeCable, makeDevice, makePhoto, makeRack, makeRoom, placeEnd, portEnd } from './make.ts';
-import { applyOps, describeOps } from './ops.ts';
+import { applyOps } from './ops.ts';
+import { describeOps } from './ops.words.ts';
 import type { DevicePatch, Op, PhotoOn, Place, PortNote, Site } from './schema.ts';
 
 const sample = demoSite();
@@ -53,7 +54,9 @@ describe('racks', () => {
     expect(say([{ op: 'rack.update', id: 'rack-main', patch: { name: 'Comms rack', order: 2 } }])).toEqual(['Renamed Main rack to Comms rack', 'Renamed Comms rack to Main rack']);
     expect(say([{ op: 'rack.update', id: 'rack-main', patch: { units: 27 } }])).toEqual(['Made Main rack 27 units tall', 'Made Main rack 24 units tall']);
     expect(say([{ op: 'rack.update', id: 'rack-main', patch: { roomId: null } }])).toEqual(['Moved Main rack out of Comms cupboard', 'Moved Main rack to Comms cupboard']);
-    expect(say([{ op: 'rack.update', id: 'rack-main', patch: { notes: 'Key in the top drawer' } }])[0]).toBe('Changed Main rack');
+    expect(say([{ op: 'rack.update', id: 'rack-main', patch: { notes: 'Key in the top drawer' } }])[0]).toBe('Changed the notes on Main rack');
+    expect(say([{ op: 'rack.update', id: 'rack-main', patch: { depth: 450, kind: 'open' } }])[0]).toBe('Changed the kind and depth of Main rack');
+    expect(say([{ op: 'rack.update', id: 'rack-main', patch: { depth: 450 } }])[0]).toBe('Set the depth of Main rack to 45 cm');
     expect(say([loft, { op: 'rack.add', rack: makeRack({ name: 'Spare rack', roomId: 'loft' }) }])).toEqual(['Added Spare rack and the room Loft', 'Removed Spare rack and the room Loft']);
   });
   it('say nothing about the numbers that keep them in their row', () => {
@@ -103,18 +106,40 @@ describe('devices', () => {
     expect(say([{ op: 'template.put', template: model }, update('till-1', { templateId: there.device.get('menu-screen')!.templateId })])[0]).toBe('Changed the equipment type of Till 1 to Screen');
   });
   it('are only confirmed or flagged when that is all that was done', () => {
-    expect(say([update('till-1', { status: 'flagged', flag: 'Screen flickers' })])[0]).toBe('Flagged Till 1');
-    expect(say([update('till-1', { status: 'confirmed', ip: '10.20.0.9' })])[0]).toBe('Changed Till 1');
+    expect(say([update('till-1', { status: 'flagged', flag: 'Screen flickers' })])).toEqual(['Flagged Till 1: Screen flickers', 'Confirmed Till 1']);
+    expect(say([update('lte', { status: 'confirmed', flag: '' })])).toEqual(['Confirmed 4G backup modem', 'Marked 4G backup modem as still to confirm']);
+    expect(say([update('till-1', { status: 'confirmed', ip: '10.20.0.9' })])[0]).toBe('Set the address of Till 1 to 10.20.0.9');
+    expect(say(['till-1', 'till-2'].map((id) => update(id, { status: 'flagged', flag: 'Old model' })))[0]).toBe('Flagged 2 devices: Old model');
+  });
+  it('say what was written down about them', () => {
+    expect(say([update('till-1', { ip: '10.20.0.9' })])).toEqual(['Set the address of Till 1 to 10.20.0.9', 'Set the address of Till 1 to 10.20.0.131']);
+    expect(say([update('till-1', { asset: '1042' })])).toEqual(['Set the asset number of Till 1 to 1042', 'Cleared the asset number of Till 1']);
+    expect(say([update('till-1', { notes: 'The key is with Priya' })])).toEqual(['Changed the notes on Till 1', 'Cleared the notes on Till 1']);
+    expect(say([update('till-1', { ip: '10.20.0.9', mac: '00:00:5e:00:53:99', hostname: 'pos-1' })])[0]).toBe('Changed the address, MAC and network name of Till 1');
+    expect(say([update('till-1', { firmware: '7'.repeat(100) })])[0]).toBe('Changed the firmware of Till 1');
+    expect(say([update('till-1', { kind: 'tv' })])[0]).toBe('Set the kind of Till 1 to TV or streamer');
+  });
+  it('leave out what was sent along but had not changed', () => {
+    const { ip, mac, notes } = there.device.get('till-1')!;
+    expect(say([update('till-1', { ip, mac, notes, serial: 'SN-5' })])[0]).toBe('Set the serial number of Till 1 to SN-5');
+    expect(say([update('till-1', { ip })])[0]).toBe('Changed Till 1');
+  });
+  it('go on watch and come off it', () => {
+    expect(say([update('till-1', { watch: false })])).toEqual(['Took Till 1 off watch', 'Put Till 1 on watch']);
+    expect(say(['till-1', 'till-2'].map((id) => update(id, { watch: false })))[0]).toBe('Took 2 devices off watch');
   });
 });
 
 describe('ports', () => {
   it('sound like ports, even when there is only one', () => {
-    expect(say([port('till-1', 'lan-1', { note: 'Loose clip' })])).toEqual(['Changed the port on Till 1', 'Changed the port on Till 1']);
-    expect(say([port('core', 'lan-17', { vlan: '20' })])[0]).toBe('Changed Core switch port 17');
+    expect(say([port('till-1', 'lan-1', { note: 'Loose clip' })])).toEqual(['Changed the note on the port on Till 1', 'Cleared the note on the port on Till 1']);
+    expect(say([port('core', 'lan-17', { vlan: '20' })])[0]).toBe('Set the VLAN of Core switch port 17 to 20');
+    expect(say([port('core', 'lan-30', { off: true })])).toEqual(['Marked Core switch port 30 as turned off', 'Marked Core switch port 30 as turned on']);
     const power = [...portsOf(templateOf(sample, there.device.get('ups')!)).values()].find((p) => p.kind === 'inlet')!;
-    expect(say([port('ups', power.id, { note: 'From the grey box' })])[0]).toBe('Changed the power inlet on Battery backup');
-    expect(say([1, 2, 3].map((n) => port('core', `lan-${n}`, { vlan: '20' })))[0]).toBe('Changed 3 ports');
+    expect(say([port('ups', power.id, { note: 'From the grey box' })])[0]).toBe('Changed the note on the power inlet on Battery backup');
+    expect(say([1, 2, 3].map((n) => port('core', `lan-${n}`, { vlan: '20' })))[0]).toBe('Set the VLAN of 3 ports to 20');
+    expect(say([1, 2, 3].map((n) => port('core', `lan-${n}`, { vlan: `${n}0` })))[0]).toBe('Changed the VLAN of 3 ports');
+    expect(say([port('core', 'lan-1', { vlan: '20' }), port('core', 'lan-2', { note: 'x' })])[0]).toBe('Changed 2 ports');
   });
   it('are called by their number when they get a name', () => {
     expect(say([port('core', 'lan-17', { label: 'Bar TV' })])).toEqual(['Labelled Core switch port 17 as Bar TV', 'Took the label Bar TV off Core switch port 17']);
@@ -122,12 +147,39 @@ describe('ports', () => {
   });
 });
 
+it('the site’s own details are named', () => {
+  expect(say([{ op: 'site.update', patch: { address: '1 High Street' } }])[0]).toBe('Set the address of the site to 1 High Street');
+  expect(say([{ op: 'site.update', patch: { notes: 'Ring first' } }])[0]).toBe('Changed the notes on the site');
+});
+
 describe('cables', () => {
+  const set = (id: string, patch: Extract<Op, { op: 'cable.update' }>['patch']): Op => ({ op: 'cable.update', id, patch });
   const [lead, till9] = ['lead-core-17', after([{ op: 'device.add', device: till }])];
   it('do not sound as if one end had turned into the other', () => {
-    expect(say([{ op: 'cable.update', id: lead, patch: { label: 'A-99' } }])[0]).toBe('Changed the cable between Core switch port 17 and Patch panel A port 17');
+    expect(say([{ op: 'cable.update', id: lead, patch: { label: 'A-99' } }])[0]).toBe('Labelled the cable between Core switch port 17 and Patch panel A port 17 as A-99');
+    expect(say([{ op: 'cable.update', id: lead, patch: { label: '' } }])[0]).toBe(`Took the label ${there.cable.get(lead)!.label} off the cable between Core switch port 17 and Patch panel A port 17`);
     expect(say([{ op: 'cable.update', id: lead, patch: { status: 'confirmed', flag: '' } }])[0]).toBe('Confirmed the cable between Core switch port 17 and Patch panel A port 17');
-    expect(say([{ op: 'cable.update', id: lead, patch: { status: 'flagged', flag: 'Clip broken' } }])[0]).toBe('Flagged the cable between Core switch port 17 and Patch panel A port 17');
+    expect(say([{ op: 'cable.update', id: lead, patch: { status: 'flagged', flag: 'Clip broken' } }])[0]).toBe('Flagged the cable between Core switch port 17 and Patch panel A port 17: Clip broken');
+  });
+  it('say what was written down about them, and the same for several in one go', () => {
+    const ids = sample.cables.filter((c) => c.color !== '#7a4fbf').slice(0, 12).map((c) => c.id);
+    const it = 'the cable between Core switch port 17 and Patch panel A port 17';
+    expect(say([set(lead, { color: '#7a4fbf' })])[0]).toBe(`Set the colour of ${it} to purple`);
+    expect(say([set(lead, { color: '#123456' })])[0]).toBe(`Changed the colour of ${it}`);
+    expect(say([set(lead, { meters: 2.5 })])[0]).toBe(`Set the length of ${it} to 2.5 m`);
+    expect(say([set(lead, { kind: 'cat6a', color: '#7a4fbf' })])[0]).toBe(`Changed the type and colour of ${it}`);
+    expect(say([set(lead, { kind: 'fiber-multi' })])[0]).toBe(`Set the type of ${it} to fibre, multi-mode`);
+    expect(say(ids.map((id) => set(id, { color: '#7a4fbf' })))).toEqual(['Set the colour of 12 cables to purple', 'Changed the colour of 12 cables']);
+    expect(say(ids.map((id) => set(id, { status: 'flagged', flag: 'Check these' })))[0]).toBe('Flagged 12 cables: Check these');
+  });
+  it('go to the internet, whichever way round they were written down', () => {
+    const [out, there] = [{ type: 'internet' as const, text: 'Street fibre' }, portEnd('till-9', 'lan-1')];
+    for (const [a, b] of [[out, there], [there, out]]) {
+      const cable = makeCable({ id: 'street', a, b });
+      expect(say([{ op: 'cable.add', cable }], till9)).toEqual(['Connected Till 9 to the internet (Street fibre)', 'Unplugged Till 9 from the internet (Street fibre)']);
+      expect(say([set('street', { notes: 'x' })], after([{ op: 'cable.add', cable }], till9))[0]).toBe('Changed the notes on the cable between Till 9 and the internet (Street fibre)');
+    }
+    expect(say([{ op: 'cable.add', cable: makeCable({ a: there, b: { ...out, text: 'Internet' } }) }], till9)[0]).toBe('Connected Till 9 to the internet');
   });
   it('that moved say from where to where', () => {
     expect(say([{ op: 'cable.update', id: lead, patch: { b: portEnd('till-9', 'lan-1') } }], till9)).toEqual([

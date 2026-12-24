@@ -9,4 +9,8 @@ export { twinsOf } from './live/equipment.ts';
 export { bareJack, hostName, type BareJack } from './live/jack.ts';
 export { suggestions } from './live/suggest/index.ts';
 export { mergeScan } from './live/merge.ts';
+export { hostTitle, hostnameOf, linkOf, mainIp, modelWords, plainIp } from './live/names.ts';
+export { isNetwork } from './live/equipment.ts';
+export { isUnreal } from './live/port-names.ts';
+export { isVisitor } from './live/visitors.ts';
 export { handover } from './live/handover.ts';

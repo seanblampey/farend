@@ -1,4 +1,5 @@
 // Reads what people type into the edit windows: tidies it, says what is wrong in plain words, and works out what changed.
+import { plainIp } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { tidyMac } from '../../../../shared/make.ts';
 import { OpError, applyOps } from '../../../../shared/ops.ts';
@@ -10,7 +11,8 @@ const fine = (value: string): Read => ({ value, error: null });
 export function readIp(text: string): Read {
   // People paste addresses with a mask or a web prefix around them.
   const value = text.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^(\d+(?:\.\d+){3}):\d+$/, '$1');
-  if (Ip.safeParse(value).success) return fine(value);
+  const ip = Ip.safeParse(value);
+  if (ip.success) return fine(ip.data);
   return { value: text.trim(), error: /^[\d.]+$/.test(value) ? 'An address has four numbers from 0 to 255, like 10.20.0.15.' : 'That isn’t an address. It should look like 10.20.0.15.' };
 }
 
@@ -36,7 +38,7 @@ export const readName = (text: string, what = 'it'): Read => {
 
 /** Another device that is already down as having this address. Worth mentioning, but not a reason to stop: backups share addresses on purpose. */
 export const alsoHas = (site: Site, field: 'ip' | 'mac', value: string, self = ''): Device | null =>
-  (value && site.devices.find((d) => d.id !== self && d[field] === value)) || null;
+  (value && site.devices.find((d) => d.id !== self && (field === 'ip' ? plainIp(d.ip) === plainIp(value) : d.mac === value))) || null;
 
 /** Only the fields that are different, so two people editing one device don't undo each other. */
 export function changes<T extends object>(before: T, after: T): Partial<T> {

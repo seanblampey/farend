@@ -1,7 +1,8 @@
 // Turns a filled-in window into changes to the record, or says what has to be fixed first and beside which field.
 import { canAnswer, lookup } from '../../../../shared/lookup.ts';
 import { makeDevice } from '../../../../shared/make.ts';
-import { applyOps, describeOps } from '../../../../shared/ops.ts';
+import { applyOps } from '../../../../shared/ops.ts';
+import { describeOps } from '../../../../shared/ops.words.ts';
 import type { Cable, Device, Op, Site, Template } from '../../../../shared/schema.ts';
 import { movesTo, swapOps } from './carry.ts';
 import { fullName } from './catalogue.ts';

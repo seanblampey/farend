@@ -1,5 +1,5 @@
 // What the devices page knows about each device: what is worth a look and why, how the filters count, and what choosing several can do.
-import { deviceLive, type Suggestion } from '../../../shared/live.ts';
+import { deviceLive, mainIp, type Suggestion } from '../../../shared/live.ts';
 import { canAnswer, describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device, DeviceKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
@@ -67,7 +67,7 @@ export function deviceRows(site: Site, live: SiteLive, findings: Suggestion[]): 
           : d.status === 'to-confirm' ? { why: 'unchecked' } : null;
     return {
       id: d.id, d, where: whereIs(site, d), roomId: d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId ?? null,
-      ip: d.ip || host?.ips[0] || '', ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(d, templateOf(site, d)) ? state : null, look,
+      ip: d.ip || (host ? mainIp(host) : ''), ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(d, templateOf(site, d)) ? state : null, look,
     };
   });
 }

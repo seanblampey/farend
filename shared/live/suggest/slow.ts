@@ -3,8 +3,7 @@ import { endKey, templateOf } from '../../lookup.ts';
 import type { DeviceKind, SwitchPort } from '../../schema.ts';
 import { followFrom } from '../../trace.ts';
 import { count, speedText } from '../../words.ts';
-import { farGear, farSpeed, portSpeed } from '../paths.ts';
-import { portLive } from '../state.ts';
+import { farGear, portSpeed, speedOf } from '../paths.ts';
 import { answeringSwitches, type KnownSwitch } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
 import type { Facts } from './facts.ts';
@@ -19,7 +18,7 @@ const SLEEPS = new Set<DeviceKind>(['computer', 'laptop', 'mobile', 'tv', 'print
 export function slowFindings(f: Facts): Suggestion[] {
   const told = new Set<string>(); // the switches on both ends of a cable can report it
   return [...answeringSwitches(f.site, f.live).values()].flatMap((sw) => [...sw.ports].flatMap(([portId, port]) => {
-    const found = portLive(f.site, f.live, sw.deviceId, portId).slow && slow(f, sw, portId, port);
+    const found = slow(f, sw, portId, port);
     if (!found || told.has(found.cable)) return [];
     told.add(found.cable);
     return [found.suggestion];
@@ -28,8 +27,11 @@ export function slowFindings(f: Facts): Suggestion[] {
 
 function slow(f: Facts, sw: KnownSwitch, portId: string, port: SwitchPort): { cable: string; suggestion: Suggestion } | null {
   const at = { deviceId: sw.deviceId, portId };
+  const most = portSpeed(f.site, f.live, at) ?? Infinity;
+  if (!port.up || !port.speed || port.speed >= most) return null; // which settles nearly all of them
   const far = farGear(f.site, f.live, sw, portId, port);
-  if (far?.is !== 'recorded' || !port.speed) return null;
+  const best = Math.min(most, speedOf(f.site, f.live, far) ?? Infinity);
+  if (far?.is !== 'recorded' || best === Infinity || port.speed >= best) return null;
   const { device } = far;
   const host = f.hostOf(device.id);
   if (host ? !host.online || f.isHidden(host) : SLEEPS.has(device.kind)) return null;
@@ -37,7 +39,6 @@ function slow(f: Facts, sw: KnownSwitch, portId: string, port: SwitchPort): { ca
   const isOnRecord = written > port.speed;
   // A slower module in a fast socket is usually somebody's choice.
   if (!isOnRecord && (port.kind !== 'rj45' || (OFTEN_SLOW.has(device.kind) && !templateOf(f.site, device).maker))) return null;
-  const best = Math.min(portSpeed(f.site, f.live, at) ?? Infinity, farSpeed(f.site, f.live, sw, portId, port) ?? Infinity);
   const here = portWords(f.site, at);
   const isTiredCable = port.kind === 'rj45' && port.speed <= 100 && best >= 1000;
   return {

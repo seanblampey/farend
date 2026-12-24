@@ -95,9 +95,8 @@ export const JACKETS = [
 
 /** Whether leads are sold in it. A colour from a spreadsheet can be anything, and then it has no name. */
 export const isUsualJacket = (hex: string): boolean => JACKETS.some((j) => j.hex === hex.toLowerCase());
-/** Without a name it is the code, which is what brings the same colour back from a spreadsheet. */
 export function jacketName(hex: string): string {
-  return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? hex.toLowerCase();
+  return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? 'Another colour';
 }
 
 const needsNoun = (k: CableKind): boolean => k === 'power' || k === 'phone' || k === 'console' || k === 'dac';

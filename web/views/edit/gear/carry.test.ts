@@ -4,7 +4,8 @@ import { portsOf } from '../../../../shared/faceplate.ts';
 import { LIBRARY } from '../../../../shared/library/index.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { makeCable, makeGroup, makePhoto, makeTemplate, portEnd } from '../../../../shared/make.ts';
-import { applyOps, describeOps } from '../../../../shared/ops.ts';
+import { applyOps } from '../../../../shared/ops.ts';
+import { describeOps } from '../../../../shared/ops.words.ts';
 import { Ops, type DeviceKind, type Op, type PortGroup, type PortKind, type Site, type Template } from '../../../../shared/schema.ts';
 import { movesTo, sayMoves, swapOps } from './carry.ts';
 

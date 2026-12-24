@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoSite } from '../../shared/demo/site.ts';
 import { makeCable, makeDevice, makePhoto, makeRack, portEnd } from '../../shared/make.ts';
-import { applyOps, describeOps } from '../../shared/ops.ts';
+import { applyOps } from '../../shared/ops.ts';
+import { describeOps } from '../../shared/ops.words.ts';
 import type { Op, Site } from '../../shared/schema.ts';
 import { openRecord } from './open-record.ts';
 import { same } from './same.ts';

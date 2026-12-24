@@ -7,6 +7,7 @@ describe('the colour of a lead', () => {
   });
   it('is left out of a sentence when it has no name', () => {
     expect([isUsualJacket('#123456'), leadWords('cat6', '#123456'), leadWords('power', '#123456')]).toEqual([false, 'Cat 6', 'Power lead']);
+    expect(jacketName('#123456')).toBe('Another colour'); // where something has to stand beside its patch of colour
   });
 });
 

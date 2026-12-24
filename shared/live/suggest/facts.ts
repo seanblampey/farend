@@ -2,7 +2,7 @@
 import { endKey, lookup, type Lookup } from '../../lookup.ts';
 import type { Device, Host, Op, Site, SiteLive } from '../../schema.ts';
 import { matchHosts } from '../match.ts';
-import { whereSeen, type SeenAt, type Socket } from '../paths.ts';
+import { followAll, whereSeen, type SeenAt, type Socket } from '../paths.ts';
 import { hostTitle } from '../names.ts';
 import { covering } from '../targets.ts';
 import { findStrangers, type Stranger } from './strangers.ts';
@@ -42,6 +42,7 @@ export function factsFor(site: Site, live: SiteLive): Facts {
   const l = lookup(site);
   const { host, device } = matchHosts(site, live);
   const hidden = new Set(live.hidden);
+  followAll(site);
   const seen = whereSeen(site, live);
   const targets = live.lastScan?.vantage.targets ?? [];
   const covered = covering(targets);

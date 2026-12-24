@@ -1,11 +1,12 @@
 // Two ways round between the same gear. Unless it was set up on purpose, traffic goes round and round until nothing else gets through.
-import { endKey, templateOf } from '../../lookup.ts';
-import type { Device, DeviceKind } from '../../schema.ts';
-import { followFrom, networkMap, type NetworkMap } from '../../trace.ts';
+import { endKey, lookup, portInfo, templateOf } from '../../lookup.ts';
+import type { Device, DeviceKind, Site } from '../../schema.ts';
+import { followFrom, isNetworkRun, networkMap, type NetworkMap } from '../../trace.ts';
 import { DEVICE_KINDS, listOf } from '../../words.ts';
 import { linksOn } from '../network.ts';
-import { landsOn, type Socket } from '../paths.ts';
+import { landsOn, recordedFarEnd, type Socket } from '../paths.ts';
 import { portCalled } from '../ports.ts';
+import { once } from '../remember.ts';
 import { portLive } from '../state.ts';
 import { answeringSwitches, type KnownSwitch } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
@@ -24,12 +25,12 @@ type Circle = { gear: Set<string>; ports: Socket[] };
 
 /** What joining these two closes: up from each of them to where their ways out meet. null when they don't. */
 function circleThrough(map: NetworkMap, a: string, b: string): Circle | null {
-  const up = (id: string): string[] => { const list = [id]; for (let p = map.parent.get(id); p; p = map.parent.get(p.deviceId)) list.push(p.deviceId); return list; };
+  const up = (id: string): string[] => { const list = [id]; for (let p = map.way.get(id); p; p = map.way.get(p.deviceId)) list.push(p.deviceId); return list; };
   const [ua, ub] = [up(a), up(b)];
   const meet = ua.find((id) => ub.includes(id));
   if (meet === undefined) return null;
   const below = [...ua.slice(0, ua.indexOf(meet)), ...ub.slice(0, ub.indexOf(meet))];
-  return { gear: new Set([meet, ...below]), ports: below.flatMap((id) => { const p = map.parent.get(id); return p ? [p.link.a, p.link.b] : []; }) };
+  return { gear: new Set([meet, ...below]), ports: below.flatMap((id) => { const p = map.way.get(id); return p ? [p.link.a, p.link.b] : []; }) };
 }
 
 function circles(f: Facts): Suggestion[] {
@@ -88,6 +89,16 @@ function aboutCircle(f: Facts, id: string, { gear, ports }: Circle, ways: Way[])
   };
 }
 
+/** Runs in the record that come back to the gear they started from, by the two ports, seen from both ends. */
+const returning = once((site: Site) => {
+  const { device } = lookup(site);
+  return site.cables.flatMap((c) => [c.a, c.b]).flatMap((e) => {
+    const d = e.type === 'port' ? device.get(e.deviceId) : undefined;
+    const far = e.type === 'port' && d && DEVICE_KINDS[d.kind].forwards ? recordedFarEnd(site, e) : null;
+    return e.type === 'port' && far?.deviceId === e.deviceId && far.portId !== e.portId && isNetworkRun(site, followFrom(site, e)) ? [{ id: e.deviceId, ports: [e.portId, far.portId] }] : [];
+  });
+});
+
 /** Cables with both ends in the same switch, which is never on purpose. */
 function intoThemselves(f: Facts): Suggestion[] {
   const told = new Set<string>();
@@ -95,6 +106,8 @@ function intoThemselves(f: Facts): Suggestion[] {
     const keys = ports.map((p) => endKey(d.id, p));
     if (keys.some((k) => told.has(k))) return [];
     for (const k of keys) told.add(k);
+    // The management jack is a network card of its own inside the switch, and a lead from it to one of the switch's own ports is how it is meant to be used.
+    if (ports.some((p) => portInfo(f.site, d.id, p)?.group.role === 'management')) return [];
     const names = ports.map((p) => portWords(f.site, { deviceId: d.id, portId: p }));
     return [{
       id: findingId('loop', d.id, ...[...ports].sort()), kind: 'loop', title: `${d.name} is plugged into itself`,
@@ -102,13 +115,9 @@ function intoThemselves(f: Facts): Suggestion[] {
       because: [because], confidence: isLive ? 'certain' : 'likely', tone: isLive ? 'fault' : 'look', ops: [], action: '', about: { type: 'port', deviceId: d.id, portId: ports[0] },
     }];
   };
-  const recorded = f.site.cables.flatMap((c) => [c.a, c.b]).flatMap((e) => {
-    const d = e.type === 'port' ? f.l.device.get(e.deviceId) : undefined;
-    if (e.type !== 'port' || !d || !DEVICE_KINDS[d.kind].forwards) return [];
-    const { end } = followFrom(f.site, e);
-    if (end.type !== 'port' || end.deviceId !== d.id || end.portId === e.portId) return [];
-    const isLive = [e, end].every((s) => stateOf(f, s) === 'up');
-    return tell(d, [e.portId, end.portId], isLive, isLive ? 'Both ports have a link' : 'The record has both ends in the same switch');
+  const recorded = returning(f.site).flatMap(({ id, ports }) => {
+    const isLive = ports.every((portId) => stateOf(f, { deviceId: id, portId }) === 'up');
+    return tell(f.l.device.get(id) as Device, ports, isLive, isLive ? 'Both ports have a link' : 'The record has both ends in the same switch');
   });
   const seen = [...answeringSwitches(f.site, f.live).values()].flatMap((sw) => ownPorts(f, sw).flatMap(({ ports, because }) => tell(f.l.device.get(sw.deviceId) as Device, ports, true, because)));
   return [...recorded, ...seen];

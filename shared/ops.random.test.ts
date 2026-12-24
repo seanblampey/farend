@@ -6,7 +6,8 @@ import { portsOf } from './faceplate.ts';
 import { GENERIC } from './library/generic.ts';
 import { endKey, isPanel } from './lookup.ts';
 import { makeCable, makeDevice, makeRack, makeRoom, nowIso, placeEnd, portEnd } from './make.ts';
-import { OpError, applyOps, describeOps, whyNot } from './ops.ts';
+import { OpError, applyOps, whyNot } from './ops.ts';
+import { describeOps } from './ops.words.ts';
 import { Ops, Site, type CableEnd, type Device, type Op, type PhotoOn, type Place } from './schema.ts';
 
 /** A dice that always rolls the same way for the same seed, so a failure can be repeated. */

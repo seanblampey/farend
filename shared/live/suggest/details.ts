@@ -3,7 +3,7 @@ import { findModel } from '../../library/index.ts';
 import { portsOf } from '../../lookup.ts';
 import { tidyMac } from '../../make.ts';
 import { whyNot } from '../../ops.ts';
-import { DevicePatch, type Device, type Host, type Op, type Template } from '../../schema.ts';
+import { DevicePatch, type Device, type Host, type Op, type SwitchView, type Template } from '../../schema.ts';
 import { count, listOf } from '../../words.ts';
 import { SILENT, matchIsCertain } from '../match.ts';
 import { hasIp, hostnameOf, linkOf, mainIp, modelWords, plainIp, plainName } from '../names.ts';
@@ -17,25 +17,43 @@ import { byName, portWords, reasons, sentences } from './say.ts';
 const FILL_IN = 3; // more devices than this with only blanks to fill get one suggestion between them
 const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** What a device and the host it is matched to tell between the two of them, whatever else there is. */
+type Pair = { h: Host; /** The hardware is not what was written down. */ isSwapped: boolean; /** Where it was is not among its addresses. */ hasMoved: boolean; serial: string; patch: DevicePatch; hasBlanks: boolean };
+const pairs = new WeakMap<Device, Pair>();
+/** Remembered until the device is matched to another host, or either of them says something else. That is hardly ever, and there can be thousands. */
+function pairOf(d: Device, h: Host): Pair {
+  let p = pairs.get(d);
+  if (p?.h === h) return p;
+  const [was, now] = d.mac === h.mac ? ['', ''] : [tidyMac(d.mac), tidyMac(h.mac)];
+  const patch = fillIn(d, h);
+  p = {
+    h, isSwapped: was !== '' && now !== '' && was !== now, hasMoved: d.ip !== '' && !h.ips.includes(d.ip) && !hasIp(h, plainIp(d.ip)),
+    serial: d.serial ? '' : serialIn(h), patch, hasBlanks: hasBlanks(d, patch),
+  };
+  pairs.set(d, p);
+  return p;
+}
+
 export function detailFindings(f: Facts): Suggestion[] {
   const out: Suggestion[] = [];
   const blanks: { d: Device; h: Host; patch: DevicePatch }[] = [];
   for (const d of f.site.devices) {
     const h = f.hostOf(d.id);
     if (!h || f.isHidden(h) || SILENT.has(d.kind)) continue;
-    const isSwapped = tidyMac(d.mac) !== '' && tidyMac(h.mac) !== '' && tidyMac(d.mac) !== tidyMac(h.mac);
-    if (isSwapped) {
+    const pair = pairOf(d, h);
+    if (pair.isSwapped) {
       // Paired by name alone. With its old address too it must have been replaced. Otherwise it may only be on its other network card.
-      if (h.online && !h.privateMac && hasIp(h, plainIp(d.ip))) out.push(replaced(d, h));
+      if (h.online && !h.privateMac && d.ip && !pair.hasMoved) out.push(replaced(d, h));
       continue;
     }
-    const moved = newAddress(f, d, h);
+    const moved = pair.hasMoved && newAddress(f, d, h);
     if (moved) out.push(moved);
-    const wrong = otherSerial(f, d);
+    const view = switchFor(f.site, f.live, d.id);
+    const wrong = view && otherSerial(d, view);
     if (wrong) out.push(wrong);
-    const known = learned(f, d, h);
+    const known = learned(f, d, pair, view);
     if (known) out.push(known);
-    else if (hasBlanks(d, h)) blanks.push({ d, h, patch: fillIn(d, h) });
+    else if (pair.hasBlanks) blanks.push({ d, h, patch: pair.patch });
   }
   for (const h of f.live.hosts) {
     const s = f.strangers.get(h.key);
@@ -60,10 +78,8 @@ function fillIn(d: Device, h: Host): DevicePatch {
   return patch;
 }
 /** A missing link, or a network name that only repeats the device's own name, is not worth bothering anyone about by itself. */
-function hasBlanks(d: Device, h: Host): boolean {
-  const patch = fillIn(d, h);
-  return Boolean(patch.ip ?? patch.mac) || (patch.hostname !== undefined && plainName(patch.hostname) !== plainName(d.name));
-}
+const hasBlanks = (d: Device, patch: DevicePatch): boolean =>
+  Boolean(patch.ip ?? patch.mac) || (patch.hostname !== undefined && plainName(patch.hostname) !== plainName(d.name));
 
 function blankWords(patch: DevicePatch): string {
   return listOf([patch.ip && `its address is ${patch.ip}`, patch.mac && `its hardware address (MAC) is ${patch.mac}`, patch.hostname && `it calls itself ${patch.hostname}`].filter((x): x is string => !!x));
@@ -107,8 +123,8 @@ function newAddress(f: Facts, d: Device, h: Host): Suggestion | null {
 }
 
 /** The serial number is the surest sign that a switch has been swapped for another just like it. */
-function otherSerial(f: Facts, d: Device): Suggestion | null {
-  const serial = switchFor(f.site, f.live, d.id)?.serial.trim() ?? '';
+function otherSerial(d: Device, view: SwitchView): Suggestion | null {
+  const serial = view.serial.trim();
   if (!plain(serial) || !plain(d.serial) || plain(serial) === plain(d.serial)) return null;
   return {
     ...base, id: findingId('details', d.id, 'serial', codeFor(serial)), kind: 'details', tone: 'look', title: `${d.name} has a different serial number`,
@@ -125,13 +141,12 @@ export function serialIn(h: Host): string {
 }
 
 /** A serial number or model the record is missing, with any other blanks filled in along the way. */
-function learned(f: Facts, d: Device, h: Host): Suggestion | null {
-  const view = switchFor(f.site, f.live, d.id);
-  const serial = d.serial ? '' : view?.serial.trim() || serialIn(h);
+function learned(f: Facts, d: Device, { h, patch: blanks, serial: said }: Pair, view: SwitchView | null): Suggestion | null {
+  const serial = d.serial ? '' : view?.serial.trim() || said;
   const model = newModel(f, d, (view?.maker || h.maker).trim(), (view?.model || h.model).trim());
   if (!serial && !model) return null;
   const firmware = view?.firmware.trim().slice(0, 160).trim();
-  const patch: DevicePatch = { ...fillIn(d, h), ...(serial && { serial }), ...(!d.firmware && firmware && { firmware }), ...(model && { templateId: model.template.id }) };
+  const patch: DevicePatch = { ...blanks, ...(serial && { serial }), ...(!d.firmware && firmware && { firmware }), ...(model && { templateId: model.template.id }) };
   const parts = [model && `its model is ${model.words}`, serial && `its serial number is ${serial}`].filter((x): x is string => !!x);
   return {
     ...base, id: findingId('details', d.id, [serial && 'serial', model && 'model'].filter(Boolean).join('-'), codeFor(`${serial} ${model?.words ?? ''}`)), kind: 'details',
@@ -144,7 +159,7 @@ function learned(f: Facts, d: Device, h: Host): Suggestion | null {
 /** Everyday equipment has no maker or model. When the network knows them, use the real drawing if everything plugged in still fits it, or put the names on the one in use. */
 function newModel(f: Facts, d: Device, maker: string, model: string): { template: Template; words: string; isNew: boolean } | null {
   const now = f.site.templates[d.templateId];
-  if (!now || now.maker || now.custom || !plain(model)) return null;
+  if (!model || !now || now.maker || now.custom || !plain(model)) return null;
   if ([now.model, d.name, d.notes].some((text) => plain(text).includes(plain(model)))) return null;
   const words = modelWords(maker, model);
   const promised = [...f.promised].filter((key) => key.startsWith(`${d.id}/`)).map((key) => key.split('/')[1]);

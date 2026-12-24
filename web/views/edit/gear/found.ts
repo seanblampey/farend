@@ -1,9 +1,6 @@
 // Starts a record from something found on the network, so people confirm rather than type.
 import { findModel, standIn } from '../../../../shared/library/index.ts';
-import type { Suggestion } from '../../../../shared/live.ts';
-import { isNetwork } from '../../../../shared/live/equipment.ts';
-import { hostTitle, hostnameOf, linkOf, mainIp, modelWords } from '../../../../shared/live/names.ts';
-import { isUnreal } from '../../../../shared/live/port-names.ts';
+import { hostTitle, hostnameOf, isNetwork, isUnreal, linkOf, mainIp, modelWords, type Suggestion } from '../../../../shared/live.ts';
 import { portsOf } from '../../../../shared/lookup.ts';
 import { tidyMac } from '../../../../shared/make.ts';
 import type { Cable, Device, Host, SiteLive, Template } from '../../../../shared/schema.ts';

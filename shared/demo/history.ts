@@ -1,6 +1,7 @@
 // How the sample site came to be written down, by three made-up people over five weeks. Every line is worked out from real changes,
 // so it is worded the way Farend words everything, and the last of them leaves exactly the site that is on the screen.
-import { applyOps, describeOps } from '../ops.ts';
+import { applyOps } from '../ops.ts';
+import { describeOps } from '../ops.words.ts';
 import type { Activity, Cable, Device, Op, Role, Site } from '../schema.ts';
 import { demoSite } from './site.ts';
 

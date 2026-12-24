@@ -6,7 +6,7 @@ import { networkMap } from '../../trace.ts';
 import { DEVICE_KINDS } from '../../words.ts';
 import { SILENT } from '../match.ts';
 import { seenThrough, sightOn } from '../network.ts';
-import { devicesPast, landsOn, recordedFarEnd, socketsFor, type Socket } from '../paths.ts';
+import { isPast, landsOn, recordedFarEnd, socketsFor, type Socket } from '../paths.ts';
 import { answeringSwitches } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
 import { CARRIED } from '../visitors.ts';
@@ -55,7 +55,7 @@ export function cableFindings(f: Facts): Suggestion[] {
 function surprisesAbout(f: Facts, host: Host): Surprise[] {
   const device = f.deviceOf(host);
   if (!device || !host.online || f.isHidden(host) || host.wifiVia || CARRIED.has(device.kind) || SILENT.has(device.kind)) return [];
-  const odd = f.placesOf(host).filter((w) => w.sw.deviceId !== device.id && !devicesPast(f.site, socketOf(w)).has(device.id) && isRightThere(f, w));
+  const odd = f.placesOf(host).filter((w) => w.sw.deviceId !== device.id && !isPast(f.site, socketOf(w), device.id) && isRightThere(f, w));
   const certain = odd.filter((w) => w.sight.sure === 'certain');
   const found = (certain.length ? certain : odd).map((at) => ({ host, device, at, mine: landsOn(f.site, f.live, device.id, at) }));
   if (certain.length || found.length < 2) return found;
@@ -104,7 +104,7 @@ function whatHappened(f: Facts, { host, device, at, mine }: Surprise): 'new' | P
   if (here.some((a) => a.still.is === 'here')) return certain && !mine ? 'new' : null;
   // Nobody can say whether it has left. Being sure it is here is enough, and so is knowing that this port does not lead back to where it was.
   const leadsElsewhere = (a: Attachment): boolean => a.far.deviceId === at.sw.deviceId
-    || [...at.sw.ports.keys()].some((p) => p !== at.portId && devicesPast(f.site, { deviceId: at.sw.deviceId, portId: p }).has(a.far.deviceId));
+    || [...at.sw.ports.keys()].some((p) => p !== at.portId && isPast(f.site, { deviceId: at.sw.deviceId, portId: p }, a.far.deviceId));
   return certain || here.every(leadsElsewhere) ? { from: here.length === 1 ? here[0] : null, left: '', alsoTo: null } : null;
 }
 

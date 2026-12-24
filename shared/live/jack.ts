@@ -1,12 +1,12 @@
 // What to say about a jack with no cable in the record. The switch may well know something nobody has written down.
 import { lookup } from '../lookup.ts';
 import type { Host, Site, SiteLive } from '../schema.ts';
-import { listOf } from '../words.ts';
+import { aKind, listOf } from '../words.ts';
 import { matchHosts } from './match.ts';
 import { hostTitle } from './names.ts';
 import type { Socket } from './paths.ts';
 import { portLive } from './state.ts';
-import { aKind, portWords } from './suggest/say.ts';
+import { portWords } from './suggest/say.ts';
 import type { Target } from './types.ts';
 
 export type BareJack = {

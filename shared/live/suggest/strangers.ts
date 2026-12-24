@@ -6,7 +6,8 @@ import type { Device, DeviceKind, Host, SwitchPort } from '../../schema.ts';
 import { DEVICE_KINDS } from '../../words.ts';
 import { deviceNames, hasIp, hostNames, plainIp } from '../names.ts';
 import { seenThrough, sightOn } from '../network.ts';
-import { devicesPast, recordedFarEnd } from '../paths.ts';
+import { isPast, recordedFarEnd } from '../paths.ts';
+import { once } from '../remember.ts';
 import type { Facts, Place } from './facts.ts';
 
 export type Stranger =
@@ -41,7 +42,7 @@ function hasLeft(f: Facts, d: Device, { sw, port }: Place): boolean {
   if (!h?.online) return h !== null;
   const isOn = (p: SwitchPort): boolean => p.up && (p.macs.includes(h.mac) || sightOn(f.live, sw.view, p)?.host === h);
   // With two leads between them, seeing it on one says nothing about the other.
-  const leads = [...sw.ports.keys()].filter((portId) => devicesPast(f.site, { deviceId: sw.deviceId, portId }).has(d.id));
+  const leads = [...sw.ports.keys()].filter((portId) => isPast(f.site, { deviceId: sw.deviceId, portId }, d.id));
   return leads.length === 1 && !isOn(port) && sw.view.ports.some(isOn);
 }
 
@@ -54,20 +55,25 @@ export function provenPlace(f: Facts, h: Host): Place | null {
   return only && !more.length ? only : null;
 }
 
+const namesOfDevice = once(deviceNames);
+const namesOfHost = once(hostNames);
+
 /** By host key, for everything online that is neither recorded nor hidden. */
 export function findStrangers(f: Omit<Facts, 'strangers'>): Map<string, Stranger> {
+  const unknown = f.live.hosts.filter((h) => h.online && !f.isHidden(h) && !f.deviceOf(h));
+  const theirs = new Set(unknown.flatMap((h) => [...namesOfHost(h)]));
   const byName = new Map<string, Device | null>(); // null when several share it
-  for (const d of f.site.devices) {
+  const goesBy = (d: Device, names: Set<string>): void => { for (const name of names) if (theirs.has(name)) byName.set(name, byName.has(name) && byName.get(name) !== d ? null : d); };
+  if (theirs.size) for (const d of f.site.devices) {
     const h = f.hostOf(d.id);
-    for (const name of new Set([...deviceNames(d), ...(h ? hostNames(h) : [])])) byName.set(name, byName.has(name) && byName.get(name) !== d ? null : d);
+    goesBy(d, namesOfDevice(d));
+    if (h) goesBy(d, namesOfHost(h));
   }
-  const found = new Map<string, Stranger>();
-  for (const h of f.live.hosts) if (h.online && !f.isHidden(h) && !f.deviceOf(h)) found.set(h.key, whoIs(f as Facts, h, byName));
-  return found;
+  return new Map(unknown.map((h) => [h.key, whoIs(f as Facts, h, byName)]));
 }
 
 function whoIs(f: Facts, h: Host, byName: Map<string, Device | null>): Stranger {
-  const namesake = [...hostNames(h)].map((n) => byName.get(n)).find((d) => d);
+  const namesake = [...namesOfHost(h)].map((n) => byName.get(n)).find((d) => d);
   const known = namesake && f.hostOf(namesake.id);
   if (namesake && known && !known.online) {
     const tookOver = hasIp(h, plainIp(namesake.ip)) && tidyMac(h.mac) !== '' && !h.privateMac;

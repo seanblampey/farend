@@ -16,7 +16,7 @@ describe('what people type', () => {
     expect(readIp('https://10.20.0.15/login').value).toBe('10.20.0.15');
     expect(readIp('10.20.0.15/24').value).toBe('10.20.0.15');
     expect(readIp('10.20.0.15:8443').value).toBe('10.20.0.15');
-    expect(readIp('2001:db8::1')).toEqual({ value: '2001:db8::1', error: null });
+    expect(readIp('2001:DB8::1')).toEqual({ value: '2001:db8::1', error: null });
     expect(readIp('').error).toBeNull();
     expect(readIp('10.20.0.300').error).toMatch(/four numbers/);
     expect(readIp('printer').error).toMatch(/isn’t an address/);
@@ -40,6 +40,8 @@ describe('what people type', () => {
     expect(alsoHas(site, 'ip', '10.20.0.131')?.name).toBe('Till 1');
     expect(alsoHas(site, 'ip', '10.20.0.131', 'till-1')).toBeNull();
     expect(alsoHas(site, 'ip', '')).toBeNull();
+    const six = applyOps(site, [{ op: 'device.update', id: 'till-1', patch: { ip: '2001:db8:0:0::1' } }]).site;
+    expect(alsoHas(six, 'ip', '2001:db8::1')?.name).toBe('Till 1'); // the same address, written another way
   });
 });
 

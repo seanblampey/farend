@@ -214,7 +214,12 @@ export function networkMap(site: Site): NetworkMap {
   }
   // Whatever is left over either closes a circle (a loop) or joins two separate ways in (a backup connection, which is fine).
   const group = new Map<string, string>();
-  const root = (id: string): string => { let r = id; while (group.has(r)) r = group.get(r) as string; return r; };
+  const root = (id: string): string => {
+    let r = id;
+    while (group.has(r)) r = group.get(r) as string;
+    if (r !== id) group.set(id, r); // straight there next time, because the way can be thousands of steps long
+    return r;
+  };
   for (const k of links) if (used.has(k.id)) group.set(root(k.b.deviceId), root(k.a.deviceId));
   for (const k of links) {
     if (used.has(k.id)) continue;

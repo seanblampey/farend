@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { consolePort, jack } from '../../library/parts.ts';
 import type { Cable, Device, Site, SiteLive, SwitchPort } from '../../schema.ts';
 import { CORE, CORE_HOST, cord, device, hostsFor, keyOf, live, mac, port, seenLink, siteOf, view } from '../test-kit.ts';
 import type { Suggestion } from '../types.ts';
@@ -41,6 +42,12 @@ describe('two ways round between the same gear', () => {
     const site = siteOf([CORE, device('fw', 'firewall', { name: 'Firewall' })], { cables: [cord('Internet: fibre', 'fw/wan-1'), cord('fw/lan-1', 'sw/lan-1'), cord('fw/lan-2', 'sw/lan-2')] });
     expect(find(site)[0]).toMatchObject({ confidence: 'guess', detail: expect.stringContaining('That is fine if each cable carries a different network, or one is a spare.') });
   });
+  it('finds one behind an internet box when the firewall has a backup line of its own', () => {
+    const cables = [cord('Internet: fibre', 'box/fiber-1'), cord('box/data-1', 'fw/wan-1'), cord('Internet: 4G', 'fw/wan-2')];
+    const two = (...more: Cable[]): Site => siteOf([device('box', 'modem', { name: 'Fibre box' }), device('fw', 'firewall', { name: 'Firewall' })], { cables: [...cables, ...more] });
+    expect(find(two())).toEqual([]);
+    expect(find(two(cord('box/data-2', 'fw/lan-5'))).map((s) => s.title)).toEqual(['There are two ways round between Fibre box and Firewall']);
+  });
   it('has nothing to say about a tidy site, or about gear that does not pass traffic on', () => {
     expect(find(joined(cord('sw/lan-1', 'shed/lan-1'), cord('sw/lan-2', 'yard/lan-1')))).toEqual([]);
     const files = siteOf([CORE, device('files', 'storage')], { cables: [NET, cord('sw/lan-1', 'files/lan-1'), cord('sw/lan-2', 'files/lan-2')] });
@@ -75,6 +82,20 @@ describe('a switch plugged into itself', () => {
   it('is found through patch panels', () => {
     const site = siteOf([CORE, device('p', 'patch-panel')], { cables: [NET, cord('sw/lan-5', 'p/p-1'), cord('p/p-1/back', 'p/p-2/back'), cord('p/p-2', 'sw/lan-6')] });
     expect(find(site).map((s) => s.id)).toEqual(['loop:sw:lan-5:lan-6']);
+  });
+  it('is not what a console lead does', () => {
+    const site = joined(cord('sw/con-1', 'sw/lan-6'));
+    const core = site.templates[CORE.templateId];
+    expect(find({ ...site, templates: { ...site.templates, [core.id]: { ...core, groups: [...core.groups, consolePort()] } } })).toEqual([]);
+    expect(find(joined(cord('sw/lan-5', 'sw/lan-6', { kind: 'console' })))).toEqual([]); // gear from a spreadsheet, with no console socket to put it in
+  });
+  it('is not what a lead from its management jack does, which is a network card of its own', () => {
+    const site = joined(cord('sw/mgmt-1', 'sw/lan-6'));
+    const core = site.templates[CORE.templateId];
+    const withJack = { ...site, templates: { ...site.templates, [core.id]: { ...core, groups: [...core.groups, jack('mgmt', 'Mgmt', { role: 'management' })] } } };
+    expect(find(withJack)).toEqual([]);
+    // Heard by the switch as well, whether or not it can say which port that came from.
+    for (const farPort of ['Mgmt', '']) expect(find(withJack, { switches: [view(CORE_HOST.key, [up(6)])], links: [seenLink(CORE_HOST.key, 6, CORE_HOST.key, { confidence: 'certain', farPort })] })).toEqual([]);
   });
   it('is found when a switch hears itself, and told once however many ports hear it', () => {
     const echo = (n: number, from: string) => seenLink(yardKey, n, yardKey, { confidence: 'certain', farPort: from, because: 'It heard itself on that port' });

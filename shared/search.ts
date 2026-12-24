@@ -1,12 +1,59 @@
 // Finds anything in a site by name, label, address or port.
 // The words of a site are gathered once per version and remembered, so each key press only takes a few milliseconds.
 import { portsOf, type PortInfo } from './faceplate.ts';
-import { hostTitle, mainIp, modelWords } from './live/names.ts';
+import { hostTitle, mainIp, modelWords, plainIp } from './live/names.ts';
 import { matchHosts } from './live.ts';
 import { describeEnd, isPanel, lookup, templateOf, whereIs } from './lookup.ts';
+import { tidyMac } from './make.ts';
 import type { Cable, Device, Rack, SearchHit, Site, SiteLive } from './schema.ts';
 import { farEnd, networkMap, wholeRun, type Run } from './trace.ts';
-import { CABLE_KINDS, DEVICE_KINDS, RACK_KINDS, count, jacketName } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, RACK_KINDS, count, isUsualJacket, jacketName } from './words.ts';
+
+/* ------------------------------------------------------------------ addresses */
+
+/** The one short spelling of an IP address, so '2001:DB8:0::1' and '2001:db8::1' are the same. '' when it isn't a whole one. */
+function tidyIp(raw: string): string {
+  const s = plainIp(raw);
+  if (!s.includes(':')) return s;
+  const short = new URL(`http://[${s}]`).hostname.slice(1, -1);
+  const [, high, low] = /^::ffff:(\w+):(\w+)$/.exec(short) ?? []; // an IPv4 address in IPv6 clothes
+  return low ? [high, low].flatMap((x) => [parseInt(x, 16) >> 8, parseInt(x, 16) & 255]).join('.') : short;
+}
+
+/** Part of a hardware address, in the ways they are printed: 53:1b, 53-1b, 5e00.531b, 5e00-531b, 00005e-0053, 00 00 5e and 00531b. */
+const PART = /^(?:[0-9a-f]{1,2}(?:[:-][0-9a-f]{0,2})+|[0-9a-f]{4}(?:[.-][0-9a-f]{0,4}){1,2}|[0-9a-f]{4}(?: [0-9a-f]{1,4}){1,2}|[0-9a-f]{6}[ -][0-9a-f]{0,6}|[0-9a-f]{2}(?: [0-9a-f]{1,2}){2,5}|[0-9a-f]{4,12})$/;
+
+/** The digits of a hardware address, or of part of one. '…:53:1' can be short for '…:53:01' or on its way to '…:53:1b', so that gives both. */
+function hexOf(typed: string): Pick<Query, 'hex' | 'hexSure'> {
+  const whole = tidyMac(typed).replaceAll(':', '');
+  // '0:c:29' is short for '00:0c:29'. The last part may still be half typed.
+  const part = PART.test(typed) ? typed.split(/[:-]/).map((x, i, parts) => (i < parts.length - 1 ? x.padStart(2, '0') : x)).join('').replace(/[. ]/g, '') : '';
+  const least = typed.includes(':') ? 3 : typed.includes(' ') ? 6 : 4;
+  // Labels can look like 'A101-0203' and 'CAFE 12', so in fours or with spaces it has to be a whole one.
+  const isPlain = /^[0-9a-f]{1,2}[:-]|[:.]/.test(typed) || (/^\w+$/.test(typed) && /\d/.test(typed) && /[a-f]/.test(typed));
+  return { hex: [...new Set([whole, part.length < least ? '' : part])].filter(Boolean), hexSure: whole !== '' || isPlain };
+}
+
+/** Where these digits are in a hardware address, lined up with its pairs. The last such place, because the end is what people read out. -1 when there is none. */
+function placeIn(mac: string, hex: string): number {
+  const digits = mac.replaceAll(':', '');
+  let at = digits.lastIndexOf(hex);
+  while (at > 0 && at % 2) at = digits.lastIndexOf(hex, at - 1);
+  return at % 2 ? -1 : at;
+}
+
+/** Whatever might be a whole address with other words around it: IPv4 with or without a port, a hardware address with anything or nothing between its pairs, and IPv6. */
+const ADDRESS = /(?<![\w.:-])(?:\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?|[0-9a-f]{2}(?:[ .:-]?[0-9a-f]{2}){5}|[0-9a-f]{1,2}(?:[:-][0-9a-f]{1,2}){5}|(?:[0-9a-f]{0,4}:){2,8}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]{0,4}))(?![\w:-]|\.\w)/gi;
+
+/** The first whole address in what somebody typed, or ''. */
+function addressIn(typed: string): string {
+  for (const [found] of typed.matchAll(ADDRESS)) {
+    const address = found.replace(/^([\d.]+):\d+$/, '$1');
+    if (/^\d[\d ]* \d+$/.test(address)) continue; // '2024 2025 2026' is only some numbers
+    if (tidyMac(address) || plainIp(address)) return address;
+  }
+  return '';
+}
 
 /* ------------------------------------------------------------------ words */
 
@@ -34,8 +81,8 @@ type Query = {
   /** The same words, and 'port' itself when it was typed. */
   all: Word[];
   ip: string;
-  /** The digits of a hardware address or part of one, or ''. */
-  hex: string;
+  /** The digits of a hardware address or part of one, or nothing. */
+  hex: string[];
   /** False when the digits could just as easily be a word or a number. */
   hexSure: boolean;
   /** Take what answers part of the question. Only once nothing answers all of it. */
@@ -63,14 +110,10 @@ function parse(text: string): Query | null {
   });
   let words = all.filter((w) => w.text !== 'port');
   if (!words.length) words = all = tokens.map((t) => word(t));
-  const [, digits = ''] = /^([0-9a-f]{1,2}(?:[:-][0-9a-f]{0,2})+|[0-9a-f]{4}(?:\.[0-9a-f]{0,4}){1,2}|[0-9a-f]{4,12})$/.exec(typed) ?? [];
-  // '0:c:29' is short for '00:0c:29'. The last part may still be half typed.
-  const hex = digits.split(/[:-]/).map((x, i, parts) => (parts.length > 1 && i < parts.length - 1 ? x.padStart(2, '0') : x)).join('').replaceAll('.', '');
   return {
     phrases: [...new Set([tokens.join(' '), ...phrasesOf(all)])], words, all,
-    ip: /^[0-9a-f]*[.:][0-9a-f.:]*$/.test(typed) ? typed : '',
-    hex: hex.length >= (typed.includes(':') ? 3 : 4) ? hex : '',
-    hexSure: /[:.-]/.test(typed) || (/\d/.test(hex) && /[a-f]/.test(hex)), settle: false,
+    ip: tidyIp(typed) || (/^[0-9a-f]*[.:][0-9a-f.:]*$/.test(typed) ? typed.replace(/(?<=^|:)0+(?=[0-9a-f])/g, '') : ''),
+    ...hexOf(typed), settle: false,
   };
 }
 
@@ -104,7 +147,8 @@ type Doc = {
   /** Worked out only for the few that are shown. */
   detail: () => string;
   fields: Field[];
-  ips: string[];
+  /** Each as it was written down, in its short spelling, and with every nought for people who type the whole thing. */
+  ips: { ip: string; short: string; long: string }[];
   macs: string[];
   everything: string;
   order: number;
@@ -116,7 +160,7 @@ const field = (worth: Worth, raw: string, why: string | null = null): Field => (
 
 function doc(type: Doc['type'], id: string, title: string, detail: () => string, fields: Field[], more: { portId?: string; ips?: string[]; macs?: string[] } = {}): Doc {
   const used = fields.filter((f) => f.text.trim());
-  return { type, id, portId: more.portId ?? '', title, detail, fields: used, ips: more.ips ?? [], macs: (more.macs ?? []).filter(Boolean), everything: used.map((f) => f.text).join(''), order: 0 };
+  return { type, id, portId: more.portId ?? '', title, detail, fields: used, ips: (more.ips ?? []).map((ip) => ({ ip, short: tidyIp(ip) || ip.toLowerCase(), long: plainIp(ip) })), macs: (more.macs ?? []).filter(Boolean), everything: used.map((f) => f.text).join(''), order: 0 };
 }
 
 /** So that 'flagged' finds everything that is, along with the reason somebody gave. */
@@ -167,8 +211,7 @@ function describeRun(site: Site, run: Run): string {
 function cableLooks(c: Cable): string {
   const [main, sort] = CABLE_KINDS[c.kind].split(', ');
   const kind = c.kind === 'other' ? '' : sort ? `${sort} ${main.toLowerCase()}` : main.startsWith('Cat') ? main : main.toLowerCase();
-  const jacket = jacketName(c.color);
-  return cap([jacket.startsWith('#') ? '' : jacket, kind, 'cable'].filter(Boolean).join(' '));
+  return cap([isUsualJacket(c.color) && jacketName(c.color), kind, 'cable'].filter(Boolean).join(' '));
 }
 
 /** One answer for each label on a run. A lead and the wall cable behind it often share a label, and are one thing to the person asking. */
@@ -304,15 +347,17 @@ function judge(d: Doc, q: Query): Found | null {
       return sentences([main, ...why, !!address && !`${d.title} ${main}`.includes(address) && `${address.includes(':') && d.macs.includes(address) ? 'MAC' : 'IP'} ${address}`]);
     },
   });
-  if (q.ip) for (const ip of d.ips) {
-    const points = ip === q.ip ? 1000 : ip.startsWith(q.ip) ? 880 - (ip.length - q.ip.length) * 5 : ip.endsWith(q.ip) ? 760 : ip.includes(q.ip) ? 300 : 0;
-    if (points) return found(points, [], ip);
+  let [points, address] = [0, ''];
+  const better = (n: number, a: string): void => { if (n > points) [points, address] = [n, a]; };
+  if (q.ip) for (const { ip, short, long } of d.ips) {
+    const start = [short, long].find((x) => x.startsWith(q.ip));
+    better(short === q.ip ? 1000 : start ? 880 - (start.length - q.ip.length) * 5 : short.endsWith(q.ip) ? 760 : short.includes(q.ip) ? 300 : 0, ip);
   }
-  if (q.hex) for (const mac of d.macs) {
-    const at = mac.replaceAll(':', '').lastIndexOf(q.hex);
-    if (at < 0 || at % 2) continue; // must line up with whole pairs
-    return found(q.hex.length === 12 ? 1000 : !q.hexSure ? 140 : at + q.hex.length === 12 ? 860 : 760, [], mac);
+  for (const hex of q.hex) for (const mac of d.macs) {
+    const at = placeIn(mac, hex);
+    if (at >= 0) better(hex.length === 12 ? 1000 : !q.hexSure ? 140 : at + hex.length === 12 ? 860 : 760, mac);
   }
+  if (points) return found(points, [], address);
   let best: { points: number; why: string | null } | null = null;
   for (const f of d.fields) {
     if (f.worth !== 'name' && f.worth !== 'code') continue;
@@ -395,16 +440,13 @@ function respell(q: Query, indexes: Index[]): Query | null {
     return near.size ? { ...w, any: [...near] } : w;
   };
   const all = q.all.map(fix);
-  return changed ? { ...q, ip: '', hex: '', all, words: all.filter((w) => w.text !== 'port'), phrases: phrasesOf(all) } : null;
+  return changed ? { ...q, ip: '', hex: [], all, words: all.filter((w) => w.text !== 'port'), phrases: phrasesOf(all) } : null;
 }
-
-/** A whole IP or hardware address with other words around it. */
-const ADDRESS = /(?<![\w.:-])(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}|[0-9a-f]{4}(?:\.[0-9a-f]{4}){2})(?![\w:-]|\.\w)/i;
 
 /** Searches several sites at once, best matches first wherever they are. */
 export function searchSites(places: { site: Site; live: SiteLive | null }[], q: string, max = 20): SearchHit[] {
   // An address says exactly which one is meant, whatever else was typed.
-  const [address] = ADDRESS.exec(q) ?? [];
+  const address = addressIn(q);
   const there = address && address !== q.trim() ? searchSites(places, address, max) : [];
   if (there.length) return there;
   const asked = parse(q);
@@ -420,7 +462,7 @@ export function searchSites(places: { site: Site; live: SiteLive | null }[], q: 
     return [...best.values()].map((f) => ({ site, f }));
   });
   let found = ask(asked);
-  if (!found.length && !asked.ip && !(asked.hex && asked.hexSure)) {
+  if (!found.length && !asked.ip && !(asked.hex.length && asked.hexSure)) {
     const spelt = respell(asked, all.flatMap((x) => x.indexes));
     if (spelt) found = ask(spelt);
     if (!found.length && asked.words.length > 1) found = ask({ ...(spelt ?? asked), settle: true });

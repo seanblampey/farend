@@ -1,6 +1,6 @@
 // The details of one device. Adding asks for the few that matter most, editing shows them all.
 import { useState, type ReactNode } from 'react';
-import { canAnswer } from '../../../../shared/lookup.ts';
+import { canAnswer, whereIs } from '../../../../shared/lookup.ts';
 import type { DeviceKind, Site, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS } from '../../../../shared/words.ts';
 import { Check, Field, Select, TextArea, TextInput, startHere } from '../../../ui/index.ts';
@@ -8,6 +8,7 @@ import { FAMILIES } from './catalogue.ts';
 import { alsoHas } from './checks.ts';
 import { readField, type Draft, type Slips } from './draft.ts';
 import s from './gear.module.css';
+import { goingBy } from './known.ts';
 
 type DeviceFieldsProps = {
   site: Site;
@@ -51,7 +52,10 @@ export function DeviceFields({ site, template, draft: d, onChange, slips, onSlip
     const other = alsoHas(site, field, d[field], self);
     return other ? `${other.name} is down as having this ${what} too.` : undefined;
   };
-  const name = <Field label="Name" error={slips.name}><TextInput ref={startHere} data-arrive="" maxLength={120} spellCheck={false} {...text('name')} /></Field>;
+  // Two things may well go by one name, so this only points it out. Where that was so before the window opened there is nothing new to say.
+  const same = !self || d.name !== atFirst.name ? goingBy(site, d.name, false).find((x) => x.id !== self) : undefined;
+  const isPlaced = same && (same.place.type === 'rack' || same.place.roomId);
+  const name = <Field label="Name" error={slips.name} hint={same && `There is already a device called that${isPlaced ? `, in ${whereIs(site, same)}` : ''}.`}><TextInput ref={startHere} data-arrive="" maxLength={120} spellCheck={false} {...text('name')} /></Field>;
   return (
     <div className={s.details}>
       {show === 'few' ? name : <div className={s.uneven}>{name}<Field label="Kind" error={slips.kind}><KindSelect value={d.kind} onChange={(kind) => { onChange({ kind }); if (slips.kind) onSlips({ ...slips, kind: undefined }); }} /></Field></div>}

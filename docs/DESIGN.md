@@ -184,6 +184,10 @@ own *Cancel* button doesn't, because that is an answer already. A form that was 
 (`useChanged`). In a window with steps, Escape and going back lead to the step before, with everything as it was left there, and
 the cross closes it (`useSteps` and `<StepsBack>` in `web/ui/steps.tsx`).
 
+**Nothing goes in twice by accident.** Whoever looks for equipment to add sees what is in the record already under the same words,
+with a button that puts it in the unit they picked or shows it (`web/views/edit/gear/Known.tsx`). A name or an address that
+something else has is pointed out beside its box, and never refused, because both can be right.
+
 **What stays put over a page.** The bar along the top and a phone's tabs along the bottom are fixed over the page, and the page
 keeps clear of both by itself (`--bar-h` and `--below` in `web/styles/tokens.css`, `scroll-padding` in `base.css`), so nothing
 the keyboard or a link goes to ends up underneath them. Something else that stays put, such as headings above a list, goes at
@@ -197,8 +201,9 @@ line inside a dark one (`--ring-gear`), and on a surface that isn't the colour o
 
 **Windows' contrast themes** swap the page's colours for a few of their own and take its shadows away. So what is chosen always
 says so with `aria-current`, `aria-selected`, `aria-pressed` or a ticked radio button: `web/styles/contrast.css` goes by those,
-and a class of its own would show nothing there. A button whose menu has something chosen in it has `data-on`. Whatever floats has `outline: var(--rim)` for an edge. Whatever shows the
-colour of a real thing, such as a cable, a light or a sheet of paper, keeps it with `forced-color-adjust: none`.
+and a class of its own would show nothing there. A button whose menu has something chosen in it has `data-on`. Whatever floats has
+`outline: var(--rim)` for an edge. Whatever shows the colour of a real thing, such as a cable, a light or a sheet of paper, keeps
+it with `forced-color-adjust: none`.
 
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the

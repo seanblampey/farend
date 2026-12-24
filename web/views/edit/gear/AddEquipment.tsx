@@ -18,9 +18,11 @@ import { catalogue, makersIn } from './catalogue.ts';
 import { newDraft } from './draft.ts';
 import { arrive, focusSlip } from './focus.ts';
 import s from './gear.module.css';
+import { Known } from './Known.tsx';
+import { goingBy, putHere, waitingFor } from './known.ts';
 import { suggestName } from './names.ts';
 import { resettle, startPlace, toPlace, withRoom } from './place.ts';
-import { sayAdded, toAdd, without, type Form } from './record.ts';
+import { sayAdded, sayEdit, toAdd, without, type Form } from './record.ts';
 import { fitsAround, spotAfter, spotsIn } from './spots.ts';
 
 type NewDevice = Extract<GearEdit, { type: 'device-new' }>;
@@ -108,6 +110,21 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
     setLast(null);
     arrive(() => frame.current);
   };
+  const show = (d: Device) => { onClose(); store.getState().select({ type: 'device', id: d.id }); };
+  const put = async (d: Device) => {
+    const now = store.getState().site;
+    const ops = edit.place && !busy ? putHere(now, d, edit.place) : [];
+    if (!ops.length) return;
+    setBusy(true);
+    const ok = await store.getState().change(ops, sayEdit(now, ops));
+    setBusy(false);
+    if (ok) finish(d.id);
+  };
+  /** What is in the record already, so that nobody adds it a second time. Its buttons close the window, so they stay away while something here is filled in. */
+  const above = (typed: string, alone: boolean) => {
+    const found = typed ? goingBy(site, typed, alone) : filled ? [] : waitingFor(site, edit.place);
+    return found.length > 0 && <Known site={site} title={typed ? 'In the record already' : 'Not in a rack yet'} found={found} place={edit.place} {...(filled ? {} : { onShow: show, onPut: (d) => void put(d) })} />;
+  };
   const finish = (added?: string) => {
     onClose();
     // While filling a rack in edit mode the picture stays put, so the next empty unit is still where it was.
@@ -134,7 +151,7 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
     <Dialog title="Add equipment" width={1120} keepOpen unsaved={filled} onClose={() => finish()} onSubmit={() => { if (step === 'place') void save(); else if (step === 'describe') useAnswers(); }} foot={foot}>
       <StepsBack {...before} />
       <div ref={frame} className={s.steps}>
-        <div className={`${s.fill} ${s.withFoot}`} hidden={step !== 'choose'}><EquipmentPicker site={site} kind={edit.kind} only={only} onPick={pick} onDescribe={describeIt} /></div>
+        <div className={`${s.fill} ${s.withFoot}`} hidden={step !== 'choose'}><EquipmentPicker site={site} kind={edit.kind} only={only} onPick={pick} onDescribe={describeIt} above={above} /></div>
         {step === 'describe' && answers && <div className={s.fill}><Describe answers={answers} onChange={(a) => { setAnswers(a); setFilled(true); }} keep={keep} onKeep={setKeep} /></div>}
         {step === 'place' && shown && (
           <DeviceForm site={others} form={shown} show="few" other={shown.t.id === described ? 'Change the answers' : undefined} onChooseOther={() => go(shown.t.id === described ? 'describe' : 'choose')}

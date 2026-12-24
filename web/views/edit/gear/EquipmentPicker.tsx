@@ -1,6 +1,6 @@
 // Choose a piece of equipment by looking at it. It all stands on shelves at one scale, so its size says as much as its name.
 import { ListFilter } from 'lucide-react';
-import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { DeviceKind, Site, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS, count, midSentence } from '../../../../shared/words.ts';
 import { useLoad, useSession } from '../../../app/session.tsx';
@@ -28,11 +28,13 @@ type PickerProps = {
   only?: { says: string; fits: (t: Template) => boolean };
   /** Offers a way on along the bottom for things that aren’t in the list. Gets what was being looked for. */
   onDescribe?: (now: Looking) => void;
+  /** What to put above the shelves, if anything. Gets what was typed, and whether there is nothing else to show for it because no equipment matches. */
+  above?: (typed: string, alone: boolean) => ReactNode;
   /** The type in use now, when changing one for another. */
   current?: string;
 };
 
-export function EquipmentPicker({ site = null, onPick, kind: startKind, only, onDescribe, current }: PickerProps) {
+export function EquipmentPicker({ site = null, onPick, kind: startKind, only, onDescribe, above, current }: PickerProps) {
   const { backend } = useSession();
   const made = useLoad(() => backend.equipment(), [backend]);
   const [typed, setTyped] = useState('');
@@ -63,12 +65,13 @@ export function EquipmentPicker({ site = null, onPick, kind: startKind, only, on
   const left = useMemo(() => { const same = beyond.filter((p) => p.t.kind === kind); return shown.length ? 0 : (same.length ? same : beyond).length; }, [beyond, kind, shown]);
   const groups = useMemo<Group[]>(() => {
     if (!asked) return shelves(shown);
-    const title = close ? `Nothing matches ${inQuotes(asked)}, but ${shown.length === 1 ? 'this comes' : 'these come'} close`
+    const title = close ? `No equipment matches ${inQuotes(asked)}, but ${shown.length === 1 ? 'this comes' : 'these come'} close`
       : elsewhere && kind ? `Nothing in ${midSentence(DEVICE_KINDS[kind].many)} matches ${inQuotes(asked)}, but ${shown.length === 1 ? 'this does' : 'these do'}` : count(shown.length, 'match', 'matches');
     return shown.length ? [{ id: 'found', title, pieces: shown }] : [];
   }, [asked, close, elsewhere, kind, shown]);
   const order = useMemo(() => groups.flatMap((g) => g.pieces), [groups]);
   const tabStop = order.some((p) => p.t.id === at) ? at : order[0]?.t.id;
+  const top = above?.(asked, !!asked && !exact.length && !beyond.length);
   const n = useSteps(order.length, `${kind} ${everything} ${asked}`);
   const standing = useMemo(() => firstOf(groups, n), [groups, n]);
 
@@ -112,6 +115,7 @@ export function EquipmentPicker({ site = null, onPick, kind: startKind, only, on
         )}
         <div ref={bench} className={s.bench} onKeyDown={onBenchKey}>
           {made.problem && <div className={s.trouble} role="alert"><p>Equipment described by people here didn’t load. {made.problem.message}</p><Button size="small" onClick={() => void made.reload()}>Try again</Button></div>}
+          {top}
           {standing.map((g, i) => (
             <Shelf key={g.id} group={g} ruler={i === 0} first={i === 0 && !!asked && !close && canTypeAtOnce()} tab={g.pieces.some((p) => p.t.id === tabStop) ? tabStop : undefined} current={current} watch={watch} onPick={pick} onFocus={setAt} />
           ))}
@@ -123,7 +127,7 @@ export function EquipmentPicker({ site = null, onPick, kind: startKind, only, on
             </Empty>
           )}
           {!groups.length && !left && (
-            <Empty title={asked ? `Nothing matches ${inQuotes(asked)}` : `No ${kind ? midSentence(DEVICE_KINDS[kind].many) : 'equipment'} to show`}>
+            <Empty title={asked ? `No equipment matches ${inQuotes(asked)}` : `No ${kind ? midSentence(DEVICE_KINDS[kind].many) : 'equipment'} to show`}>
               {asked ? 'Try part of the model, or just the maker.' : 'Choose another kind, or look at everything.'}
             </Empty>
           )}
@@ -132,7 +136,7 @@ export function EquipmentPicker({ site = null, onPick, kind: startKind, only, on
       {onDescribe && (
         <div className={s.foot}>
           <p>Can’t find it? <span className={s.roomy}>Describe it, and Farend will draw it.</span></p>
-          <Button look={(groups.length && !close) || left ? 'line' : 'solid'} onClick={() => onDescribe({ typed: typed.trim(), kind })}>Describe it instead</Button>
+          <Button look={(groups.length && !close) || left || top ? 'line' : 'solid'} onClick={() => onDescribe({ typed: typed.trim(), kind })}>Describe it instead</Button>
         </div>
       )}
     </div>

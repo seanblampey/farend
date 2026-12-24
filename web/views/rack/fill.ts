@@ -1,4 +1,5 @@
 // Puts gear that was found on the network into a rack, in the order most people rack it. It is a start to put right, not a claim about where things are.
+import { once } from '../../../shared/live/remember.ts';
 import { lookup, templateOf } from '../../../shared/lookup.ts';
 import { FIRST_RACK } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
@@ -23,14 +24,14 @@ export function inRackOrder(site: Site, gear: Device[]): Device[] {
  * Gear that usually stands in a rack, that nobody has given a place yet. A switch made for a rack counts too when all that is known is its room, as
  * from a spreadsheet, and that room has a rack in it. Something small may well stand on a desk in there.
  */
-export function unracked(site: Site): Device[] {
+export const unracked = once((site: Site): Device[] => {
   const withRack = new Set(site.racks.map((r) => r.roomId));
   return inRackOrder(site, site.devices.filter((d) => {
     if (d.place.type !== 'room' || d.place.spot || !ORDER.includes(d.kind)) return false;
     const { form } = templateOf(site, d);
     return form === 'rack' ? !d.place.roomId || withRack.has(d.place.roomId) : form === 'desktop' && !d.place.roomId;
   }));
-}
+});
 /** The ones of these that can go in a rack without leaving the room somebody has said they are in. */
 export const goesIn = (rack: Rack, gear: Device[]): Device[] => gear.filter((d) => d.place.type !== 'room' || !d.place.roomId || d.place.roomId === rack.roomId);
 

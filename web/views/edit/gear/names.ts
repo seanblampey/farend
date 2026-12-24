@@ -5,7 +5,6 @@ import { DEVICE_KINDS, capital, isRackBit, midSentence } from '../../../../share
 
 /** Kinds whose everyday word is too long to sit inside a name. */
 const SHORT: Partial<Record<DeviceKind, string>> = { 'access-point': 'access point', tv: 'screen', mobile: 'phone', phone: 'phone', door: 'door reader', recorder: 'recorder', other: 'device' };
-/** Things that hold or tidy other things. Nobody gives these names of their own. */
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 

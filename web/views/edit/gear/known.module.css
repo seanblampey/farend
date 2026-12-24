@@ -1,0 +1,10 @@
+/* Lies across the top of the shelves, from edge to edge, in the colour of the window they stand in. */
+.known { margin: 0 calc(-1 * var(--s5)); padding: var(--s3) var(--s5) var(--s2); background: var(--panel); border-bottom: 1px solid var(--line); }
+.known h3 { font-size: var(--t-body); }
+.known li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; }
+.known li + li { border-top: 1px solid var(--line); }
+.known li > svg { flex: none; color: var(--ink-3); }
+.words { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.name { font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
+.detail { color: var(--ink-2); font-size: var(--t-small); line-height: 1.4; }
+.known p { padding: 2px 0 var(--s2); color: var(--ink-2); font-size: var(--t-small); }

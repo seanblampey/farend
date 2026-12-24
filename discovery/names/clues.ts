@@ -47,6 +47,34 @@ export function clue(ip: string, source: NameSource, p: Partial<Omit<Clue, 'ip' 
 /** Nothing worth keeping. */
 export const isEmpty = (c: Clue): boolean => !(c.name || c.maker || c.model || c.system || c.mac || c.link || c.offers.length || c.said.length || c.services.length);
 
+const MOST_EACH = 200;
+/** Of everything together. A network with 20,000 devices comes to about half of this. */
+const MOST_LETTERS = 50_000_000;
+
+export type ClueList = { add(clue: Clue): void; all(): Clue[]; /** Has this device said anything yet? */ has(ip: string): boolean; /** How many devices have. */ devices(): number };
+
+/** Keeps each thing that was said once, and only so much from any device and from all of them. `onNew` hears of each as it comes in. */
+export function clueList(onNew: (clue: Clue) => void, letters = MOST_LETTERS): ClueList {
+  const clues = new Map<string, Clue>();
+  const told = new Map<string, number>();
+  let room = letters;
+  return {
+    add(c) {
+      if (isEmpty(c)) return;
+      const key = JSON.stringify(c);
+      const soFar = told.get(c.ip) ?? 0;
+      if (clues.has(key) || soFar >= MOST_EACH || key.length > room) return;
+      room -= key.length;
+      clues.set(key, c);
+      told.set(c.ip, soFar + 1);
+      onNew(c);
+    },
+    all: () => [...clues.values()],
+    has: (ip) => told.has(ip),
+    devices: () => told.size,
+  };
+}
+
 /** An address for the device's own web page, built from parts so nothing it says can lead anywhere else. */
 export function pageLink(ip: string, port: number, secure = false, path = '/'): string {
   if (!mayTalk(port)) return '';

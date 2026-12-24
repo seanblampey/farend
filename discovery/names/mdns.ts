@@ -12,10 +12,16 @@ const COMMON = [
   '_device-info._tcp', '_workstation._tcp', '_http._tcp', '_ipp._tcp', '_printer._tcp', '_googlecast._tcp', '_airplay._tcp', '_raop._tcp',
   '_hap._tcp', '_smb._tcp', '_ssh._tcp', '_sonos._tcp', '_companion-link._tcp', '_esphomelib._tcp', '_shelly._tcp', '_axis-video._tcp',
 ];
+const ALREADY_ASKED = new Set(COMMON);
 const PER_PACKET = 8;
 const PER_SENDER = 64;
 const MOST_INSTANCES = 4000;
 const NAMES_EACH = 8;
+/** Anyone can send a packet that claims to come from anywhere, so this is as many as a report can hold. */
+const MOST_SENDERS = 20_000;
+/** Kinds of thing to ask about: of one sender, and of all of them together. */
+const TYPES_EACH = 24;
+const MOST_TYPES = 40_000;
 
 const ptr = (types: string[]): Question[] => types.map((t) => ({ name: `${t}.local`, type: 'PTR' }));
 
@@ -32,7 +38,12 @@ function pack(questions: Question[]): Buffer[] {
 }
 
 type Instance = { label: string; type: string; senders: Set<string>; target: string; port: number; text: Map<string, string> | null };
-type Sender = { types: Set<string>; instances: Set<string>; /** Addresses it vouched for. */ addresses: Set<string>; asked: Set<string> };
+type Sender = {
+  /** Still to be asked about. */
+  types: Set<string>; instances: Set<Instance>;
+  /** Addresses besides its own that it vouched for. Two are enough to tell that it passes on what others say. */
+  others: Set<string>;
+};
 
 const lower = (s: string): string => s.toLowerCase().replace(/\.$/, '');
 
@@ -49,16 +60,18 @@ export function mdnsNotes(): MdnsNotes {
   const instances = new Map<string, Instance>();
   const addresses = new Map<string, Set<string>>();
   const names = new Map<string, string[]>(); // as written, for each address
+  const asked = new WeakMap<Sender, Set<string | Instance>>();
+  let typesLeft = MOST_TYPES;
 
-  const sender = (ip: string): Sender => {
-    let s = senders.get(ip);
-    if (!s) senders.set(ip, s = { types: new Set(), instances: new Set(), addresses: new Set(), asked: new Set(COMMON) });
+  const sender = (ip: string): Sender | null => {
+    let s = senders.get(ip) ?? null;
+    if (!s && senders.size < MOST_SENDERS) senders.set(ip, s = { types: new Set(), instances: new Set(), others: new Set() });
     return s;
   };
   const noteAddress = (from: string, name: string, ip: string): void => {
     const key = lower(name);
-    const vouched = sender(from).addresses;
-    if (vouched.size < PER_SENDER * 8) vouched.add(ip);
+    const others = sender(from)?.others;
+    if (others && others.size < 2 && ip !== from) others.add(ip);
     if (!addresses.has(key) && addresses.size < MOST_INSTANCES) addresses.set(key, new Set());
     const known = addresses.get(key);
     if (known && known.size < 8) known.add(ip);
@@ -71,14 +84,14 @@ export function mdnsNotes(): MdnsNotes {
     const m = /^(.+)\.(_[a-z0-9-]+\._(?:tcp|udp))\.local$/i.exec(name.replace(/\.$/, ''));
     if (!m) return null;
     const key = lower(name);
-    const mine = sender(from).instances;
-    if (!instances.has(key)) {
-      if (mine.size >= PER_SENDER || instances.size >= MOST_INSTANCES) return null;
-      instances.set(key, { label: m[1], type: m[2].toLowerCase(), senders: new Set(), target: '', port: 0, text: null });
+    const mine = sender(from)?.instances;
+    let i = instances.get(key);
+    if (!i) {
+      if (!mine || mine.size >= PER_SENDER || instances.size >= MOST_INSTANCES) return null;
+      instances.set(key, i = { label: m[1], type: m[2].toLowerCase(), senders: new Set(), target: '', port: 0, text: null });
     }
-    mine.add(key);
-    const i = instances.get(key)!;
     if (i.senders.size < 8) i.senders.add(from);
+    if (i.senders.has(from)) mine?.add(i); // asking that many about it is plenty
     return i;
   };
 
@@ -88,8 +101,7 @@ export function mdnsNotes(): MdnsNotes {
     if (known?.size) return [...i.senders].find((s) => known.has(s) && live.has(s)) ?? [...known].find((ip) => live.has(ip)) ?? '';
     // Nobody said where it is, so it is on whoever told us, unless that is a router passing on other devices' answers.
     const only = i.senders.size === 1 ? [...i.senders][0] : '';
-    const others = [...(senders.get(only)?.addresses ?? [])].filter((ip) => ip !== only).length;
-    return live.has(only) && others < 2 ? only : '';
+    return live.has(only) && (senders.get(only)?.others.size ?? 0) < 2 ? only : '';
   };
 
   return {
@@ -102,7 +114,9 @@ export function mdnsNotes(): MdnsNotes {
         if (reversed) noteAddress(from, r.to, reversed.slice(1).reverse().join('.'));
         else if (lower(r.name) === ALL_TYPES) {
           const type = lower(r.to).replace(/\.local$/, '');
-          if (/^_[a-z0-9-]+\._(tcp|udp)$/.test(type) && sender(from).types.size < PER_SENDER) sender(from).types.add(type);
+          if (!/^_[a-z0-9-]+\._(tcp|udp)$/.test(type) || ALREADY_ASKED.has(type)) continue;
+          const types = sender(from)?.types;
+          if (types && types.size < TYPES_EACH && typesLeft > 0 && !types.has(type)) { types.add(type); typesLeft--; }
         } else instance(from, r.to);
       }
     },
@@ -110,13 +124,14 @@ export function mdnsNotes(): MdnsNotes {
     followUps() {
       const out: { ip: string; packets: Buffer[] }[] = [];
       for (const [ip, s] of senders) {
-        const types = [...s.types].filter((t) => !s.asked.has(t)).slice(0, 24);
-        for (const t of types) s.asked.add(t);
+        const before = asked.get(s) ?? new Set();
+        asked.set(s, before);
+        const types = [...s.types].filter((t) => !before.has(t));
+        for (const t of types) before.add(t);
         const gaps: Question[] = [];
-        for (const key of s.instances) {
-          const i = instances.get(key)!;
-          if (s.asked.has(key) || i.label.includes('.') || gaps.length > 24) continue; // a dot inside a name can't be asked for
-          s.asked.add(key);
+        for (const i of s.instances) {
+          if (before.has(i) || i.label.includes('.') || gaps.length > 24) continue; // a dot inside a name can't be asked for
+          before.add(i);
           const name = `${i.label}.${i.type}.local`;
           if (!i.target) gaps.push({ name, type: 'SRV' });
           if (!i.text) gaps.push({ name, type: 'TXT' });

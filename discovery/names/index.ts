@@ -10,7 +10,7 @@ import type { Speed } from '../net/sweep.ts';
 import type { System } from '../net/system.ts';
 import { checkStopped, crew, pacer, pause } from '../net/timing.ts';
 import { type Mailbox, type MailboxOptions, openMailbox } from '../net/udp.ts';
-import { type Clue, isEmpty } from './clues.ts';
+import { type Clue, clueList } from './clues.ts';
 import { reverseLookups } from './dns.ts';
 import { MIKROTIK_QUESTION, UBIQUITI_QUESTIONS, readMikrotik, readUbiquiti } from './gear.ts';
 import { mdnsNotes, mdnsQuestions } from './mdns.ts';
@@ -25,7 +25,6 @@ const LAST_WAIT = 1500;
 const FETCHES = 8;
 const PAGES_PER_DEVICE = 3;
 const PAGE_WAIT = 3000;
-const MOST_CLUES = 200; // from one device
 
 export type NamesOptions = {
   system: System;
@@ -58,21 +57,12 @@ export async function askNames(o: NamesOptions): Promise<Names> {
   const { system, signal, adapters } = o;
   const live = new Set(o.live);
   const late = new Set<string>();
-  const clues = new Map<string, Clue>();
-  const told = new Map<string, number>(); // clues per device
+  const said = clueList(o.onClue);
   const notes = mdnsNotes();
   const fetches = crew(FETCHES);
   const fetched = new Map<string, Set<string>>();
 
-  const add = (c: Clue | null): void => {
-    if (!c || isEmpty(c) || !live.has(c.ip)) return;
-    const key = JSON.stringify(c);
-    const soFar = told.get(c.ip) ?? 0;
-    if (clues.has(key) || soFar >= MOST_CLUES) return;
-    clues.set(key, c);
-    told.set(c.ip, soFar + 1);
-    o.onClue(c);
-  };
+  const add = (c: Clue | null): void => { if (c && live.has(c.ip)) said.add(c); };
   /** Each page once, and only a few from any device. Anyone at all may answer a question to everyone, so strangers get no visit. */
   const fetchOnce = (ip: string, where: string, job: () => Promise<void>): void => {
     if (!live.has(ip)) return;
@@ -129,7 +119,7 @@ export async function askNames(o: NamesOptions): Promise<Names> {
   let [done, total] = [0, 1];
   const step = (): void => {
     done++;
-    o.onProgress(Math.min(1, done / total), `Asked ${count(live.size, 'device', 'devices')} for ${live.size === 1 ? 'its name' : 'their names'}, ${told.size} answered so far`);
+    o.onProgress(Math.min(1, done / total), `Asked ${count(live.size, 'device', 'devices')} for ${live.size === 1 ? 'its name' : 'their names'}, ${said.devices()} answered so far`);
   };
 
   try {
@@ -168,13 +158,13 @@ export async function askNames(o: NamesOptions): Promise<Names> {
     // Wi-Fi loses things. Ask again where nothing came back, and ask for whatever was left out of the first answers.
     await askEveryone([mdns]);
     for (const f of notes.followUps()) if (live.has(f.ip)) await askDevice(mdns, f.ip, f.packets);
-    for (const l of languages.slice(0, 4)) for (const ip of first) if (!told.has(ip)) await askDevice(l, ip, l.questions(ip).slice(0, 1));
+    for (const l of languages.slice(0, 4)) for (const ip of first) if (!said.has(ip)) await askDevice(l, ip, l.questions(ip).slice(0, 1));
     await rest(LAST_WAIT);
     await lookups;
     await fetches.finish();
     mdnsClues();
     checkStopped(signal);
-    return { clues: [...clues.values()], late: [...late] };
+    return { clues: said.all(), late: [...late] };
   } finally {
     await Promise.all(boxes.map((b) => b.close()));
     await fetches.finish();

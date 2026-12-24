@@ -1,6 +1,7 @@
 import { type Answer, encode } from 'dns-packet';
 import { describe, expect, it } from 'vitest';
 import { damaged } from '../net/testing/fuzz.ts';
+import { bytesKept } from '../net/testing/memory.ts';
 import { bestName } from './choose.ts';
 import type { Clue } from './clues.ts';
 import { mdnsNotes, mdnsQuestions } from './mdns.ts';
@@ -145,5 +146,27 @@ describe('answers that are broken, invented or endless', () => {
     const start = performance.now();
     for (let i = 0; i < 200; i++) notes.read('10.20.0.32', greedy);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+  it('keeps only so much, however many addresses the answers claim to come from', () => {
+    const ip = (n: number): string => `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
+    const long = Array.from({ length: 60 }, (_, i) => `${i}=${'x'.repeat(240)}`);
+    const claims = (n: number): Buffer => reply(
+      ptr('_services._dns-sd._udp.local', `_t${n}a._tcp.local`), ptr('_services._dns-sd._udp.local', `_t${n}b._tcp.local`),
+      ...Array.from({ length: 12 }, (_, i) => ptr('_http._tcp.local', `thing ${(n * 12 + i) % 5000}._http._tcp.local`)),
+      ...Array.from({ length: 12 }, (_, i) => a(`h${(n * 12 + i) % 5000}.local`, ip(n * 12 + i))), ...(n < 5000 ? [txt(`thing ${n}._http._tcp.local`, ...long)] : []),
+    );
+    expect(bytesKept(() => { const notes = mdnsNotes(); for (let n = 0; n < 60_000; n++) notes.read(ip(n), claims(n)); return notes; })).toBeLessThan(70e6);
+  });
+  it('still knows a router from a device after all that, and still asks for what is missing', () => {
+    const notes = mdnsNotes();
+    const bare = (label: string): Buffer => reply(ptr('_hap._tcp.local', `${label}._hap._tcp.local`));
+    notes.read('10.20.0.1', reply(...Array.from({ length: 300 }, (_, i) => a(`h${i}.local`, `10.99.${i >> 8}.${i & 255}`))));
+    notes.read('10.20.0.1', bare('Kitchen lamp'));
+    notes.read('10.20.0.32', reply(...Array.from({ length: 300 }, (_, i) => a(`own${i}.local`, '10.20.0.32'))));
+    notes.read('10.20.0.32', bare('Shed lamp'));
+    const named = (): string[] => notes.clues(LIVE).filter((c) => c.offers.length).map((c) => `${c.name} at ${c.ip}`);
+    expect(named()).toEqual(['Shed lamp at 10.20.0.32']);
+    for (let n = 0; n < 12; n++) notes.read(`10.20.1.${n}`, bare('Shed lamp')); // passed on by far too many
+    expect(notes.followUps().filter((f) => f.packets.some((p) => p.includes('Shed lamp')))).toHaveLength(8);
   });
 });

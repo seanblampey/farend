@@ -16,10 +16,12 @@ export type Rec =
 
 const MOST_RECORDS = 400;
 const MOST_TEXTS = 64;
+/** Bytes that a device may use to say what it can do. The longest real ones, from printers, take about 1,300. */
+const MOST_TEXT = 4096;
 
 function readTexts(data: Buffer): Map<string, string> {
   const text = new Map<string, string>();
-  for (let at = 0; at < data.length && text.size < MOST_TEXTS;) {
+  for (let at = 0; at < Math.min(data.length, MOST_TEXT) && text.size < MOST_TEXTS;) {
     const end = at + 1 + data[at];
     const pair = decode(data.subarray(at + 1, end));
     const cut = pair.indexOf('=');

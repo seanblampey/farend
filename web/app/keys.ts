@@ -14,9 +14,12 @@ const nameOf = (e: KeyboardEvent): string => {
 };
 const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || t.matches('input:not([type=checkbox],[type=radio],[type=range]), textarea, select'));
 
+/** A window or a menu that is open gets every key first: Escape puts it away and nothing else, and letters are for finding things in it. */
+const somethingOpen = (): boolean => document.querySelector('dialog[open], [role=menu]:popover-open') !== null;
+
 /**
  * Keyboard shortcuts for a page: `useKeys({ 'mod+k': open, l: lights })`. They stay out of the way while someone is typing
- * or a window is open. 'mod+k' is the exception and works while typing.
+ * or a window or a menu is open. 'mod+k' is the exception and works while typing.
  */
 export function useKeys(keys: Keys, on = true): void {
   const latest = useRef(keys);
@@ -27,7 +30,7 @@ export function useKeys(keys: Keys, on = true): void {
       const name = nameOf(e);
       const run = latest.current[name];
       if (!run || e.defaultPrevented || e.altKey || e.isComposing) return;
-      if (document.querySelector('dialog[open]') || (typing(e.target) && name !== 'mod+k')) return;
+      if (somethingOpen() || (typing(e.target) && name !== 'mod+k')) return;
       e.preventDefault();
       run(e);
     };

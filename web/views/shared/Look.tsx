@@ -103,9 +103,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const goTo = (id: string) => { showRack(id); home(id); whole(); };
   // At once: on a slow computer the first letter typed would otherwise be gone before the box has the keyboard.
   const find = () => { flushSync(() => { if (open) home(); setSize('full'); }); field.current?.focus(); field.current?.select(); };
-  // Escape puts away an open menu before it touches the card behind it.
-  const escape = () => { const menu = document.querySelector<HTMLElement>('[role=menu]:popover-open'); if (menu) menu.hidePopover(); else if (open) close(); };
-  useKeys({ l: () => setLights(!lights), 0: whole, '/': find, 'mod+k': find, escape });
+  useKeys({ l: () => setLights(!lights), 0: whole, '/': find, 'mod+k': find, escape: () => { if (open) close(); } });
 
   // The strip along the top grows by a line when names are long, and the rack moves down out of its way.
   const strip = useRef<HTMLDivElement>(null);

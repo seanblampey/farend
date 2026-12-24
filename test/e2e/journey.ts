@@ -68,6 +68,18 @@ await step('They search for the access point in the taproom, and follow its cabl
   await sam.sees('PoE+, up to 30 W', panel);
 });
 
+await step('A menu keeps its keys to itself, and Escape puts away the menu but not the card behind it', async () => {
+  const panel = sam.page.getByRole('complementary');
+  await sam.presses('More', panel);
+  const menu = sam.page.getByRole('menu');
+  await menu.waitFor();
+  await sam.page.keyboard.press('e'); // would start moving equipment about
+  await sam.page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  await sam.sees('Linked at 1 Gb', panel);
+  await sam.seesNo('Drag gear to move it. Pick an empty unit to fill it.');
+});
+
 await step('They unplug it by mistake, and one Undo plugs it back in', async () => {
   const panel = sam.page.getByRole('complementary');
   await sam.presses('Unplug it', panel);

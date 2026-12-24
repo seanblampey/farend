@@ -18,8 +18,11 @@ export function Tip({ text, keys, children }: { text: string; keys?: string; chi
     el.showPopover();
     placeNear(el, at.current, 'above', 7);
     const hide = () => setOn(false);
+    // It may cover something, so it can be put away without moving the mouse. The page still gets the key.
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
     addEventListener('scroll', hide, true);
-    return () => removeEventListener('scroll', hide, true);
+    addEventListener('keydown', key, true);
+    return () => { removeEventListener('scroll', hide, true); removeEventListener('keydown', key, true); };
   }, [on]);
   const show = (el: EventTarget, delay: number) => {
     at.current = el as HTMLElement;

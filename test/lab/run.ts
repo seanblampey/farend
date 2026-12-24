@@ -35,6 +35,8 @@ const { NETWORKS } = await import('./networks.ts');
 const args = process.argv.slice(2);
 const keep = args.includes('--keep') ? args[args.indexOf('--keep') + 1] : '';
 const instead = args.includes('--with') ? args[args.indexOf('--with') + 1] : '';
+const odd = args.find((a) => a.startsWith('--') && !['--list', '--show', '--keep', '--itself', '--with'].includes(a));
+if (odd) { console.error(`No option called ${odd}. What there is to choose from is at the top of test/lab/run.ts.`); process.exit(2); }
 const wanted = args.filter((a) => !a.startsWith('--') && a !== keep && a !== instead);
 if (args.includes('--list')) {
   for (const n of NETWORKS) console.log(`${n.name.padEnd(16)} ${n.about}${n.ownKernel ? ' (needs a kernel of its own)' : ''}`);

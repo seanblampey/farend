@@ -53,7 +53,7 @@ export function compare(t: Checks, o: Outcome, truth: Truth, limit: number): voi
   t.none('Names are right', wrong((h, w) => w.name !== undefined && !(typeof w.name === 'string' ? h.name === w.name : w.name.test(h.name)) && `is called '${h.name}', should be ${w.name}`));
   t.none('Kinds are right', wrong((h, w) => !!w.kind && !w.kind.includes(h.kind) && `is '${h.kind}', should be ${w.kind.join(' or ')} (${h.because.join(', ')})`));
   t.none('Makers are right', wrong((h, w) => w.maker !== undefined && h.maker !== w.maker && `made by '${h.maker}', should be ${w.maker}`));
-  t.none('No control characters or markup got into a name', hosts.filter((h) => /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/.test([h.name, h.model, h.maker, h.system, ...h.names.map((n) => n.name), ...h.services.map((s) => s.detail), ...h.because].join(' '))).map((h) => h.key));
+  t.none('No control characters or markup got into a name', hosts.filter((h) => /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test([h.name, h.model, h.maker, h.system, ...h.names.map((n) => n.name), ...h.services.map((s) => s.detail), ...h.because].join(' '))).map((h) => h.key));
 
   if (truth.links) {
     const keyOf = (ip: string): string => hostAt(hosts, ip)?.key ?? `nobody at ${ip}`;

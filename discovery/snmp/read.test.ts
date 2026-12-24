@@ -196,7 +196,7 @@ describe('what the far end says', () => {
     expect(phone.heard).toHaveLength(2); // both are still worth telling the scan about
   });
   it('cleans up what strangers send', async () => {
-    const { ports } = await withFar({ alias: 'Till\u0000‮ 3\r\n', lldp: [{ chassis: [4, macBytes(exampleMac(9))], port: [7, '\u001b[31mred\u0007'], name: 'x'.repeat(250) }] });
+    const { ports } = await withFar({ alias: 'Till\u0000\u202e 3\r\n', lldp: [{ chassis: [4, macBytes(exampleMac(9))], port: [7, '\u001b[31mred\u0007'], name: 'x'.repeat(250) }] });
     expect(ports.get('Port 3')!.alias).toBe('Till');
     expect(ports.get('Port 3')!.neighbour!.port).toBe('[31mred');
     expect(ports.get('Port 3')!.neighbour!.name).toHaveLength(200);

@@ -20,7 +20,7 @@ export function wrongFromOutside(name: string, size: number): string | null {
 
 export function openSiteFile(text: string): Opened {
   let said: unknown;
-  try { said = JSON.parse(text.replace(/^﻿/, '')); } catch {
+  try { said = JSON.parse(text.replace(/^\ufeff/, '')); } catch {
     return no(/^\s*\{\s*"farend"/.test(text) ? 'The end of this file is missing, so it may not have finished downloading. Save it again, or try another copy.' : `That is not a saved site. ${LOOK_FOR}`);
   }
   if (typeof said !== 'object' || said === null || !('farend' in said)) return no(`That is not a saved site. ${LOOK_FOR}`);

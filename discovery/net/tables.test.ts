@@ -123,7 +123,7 @@ const EXPECTED_ARP = [
 describe('Windows, in any language', () => {
   it('reads the ARP table by its shape', () => {
     const german = ENGLISH_ARP.replaceAll('Interface:', 'Schnittstelle:').replaceAll('Internet Address      Physical Address      Type', 'Internetadresse       Physische Adresse     Typ').replaceAll('dynamic ', 'dynamisch').replaceAll('static ', 'statisch');
-    const french = ENGLISH_ARP.replaceAll('Interface:', 'Interface :').replaceAll('Internet Address      Physical Address      Type', 'Adresse Internet      Adresse physique      Type').replaceAll('dynamic ', 'dynamique').replaceAll('static ', 'statique');
+    const french = ENGLISH_ARP.replaceAll('Interface:', 'Interface\u00a0:').replaceAll('Internet Address      Physical Address      Type', 'Adresse Internet      Adresse physique      Type').replaceAll('dynamic ', 'dynamique').replaceAll('static ', 'statique');
     for (const text of [ENGLISH_ARP, german, french]) expect(parseWindowsArp(text)).toEqual(EXPECTED_ARP);
     expect(parseWindowsArp('Es wurden keine ARP-Einträge gefunden.\r\n')).toEqual([]);
   });
@@ -154,8 +154,8 @@ Persistent Routes:
   it('finds the way out, once for each adapter', () => {
     const german = english.replace('Active Routes:', 'Aktive Routen:').replace('Network Destination        Netmask          Gateway       Interface  Metric', '     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik')
       .replaceAll('On-link', 'Auf Verbindung').replace('Persistent Routes:', 'Ständige Routen:').replace('Default ', 'Standard');
-    const french = english.replace('Active Routes:', 'Itinéraires actifs :').replace('Network Destination        Netmask          Gateway       Interface  Metric', 'Destination réseau    Masque réseau  Adr. passerelle   Adr. interface Métrique')
-      .replace('Persistent Routes:', 'Itinéraires persistants :').replace('Default ', 'Par défaut');
+    const french = english.replace('Active Routes:', 'Itinéraires actifs\u00a0:').replace('Network Destination        Netmask          Gateway       Interface  Metric', 'Destination réseau    Masque réseau  Adr. passerelle   Adr. interface Métrique')
+      .replace('Persistent Routes:', 'Itinéraires persistants\u00a0:').replace('Default ', 'Par défaut');
     for (const text of [english, german, french]) {
       expect(parseWindowsRoutes(text)).toEqual([
         { ip: '10.20.0.1', adapter: '', local: '10.20.0.57', metric: 25 },

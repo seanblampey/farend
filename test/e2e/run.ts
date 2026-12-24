@@ -16,6 +16,8 @@ const STORIES: Record<string, string> = { journey: 'brewery', unifi: 'unifi' };
 const root = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const option = (name: string): string => (args.includes(name) ? args[args.indexOf(name) + 1] ?? '' : '');
+const odd = args.find((a) => a.startsWith('--') && !['--as-built', '--pictures'].includes(a));
+if (odd) { console.error(`No option called ${odd}. What there is to choose from is at the top of test/e2e/run.ts.`); process.exit(2); }
 const named = args.filter((a) => !a.startsWith('--') && a !== option('--pictures'));
 const unknown = named.filter((n) => !(n in STORIES));
 if (unknown.length) { console.error(`No story called ${unknown.join(', ')}. There is ${Object.keys(STORIES).join(' and ')}.`); process.exit(2); }

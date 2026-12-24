@@ -69,7 +69,7 @@ describe('the longest answers a device can send', () => {
     ['a UPnP description', PAGE, (t) => readDescription(IP, door, `<friendlyName>x</friendlyName>${t}`)],
     ['what a UPnP description says', PAGE / 8, (t) => readDescription(IP, door, all('roomName friendlyName manufacturer modelName modelNumber modelDescription deviceType presentationURL', t))],
     ['a Windows computer’s description', PAGE / 4, (t) => readWsdDetails(IP, all('Computer FriendlyName Manufacturer ModelName', t))],
-    ['an SSDP answer', 4000, (t) => readUpnp(IP, Buffer.from(`HTTP/1.1 200 OK\r\nSERVER:${t}x x`))],
+    ['an SSDP answer', 4000, (t) => readUpnp(IP, Buffer.from(`HTTP/1.1 200 OK\r\nSERVER:${t}x\u2028x`))],
     ['a WS-Discovery answer', 4000, (t) => readWsd(IP, Buffer.from(`<ProbeMatch>${all('Types Scopes XAddrs Address', t)}</ProbeMatch>`))],
     ['the addresses in a WS-Discovery answer', 16_000, (t) => readWsd(IP, Buffer.from(`<ProbeMatch>${all('XAddrs', t)}</ProbeMatch>`))],
     ['a web page', PAGE, (t) => [titleOf(t), nextStop({ status: 200, headers: {}, body: t, certificate: [] })]],

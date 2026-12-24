@@ -8,7 +8,7 @@ const problem = (x: unknown): string => { const r = openSiteFile(typeof x === 's
 it('opens a saved site', () => {
   const r = openSiteFile(JSON.stringify(good()));
   expect(r.ok && r.file.site.name).toBe('Saltbush Brewing');
-  expect(openSiteFile(`﻿${JSON.stringify(good())}`).ok).toBe(true);
+  expect(openSiteFile(`\ufeff${JSON.stringify(good())}`).ok).toBe(true);
 });
 
 describe('explains a wrong one', () => {

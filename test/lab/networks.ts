@@ -339,7 +339,7 @@ export const NETWORKS: Net[] = [
   },
   lan('hostile', 'Devices that lie, ramble, stall and send rubbish', [
     gateway('10.20.0.1'),
-    { ip: '10.20.0.20', mac: macBy('Dell', 1), web: { 80: { title: '\u001b[31mred\u001b[0m <img src=x onerror=alert(1)> ‮gnp.exe', server: 'x'.repeat(4000) } }, host: 'a'.repeat(63) },
+    { ip: '10.20.0.20', mac: macBy('Dell', 1), web: { 80: { title: '\u001b[31mred\u001b[0m <img src=x onerror=alert(1)> \u202egnp.exe', server: 'x'.repeat(4000) } }, host: 'a'.repeat(63) },
     { ip: '10.20.0.21', mac: macBy('Dell', 2), web: { 80: { endless: true }, 443: { secure: true, never: true } } },
     { ip: '10.20.0.22', mac: macBy('Dell', 3), drips: [22, 80, 443, 554], rubbish: true },
     { ip: '10.20.0.23', mac: macBy('Dell', 4), web: { 80: { status: 302, headers: { location: 'http://198.51.100.7/elsewhere' } }, 443: { secure: true, status: 302, headers: { location: 'https://10.20.0.23/again' } } } },

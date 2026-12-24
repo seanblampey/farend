@@ -51,6 +51,11 @@ describe('filters', () => {
     expect([green.rows.length, green.flagged, green.bare]).toEqual([7, 1, 0]);
     expect(ids(siftCables(rows, { ...EVERY_CABLE, bare: true }, null).rows)).toEqual(['desk-front', 'desk-manager']);
   });
+  it('offers each colour once, whatever shades another system has for it', () => {
+    const mixed = cableRows(applyOps(site, [{ op: 'cable.update', id: 'lead-core-17', patch: { color: '#4caf50' } }, { op: 'cable.update', id: 'run-a-17', patch: { color: '#2F6A31' } }]).site, live);
+    expect(siftCables(mixed, EVERY_CABLE, null).colours.filter((c) => c.label === 'Green')).toEqual([{ value: '#2e9b57', label: 'Green', count: 9 }]);
+    expect(ids(siftCables(mixed, { ...EVERY_CABLE, colour: '#2e9b57' }, null).rows)).toEqual(expect.arrayContaining(['lead-core-17', 'run-a-17']));
+  });
 });
 
 describe('cables that nobody has said the type or colour of', () => {

@@ -2,7 +2,7 @@
 import { modelWords } from './live/names.ts';
 import { describeEnd, lookup, portInfo, unitAt, whereIs, whichPort } from './lookup.ts';
 import type { Cable, CableEnd, Op, PhotoOn, Place, Site } from './schema.ts';
-import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, listOf, midSentence, speedText, takesPower, wattsText } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, colourWord, count, listOf, midSentence, speedText, takesPower, wattsText } from './words.ts';
 
 /** One plain sentence, for whoever reads it next month. */
 export function describeOps(before: Site, after: Site, ops: Op[]): string {
@@ -95,7 +95,7 @@ const TOLD = {
   }),
   'port.update': words<Patch<'port.update'>>({ vlan: ['VLAN', inFull], note: ['note', untold] }),
   'cable.update': words<Patch<'cable.update'>>({
-    kind: ['type', (k) => (k === 'unknown' ? '' : k.startsWith('cat') ? CABLE_KINDS[k] : midSentence(CABLE_KINDS[k]))], color: ['colour', (x) => (x === null ? '' : isUsualJacket(x) ? midSentence(jacketName(x)) : null)],
+    kind: ['type', (k) => (k === 'unknown' ? '' : k.startsWith('cat') ? CABLE_KINDS[k] : midSentence(CABLE_KINDS[k]))], color: ['colour', (x) => midSentence(colourWord(x))],
     meters: ['length', (m) => (m === null ? '' : `${m} m`)], speed: ['speed', speedText], watts: ['power', wattsText], notes: ['notes', untold],
   }),
 };

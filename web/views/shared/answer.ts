@@ -5,7 +5,7 @@ import { endKey, isPanel, lookup, portInfo, portName, portsOf, templateOf, where
 import { NO_LOSS, batteryWords, lossWithout, staysWords, type Loss } from '../../../shared/power.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
 import { followFrom, wholeRun, type Run, type RunEnd } from '../../../shared/trace.ts';
-import { DEVICE_KINDS, PORT_KINDS, capital, count, isPowerPort, isUsualJacket, jacketName, takesPower } from '../../../shared/words.ts';
+import { DEVICE_KINDS, PORT_KINDS, capital, colourWord, count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { ago } from '../../app/time.ts';
 
 export type Asked = Extract<Target, { type: 'port' | 'cable' | 'device' }>;
@@ -85,7 +85,7 @@ function answerCable(site: Site, id: string): Answer | null {
   // A run that starts at a panel starts there because nobody knows what is behind it.
   const near = first?.type === 'port' && endOf(site, isPanel(lookup(site).device.get(first.deviceId)) ? { ...first, type: 'open' } : first);
   const far = endOf(site, run.end);
-  const colour = isUsualJacket(c.color) ? `${jacketName(c.color).toLowerCase()} ` : '';
+  const colour = c.color ? `${colourWord(c.color).toLowerCase()} ` : '';
   const asked = { before: c.label ? 'Cable' : `This ${colour}cable`, label: c.label, device: null };
   const base = { run, cableId: id };
   const ends = near ? [near, far] : [far];

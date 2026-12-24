@@ -5,7 +5,7 @@ import { describeEnd, endKey, isPanel, lookup } from '../../../shared/lookup.ts'
 import type { Cable, CableKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
 import { searchSite } from '../../../shared/search.ts';
 import { wholeRun, type Run } from '../../../shared/trace.ts';
-import { CABLE_KINDS, JACKETS, count, jacketName, speedText } from '../../../shared/words.ts';
+import { CABLE_KINDS, JACKETS, count, jacketName, jacketOf, speedText } from '../../../shared/words.ts';
 import type { Bulk } from './devices.ts';
 import { byWords, sift, tally } from './lists.ts';
 
@@ -80,7 +80,8 @@ export const UNSAID = 'unsaid';
 export type CableFilter = { q: string; colour: string | null; kind: CableKind | null; flagged: boolean; stops: boolean; bare: boolean };
 export const EVERY_CABLE: CableFilter = { q: '', colour: null, kind: null, flagged: false, stops: false, bare: false };
 
-const colourOf = (r: CableRow): string => r.c.color ?? UNSAID;
+/** Every green is found under green, whatever shade another system has for it. */
+const colourOf = (r: CableRow): string => (r.c.color === null ? UNSAID : jacketOf(r.c.color).hex);
 /** The rows that are left, best match first while something is typed, and what each filter would leave if it were chosen. */
 export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, number> | null) {
   const { rows: left, but } = sift(found ? rows.filter((r) => found.has(r.id)) : rows, {
@@ -93,11 +94,11 @@ export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, 
   if (found) left.sort((a, b) => (found.get(a.id) as number) - (found.get(b.id) as number));
   const colours = tally(but.colour, colourOf);
   const kinds = tally(but.kind, (r) => r.c.kind);
-  const place = (hex: string): number => { const i = JACKETS.findIndex((j) => j.hex === hex); return hex === UNSAID ? JACKETS.length + 1 : i < 0 ? JACKETS.length : i; };
+  const place = (hex: string): number => (hex === UNSAID ? JACKETS.length : JACKETS.findIndex((j) => j.hex === hex));
   // The one that is chosen stays on offer even when the last of them has just been changed or removed.
   return {
     rows: left,
-    colours: [...new Set([...rows.map(colourOf), ...(f.colour ? [f.colour] : [])])].map((hex) => ({ value: hex, label: jacketName(hex === UNSAID ? null : hex), count: colours.get(hex) ?? 0 })).sort((a, b) => place(a.value) - place(b.value) || byWords(a.label, b.label)),
+    colours: [...new Set([...rows.map(colourOf), ...(f.colour ? [f.colour] : [])])].map((hex) => ({ value: hex, label: jacketName(hex === UNSAID ? null : hex), count: colours.get(hex) ?? 0 })).sort((a, b) => place(a.value) - place(b.value)),
     kinds: [...new Set([...rows.map((r) => r.c.kind), ...(f.kind ? [f.kind] : [])])].map((k) => ({ value: k, label: CABLE_KINDS[k], count: kinds.get(k) ?? 0 })).sort((a, b) => Number(a.value === 'unknown') - Number(b.value === 'unknown') || byWords(a.label, b.label)),
     flagged: but.flagged.filter((r) => r.c.status === 'flagged').length,
     stops: but.stops.filter((r) => r.stops).length,

@@ -8,7 +8,7 @@
 .head[data-later] { height: 9mm; }
 .head[data-later] h2 { font-size: 5mm; line-height: 1.25; }
 .head[data-later] .when { bottom: 1.8mm; }
-.head small, .list small { font-weight: 440; font-stretch: var(--narrow); color: var(--ink-2); letter-spacing: 0; font-size: 0.88em; }
+.head small, .list small { font-weight: 440; font-stretch: var(--narrow); color: var(--ink-2); letter-spacing: 0; font-size: var(--small, 0.88em); }
 
 .drawing { position: absolute; }
 .pointers { position: absolute; overflow: visible; }
@@ -21,21 +21,17 @@
 
 .column { position: absolute; font-size: var(--type); font-stretch: var(--narrow); font-weight: 480; line-height: 1.15; font-variant-numeric: tabular-nums slashed-zero; }
 .list + .list { margin-top: calc(0.7 * var(--row)); }
-.list h3 { display: flex; align-items: center; justify-content: space-between; gap: 2mm; border-bottom: 0.25mm solid #000000; font-size: 1.12em; font-weight: 720; font-stretch: 88%; line-height: 1; }
-.list h3 > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list h3 { display: flex; align-items: center; justify-content: space-between; gap: 2mm; border-bottom: 0.25mm solid #000000; font-size: 1.12em; font-weight: 720; font-stretch: 88%; line-height: var(--leading); }
+.list h3 > span { min-width: 0; }
 .list h3 > small { flex: none; }
+/* Which words go on which line, and how tall that makes a row, is worked out in layout.ts from the same numbers. */
 .list table { table-layout: fixed; }
-.list tr { height: var(--row); border-bottom: 0.12mm solid #a9b3b0; }
-.list th, .list td { padding: 0; height: var(--row); font-weight: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.list tr { border-bottom: 0.12mm solid #a9b3b0; }
+.list th, .list td { white-space: nowrap; padding: calc((var(--row) - var(--leading) * var(--type)) / 2) 0 0; font-weight: inherit; line-height: var(--leading); vertical-align: top; }
 .list tbody th { font-weight: 700; }
-.list td:nth-child(2) { padding-right: 1.2mm; }
-.list td i { display: inline-block; width: 0.72em; height: 0.72em; margin-right: 0.9mm; border-radius: 0.3mm; box-shadow: inset 0 0 0 0.12mm rgb(0 0 0 / 0.55); vertical-align: -0.02em; }
+.list td i { display: inline-block; width: var(--patch); height: var(--patch); margin-right: var(--after); border-radius: 0.3mm; box-shadow: inset 0 0 0 0.12mm rgb(0 0 0 / 0.55); vertical-align: -0.02em; }
 .list td b { font-weight: 640; }
-/* When a line is too long, the name of what it passes through is shortened first. The port there always shows. */
-.far, .far > small { display: flex; align-items: baseline; gap: 0.28em; white-space: nowrap; }
-.far > small { flex: 0 1000 auto; min-width: 2.2em; }
-.far span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.free { height: auto; padding-top: 0.12em; font-size: 0.92em; line-height: calc(0.86 * var(--row)); color: var(--ink-2); }
+.free { height: auto; padding-top: 0.12em; font-size: var(--foot); line-height: var(--foot-row); color: var(--ink-2); }
 .none { position: absolute; font-size: 3.2mm; color: var(--ink-2); }
 
 .hand { position: absolute; }

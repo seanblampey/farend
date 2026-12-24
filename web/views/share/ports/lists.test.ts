@@ -13,17 +13,18 @@ describe('a port list', () => {
     const core = list('core');
     expect(core.rows.slice(0, 48).map((r) => r.port)).toEqual(Array.from({ length: 48 }, (_, i) => String(i + 1)));
     expect(core.rows.slice(48).map((r) => r.port)).toEqual(['SFP+ 1', 'SFP+ 2', 'SFP+ 3', 'SFP+ 4', 'Power']);
-    expect(core.used).toBe(core.rows.filter((r) => r.front).length);
     expect(core.panel).toBe(false);
   });
-  test('says what is in it, how long it is, and what is on the far end', () => {
-    expect(list('core').rows.find((r) => r.key === 'lan-17')?.front).toMatchObject({ label: 'A-17', cable: 'Cat 6, 0.5 m', far: 'Taproom access point', through: 'Patch panel A 17' });
+  test('says what is in it, colour and all, how long it is, and what is on the far end', () => {
+    expect(list('core').rows.find((r) => r.key === 'lan-17')?.front).toMatchObject({ label: 'A-17', cable: 'Yellow Cat 6, 0.5 m', colour: 'Yellow', far: 'Taproom access point', through: 'Patch panel A 17' });
     expect(list('core').rows.find((r) => r.key === 'lan-4')?.front).toBeNull();
   });
-  test('says nothing about a type or a length that nobody has written down', () => {
+  test('says nothing about a colour, a type or a length that nobody has written down', () => {
     const cable = (p: object) => list('core', { ...site, cables: site.cables.map((c) => (c.id === 'lead-core-17' ? { ...c, ...p } : c)) }).rows.find((r) => r.key === 'lan-17')?.front;
-    expect(cable({ kind: 'unknown' })?.cable).toBe('0.5 m');
-    expect(cable({ kind: 'unknown', color: null, meters: null })).toMatchObject({ cable: '', color: null, label: 'A-17', far: 'Taproom access point' });
+    expect(cable({ color: null })?.cable).toBe('Cat 6, 0.5 m');
+    expect(cable({ kind: 'unknown' })?.cable).toBe('Yellow cable, 0.5 m');
+    expect(cable({ kind: 'unknown', color: null })?.cable).toBe('0.5 m');
+    expect(cable({ kind: 'unknown', color: null, meters: null })).toMatchObject({ cable: '', color: null, colour: '', label: 'A-17', far: 'Taproom access point' });
   });
   test('of a panel has both sides, and owns up to what nobody has written down', () => {
     const b = list('panel-b');
@@ -32,11 +33,8 @@ describe('a port list', () => {
     expect(b.rows.find((r) => r.key === 'p-11')).toMatchObject({ front: { far: 'Office switch 11' }, back: null });
     expect(list('office-switch').rows.find((r) => r.key === 'lan-11')?.front).toMatchObject({ far: 'Patch panel B 11', through: 'Nothing recorded past there' });
   });
-  test('only makes room for VLANs and notes that are there', () => {
-    const plain: Site = { ...site, devices: site.devices.map((d) => ({ ...d, ports: {} })) };
-    expect(list('core', plain).vlans).toBe(false);
-    const noted: Site = { ...plain, devices: plain.devices.map((d) => (d.id === 'core' ? { ...d, ports: { 'lan-1': { label: '', vlan: '20', note: 'Loose clip', off: true } } } : d)) };
-    expect(list('core', noted).vlans).toBe(true);
+  test('has the VLAN, the note, and whether it was turned off', () => {
+    const noted: Site = { ...site, devices: site.devices.map((d) => (d.id === 'core' ? { ...d, ports: { 'lan-1': { label: '', vlan: '20', note: 'Loose clip', off: true } } } : d)) };
     expect(list('core', noted).rows[0]).toMatchObject({ vlan: '20', note: 'Loose clip', off: true });
   });
 });

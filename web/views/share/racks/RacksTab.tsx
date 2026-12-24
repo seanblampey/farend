@@ -7,31 +7,14 @@ import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { siteLink } from '../../../app/where.ts';
 import { ButtonLink, Check, Empty, Field, Select } from '../../../ui/index.ts';
 import { Bench, PrintButton } from '../Bench.tsx';
-import { PAPER, dayOf, onItsSide, type Size } from '../print/paper.ts';
-import { fitPages } from '../print/flow.ts';
+import { PAPER, dayOf, onItsSide } from '../print/paper.ts';
 import { Papers, usePrinter, type Job } from '../print/Print.tsx';
 import { usePaperHabits } from '../remember.ts';
 import { signUrl } from '../sign/address.ts';
-import { gearLists, withoutAddresses, type GearList } from './gear.ts';
-import { WIDTHS, planRack } from './plan.ts';
-import { RackSheet, blocksOf } from './RackSheet.tsx';
-
-/** Rows are as tall as they can be without needing another page. The last one is about as small as print on a wall can go. */
-const ROWS = [5.2, 4.9, 4.6, 4.3, 4, 3.8, 3.6];
-const COMFORTABLE = 4.3;
-
-/** The biggest picture of the rack that doesn't cost a page or squeeze the lists. */
-function layOut(rack: Rack, gear: GearList[], paper: Size) {
-  const tries = WIDTHS.map((widest) => {
-    const plan = planRack(rack, paper, widest);
-    // Later pages have columns of nearly the same width, so one estimate of the long last lines does for both.
-    return { plan, ...fitPages(blocksOf(gear, Math.min(plan.first.width, plan.later.width)), plan.first, plan.later, ROWS) };
-  });
-  const fewest = Math.min(...tries.map((t) => t.pages.length));
-  const best = tries.filter((t) => t.pages.length === fewest);
-  const tallest = Math.max(...best.map((t) => t.row));
-  return best.find((t) => t.row >= Math.min(COMFORTABLE, tallest)) ?? best[0];
-}
+import { gearLists, withoutAddresses } from './gear.ts';
+import { layOut } from './layout.ts';
+import { namesFor } from './plan.ts';
+import { RackSheet } from './RackSheet.tsx';
 
 export function RacksTab({ first }: { first: string | null }) {
   const recorded = useSite((x) => x.site);
@@ -49,7 +32,7 @@ export function RacksTab({ first }: { first: string | null }) {
     const printed = dayOf(new Date());
     return chosen.flatMap((rack: Rack) => {
       const gear = gearLists(site, rack.id);
-      const { plan, row, pages } = layOut(rack, gear, size);
+      const { plan, row, pages } = layOut(rack, gear, size, namesFor(site, rack));
       return pages.map((columns, page) => ({ rack, page, of: pages.length, draw: () => <RackSheet site={site} rack={rack} plan={plan} gear={gear} row={row} columns={columns} page={page} pages={pages.length} printed={printed} url={share.on ? signUrl(share.url, rack.id) : ''} /> }));
     });
   }, [site, chosen, paper, share]);

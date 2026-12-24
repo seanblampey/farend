@@ -1,6 +1,6 @@
 // How a cable looks in the list: as columns on a big screen, and on a phone as the lead itself, drawn between its two ends.
 import { CircleCheck, Flag } from 'lucide-react';
-import { CABLE_KINDS, STATUS_WORDS, leadWords, speedText } from '../../../shared/words.ts';
+import { CABLE_KINDS, STATUS_WORDS, leadSaid, speedText } from '../../../shared/words.ts';
 import { leadStyle } from '../../draw/lead.ts';
 import { PortLight, RecordStatus, Swatch, Tape } from '../../ui/index.ts';
 import type { CableRow } from './cables.ts';
@@ -9,7 +9,7 @@ import s from './list.module.css';
 import type { Col } from './ListTable.tsx';
 
 /** 'Blue Cat 6', or as much of that as anybody has written down. */
-const typeText = (r: CableRow): string => (r.c.kind === 'unknown' && !r.c.color ? '' : leadWords(r.c.kind, r.c.color));
+const typeText = (r: CableRow): string => leadSaid(r.c.kind, r.c.color);
 const lengthText = (r: CableRow): string => (r.c.meters == null ? '' : `${r.c.meters} m`);
 /** What the switch says now, or else what somebody wrote down. */
 const speedWords = (r: CableRow): string => r.now?.short ?? speedText(r.c.speed);
@@ -41,13 +41,18 @@ export function cableCols(why: boolean): Col<CableRow>[] {
   return why ? [col.label, col.why, col.from, col.to, col.type] : [col.label, col.from, col.to, col.type, col.length, col.speed, col.record];
 }
 
+/** What the lead is stands beside its label, so the names of both ends have the whole width to themselves. */
 export const cableBlock = (why: boolean) => (r: CableRow) => (
   <span className={s.lines}>
-    <span className={s.lineTop}><Label r={r} /><span className={s.lineEnd}>{r.c.status !== 'confirmed' && !why ? <RecordCell r={r} /> : <Speed r={r} />}</span></span>
+    <span className={s.lineTop}>
+      <Label r={r} />
+      <span className={s.about}>{[typeText(r), lengthText(r)].filter(Boolean).join(', ')}</span>
+      <span className={s.lineEnd}>{r.c.status !== 'confirmed' && !why ? <RecordCell r={r} /> : <Speed r={r} />}</span>
+    </span>
     <span className={s.lead}>
       <i style={leadStyle(r.c.color)} aria-hidden="true" />
       <EndText text={r.from} />
-      <span className={s.line}><span className="only-read-aloud">to </span><EndText text={r.to} />{why && r.c.status === 'flagged' ? null : <span className={`${s.lineEnd} quiet`}>{[r.c.kind !== 'unknown' && CABLE_KINDS[r.c.kind], lengthText(r)].filter(Boolean).join(', ')}</span>}</span>
+      <span className={s.line}><span className="only-read-aloud">to </span><EndText text={r.to} /></span>
     </span>
     {why && <Why r={r} />}
   </span>

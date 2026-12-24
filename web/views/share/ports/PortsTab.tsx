@@ -8,17 +8,14 @@ import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { siteLink } from '../../../app/where.ts';
 import { ButtonLink, Check, Empty, Field, Select } from '../../../ui/index.ts';
 import { Bench, PrintButton } from '../Bench.tsx';
-import { fitPages } from '../print/flow.ts';
 import { PAPER, dayOf } from '../print/paper.ts';
 import { Papers, usePrinter, type Job } from '../print/Print.tsx';
 import { withoutAddresses } from '../racks/gear.ts';
 import { usePaperHabits } from '../remember.ts';
+import { areas, cellsOf, layOut } from './layout.ts';
 import { portList } from './lists.ts';
-import { PortSheet, areas } from './PortSheet.tsx';
+import { PortSheet } from './PortSheet.tsx';
 import { withPorts } from './which.ts';
-
-/** Rows grow to fill the page, which leaves more room to write. The last one gets a 48-port switch on a single sheet of Letter. */
-const ROWS = [8.4, 7.8, 7.2, 6.6, 6, 5.6, 5.2, 4.9, 4.6, 4.4, 4.2, 4, 3.8];
 
 export function PortsTab({ first }: { first: string | null }) {
   const recorded = useSite((x) => x.site);
@@ -39,8 +36,8 @@ export function PortsTab({ first }: { first: string | null }) {
       const list = portList(site, d);
       const rows = free ? list.rows : list.rows.filter((r) => r.front || r.back);
       const { first, later } = areas(templateOf(site, d), size);
-      const { row, pages } = fitPages(() => [{ key: d.id, head: 1, rows: rows.length, foot: 0 }], first, later, ROWS);
-      return pages.map(([[piece]], page) => ({ d, page, of: pages.length, draw: () => <PortSheet site={site} list={list} rows={rows} paper={size} row={row} piece={piece} page={page} pages={pages.length} printed={printed} /> }));
+      const { row, pages, laid } = layOut(d.id, cellsOf(list, rows), size, first, later);
+      return pages.map(([[piece]], page) => ({ d, page, of: pages.length, draw: () => <PortSheet site={site} list={list} laid={laid} paper={size} row={row} piece={piece} page={page} pages={pages.length} printed={printed} /> }));
     });
   }, [site, chosen, paper, free]);
   const job = useMemo<Job | null>(() => (pages.length ? { name: `${chosen.length === 1 ? `${chosen[0].name} ports` : 'Port lists'}, ${site.name}`, size: PAPER[paper], sheets: pages.map((p) => p.draw) } : null), [pages, chosen, site.name, paper]);

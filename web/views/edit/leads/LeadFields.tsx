@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { usualColour, type KnownKind } from '../../../../shared/joins.ts';
 import type { CableKind } from '../../../../shared/schema.ts';
-import { CABLE_KINDS, JACKETS, aLead, jacketName } from '../../../../shared/words.ts';
+import { CABLE_KINDS, JACKETS, aLead, isUsualJacket, jacketName } from '../../../../shared/words.ts';
 import { Field, Select, TextInput } from '../../../ui/index.ts';
 import { suits } from './ends.ts';
 import s from './fields.module.css';
@@ -56,8 +56,8 @@ export function LeadFields({ kind, onKind, usual, color, onColor, label, onLabel
 function JacketPicker({ value, onChange, hint }: { value: string | null; onChange: (hex: string | null) => void; hint: string }) {
   const own = value && value.toLowerCase();
   const all: { name: string; hex: string | null }[] = [{ name: jacketName(null), hex: null }, ...JACKETS];
-  // A colour from an import may not be one that leads are sold in, so it stays on offer as it is.
-  if (own && !JACKETS.some((j) => j.hex === own)) all.push({ name: jacketName(own), hex: own });
+  // An import can bring a shade of its own, and that stays on offer as it is: 'Another green'.
+  if (own && !isUsualJacket(own)) all.push({ name: `Another ${jacketName(own).toLowerCase()}`, hex: own });
   return (
     <fieldset className={s.jackets}>
       <legend>Colour</legend>

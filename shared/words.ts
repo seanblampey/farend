@@ -1,5 +1,6 @@
 // Plain names for things. If the website shows a word for a kind of device, cable or speed, it comes from here.
 import type { CableKind, DeviceKind, Poe, PortKind, RackKind, Status } from './schema.ts';
+import { shadeWord } from './shades.ts';
 
 type KindWords = {
   one: string;
@@ -96,11 +97,16 @@ export const JACKETS = [
   { name: 'Brown', hex: '#7b5537' },
 ] as const;
 
-/** Whether leads are sold in it. A colour from a spreadsheet can be anything, and then it has no name. Nor has one that nobody has said. */
+/** Whether it is just the shade that leads are drawn in here. One from another system's export can be any shade there is. */
 export const isUsualJacket = (hex: string | null): boolean => JACKETS.some((j) => j.hex === hex?.toLowerCase());
-export function jacketName(hex: string | null): string {
-  return hex === null ? 'Not written down' : JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? 'Another colour';
-}
+/** The colour of lead that a shade counts as. */
+export const jacketOf = (hex: string): (typeof JACKETS)[number] => {
+  const word = JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? shadeWord(hex);
+  return JACKETS.find((j) => j.name === word) ?? JACKETS[0];
+};
+/** 'Green', or nothing at all when nobody has said. */
+export const colourWord = (hex: string | null): string => (hex === null ? '' : jacketOf(hex).name);
+export const jacketName = (hex: string | null): string => colourWord(hex) || 'Not written down';
 /** What to draw a lead in. Until somebody says what colour it is, that is one no lead is sold in, so it can't be taken for a fact. */
 export const paintOf = (color: string | null): string => color ?? '#b4bdba';
 
@@ -109,11 +115,10 @@ const needsNoun = (k: CableKind): boolean => k === 'power' || k === 'phone' || k
 const typeWords = (k: CableKind): string => (k === 'unknown' ? 'cable' : k === 'other' ? 'lead' : k.startsWith('cat') ? CABLE_KINDS[k] : `${CABLE_KINDS[k].toLowerCase()}${needsNoun(k) ? ' lead' : ''}`);
 /** 'Cat 6', or 'a power lead'. */
 export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' || k === 'unknown' ? 'a ' : ''}${typeWords(k)}`;
-/** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out, and so is whatever nobody has said, down to just 'Cable'. */
-export function leadWords(k: CableKind, color: string | null): string {
-  const words = `${isUsualJacket(color) ? `${jacketName(color)} ` : ''}${typeWords(k)}`;
-  return capital(words);
-}
+/** 'Blue Cat 6', 'Black power lead'. Whatever nobody has said is left out, down to just 'Cable'. */
+export const leadWords = (k: CableKind, color: string | null): string => capital(`${colourWord(color)} ${typeWords(k)}`.trim());
+/** The same for a list, which has nothing to say about a lead when nobody has said either. */
+export const leadSaid = (k: CableKind, color: string | null): string => (k === 'unknown' && !color ? '' : leadWords(k, color));
 
 /** The eight wires of a network cable in T568B order: Farend's mark, and the eight steps of a scan. */
 export const WIRES = [

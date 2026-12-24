@@ -9,7 +9,7 @@ import { describeEnd, isPanel, lookup, templateOf, whereIs } from './lookup.ts';
 import { tidyMac } from './make.ts';
 import type { Cable, Device, Host, Rack, SearchHit, Site, SiteLive, Template } from './schema.ts';
 import { farEnd, networkMap, wholeRun, type Run } from './trace.ts';
-import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, takesPower, unfold } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, colourWord, count, takesPower, unfold } from './words.ts';
 
 /* ------------------------------------------------------------------ addresses */
 
@@ -219,7 +219,7 @@ function describeRun(site: Site, run: Run): string {
 function cableLooks(c: Cable): string {
   const [main, sort] = CABLE_KINDS[c.kind].split(', ');
   const kind = c.kind === 'other' || c.kind === 'unknown' ? '' : sort ? `${sort} ${main.toLowerCase()}` : main.startsWith('Cat') ? main : main.toLowerCase();
-  return capital([isUsualJacket(c.color) && jacketName(c.color), kind, 'cable'].filter(Boolean).join(' '));
+  return capital([colourWord(c.color), kind, 'cable'].filter(Boolean).join(' '));
 }
 
 /** One answer for each label on a run. A lead and the wall cable behind it often share a label, and are one thing to the person asking. */

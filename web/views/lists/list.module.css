@@ -68,6 +68,8 @@ header:has(+ .intro) { align-items: center; }
 .line { display: flex; align-items: center; gap: var(--s3); min-width: 0; white-space: nowrap; }
 .lineEnd { display: flex; align-items: center; margin-left: auto; padding-left: var(--s2); font-size: var(--t-small); font-weight: 420; white-space: nowrap; }
 
+.about { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-small); font-weight: 420; color: var(--ink-2); }
+
 /* ---------------------------------------------------------------- what is in a cell */
 .why { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; color: var(--ink); }
 .why > i { display: grid; place-items: center; flex: none; width: 14px; }

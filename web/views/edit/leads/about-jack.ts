@@ -3,7 +3,7 @@ import { bareJack, portLive, twinsOf } from '../../../../shared/live.ts';
 import { describeEnd, isPanel, otherEnd, poeText, portInfo, portName, templateOf, type Side } from '../../../../shared/lookup.ts';
 import type { Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { farEnd } from '../../../../shared/trace.ts';
-import { isUsualJacket, jacketName } from '../../../../shared/words.ts';
+import { colourWord } from '../../../../shared/words.ts';
 import type { Jack } from './ends.ts';
 
 /** How it stands, more about that for the line under the picture, and the same in brief for the list. */
@@ -37,7 +37,7 @@ function whatIsOn(site: Site, live: SiteLive, d: Device, side: Side, j: Jack, { 
   if (j.other) return say('Can’t be used', 'The other end of this cable is already in it');
   if (j.cable) {
     const to = describeEnd(site, otherEnd(j.cable, { deviceId: d.id, portId: j.id, side }));
-    const colour = isUsualJacket(j.cable.color) ? jacketName(j.cable.color) : '';
+    const colour = colourWord(j.cable.color);
     return say('Taken', `${colour ? `${colour} lead` : 'Lead'}${j.cable.label && ` ${j.cable.label}`}, going to ${to}`, `${j.cable.label || colour || 'Lead'}, to ${to}`);
   }
   if (j.misfit) return say('Can’t be used', j.misfit.replace(/\.$/, ''));

@@ -4,7 +4,7 @@ import { modelWords } from '../../../../../shared/live/names.ts';
 import { describeEnd, lookup, portName, templateOf, whereIs } from '../../../../../shared/lookup.ts';
 import { applyOps } from '../../../../../shared/ops.ts';
 import type { Cable, CableEnd, CablePatch, Device, DeviceKind, Op, Site } from '../../../../../shared/schema.ts';
-import { CABLE_KINDS, DEVICE_KINDS, STATUS_WORDS, capital, count, jacketName, listOf, midSentence, speedText, wattsText } from '../../../../../shared/words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, STATUS_WORDS, capital, colourWord, count, listOf, midSentence, speedText, wattsText } from '../../../../../shared/words.ts';
 import { factWords, rowWords } from './columns.ts';
 
 export type EndWords = { type: CableEnd['type']; name: string; port: string; /** The back of a patch panel. */ back: boolean };
@@ -85,7 +85,7 @@ export function willHappen(r: Pick<Reading, 'about' | 'ops' | 'summary' | 'stuck
   return already ? { main: 'Nothing new', also: `${already}.` } : { main: 'None of these rows can be brought in yet', also: '' };
 }
 
-const turn = (now: string, before: string): string => (before ? `${now || 'nothing'} instead of ${before}` : now);
+const turn = (now: string, before: string): string => (now && now === before ? `a different ${now}` : before ? `${now || 'nothing'} instead of ${before}` : now);
 const sentence = (parts: (string | false | undefined)[]): string => capital(parts.filter(Boolean).join(', '));
 
 /** 'Green instead of blue, 3 m, with notes' */
@@ -95,7 +95,7 @@ function cableChange(was: Cable, is: CablePatch, endName: (e: CableEnd) => strin
     end && `goes to ${turn(endName(is[end] as CableEnd), endName(was[end]))}`,
     is.label !== undefined && `label ${turn(is.label, was.label)}`,
     is.kind && turn(CABLE_KINDS[is.kind], was.kind === 'unknown' ? '' : CABLE_KINDS[was.kind]),
-    !!is.color && turn(jacketName(is.color).toLowerCase(), was.color === null ? '' : jacketName(was.color).toLowerCase()),
+    !!is.color && turn(colourWord(is.color).toLowerCase(), colourWord(was.color).toLowerCase()),
     is.meters != null && turn(`${is.meters} m`, was.meters === null ? '' : `${was.meters} m`),
     is.speed != null && turn(speedText(is.speed), speedText(was.speed)),
     is.watts != null && turn(wattsText(is.watts), wattsText(was.watts)),

@@ -36,6 +36,35 @@ describe('flow', () => {
   });
 });
 
+describe('rows that need more than one line', () => {
+  /** Row i is `heights[i]` rows tall. */
+  const uneven = (key: string, heights: number[], foot = 0): Block => ({ key, head: 1, rows: heights.length, foot, tall: (i) => heights[i] });
+  it('take the room they need', () => {
+    expect(said(flow([uneven('a', [1, 1.6, 1, 1.6, 1, 1])], () => 6.2))).toEqual([['a 0-4 more'], ['a 4-6 again']]);
+    expect(said(flow([uneven('a', [1, 1, 1, 1, 1, 1])], () => 6.2))).toEqual([['a 0-4 more'], ['a 4-6 again']]); // two stay together
+    expect(said(flow([uneven('a', [1.6, 1.6, 1.6, 1.6, 1, 1])], () => 6.2))).toEqual([['a 0-3 more'], ['a 3-6 again']]);
+  });
+  it('can be shorter in the wider columns of a later page', () => {
+    const b: Block = { key: 'a', head: 1, rows: 8, foot: 0, tall: (_, column) => (column === 0 ? 2 : 1) };
+    expect(said(flow([b], () => 7))).toEqual([['a 0-3 more'], ['a 3-8 again']]);
+  });
+  it('never run over the end of a column, and every one of them shows once', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      let n = seed * 7919;
+      const dice = () => (n = (n * 48271) % 2147483647) / 2147483647;
+      const heights = [30, 1, 12, 5].map((rows) => Array.from({ length: rows }, () => 1 + Math.floor(dice() * 3) * 0.64));
+      const blocks = heights.map((h, i) => uneven(`${i}`, h, dice() < 0.5 ? 0.86 : 0));
+      const height = 8 + dice() * 20;
+      const columns = flow(blocks, () => height);
+      for (const c of columns) {
+        const used = c.reduce((sum, p, i) => sum + (i ? 0.7 : 0) + 1 + heights[Number(p.key)].slice(p.from, p.to).reduce((a, x) => a + x, 0) + (p.foot ? blocks[Number(p.key)].foot : 0), 0);
+        expect(used, `seed ${seed}`).toBeLessThanOrEqual(height + 0.01);
+      }
+      for (const b of blocks) expect(columns.flat().filter((p) => p.key === b.key).flatMap((p) => Array.from({ length: p.to - p.from }, (_, i) => p.from + i))).toEqual(Array.from({ length: b.rows }, (_, i) => i));
+    }
+  });
+});
+
 describe('pages', () => {
   it('gives the first page fewer columns', () => {
     expect(paginate([1, 2, 3, 4, 5, 6, 7], 2, 4)).toEqual([[1, 2], [3, 4, 5, 6], [7]]);

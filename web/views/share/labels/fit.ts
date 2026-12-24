@@ -55,6 +55,33 @@ export function clipTo(text: string, size: number, width: number): string {
   return short ? `${short}…` : '';
 }
 
+/** The end of the first line of a word too long for one: after a dash, a dot or the like, or else after as many letters as fit. */
+function breakWord(word: string, room: number): number {
+  const letters = [...word];
+  let fits = 1;
+  for (let used = letterWidth(letters[0]); fits < letters.length && used + letterWidth(letters[fits]) <= room; fits++) used += letterWidth(letters[fits]);
+  const neat = letters.slice(0, fits).findLastIndex((c) => /[-–/_.,:@\\)]/.test(c)) + 1;
+  return letters.slice(0, neat || fits).join('').length;
+}
+/** Goes on to another line where the words don't fit on one, so none of them is lost. `room` is how wide a line may be at a type size of 1. */
+export function wrap(text: string, room: number): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const whole = words.join(' ');
+  if (!whole || widthOf(whole) <= room) return whole ? [whole] : [];
+  const lines: string[] = [];
+  let line = '';
+  let used = 0; // how wide `line` is so far
+  for (let word of words) {
+    let wide = widthOf(word);
+    if (line && used + letterWidth(' ') + wide <= room) { line += ` ${word}`; used += letterWidth(' ') + wide; continue; }
+    if (line) lines.push(line);
+    while (wide > room && [...word].length > 1) { const end = breakWord(word, room); lines.push(word.slice(0, end)); word = word.slice(end); wide = widthOf(word); }
+    line = word;
+    used = wide;
+  }
+  return line ? [...lines, line] : lines;
+}
+
 type Limits = {
   most: number;
   /** Nothing goes smaller than this. Words that still don't fit are cut short. */

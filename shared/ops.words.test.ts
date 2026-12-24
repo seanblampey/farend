@@ -165,7 +165,7 @@ describe('cables', () => {
     const ids = sample.cables.filter((c) => c.color !== '#7a4fbf').slice(0, 12).map((c) => c.id);
     const it = 'the cable between Core switch port 17 and Patch panel A port 17';
     expect(say([set(lead, { color: '#7a4fbf' })])[0]).toBe(`Set the colour of ${it} to purple`);
-    expect(say([set(lead, { color: '#123456' })])[0]).toBe(`Changed the colour of ${it}`);
+    expect(say([set(lead, { color: '#4caf50' })])[0]).toBe(`Set the colour of ${it} to green`); // a shade of NetBox's own
     expect(say([set(lead, { meters: 2.5 })])[0]).toBe(`Set the length of ${it} to 2.5 m`);
     expect(say([set(lead, { kind: 'cat6a', color: '#7a4fbf' })])[0]).toBe(`Changed the type and colour of ${it}`);
     expect(say([set(lead, { kind: 'fiber-multi' })])[0]).toBe(`Set the type of ${it} to fibre, multi-mode`);

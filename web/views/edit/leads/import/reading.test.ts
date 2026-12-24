@@ -54,6 +54,10 @@ describe('cables already in the record', () => {
       what: 'Label B-1 instead of A-17, Cat 6A instead of Cat 6, pink instead of yellow, 2.5 m instead of 0.5 m, 100 Mb instead of 1 Gb, 7 W instead of 11.4 W, with notes',
     });
   });
+  it('says so when only the shade is different', () => {
+    const theirs = applyOps(site, [{ op: 'cable.update', id: 'lead-core-17', patch: { color: '#4caf50' } }]).site;
+    expect(readSheet(theirs, rows('From device,From port,To device,To port,Colour', 'Core switch,17,Patch panel A,17,Green')).changes[0].what).toBe('A different green');
+  });
   it('says only what is new where nobody had written it down', () => {
     const blank = applyOps(site, [{ op: 'cable.update', id: 'lead-core-17', patch: { kind: 'unknown', color: null } }]).site;
     expect(readSheet(blank, rows('From device,From port,To device,To port,Type,Colour', 'Core switch,17,Patch panel A,17,Cat 6A,Pink')).changes[0].what).toBe('Cat 6A, pink');

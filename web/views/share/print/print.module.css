@@ -5,6 +5,9 @@
   print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 
+/* One line of a cell whose words were broken into lines before the page was made up. */
+.line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* on screen */
 .papers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s5); min-width: 0; }
 .papers:not([data-measured]) { visibility: hidden; }

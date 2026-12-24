@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CABLE_KINDS, DEVICE_KINDS, JACKETS, aKind, fileName, isUsualJacket, jacketName, leadWords, midSentence, paintOf } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, JACKETS, aKind, colourWord, fileName, isUsualJacket, jacketName, jacketOf, leadWords, midSentence, paintOf } from './words.ts';
 
 describe('the colour of a lead', () => {
   it('has a name when leads are sold in it, whichever way its code is written', () => {
     for (const { name, hex } of JACKETS) expect([isUsualJacket(hex.toUpperCase()), jacketName(hex.toUpperCase())]).toEqual([true, name]);
   });
-  it('is left out of a sentence when it has no name', () => {
-    expect([isUsualJacket('#123456'), leadWords('cat6', '#123456'), leadWords('power', '#123456')]).toEqual([false, 'Cat 6', 'Power lead']);
-    expect(jacketName('#123456')).toBe('Another colour'); // where something has to stand beside its patch of colour
+  it('has the everyday word when it is a shade from another system, and still counts as one of its own', () => {
+    expect([isUsualJacket('#4caf50'), jacketName('#4CAF50'), jacketOf('#4caf50').hex]).toEqual([false, 'Green', '#2e9b57']);
+    expect([leadWords('cat6', '#4caf50'), leadWords('power', '#111111')]).toEqual(['Green Cat 6', 'Black power lead']);
   });
   it('isn’t made up when nobody has said, and nor is the type', () => {
     expect([leadWords('unknown', null), leadWords('unknown', '#2563c9'), leadWords('cat6', null), leadWords('power', null)]).toEqual(['Cable', 'Blue cable', 'Cat 6', 'Power lead']);
-    expect([isUsualJacket(null), jacketName(null), CABLE_KINDS.unknown]).toEqual([false, 'Not written down', 'Not written down']);
+    expect([isUsualJacket(null), jacketName(null), CABLE_KINDS.unknown, colourWord(null), colourWord('#2563c9')]).toEqual([false, 'Not written down', 'Not written down', '', 'Blue']);
   });
   it('is drawn as itself, or as something no lead is sold in when nobody has said', () => {
     expect(paintOf('#2563c9')).toBe('#2563c9');

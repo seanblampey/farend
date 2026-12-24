@@ -113,6 +113,14 @@ pale with fine dark rings (`leadStyle` in `web/draw/lead.ts`, the pattern `rings
 pass for a white or grey lead. Lines on the map stay plain, because dashes there mean something else. On paper there is nothing.
 *Not written down* comes first in a form and last in a filter.
 
+**A colour is always said in words as well** ("Yellow Cat 6"), because not everybody can tell green from orange and not every
+printer can show it. Leads come in twelve colours here. Another system's export can hold any shade, and that is kept and drawn as it is,
+but it is called by the everyday word (`shadeWord` in `shared/shades.ts`), so every green is found under *Green*.
+
+**On paper no word is cut short.** Nobody can hover over a sheet to read the rest, so it goes on to another line
+(`web/views/share/print/lines.ts`). Which words go on which line comes from how wide the letters are, before anything is drawn, so
+the pages are the same on screen, on paper and in a test.
+
 **Label tape** (`<Tape>`) is for text that is really printed on a label: cable labels and port names. White tape by
 default, yellow tape when it needs a look. Not a general badge.
 

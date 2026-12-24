@@ -7,6 +7,8 @@ export type Block = {
   rows: number;
   /** Rows for a last line under the list, or 0. It never sits in a column on its own. */
   foot: number;
+  /** How many rows tall row `i` is in that column, when its words may need more than one line. Every row is one row tall without this. */
+  tall?: (i: number, column: number) => number;
 };
 /** Part of a list: rows `from` up to `to`. */
 export type Piece = { key: string; from: number; to: number; /** The list began in an earlier column, so its title comes again. */ continued: boolean; foot: boolean };
@@ -22,20 +24,29 @@ export function flow(blocks: Block[], height: (column: number) => number): Piece
   for (const b of blocks) {
     let from = 0;
     for (;;) {
-      const empty = columns.at(-1)?.length === 0;
+      const column = columns.length - 1;
+      const empty = columns[column].length === 0;
       const room = left - (empty ? 0 : GAP) - b.head;
       const rest = b.rows - from;
-      const all = rest + b.foot <= room + EPSILON;
+      // How far down each row ends, for as many of them as there is room for.
+      const ends = [0];
+      while (ends.length <= rest) {
+        const end = ends[ends.length - 1] + (b.tall?.(from + ends.length - 1, column) ?? 1);
+        if (end > room + EPSILON) break;
+        ends.push(end);
+      }
+      const fit = ends.length - 1;
+      const all = fit === rest && ends[fit] + b.foot <= room + EPSILON;
       // A break leaves at least two rows on each side of it, and a title never sits at the bottom with nothing under it.
-      let take = all ? rest : Math.min(Math.floor(room + EPSILON), rest);
+      let take = fit;
       if (!all && rest - take < 2 && rest > 2) take = Math.min(take, rest - 2);
       if (!all && (take < Math.min(2, rest) || take === 0 || (take === rest && b.foot > 0))) {
         // Nothing sensible fits here. In an empty column there is nothing to gain by moving on, so take what there is.
         if (!empty) { next(); continue; }
-        take = Math.min(rest, Math.max(1, Math.floor(room + EPSILON)));
+        take = Math.min(rest, Math.max(1, fit));
       }
-      columns.at(-1)?.push({ key: b.key, from, to: from + take, continued: from > 0, foot: all || from + take >= b.rows });
-      left = room - take - (all ? b.foot : 0);
+      columns[column].push({ key: b.key, from, to: from + take, continued: from > 0, foot: all || from + take >= b.rows });
+      left = room - (ends[take] ?? room) - (all ? b.foot : 0);
       from += take;
       if (from >= b.rows) break;
       next();

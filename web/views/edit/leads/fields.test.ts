@@ -6,7 +6,7 @@ import { changes, readMeters, readWatts, speedChoices } from './fields.ts';
 describe('what a lead is called', () => {
   it.each([
     ['cat6', '#2563c9', 'Blue Cat 6', 'Cat 6'], ['power', '#2b3032', 'Black power lead', 'a power lead'], ['dac', '#2b3032', 'Black direct attach lead', 'a direct attach lead'],
-    ['fiber-multi', '#2bb3b8', 'Aqua fibre, multi-mode', 'fibre, multi-mode'], ['coax', '#2b3032', 'Black coax', 'coax'], ['phone', '#8c9594', 'Grey phone lead', 'a phone lead'], ['other', '#f5b80c', 'Yellow lead', 'a lead'], ['unknown', '#f5b80c', 'Yellow cable', 'a cable'], ['unknown', null, 'Cable', 'a cable'], ['cat6', '#a1b2c3', 'Cat 6', 'Cat 6'], ['power', '#a1b2c3', 'Power lead', 'a power lead'],
+    ['fiber-multi', '#2bb3b8', 'Aqua fibre, multi-mode', 'fibre, multi-mode'], ['coax', '#2b3032', 'Black coax', 'coax'], ['phone', '#8c9594', 'Grey phone lead', 'a phone lead'], ['other', '#f5b80c', 'Yellow lead', 'a lead'], ['unknown', '#f5b80c', 'Yellow cable', 'a cable'], ['unknown', null, 'Cable', 'a cable'], ['cat6', '#4caf50', 'Green Cat 6', 'Cat 6'], ['power', '#111111', 'Black power lead', 'a power lead'],
   ] as const)('%s in %s is %j', (kind, color, words, inASentence) => { expect(leadWords(kind, color)).toBe(words); expect(aLead(kind)).toBe(inASentence); });
 });
 

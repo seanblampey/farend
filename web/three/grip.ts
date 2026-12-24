@@ -5,12 +5,12 @@ import { sight } from './frame.ts';
 import { Carry, Lead } from './hands.ts';
 import type { Mark, Marked } from './marks.ts';
 import { JACKET_YELLOW } from './palette.ts';
-import { nearPort, pickAt, type Aim, type Things } from './pick.ts';
+import { nearPort, pickAt, type Aim, type Reach, type Things } from './pick.ts';
 import type { Events3D, Pick3D } from './types.ts';
 import type { Viewer } from './viewer.ts';
 
-/** How near a jack counts as on it, in pixels: to start a cable, and to end one. Fingers get more. */
-const NEAR = { start: 22, end: 30, touch: 44 };
+/** How near a jack counts as on it: to start a cable, and to end one. Fingers get more. */
+const NEAR: Record<'start' | 'end' | 'touch', Reach> = { start: { least: 22, past: 5 }, end: { least: 30, past: 8 }, touch: { least: 44, past: 10 } };
 type Say = <K extends keyof Events3D>(event: K, value: Events3D[K]) => void;
 
 export class Grip {

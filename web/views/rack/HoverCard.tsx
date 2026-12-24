@@ -47,6 +47,7 @@ export function HoverCard({ hover, width, height, connecting, from = null }: Hov
     const d = l.device.get(p.deviceId);
     if (!d) return null;
     const { state } = deviceLive(site, live, d.id);
+    const ports = portsOf(templateOf(site, d)).size;
     inside = (
       <>
         <strong className={s.tipName}><DeviceIcon kind={d.kind} size={16} />{d.name}</strong>
@@ -54,7 +55,7 @@ export function HoverCard({ hover, width, height, connecting, from = null }: Hov
         {state === 'up' && <State tone="good">On the network</State>}
         {state === 'quiet' && <State tone={d.watch ? 'bad' : 'plain'}>Gone quiet</State>}
         {d.status === 'flagged' && <span className={s.tipLine}><Tape look>{d.flag || 'Flagged for a look'}</Tape></span>}
-        {connecting && <span className={s.tipLine}>{portsOf(templateOf(site, d)).size ? 'Pick it to come closer to its ports' : 'It has no ports'}</span>}
+        {connecting && <span className={s.tipLine}>{!ports ? 'It has no ports' : !p.close ? 'Pick it to come closer to its ports' : ports === 1 ? 'Pick its port' : 'Pick one of its ports'}</span>}
       </>
     );
   } else if (p.type === 'cable') {

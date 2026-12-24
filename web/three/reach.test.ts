@@ -7,10 +7,10 @@ import type { Site } from '../../shared/schema.ts';
 import { eyeOf, focal, poseFor, project, type Pad, type Pose, type Size } from './frame.ts';
 import { ends, layoutSite, type Layout, type PortSpot } from './layout.ts';
 import { GEAR, put } from './made-up.ts';
-import { jackNear, pickAt, type Aim, type Things } from './pick.ts';
+import { jackNear, pickAt, withJack, type Aim, type Things } from './pick.ts';
 import { routeAll } from './route.ts';
 import type { View3D } from './types.ts';
-import { passes } from './vec.ts';
+import { passes, type V3 } from './vec.ts';
 
 type Screen = { size: Size; pad: Pad; touch: boolean };
 const SCREENS: Record<string, Screen> = {
@@ -32,16 +32,15 @@ const placeOf = (site: Site): Place => { const l = layoutSite(site); return { l,
 const aimAt = (p: PortSpot, pose: Pose, { size, pad, touch }: Screen): Aim | null => { const at = project(p.at, pose, size, pad); return at && { pose, size, pad, x: at.x, y: at.y, touch }; };
 const wide = (p: PortSpot, pose: Pose, size: Size): number => (focal(pose.fov, size) / project(p.at, pose, size, { top: 0, right: 0, bottom: 0, left: 0 })!.depth) * p.jack.w;
 
-/** How many presses it takes to pick this jack, always pressing where it is drawn. Infinity when it never works. */
+/** How many presses it takes to pick this jack, always pressing where it is drawn. Infinity when it never works, or when a press that ought to come closer says that this is close enough. */
 function presses({ l, things }: Place, jack: PortSpot, screen: Screen, from: View3D): number {
   let pose = poseFor(from, l, screen.size, screen.pad)!;
   for (let n = 1; n <= 4; n++) {
     const aim = aimAt(jack, pose, screen);
-    const got = aim && pickAt(things, aim);
+    const got = aim && withJack(l, aim, pickAt(things, aim));
     if (got?.type === 'port') return got.deviceId === jack.deviceId && got.portId === jack.portId && got.side === jack.side ? n : Infinity;
-    if (got?.type !== 'device' || got.deviceId !== jack.deviceId) return Infinity;
-    const near = jackNear(l, aim!, got.deviceId);
-    pose = poseFor({ type: 'jacks', deviceId: got.deviceId, near: near ?? undefined }, l, screen.size, screen.pad)!;
+    if (got?.type !== 'device' || got.deviceId !== jack.deviceId || got.close) return Infinity;
+    pose = poseFor({ type: 'jacks', deviceId: got.deviceId, near: got.near }, l, screen.size, screen.pad)!;
   }
   return Infinity;
 }
@@ -61,6 +60,32 @@ describe('getting to a port while connecting', () => {
       expect(tried).toBeGreaterThan(100);
       // Gear can hide a jack or two of its neighbour. Nearly all of them have to work.
       expect(never.length, never.slice(0, 12).join(', ')).toBeLessThan(tried * 0.02);
+    });
+  }
+
+  for (const [name, screen] of Object.entries(SCREENS)) for (const [what, site] of [['the sample', demoSite()], ['a rack of 42 units', tall()]] as const) {
+    it(`never leaves a press on gear unanswered on ${name}, in ${what}: it comes closer, or its ports are easy to pick already`, () => {
+      const { l, things } = placeOf(site);
+      const silent: string[] = [];
+      let tried = 0;
+      for (const d of l.devices.values()) for (const type of ['front', 'back'] as const) for (const over of [-0.47, -0.2, 0.1, 0.47]) {
+        const out = type === 'front' ? 1 : -1;
+        const spot: V3 = [d.at[0] + over * d.width, d.at[1] + d.height * 0.5, out === 1 ? d.box.max[2] : d.box.min[2]];
+        let pose = poseFor({ type }, l, screen.size, screen.pad)!;
+        for (let n = 1; n <= 4; n++) {
+          const at = project(spot, pose, screen.size, screen.pad);
+          const aim = at && { pose, size: screen.size, pad: screen.pad, x: at.x, y: at.y, touch: screen.touch };
+          const got = aim && withJack(l, aim, pickAt(things, aim));
+          // Anything else has an answer of its own, and so does gear without a port.
+          if (got?.type !== 'device' || !got.near || got.close) break;
+          tried++;
+          const next = poseFor({ type: 'jacks', deviceId: got.deviceId, near: got.near }, l, screen.size, screen.pad)!;
+          if (Math.hypot(...next.target.map((x, i) => x - pose.target[i]), next.distance - pose.distance) < 1 && next.yaw === pose.yaw && next.pitch === pose.pitch) { silent.push(`${got.deviceId} by ${got.near.portId} from the ${type}`); break; }
+          pose = next;
+        }
+      }
+      expect(tried).toBeGreaterThan(10);
+      expect(silent).toEqual([]);
     });
   }
 

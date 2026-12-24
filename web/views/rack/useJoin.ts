@@ -26,11 +26,12 @@ type Meant = { do: 'pick'; end: End } | { do: 'look'; view: View3D } | { do: 'sa
 export function joinPick(site: Site, p: Pick3D | null): Meant {
   if (p?.type === 'port') return { do: 'pick', end: { deviceId: p.deviceId, portId: p.portId, side: p.side } };
   if (p?.type !== 'device') return { do: 'drop' };
-  if (p.near) return { do: 'look', view: { type: 'jacks', deviceId: p.deviceId, near: p.near } };
-  return { do: 'say', words: `${lookup(site).device.get(p.deviceId)?.name ?? 'That'} has no ports.` };
+  const name = lookup(site).device.get(p.deviceId)?.name;
+  if (!p.near) return { do: 'say', words: `${name ?? 'That'} has no ports.` };
+  return p.close ? { do: 'say', words: `Pick a port on ${name ?? 'it'}.` } : { do: 'look', view: { type: 'jacks', deviceId: p.deviceId, near: p.near } };
 }
 
-/** Says why something led nowhere, until the next thing somebody does. */
+/** Says why something led nowhere. */
 const refuse = (why: string): void => say(why, { tone: 'bad', about: 'joining' });
 
 export function useJoin(onJoined: (cableId: string) => void) {
@@ -66,5 +67,13 @@ export function useJoin(onJoined: (cableId: string) => void) {
   };
   /** Lets go of whatever is in the hand. */
   const drop = () => { setFrom(null); setPulled(null); unsay('joining'); };
-  return { from, pulled, color, setColor, pick, pull, drop };
+  /** Does what picking this in the picture means. `look` moves the camera. */
+  const act = (p: Pick3D | null, look: (view: View3D) => void) => {
+    const meant = joinPick(store.getState().site, p);
+    if (meant.do === 'pick') { pick(meant.end); return; }
+    if (meant.do === 'drop') { drop(); return; }
+    unsay('joining');
+    if (meant.do === 'look') look(meant.view); else say(meant.words, { about: 'joining' });
+  };
+  return { from, pulled, color, setColor, pick, pull, drop, act };
 }

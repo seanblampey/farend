@@ -225,7 +225,9 @@ it with `forced-color-adjust: none`.
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
 equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any
-screen, and `web/three/reach.test.ts` says so. A press that does nothing says why, and says what to do instead.
+screen, and `web/three/reach.test.ts` says so. A press just past the edge of a port still means that port, so nothing is dead
+between two of them. A press that does nothing says why, and says what to do instead: on equipment whose ports are easy to pick
+already, it is "Pick a port on Core switch.", and the card beside the mouse doesn't promise to come closer there.
 
 ## How it is built
 

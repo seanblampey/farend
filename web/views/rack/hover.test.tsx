@@ -45,6 +45,15 @@ describe('the card beside the mouse', () => {
     expect(words(draw(at('tidy-1'), true))).toContain('It has no ports');
     expect(words(draw(at('core')))).not.toContain('come closer');
   });
+  it('doesn’t promise to come closer when the ports are easy to pick already', () => {
+    const at = (deviceId: string): Pick3D => ({ type: 'device', deviceId, near: { portId: 'x', side: 'front' }, close: true });
+    const said = words(draw(at('core'), true));
+    expect(said).toContain('Pick one of its ports');
+    expect(said).not.toContain('come closer');
+    // Gear with a single port.
+    const one = site.devices.find((d) => portsOf(templateOf(site, d)).size === 1)!;
+    expect(words(draw(at(one.id), true))).toContain('Pick its port');
+  });
   it('never calls a port free when a switch can see something on it, or when it was turned off', () => {
     const seen = words(draw(jack('office-switch', 'lan-7'), true));
     expect(seen).toMatch(/Office printer[\s\S]*No cable is recorded[\s\S]*Linked at 1 Gb/);

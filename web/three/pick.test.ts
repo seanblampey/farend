@@ -53,6 +53,21 @@ describe('picking', () => {
     expect(pickAt(things({ routes: [] }), { ...near, touch: true })?.type).toBe('port');
     expect(pickAt(things({ routes: [] }), { ...near, touch: false })?.type).toBe('device');
   });
+  it('takes a press just past the edge of a jack for that jack, so nothing is dead between two of them', () => {
+    const laptop = { size: { w: 1280, h: 746 }, pad: { top: 64, right: 416, bottom: 114, left: 24 } };
+    const pose = poseFor({ type: 'jacks', deviceId: 'core' }, layout, laptop.size, laptop.pad)!;
+    const face = [...layout.ports.values()].filter((p) => p.deviceId === 'core' && p.out === 1 && p.jack.kind === 'rj45').map((p) => ({ p, at: project(p.at, pose, laptop.size, laptop.pad)! }));
+    const missed: string[] = [];
+    let tried = 0;
+    for (const joining of [true, false]) for (const touch of [false, true]) for (const a of face) for (const b of face) {
+      if (a === b || Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y) > 26) continue;
+      tried++;
+      const got = pickAt(things({ routes: [], joining }), { pose, ...laptop, x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2, touch });
+      if (got?.type !== 'port' || ![a.p.portId, b.p.portId].includes(got.portId)) missed.push(`${a.p.portId} and ${b.p.portId}`);
+    }
+    expect(tried).toBeGreaterThan(400);
+    expect(missed.length, missed.slice(0, 6).join(', ')).toBe(0);
+  });
   it('picks the equipment, not its jacks, from across the room', () => {
     const phone = { w: 390, h: 760 };
     const pose = seen({ type: 'home' }, phone);

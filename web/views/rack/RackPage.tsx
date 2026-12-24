@@ -25,7 +25,7 @@ import { HoverCard } from './HoverCard.tsx';
 import { looks, type Look } from './looks.ts';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
-import { joinPick, useJoin } from './useJoin.ts';
+import { useJoin } from './useJoin.ts';
 import { gearView, jackFor, jackView, viewOf, type Going } from './views.ts';
 
 const canHover = matchMedia('(hover: hover)');
@@ -126,11 +126,7 @@ function Workspace() {
   useEffect(() => { if (!canEdit) setMode('look'); }, [canEdit, setMode]); // an admin may have changed what they may do just now
 
   const onPick = (p: Pick3D | null) => {
-    if (mode === 'connect') {
-      const meant = joinPick(site, p);
-      if (meant.do === 'pick') pick(meant.end); else if (meant.do === 'look') setView(meant.view); else if (meant.do === 'say') say(meant.words); else drop();
-      return;
-    }
+    if (mode === 'connect') { joining.act(p, setView); return; }
     if (p?.type === 'space') { openEditor({ type: 'device-new', place: { type: 'rack', rackId: p.rackId, u: p.u, offset: 0, side: 'front' } }); return; }
     pickHere(pickToTarget(p));
   };

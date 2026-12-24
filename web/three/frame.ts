@@ -147,9 +147,16 @@ const ROUND = 22;
 /** A jack smaller than this many dots can't be made out, so a lead is only shown whole when its jacks are larger. */
 const LEAST_JACK = 9;
 
-/** Dots across a jack that make it easy to hit, with a finger too. A device that would leave them smaller than the first is shown in part, with jacks of the second size. */
-const EASY = { least: 18, part: 26 };
+/** Dots across a jack that make it easy to hit, with a finger too. A device that would leave them smaller than `least` is shown in part, with jacks of the size of `part`. The far end of a device seen a little from the side is drawn smaller again, down to `drawn`. */
+const EASY = { least: 18, part: 26, drawn: 16 };
 const acrossJack = (p: PortSpot, pose: Pose, size: Size): number => (focal(pose.fov, size) / pose.distance) * p.jack.w;
+/** Whether a jack is as easy to hit from here as coming closer would make it: on the side facing us, in the clear part of the picture, and large enough. */
+export function easyToHit(p: PortSpot, pose: Pose, size: Size, pad: Pad): boolean {
+  const at = project(p.at, pose, size, pad);
+  if (!at || (eyeOf(pose)[2] - p.at[2]) * p.out <= 0) return false;
+  const { x, y, w, h } = clearArea(size, pad);
+  return Math.abs(at.x - x) <= w / 2 && Math.abs(at.y - y) <= h / 2 && (focal(pose.fov, size) / at.depth) * p.jack.w >= EASY.drawn;
+}
 
 /** Works out the pose for a view, or null when the thing it asks for is not in the picture. `angle` says which way to look at a jack. */
 export function poseFor(view: View3D, l: Layout, size: Size, pad: Pad, angle = usualAngle, lead: LeadAt = () => null): Pose | null {

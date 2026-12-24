@@ -8,8 +8,8 @@ export type OwnJack = Omit<Jack3D, 'deviceId'>;
 
 export type Pick3D =
   | { type: 'rack'; rackId: string }
-  /** `near` comes with a click while connecting: the jack closest to it, when it can't be picked from this far away. */
-  | { type: 'device'; deviceId: string; near?: OwnJack }
+  /** While connecting it comes with its jack closest to the pointer, and `close` when that is large enough to pick as it is, so coming closer would change nothing. */
+  | { type: 'device'; deviceId: string; near?: OwnJack; close?: true }
   | { type: 'port'; deviceId: string; portId: string; side: Side }
   | { type: 'cable'; cableId: string }
   /** An empty rack unit, only while editing. */

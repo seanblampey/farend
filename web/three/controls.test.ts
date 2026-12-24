@@ -35,6 +35,25 @@ describe('hands on the picture', () => {
     send('pointerdown', at(100, 100)); send('pointermove', at(102, 101)); send('pointerup', at(102, 101));
     expect(heard).toEqual(['click 102,101', 'hover 102,101']);
   });
+  it('counts a double press once, because the picture may have moved under the pointer by then', () => {
+    const press = (x: number, y: number, o: Say = {}): void => { send('pointerdown', at(x, y, o)); send('pointerup', at(x, y, o)); };
+    const clicks = (): string[] => heard.filter((h) => h.startsWith('click'));
+    press(100, 100); clock += 150; press(102, 101); clock += 150; press(102, 101);
+    expect(clicks()).toEqual(['click 100,100']);
+    // Somewhere else, or after a while, it is a press of its own.
+    clock += 100; press(140, 100); clock += 700; press(140, 100);
+    expect(clicks().slice(1)).toEqual(['click 140,100', 'click 140,100']);
+    // A finger never comes down on quite the same spot.
+    clock += 700;
+    const f = { pointerType: 'touch' };
+    press(200, 200, f); clock += 200; press(214, 208, f); clock += 200; press(260, 200, f);
+    expect(clicks().slice(3)).toEqual(['click 200,200', 'click 260,200']);
+  });
+  it('still turns when the second press of two becomes a drag', () => {
+    send('pointerdown', at(100, 100)); send('pointerup', at(100, 100));
+    send('pointerdown', at(100, 100)); send('pointermove', at(120, 100)); send('pointermove', at(130, 100)); send('pointerup', at(130, 100));
+    expect(heard).toContain('turn 10 0');
+  });
   it('turns when it has moved, and does not click or hover as well', () => {
     send('pointerdown', at(100, 100)); send('pointermove', at(110, 100)); send('pointermove', at(130, 105)); send('pointerup', at(130, 105));
     expect(heard).toEqual(['hover null', 'grab 100,100', 'turn 0 0', 'turn 20 5', 'flick 1250 312.5', 'hover 130,105']);

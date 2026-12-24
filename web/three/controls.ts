@@ -19,6 +19,8 @@ export type Hands = {
 
 /** How far a press has to move to count as a drag, in pixels. */
 const SLACK = { mouse: 4, touch: 9 };
+/** The second press of a double press comes this soon, in milliseconds, and lands this close to the first, in pixels. */
+const DOUBLE = { within: 400, mouse: 6, touch: 24 };
 type Doing = 'nothing' | 'pressing' | 'turning' | 'sliding' | 'dragging' | 'pinching';
 
 export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; stop(): void } {
@@ -30,6 +32,14 @@ export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; sto
   let pinch = { x: 0, y: 0, apart: 1 };
   /** Where the pointer has been in the last tenth of a second, for working out how fast it was going. */
   let trail: { x: number; y: number; t: number }[] = [];
+  /** The last press that wasn't a drag. */
+  let pressed: { x: number; y: number; t: number } | null = null;
+  /** A double press means one press. The first may have sent the camera off, so something else is under the pointer by the second. */
+  const isSecond = (at: Spot, t: number): boolean => {
+    const was = pressed;
+    pressed = { x: at.x, y: at.y, t };
+    return was !== null && t - was.t < DOUBLE.within && Math.hypot(at.x - was.x, at.y - was.y) <= (at.touch ? DOUBLE.touch : DOUBLE.mouse);
+  };
 
   const spot = (e: MouseEvent, touch: boolean): Spot => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, touch }; };
   const spread = (): { x: number; y: number; apart: number } => {
@@ -87,7 +97,7 @@ export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; sto
       return;
     }
     if (fingers.size) return;
-    if (doing === 'pressing' && !slides) hands.click(at);
+    if (doing === 'pressing' && !slides && !isSecond(at, e.timeStamp)) hands.click(at);
     if (doing === 'turning' && trail.length > 1) {
       const [a, b] = [trail[0], trail[trail.length - 1]];
       const s = Math.max(0.016, (b.t - a.t) / 1000);

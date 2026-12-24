@@ -28,6 +28,10 @@ describe('what picking something means while ports are being connected', () => {
     const near = { portId: 'lan-33', side: 'front' } as const;
     expect(joinPick(site, { type: 'device', deviceId: 'core', near })).toEqual({ do: 'look', view: { type: 'jacks', deviceId: 'core', near } });
   });
+  it('says what to pick when the ports are easy to pick already, instead of doing nothing', () => {
+    const near = { portId: 'lan-33', side: 'front' } as const;
+    expect(joinPick(site, { type: 'device', deviceId: 'core', near, close: true })).toEqual({ do: 'say', words: 'Pick a port on Core switch.' });
+  });
   it('says so when equipment has nothing to plug into, and lets go when nothing was picked', () => {
     expect(joinPick(site, { type: 'device', deviceId: 'tidy-1' })).toEqual({ do: 'say', words: 'Cable tidy has no ports.' });
     expect(joinPick(site, null)).toEqual({ do: 'drop' });

@@ -1,10 +1,12 @@
 // Decides what goes where on the front and back of a piece of equipment: jacks come from its template, and the spare room
 // is shared between its name on label tape, the maker's name, drive bays, screens and vents. Plain sums, no drawing.
+// The 3D rack and the flat drawing both work from this, so gear looks the same in either.
 // Everything is in millimetres from the middle of the bottom edge, x to the right and y up.
 import type { Faceplate, PortBox } from '../../shared/faceplate.ts';
 import type { Device, PortKind, Template } from '../../shared/schema.ts';
 import { DEVICE_KINDS } from '../../shared/words.ts';
-import type { Rect } from './geo/solid.ts';
+
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
 
 /** Width of a line of text in font sizes. */
 export type Measure = (text: string, style: 'tape' | 'maker' | 'model') => number;
@@ -33,14 +35,15 @@ export const jackRect = (j: PortBox, t: Pick<Template, 'width' | 'height'>): Rec
 
 /** Room kept above or below a jack for its number and light. */
 const BAND = 5.6;
-const withBand = (j: PortBox, t: Template): Rect => {
+const withBand = (j: PortBox, t: Template, band: number): Rect => {
   const r = jackRect(j, t);
-  const roomy = Math.max(0, Math.min(BAND, j.room - 0.6));
+  const roomy = Math.max(0, Math.min(band, j.room - 0.6));
   return j.labelAt === 'above' ? { ...r, y1: r.y1 + roomy } : { ...r, y0: r.y0 - roomy };
 };
 
-/** Jacks with a light of their own. */
 const LIT = new Set<PortKind>(['rj45', 'sfp', 'qsfp', 'fiber', 'coax']);
+/** Does a socket like this have a light of its own? On a patch panel none of them do. */
+export const hasLight = (k: PortKind): boolean => LIT.has(k);
 export type JackPrint = {
   /** x and y are its middle. */
   number: { size: number; x: number; y: number; rect: Rect } | null;
@@ -50,7 +53,7 @@ export type JackPrint = {
 /** A jack's number and its light, on the bare metal that is its own. `width` measures the number in font sizes. */
 export function jackPrint(j: PortBox, t: Template, width: (text: string) => number, panel = t.kind === 'patch-panel'): JackPrint {
   const r = jackRect(j, t);
-  const lit = !panel && LIT.has(j.kind);
+  const lit = !panel && hasLight(j.kind);
   const away = Math.min(3, j.room / 2);
   const at = (d: number): number => (j.labelAt === 'above' ? r.y1 + d : r.y0 - d);
   const space = wide(r) + 0.7 - (lit ? 3.9 : 0);
@@ -85,6 +88,8 @@ export function wordsRoom(j: PortBox, ports: PortBox[], t: Template, width: (tex
   return strip(above, past) ?? strip(!above, above ? r.y0 - 1.6 : r.y1 + 1.6);
 }
 
+/** Nothing worth having fits in less than this, and there is a sliver between every two jacks. */
+const SLIVER = 3;
 /** The largest empty rectangles left between things, biggest first. */
 export function gaps(area: Rect, taken: Rect[]): Rect[] {
   const things = taken.filter((r) => r.x1 > area.x0 && r.x0 < area.x1 && r.y1 > area.y0 && r.y0 < area.y1);
@@ -92,10 +97,11 @@ export function gaps(area: Rect, taken: Rect[]): Rect[] {
   const found: Rect[] = [];
   for (let i = 0; i < ys.length; i++) for (let j = i + 1; j < ys.length; j++) {
     const [y0, y1] = [ys[i], ys[j]];
+    if (y1 - y0 < SLIVER) continue;
     const inWay = things.filter((r) => r.y1 > y0 + 0.01 && r.y0 < y1 - 0.01).sort((a, b) => a.x0 - b.x0);
     let x = area.x0;
     for (const r of [...inWay, { x0: area.x1, x1: area.x1, y0: 0, y1: 0 }]) {
-      if (r.x0 - x > 0.5) found.push({ x0: x, y0, x1: r.x0, y1 });
+      if (r.x0 - x > SLIVER) found.push({ x0: x, y0, x1: r.x0, y1 });
       x = Math.max(x, r.x1);
     }
   }
@@ -161,24 +167,24 @@ export function housings(ports: PortBox[], t: Template): Rect[] {
 /** Parts that hang on the front of nothing else: the same name as the kind of thing adds no information. */
 const PLAIN_KINDS = new Set(['cable-manager', 'blank', 'shelf']);
 export const wantsTape = (d: Pick<Device, 'name' | 'kind'>, t: Template): boolean =>
-  !(PLAIN_KINDS.has(d.kind) && [DEVICE_KINDS[d.kind].one, t.model].some((w) => w.toLowerCase() === d.name.trim().toLowerCase()));
+  d.name.trim() !== '' && !(PLAIN_KINDS.has(d.kind) && [DEVICE_KINDS[d.kind].one, t.model].some((w) => w.toLowerCase() === d.name.trim().toLowerCase()));
 
 const BREATHES = new Set(['switch', 'router', 'firewall', 'server', 'recorder', 'storage', 'ups', 'modem', 'computer', 'other', 'controller', 'speaker']);
 const HAS_LAMP = new Set(['switch', 'router', 'firewall', 'server', 'recorder', 'storage', 'ups', 'modem', 'computer', 'other', 'controller']);
 
-/** Lays out the front (or back) of one device. */
-export function layFace(d: Pick<Device, 'name' | 'kind'>, t: Template, plate: Faceplate, side: 'front' | 'rear', measure: Measure): Face {
+/** Lays out the front (or back) of one device. `band` is how far from its jack a port's name can reach. */
+export function layFace(d: Pick<Device, 'name' | 'kind'>, t: Template, plate: Faceplate, side: 'front' | 'rear', measure: Measure, band = BAND): Face {
   const ports = side === 'front' ? plate.front : plate.rear;
   const face: Face = { blocks: housings(ports, t), tape: null, words: [], vents: [], bays: [], screen: null, lamp: null };
-  const taken = ports.map((j) => withBand(j, t));
+  const taken = ports.map((j) => withBand(j, t, band));
   const edge = plate.ear ? plate.ear + 3.4 : Math.min(4, t.width * 0.04);
   const area: Rect = { x0: edge - t.width / 2, y0: Math.min(3, t.height * 0.1), x1: t.width / 2 - edge, y1: t.height - Math.min(3, t.height * 0.1) };
   const free = (): Rect[] => gaps(area, taken);
   const take = (r: Rect, margin = 2): Rect => { taken.push(inset(r, -margin, -1)); return r; };
   if (side === 'rear') { breathe(face, free(), 'mesh', 9); return face; }
 
-  if (d.kind === 'server' || d.kind === 'storage') driveBays(d.kind, t, face, free(), take);
-  if (d.kind === 'recorder') {
+  if (t.drives != null || d.kind === 'server' || d.kind === 'storage') driveBays(d.kind, t, face, area, taken, take);
+  if (d.kind === 'recorder' && t.drives == null) {
     const g = free()[0];
     if (g && wide(g) > 150) face.screen = take({ x0: g.x1 - Math.min(150, wide(g) * 0.42), y0: g.y0 + 4, x1: g.x1 - 6, y1: g.y1 - 4 }, 6);
   }
@@ -233,20 +239,62 @@ function makersName(t: Template, face: Face, room: Rect[], take: (r: Rect, m?: n
   }
 }
 
-/** Drive bays: 3.5-inch trays where they fit, laptop-size drives in shallow servers. */
-function driveBays(kind: 'server' | 'storage', t: Template, face: Face, room: Rect[], take: (r: Rect, m?: number) => Rect): void {
-  const g = room[0];
-  if (!g) return;
-  const small = kind === 'server' && t.height < 60;
-  const upright = t.width < 300;
-  const [w, h] = upright ? [27, Math.min(118, tall(g) - 26)] : small ? [72, 16.4] : [101.6, 26];
-  const [cols, rows] = [Math.min(upright ? 5 : small ? 3 : 4, Math.floor((wide(g) + 1.6) / (w + 1.6))), upright ? 1 : Math.max(1, Math.min(small ? 2 : 3, Math.floor((tall(g) - (small ? 0 : 20) + 1.6) / (h + 1.6))))];
-  if (cols < 1 || h < 12) return;
-  const [W, H] = [cols * (w + 1.6) - 1.6, rows * (h + 1.6) - 1.6];
-  const x0 = upright ? (g.x0 + g.x1 - W) / 2 : g.x1 - W - (small ? 0 : (wide(g) - W) / 2);
-  const y0 = small ? (g.y0 + g.y1 - H) / 2 : g.y0 + 1.5;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) face.bays.push({ x0: x0 + c * (w + 1.6), y0: y0 + r * (h + 1.6), x1: x0 + c * (w + 1.6) + w, y1: y0 + r * (h + 1.6) + h });
-  take({ x0, y0, x1: x0 + W, y1: y0 + H }, 3);
+const APART = 1.6; // metal between two drives
+/** Metal to keep above the drives for a name. */
+const NAME = 11;
+/** How drives sit: `w` by `h` each, in at most `rows` rows, beside the name or under it. */
+type Trays = { w: number; h: number; rows: number; beside?: boolean };
+
+/** Rows of drives, filled from the bottom, each as long as the ports leave room for. */
+function stack(n: number, { w, h, rows, beside }: Trays, area: Rect, taken: Rect[]): Rect[][] {
+  const most = Math.min(rows, Math.floor((tall(area) + APART) / (h + APART)));
+  let best: Rect[][] = [];
+  // Drives beside the name use all the height there is. The rest take no more rows than they need.
+  for (let r = beside ? most : 1; r >= 1 && r <= most && best.flat().length < n; r++) {
+    const high = r * (h + APART) - APART;
+    const under = !beside && tall(area) - high >= NAME;
+    const y0 = under ? area.y0 + 1.5 : (area.y0 + area.y1 - high) / 2;
+    const each = beside ? Math.ceil(n / r) : n;
+    let left = n;
+    let from: number | null = null;
+    best = Array.from({ length: r }, (_, i) => {
+      const y = y0 + i * (h + APART);
+      const [run] = gaps({ ...area, y0: y, y1: y + h }, taken).filter((g) => tall(g) > h - 0.01).sort((a, b) => wide(b) - wide(a));
+      const cols = run ? Math.min(left, each, Math.floor((wide(run) + APART) / (w + APART))) : 0;
+      if (!run || cols < 1) return [];
+      left -= cols;
+      const long = cols * (w + APART) - APART;
+      /** Clear of the ports, when it is ports that end the space. */
+      const right = Math.max(run.x0, run.x1 - long - (run.x1 < area.x1 - 1 ? 6 : 0));
+      // A shorter row stands over the start of the one below it.
+      const x0: number = from !== null && from >= run.x0 && from + long <= run.x1 ? from : under ? (run.x0 + run.x1 - long) / 2 : right;
+      from ??= x0;
+      return Array.from({ length: cols }, (_, c) => ({ x0: x0 + c * (w + APART), y0: y, x1: x0 + c * (w + APART) + w, y1: y + h }));
+    });
+  }
+  return best;
+}
+
+/** Full-size drives lie flat in a rack, and stand on their ends in a box on a desk unless there are too many for that. Where a rack can't fit them all, they are the laptop size. */
+function driveBays(kind: Device['kind'], t: Template, face: Face, area: Rect, taken: Rect[], take: (r: Rect, m?: number) => Rect): void {
+  const [flat, small]: Trays[] = [{ w: 101.6, h: 26, rows: 3 }, { w: 72, h: 16.4, rows: 4, beside: true }];
+  const low = t.height < 60;
+  /** A router with room for a drive has it beside the ports. */
+  const oneOrTwo = !['server', 'storage', 'recorder'].includes(kind);
+  const [n, ways]: [number, Trays[]] = oneOrTwo ? [t.drives ?? 0, [{ ...flat, rows: 1, beside: true }]] : t.form !== 'rack'
+    ? [t.drives ?? Math.min(8, Math.floor(t.width / 42)), [{ w: 27, h: Math.min(118, tall(area) - 26), rows: 1 }, { ...flat, rows: 12 }]]
+    : t.drives != null ? [t.drives, [flat, { w: 15.4, h: 72, rows: 1, beside: true }, small]]
+      : kind === 'server' && low ? [6, [small]] : [low ? 4 : 8, [flat]];
+  let best: Rect[][] = [];
+  for (const way of ways) {
+    if (best.flat().length >= n || way.h < 12) continue;
+    const next = stack(n, way, area, taken);
+    if (next.flat().length > best.flat().length) best = next;
+  }
+  for (const row of best.filter((r) => r.length > 0)) {
+    face.bays.push(...row);
+    take({ x0: row[0].x0, y0: row[0].y0, x1: row.at(-1)!.x1, y1: row[0].y1 }, 3);
+  }
 }
 
 /** Turns leftover space into vents, as long as each one is big enough to look meant. */

@@ -6,15 +6,16 @@ import { portsOf } from '../../../shared/faceplate.ts';
 import type { PortGroup, Template } from '../../../shared/schema.ts';
 import { DEVICE_KINDS, capital, fileName } from '../../../shared/words.ts';
 import { useSession } from '../../app/session.tsx';
-import { boxesOf, type Jack } from '../../draw/Face.tsx';
+import type { Jack } from '../../draw/Face.tsx';
+import { across, boxesOf, type Side } from '../../draw/flat.ts';
+import { Socket } from '../../draw/Socket.tsx';
 import { Button, ButtonLink, Fact, Facts, IconButton, Menu, MenuItem, MenuRule, Tape, saveFile, useTitle } from '../../ui/index.ts';
 import { writeAddress, type Browse } from './address.ts';
-import { Across, BigFace, Up, topOf, type Side } from './BigFace.tsx';
+import { Across, BigFace, Up, topOf } from './BigFace.tsx';
 import { safeSource, writeFile } from './file.ts';
 import { drawnBoth } from './folds.ts';
 import { fullName, goesWords, groupAbout, groupWords, mm, namesOf, portWords, sizeWords } from './glance.ts';
 import { Head } from './Head.tsx';
-import { Socket } from './Socket.tsx';
 import s from './type.module.css';
 import { UsedBy } from './UsedBy.tsx';
 import type { Mine } from './useMine.ts';
@@ -67,7 +68,7 @@ function Sides({ t }: { t: Template }) {
   const now = ports.get(over ?? port ?? '');
   const jack = useMemo(() => (id: string): Jack => (id === port ? PICKED : group !== null && ports.get(id)?.group.id === group ? SHOWN : PLAIN), [port, group, ports]);
   const upright = width > 700;
-  const how = width ? drawnBoth(t, { front: boxesOf(t, 'front'), rear: boxesOf(t, 'rear') }, width, upright ? 72 : 0, 40) : null;
+  const how = width ? drawnBoth(t, { front: across(t, 'front'), rear: across(t, 'rear') }, width, upright ? 72 : 0, 40) : null;
   // Beside each other they stand level, even when only one has names printed above it.
   const level = how?.beside ? Math.max(topOf(t, 'front', how.front.scale), topOf(t, 'rear', how.rear.scale)) : 0;
   const pickable = SIDES.find(({ side }) => boxesOf(t, side).length > 0)?.side;

@@ -1,12 +1,12 @@
 // The racks themselves: posts, rails with square holes, roofs, plinths, wall brackets and shelves.
 import { RACK_UNIT } from '../../../shared/make.ts';
-import { fitTape, type Measure } from '../faces.ts';
+import { fitTape, type Measure, type Rect } from '../../draw/faces.ts';
 import { BEAM_BACK, ENTRY, unitY, type Board, type RackSpot } from '../layout.ts';
 import { STEEL } from '../palette.ts';
 import type { V3 } from '../vec.ts';
 import { stick } from './device.ts';
 import type { Parts } from './parts.ts';
-import type { Rect, Solid } from './solid.ts';
+import type { Solid } from './solid.ts';
 
 const POST = 36;
 const DEEP = 40;

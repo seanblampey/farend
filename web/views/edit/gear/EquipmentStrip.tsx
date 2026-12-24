@@ -2,9 +2,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Template } from '../../../../shared/schema.ts';
 import { DeviceFace } from '../../../draw/Face.tsx';
+import { sideToShow } from '../../../draw/flat.ts';
 import { Button } from '../../../ui/index.ts';
 import { aboutBeside, fullName } from './catalogue.ts';
-import { seenFrom, sideToShow } from './describe.ts';
+import { seenFrom } from './describe.ts';
 import s from './gear.module.css';
 
 /** Room for one piece of 19-inch gear, or as much of something tall as fits. */

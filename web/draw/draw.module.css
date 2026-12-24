@@ -1,6 +1,9 @@
-.model { font-size: 4.6px; font-stretch: var(--narrow); font-weight: 480; }
+/* The widths and weights that print.ts measured. */
+.maker { font-stretch: 125%; font-weight: 760; }
+.model { font-stretch: 87.5%; font-weight: 540; }
 .tape { fill: #fbfdfc; }
-.tapeText { fill: #15191a; font-stretch: var(--narrow); font-weight: 660; }
+.tapeText { fill: #15191a; font-stretch: 87.5%; font-weight: 680; text-anchor: middle; }
+.screen { fill: #0d1415; stroke: #77848480; stroke-width: 0.7; }
 .number { font-stretch: var(--narrow); font-weight: 560; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .hole { fill: #15191a; stroke: #8f9b98; stroke-width: 0.35; }
 .notch { fill: #3e484b; }

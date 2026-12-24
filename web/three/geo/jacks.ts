@@ -1,9 +1,10 @@
 // The sockets. Each kind is modelled once, facing +z with its middle at the origin and its clip at the bottom, then repeated.
 import type { PortKind } from '../../../shared/schema.ts';
 import { PORT_SIZE } from '../../../shared/faceplate.ts';
+import type { Rect } from '../../draw/faces.ts';
 import { STEEL } from '../palette.ts';
 import type { V3 } from '../vec.ts';
-import { Solid, type Rect } from './solid.ts';
+import { Solid } from './solid.ts';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
 const cell = (k: PortKind): Rect => rect(-PORT_SIZE[k].w / 2, -PORT_SIZE[k].h / 2, PORT_SIZE[k].w / 2, PORT_SIZE[k].h / 2);

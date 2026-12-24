@@ -12,7 +12,8 @@ const FAST = { speed: 2500 };
 const REAR = { face: 'rear' } as const;
 
 const make = (model: string, extra: Partial<Template>): Template => makeTemplate({
-  id: `qnap-${model.toLowerCase()}`, maker: 'QNAP', model, kind: 'storage', source: `https://www.qnap.com/en-au/product/${model.toLowerCase()}/specs/hardware`, ...extra,
+  // A model number starts with how many drives it takes. The one-drive box has to be opened up to get at it.
+  id: `qnap-${model.toLowerCase()}`, maker: 'QNAP', model, kind: 'storage', drives: model === 'TS-133' ? 0 : Number(/(\d+)\d\d/.exec(model)![1]), source: `https://www.qnap.com/en-au/product/${model.toLowerCase()}/specs/hardware`, ...extra,
 });
 const desk = (model: string, finish: Finish, [width, height, depth]: Size, groups: PortGroup[]): Template => make(model, { form: 'desktop', finish, width, height, depth, groups });
 const rack = (model: string, units: number, depth: number, groups: PortGroup[]): Template => make(model, { units, height: units * RACK_UNIT - 0.8, depth, groups });

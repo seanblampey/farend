@@ -3,13 +3,13 @@ import { ChevronDown, Plus, TriangleAlert } from 'lucide-react';
 import { useId } from 'react';
 import { PortKind } from '../../../shared/schema.ts';
 import { PORT_KINDS } from '../../../shared/words.ts';
+import type { Side } from '../../draw/flat.ts';
+import { Socket } from '../../draw/Socket.tsx';
 import { Button, Menu, MenuItem, Tape } from '../../ui/index.ts';
 import type { Problem } from './checks.ts';
 import { addGroup, groupOf, placedByHand, spaceOut } from './draft.ts';
 import { groupAbout, namesOf, portWords } from './glance.ts';
 import { GroupFields } from './GroupFields.tsx';
-import type { Side } from './layout.ts';
-import { Socket } from './Socket.tsx';
 import type { Bench } from './useBench.ts';
 import s from './workshop.module.css';
 

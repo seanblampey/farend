@@ -107,7 +107,7 @@ function trimSite(s: Site, details: boolean, { say }: Secrets): Site {
     flag: '', notes: '', origin: 'person',
   });
   const template = (t: Template): Template => ({
-    id: t.id, maker: t.maker, model: t.model, kind: t.kind, form: t.form, units: t.units, width: t.width, height: t.height, depth: t.depth, finish: t.finish, groups: t.groups, source: '', custom: t.custom,
+    id: t.id, maker: t.maker, model: t.model, kind: t.kind, form: t.form, units: t.units, width: t.width, height: t.height, depth: t.depth, finish: t.finish, groups: t.groups, drives: t.drives, source: '', custom: t.custom,
   });
   // Photos show serial numbers, sticky notes and whoever was in the room, so they count as details.
   const photo = (p: Photo): Photo => ({ id: p.id, on: p.on, caption: say(p.caption), width: p.width, height: p.height, takenAt: p.takenAt, by: '' });

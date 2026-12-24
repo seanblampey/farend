@@ -3,8 +3,9 @@ import { printedLabel } from '../../../shared/faceplate.ts';
 import { RACK_UNIT, RACK_WIDTH, makeGroup, newId } from '../../../shared/make.ts';
 import { Template, type PortGroup, type PortKind } from '../../../shared/schema.ts';
 import { isPowerPort } from '../../../shared/words.ts';
+import type { Side } from '../../draw/flat.ts';
 import { passesOn } from './glance.ts';
-import { NEAT, clearSpot, spans, usable, type Side } from './layout.ts';
+import { NEAT, clearSpot, spans, usable } from './layout.ts';
 
 const round = (n: number): number => Math.round(n * 10) / 10;
 const clamp = (n: number, least: number, most: number): number => Math.min(Math.max(n, least), most);
@@ -197,6 +198,7 @@ export function drawable(t: Template, before: Template | null = null): Template 
   return {
     ...t, units: number(t.units, [0, 20, before?.units ?? 1]),
     width: number(t.width, [10, 1200, was('width', 100)], false), height: number(t.height, [5, 1200, was('height', 40)], false), depth: number(t.depth, [5, 1400, was('depth', 100)], false),
+    drives: t.drives == null ? null : number(t.drives, [0, 24, 0]),
     groups: t.groups.slice(0, 24).map((g) => {
       const old = before && groupOf(before, g.id);
       return {

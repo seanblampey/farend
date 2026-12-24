@@ -2,10 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Template } from '../../../shared/schema.ts';
 import { useSession } from '../../app/session.tsx';
+import { socketSide, type Side } from '../../draw/flat.ts';
 import { problems, stillEmpty, type Problem } from './checks.ts';
 import { drawable, groupOf, unchanged } from './draft.ts';
-import { facingSide } from './glance.ts';
-import type { Side } from './layout.ts';
 import { begin, redo, step, undo, type Steps } from './steps.ts';
 import { dropUnfinished, keepUnfinished, readUnfinished, type Unfinished } from './unfinished.ts';
 
@@ -44,7 +43,7 @@ export function useBench(which: Pick<Unfinished, 'at' | 'id'>, fresh: () => Temp
   const [left] = useState(() => readUnfinished(mode).find((u) => u.at === which.at && u.id === which.id) ?? null);
   const [steps, setSteps] = useState<Steps<Template>>(() => begin(left?.t ?? origin));
   const [picked, setPicked] = useState<string | null>(null);
-  const [facing, setFacing] = useState<Side>(() => facingSide(steps.now));
+  const [facing, setFacing] = useState<Side>(() => socketSide(steps.now));
   const [tried, setTried] = useState(false);
   const t = steps.now;
   const last = useRef<Template | null>(null);

@@ -1,12 +1,13 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { deviceLive, switchFor } from '../../../shared/live.ts';
+import { deviceLive, portsInUse, spareOn, switchFor } from '../../../shared/live.ts';
 import { aboutDevice, canAnswer, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
+import { boxesOf, socketSide } from '../../draw/flat.ts';
 import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { hasPortList } from '../share/ports/which.ts';
@@ -35,17 +36,20 @@ export function DeviceCard({ id }: { id: string }) {
   const of = { type: 'device', id } as const;
   const { state, host } = deviceLive(site, live, id);
   const ports = [...portsOf(t).values()];
-  const network = ports.filter((p) => !isPowerPort(p.kind));
   const outlets = ports.filter((p) => p.kind === 'outlet');
   const cables = l.cablesOf.get(id) ?? [];
-  const firstFree = network.find((p) => !l.cableAt.has(endKey(id, p.id)));
-  const only = network.length === 1 ? network[0] : null;
+  const { used, all } = portsInUse(site, live, d);
+  // With one port there is no list to make, and more to say about where it goes.
+  const only = all.length === 1 ? all[0] : null;
+  const spare = spareOn(site, live, d);
+  const free = isPanel(d) ? [] : [...spare.ports, ...spare.slots]; // the jacks of a panel mostly have a cable behind them already
+  const firstFree = free[0] ?? ports.find((p) => !isPowerPort(p.kind) && !l.cableAt.has(endKey(id, p.id)));
+  const side = socketSide(t);
   const path = pathToInternet(site, id);
   const stops = dependsOn(site, id);
   // Nothing in a patch panel can stop: it only comes out, with every cable through it.
   const [ifGone, thing] = isPanel(d) ? ['Take it out and', 'thing'] : ['If this stops,', 'other thing'];
   const fedBy = ports.filter((p) => takesPower(p.kind)).map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
-  const inUse = network.filter((p) => l.cableAt.has(endKey(id, p.id)) || (isPanel(d) && l.cableAt.has(endKey(id, p.id, 'back')))).length;
   const read = switchFor(site, live, id)?.readAt;
   const isOldNews = state === 'up' && !!read && !!live.lastScan && Date.parse(read) < Date.parse(live.lastScan.finishedAt);
   const remove = () => change([{ op: 'device.remove', id }], `${d.name} removed`);
@@ -80,9 +84,14 @@ export function DeviceCard({ id }: { id: string }) {
       {only && (l.cableAt.has(endKey(id, only.id)) ? <Section title="Plugged into"><RunView run={followFrom(site, { deviceId: id, portId: only.id })} /></Section>
         : <Section title="Plugged into" end={canEdit && <Button size="small" onClick={() => openEditor({ type: 'cable-new', from: { type: 'port', deviceId: id, portId: only.id, side: 'front' } })}>Connect it</Button>}><p className="quiet">Nobody has written down where its cable goes.</p></Section>)}
 
-      {network.length > 1 && (
-        <Section title="Ports" end={<span className="quiet num">{inUse} of {network.length} in use</span>}>
-          {t.form === 'rack' && network.length > 4 && <DeviceFace template={t} label={`The front of ${d.name}`} className={s.face} jack={(portId) => ({ plug: l.cableAt.get(endKey(id, portId))?.color ?? null, light: null })} />}
+      {all.length > 1 && (
+        <Section title="Ports" end={<span className="quiet num">{used.length} of {all.length} in use</span>}>
+          {t.form === 'rack' && boxesOf(t, side).length > 4 && (
+            <figure className={s.face}>
+              <DeviceFace template={t} side={side} label={`The ${side === 'rear' ? 'back' : 'front'} of ${d.name}`} jack={(portId) => ({ plug: l.cableAt.get(endKey(id, portId))?.color ?? null, light: null })} />
+              {side === 'rear' && <figcaption className="quiet">Seen from the back</figcaption>}
+            </figure>
+          )}
           <PortList d={d} />
           {isOldNews && <p className="quiet">Farend last asked it about its ports {ago(read, now)}, so the lights can be out of date.</p>}
         </Section>

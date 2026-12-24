@@ -73,10 +73,12 @@ describe('where sockets go on a face', () => {
     expect(Math.max(...front.map((b) => b.y + b.h))).toBeLessThan(43.651);
   });
 
-  it('keeps the name plate clear of ports that were put near the left', () => {
-    const near = faceplate(box([jacks('lan', 24, { rows: 2, x: 50 })]));
-    expect(near.plate.x + near.plate.w).toBeLessThan(50);
-    expect(faceplate(box([jacks('lan', 24, { rows: 2, x: 200 })])).plate.w).toBeGreaterThan(60);
+  it('keeps the left end of rack gear clear for its name, for as long as its ports leave room', () => {
+    const first = (n: number, p: Partial<Template> = {}) => Math.min(...faceplate(box([jacks('lan', n, { rows: 1 })], p)).front.map((b) => b.x));
+    expect(first(8)).toBeGreaterThan(90);
+    expect(first(28)).toBeLessThan(first(8));
+    expect(first(28)).toBeGreaterThan(20);
+    expect(first(8, { kind: 'patch-panel' })).toBeLessThan(90);
   });
 
   it('reads equipment saved before sockets could be placed up and down', () => {

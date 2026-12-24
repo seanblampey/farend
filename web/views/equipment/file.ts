@@ -27,7 +27,7 @@ export function readFile(text: string): Template {
   return { ...read.data, custom: true };
 }
 
-const content = (t: Template): string => JSON.stringify([t.maker, t.model, t.kind, t.form, t.units, t.width, t.height, t.depth, t.finish, t.groups]);
+const content = (t: Template): string => JSON.stringify([t.maker, t.model, t.kind, t.form, t.units, t.width, t.height, t.depth, t.finish, t.groups, t.drives]);
 
 /** Something with the same details may be here already. Otherwise it is new, under a new id if its own is taken. */
 export function settle(t: Template, mine: Template[]): { already: Template } | { add: Template } {

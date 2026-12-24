@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cable, Device, Host, SeenLink, Site, SiteLive, SwitchPort } from '../schema.ts';
-import { freePorts, portLive, spareOn, spareWords } from './state.ts';
+import { freePorts, portLive, portsInUse, spareOn, spareWords } from './state.ts';
 import { switchFor } from './switches.ts';
 import { CORE, CORE_HOST, cord, device, host, live, mac, port, seenLink, siteOf, view } from './test-kit.ts';
 
@@ -161,5 +161,30 @@ describe('ports somebody could use', () => {
   ])('says so in a few words: %o', (core, cables, said) => {
     const { site, now } = bench({ core, cables, ports: [] });
     expect(spareWords(spareOn(site, now, site.devices[0]))).toBe(said);
+  });
+});
+
+describe('how many ports are in use', () => {
+  const told = ({ site, now }: ReturnType<typeof bench>, i = 0): string => { const { used, all } = portsInUse(site, now, site.devices[i]); return `${used.map((p) => p.id).join(' ')} of ${all.length}`; };
+  it('counts a cable in the record, and a link nobody has recorded, but not a port turned off', () => {
+    const b = bench({ core: { templateId: 'gen-switch-8' }, cables: [cord('sw/lan-1', 'Till 9')], ports: [port(1), port(2, { up: true }), port(3, { enabled: false }), port(4)] });
+    expect(told(b)).toBe('lan-1 lan-2 of 8');
+  });
+  it('leaves out USB and the port for managing it until something is plugged in there', () => {
+    const server = (...cables: Cable[]) => bench({ core: { templateId: 'gen-server-1u', kind: 'server' }, cables, ports: [] });
+    expect(told(server(cord('sw/nic-1', 'Shed')))).toBe('nic-1 of 4');
+    expect(told(server(cord('sw/nic-1', 'Shed'), cord('sw/usb-1', 'Battery backup'), cord('sw/mgmt-1', 'Yard')))).toBe('usb-1 nic-1 mgmt-1 of 6');
+  });
+  it('counts the only port there is, whatever it is for, and never power', () => {
+    expect(told(bench({ core: { templateId: 'gen-ups-2u', kind: 'ups' }, cables: [cord('sw/net-1', 'Shed'), cord('sw/out-1', 'Core')], ports: [] }))).toBe('net-1 of 1');
+  });
+  it('counts a patch panel jack once, whichever side the cable is on', () => {
+    expect(told(bench({ devices: [device('panel', 'patch-panel')], cables: [cord('sw/lan-1', 'panel/p-1'), cord('panel/p-1/back', 'Shed'), cord('panel/p-2/back', 'Yard')], ports: [] }), 1)).toMatch(/^p-1 p-2 of \d+$/);
+  });
+  it('adds up with the free ones', () => {
+    const b = bench({ core: { templateId: 'gen-switch-24' }, cables: [cord('sw/lan-1', 'Till 9'), cord('sw/sfp-1', 'Shed')], ports: [port(2, { up: true })] });
+    const { used, all } = portsInUse(b.site, b.now, b.site.devices[0]);
+    const { ports, slots } = spareOn(b.site, b.now, b.site.devices[0]);
+    expect(used.length + ports.length + slots.length).toBe(all.length);
   });
 });

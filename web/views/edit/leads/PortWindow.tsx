@@ -6,7 +6,7 @@ import { EMPTY_NOTE } from '../../../../shared/make.ts';
 import type { Device, PortNote } from '../../../../shared/schema.ts';
 import { isPowerPort } from '../../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { boxesOf } from '../../../draw/Face.tsx';
+import { boxesOf } from '../../../draw/flat.ts';
 import { Button, Check, Dialog, Field, TextArea, TextInput } from '../../../ui/index.ts';
 import { Gone } from './Gone.tsx';
 import { noteChanges, vlansOn } from './port-facts.ts';

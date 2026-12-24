@@ -4,11 +4,12 @@ import type { DeviceKind, Poe, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS, POE_WORDS, speedText } from '../../../../shared/words.ts';
 import { DeviceFace } from '../../../draw/Face.tsx';
 import { FINISH } from '../../../draw/finish.ts';
+import { socketSide } from '../../../draw/flat.ts';
 import { Button, Check, Field, Segments, Select, TextInput } from '../../../ui/index.ts';
 import { KindSelect } from './DeviceFields.tsx';
 import { aboutBeside, fullName } from './catalogue.ts';
 import s from './describe.module.css';
-import { LINES, asks, describe, describedName, seenFrom, socketSide, switchKind, type Answers, type Form, type Line } from './describe.ts';
+import { LINES, asks, describe, describedName, seenFrom, switchKind, type Answers, type Form, type Line } from './describe.ts';
 import { Stepper } from './Stepper.tsx';
 
 const SITS: Record<Form, string> = { rack: 'Rack', desktop: 'Desk', wall: 'Wall', ceiling: 'Ceiling' };

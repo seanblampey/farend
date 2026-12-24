@@ -56,18 +56,18 @@ export const UBIQUITI_GATEWAYS: Template[] = [
 
   /* gateways for a rack */
   rack('udm-pro', 'UDM-Pro', 285.6, [
-    jacks('lan', 8, { rows: 2, x: 332.6 }), jack('wan', '9 WAN', { x: 408.7, y: 22, role: 'wan' }), ...slotPair(10), inlet([401.6, 14.5]), backupPower('USP Connect', 65.1, 24.7)]),
+    jacks('lan', 8, { rows: 2, x: 332.6 }), jack('wan', '9 WAN', { x: 408.7, y: 22, role: 'wan' }), ...slotPair(10), inlet([401.6, 14.5]), backupPower('USP Connect', 65.1, 24.7)], { drives: 1 }),
   rack('udm-se', 'UDM-SE', 285.6, [
     jacks('lan', 2, { rows: 2, x: 330.1, poe: 'at' }), jacks('lan2', 6, { rows: 2, start: 3, x: 347.6, poe: 'af' }),
-    jack('wan', '9 WAN', { x: 408.7, y: 22, speed: 2500, role: 'wan' }), ...slotPair(10), inlet([400.4, 14.3]), backupPower('USP Connect', 65.1, 24.7)]),
+    jack('wan', '9 WAN', { x: 408.7, y: 22, speed: 2500, role: 'wan' }), ...slotPair(10), inlet([400.4, 14.3]), backupPower('USP Connect', 65.1, 24.7)], { drives: 1 }),
   rack('udm-pro-max', 'UDM-Pro-Max', 285.6, [
-    jacks('lan', 8, { rows: 2, x: 332.6 }), jack('wan', '9 WAN', { x: 408.7, y: 22, speed: 2500, role: 'wan' }), ...slotPair(10), inlet([399.6, 14.7]), backupPower('USP Connect', 65.1, 24.7)]),
+    jacks('lan', 8, { rows: 2, x: 332.6 }), jack('wan', '9 WAN', { x: 408.7, y: 22, speed: 2500, role: 'wan' }), ...slotPair(10), inlet([399.6, 14.7]), backupPower('USP Connect', 65.1, 24.7)], { drives: 2 }),
   rack('udm-beast', 'UDM-Beast', 325, [
     jacks('lan', 2, { rows: 2, x: 307.6 }), jacks('lan2', 6, { rows: 2, start: 3, block: 1, x: 328.9, speed: 10_000 }),
     jack('wan', '9 WAN', { ...onTop, x: 388.1, y: 9, speed: 10_000, role: 'wan' }), jack('lan3', '10', { x: 388.1, y: 23, speed: 10_000 }),
     slots('sfp', 2, { rows: 2, start: 11, x: 410.7, role: 'lan' }),
     slots('sfp28', 1, { ...onTop, labels: ['13 WAN'], x: 426.9, y: 11.6, speed: 25_000, role: 'wan' }), slots('sfp28b', 1, { start: 14, x: 426.9, y: 23, speed: 25_000, role: 'lan' }),
-    consolePort({ face: 'rear', x: 109.8, y: 21.7 }), inlet([399.6, 14.5]), backupPower('Redundant power', 65.1, 24.7)]),
+    consolePort({ face: 'rear', x: 109.8, y: 21.7 }), inlet([399.6, 14.5]), backupPower('Redundant power', 65.1, 24.7)], { drives: 2 }),
   // The mains outlet on the back is for a modem. The picture shows the American one.
   rack('uxg-pro', 'UXG-Pro', 285.6, [
     jack('wan', '1 WAN', { ...onTop, x: 408.4, y: 8.8, role: 'wan' }), jack('lan', '2', { x: 408.4, y: 23.3 }), ...slotPair(3),

@@ -1,7 +1,8 @@
 // The drawing on the bench. It is the editor: groups of ports are picked up and pulled along it, by mouse, finger or arrow keys.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { DEVICE_KINDS, capital } from '../../../shared/words.ts';
-import { boxesOf, type Jack } from '../../draw/Face.tsx';
+import type { Jack } from '../../draw/Face.tsx';
+import { across } from '../../draw/flat.ts';
 import s from './bench.module.css';
 import { BigFace } from './BigFace.tsx';
 import { callIt } from './checks.ts';
@@ -26,9 +27,9 @@ export function Board({ bench, onOpen }: { bench: Bench; onOpen: (id: string, by
   const upright = width > 700;
   const room = width - (upright ? 72 : 0);
   // It stays on screen on anything bigger than a phone, so there it is kept whole and low, even when that makes the names small.
-  // Where it folds on a phone depends on where the ports are, so the folds hold still while a group is being pulled.
+  // Where it folds on a phone depends on what is on it, so the folds hold still while a group is being pulled.
   const still = useRef<Drawn | null>(null);
-  const how = still.current ?? (width ? drawn(t, boxesOf(t, side), room, upright ? { tallest: tall, least: 0 } : {}) : null);
+  const how = still.current ?? (width ? drawn(t, across(t, side), room, upright ? { tallest: tall, least: 0 } : {}) : null);
   const held = all.find((x) => x.g.id === picked) ?? null;
   const wrong = new Set(bench.problems.filter((p) => p.group && !p.stops).map((p) => p.group));
 

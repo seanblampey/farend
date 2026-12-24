@@ -6,13 +6,14 @@ import { endKey, isPanel, lookup, poeText, portInfo, portName, runsOnPoe, templa
 import { dependsOnCable, farEnd, wholeRun } from '../../../shared/trace.ts';
 import { count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
+import { Socket } from '../../draw/Socket.tsx';
 import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Card, Checked, Find, MoreMenu } from './Card.tsx';
 import s from './inspect.module.css';
 import { Jump, Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
-import { Jack, RunView } from './RunView.tsx';
+import { RunView } from './RunView.tsx';
 import { StopsList } from './StopsList.tsx';
 import { WorthOn } from './Worth.tsx';
 
@@ -49,7 +50,7 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const seen = isOwn ? now.seen.map((h) => hostName(site, live, h)).filter((name, _, all) => all.length > 1 || name !== title) : [];
 
   return (
-    <Card subject={`${deviceId}/${portId}`} icon={<Jack plug={cable?.color ?? null} light={panel || power ? null : light.light} />} title={title}
+    <Card subject={`${deviceId}/${portId}`} icon={<Socket kind={info.kind} plug={cable?.color} light={panel ? null : light.light} />} title={title}
       sub={<><Tape look={cable?.status === 'flagged'}>{portName(site, deviceId, portId)}</Tape> on <Jump to={{ type: 'device', id: deviceId }}>{d.name}</Jump></>}
       menu={(
         <MoreMenu of={of} flagged={cable?.status === 'flagged'} onFlag={cable && (() => setFlagging(true))} onRemove={cable && (() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged'))} removeWords="Unplug it">

@@ -54,7 +54,7 @@ describe('every model', () => {
     expect(LIBRARY.slice(0, GENERIC.length)).toEqual(GENERIC);
   });
 
-  it('has every port inside the face, none overlapping, and none under the name', () => {
+  it('has every port inside the face and none overlapping', () => {
     for (const t of LIBRARY) {
       const f = faceplate(t);
       for (const side of [f.front, f.rear]) {
@@ -68,7 +68,6 @@ describe('every model', () => {
           expect(apart(side[i], side[j]), `${t.id}: ${side[i].id} overlaps ${side[j].id}`).toBe(true);
         }
       }
-      if (f.plate.w > 0) for (const p of f.front) expect(apart(f.plate, p), `${t.id}: ${p.id} is under the name`).toBe(true);
     }
   });
 

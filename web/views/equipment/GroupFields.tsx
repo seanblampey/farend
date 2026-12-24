@@ -4,6 +4,7 @@ import { useState, type MouseEvent, type ReactElement, type ReactNode } from 're
 import { printedLabel } from '../../../shared/faceplate.ts';
 import { PortKind, type Poe, type PortGroup } from '../../../shared/schema.ts';
 import { POE_WORDS, PORT_KINDS, isPowerPort, speedText } from '../../../shared/words.ts';
+import { Socket } from '../../draw/Socket.tsx';
 import { Button, Field, IconButton, Menu, MenuItem, Segments, Select, TextInput, say } from '../../ui/index.ts';
 import { CALLED, callIt } from './checks.ts';
 import { copyGroup, groupOf, hasNames, leftToRight, moveGroup, namesToText, place, putBack, removeGroup, setGroup, textToNames, toNames, toNumbers, withCount, withKind, withSide, withSpeed } from './draft.ts';
@@ -11,7 +12,6 @@ import { passesOn } from './glance.ts';
 import { spans } from './layout.ts';
 import { NumberBox } from './NumberBox.tsx';
 import { passOn } from './passOn.ts';
-import { Socket } from './Socket.tsx';
 import type { Bench } from './useBench.ts';
 import s from './workshop.module.css';
 

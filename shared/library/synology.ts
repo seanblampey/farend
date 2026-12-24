@@ -8,9 +8,15 @@ type Size = [width: number, height: number, depth: number];
 const FAST = { speed: 2500 };
 const REAR = { face: 'rear' } as const;
 
+/** Drives that slide out of the front. The smallest boxes have to be opened up to get at theirs. */
+const DRIVES: Record<string, number> = {
+  DS118: 0, DS124: 0, DS223j: 0, 'DS218+': 2, 'DS220+': 2, DS223: 2, 'DS224+': 2, 'DS225+': 2, 'DS720+': 2, 'DS723+': 2, 'DS725+': 2,
+  'DS420+': 4, DS423: 4, 'DS423+': 4, 'DS425+': 4, 'DS918+': 4, 'DS920+': 4, 'DS923+': 4, 'DS925+': 4, 'DS1520+': 5, 'DS1522+': 5, 'DS1525+': 5, 'DS1621+': 6, 'DS1821+': 8, 'DS1825+': 8,
+  'RS422+': 4, RS819: 4, 'RS822+': 4, 'RS822RP+': 4, 'RS1221+': 8, 'RS1221RP+': 8, 'RS2423+': 12,
+};
 const SHEETS = 'https://global.download.synology.com/download/Document/Hardware/DataSheet';
 const make = (range: string, year: number, model: string, file: string, extra: Partial<Template>): Template => makeTemplate({
-  id: `synology-${model.toLowerCase().replace('+', '-plus')}`, maker: 'Synology', model, kind: 'storage',
+  id: `synology-${model.toLowerCase().replace('+', '-plus')}`, maker: 'Synology', model, kind: 'storage', drives: DRIVES[model],
   source: `${SHEETS}/${range}/${year}-year/${model}/enu/${file}_Data_Sheet_enu.pdf`, ...extra,
 });
 const desk = (year: number, model: string, [width, height, depth]: Size, groups: PortGroup[], file = `Synology_${model}`): Template =>

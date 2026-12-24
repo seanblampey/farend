@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { faceplate } from '../../shared/faceplate.ts';
 import { GENERIC } from '../../shared/library/generic.ts';
 import { LIBRARY } from '../../shared/library/index.ts';
+import { RACK_UNIT, RACK_WIDTH, makeTemplate } from '../../shared/make.ts';
 import type { DeviceKind, Template } from '../../shared/schema.ts';
-import { fitTape, gaps, jackPrint, jackRect, layFace, wantsTape, wordsRoom, wrap, type Measure } from './faces.ts';
-import type { Rect } from './geo/solid.ts';
+import { fitTape, gaps, jackPrint, jackRect, layFace, wantsTape, wordsRoom, wrap, type Measure, type Rect } from './faces.ts';
 
 const measure: Measure = (text) => text.length * 0.52;
 const hits = (a: Rect, b: Rect): boolean => a.x0 < b.x1 - 0.01 && a.x1 > b.x0 + 0.01 && a.y0 < b.y1 - 0.01 && a.y1 > b.y0 + 0.01;
@@ -40,6 +40,30 @@ describe('laying out a face', () => {
     expect(face('gen-storage-2u').bays.length).toBe(8);
     expect(face('gen-storage').bays.length).toBeGreaterThanOrEqual(2);
     expect(face('gen-ups-2u').screen).not.toBeNull();
+  });
+  it('draws as many drives as a type says it has, with its name still on it', () => {
+    const known = LIBRARY.filter((t) => t.drives != null);
+    expect(known.length).toBeGreaterThan(60);
+    for (const t of known) {
+      const f = layFace({ name: 'Backup storage', kind: t.kind }, t, faceplate(t), 'front', measure);
+      expect(f.bays, t.id).toHaveLength(t.drives!);
+      expect(f.tape, t.id).not.toBeNull();
+    }
+  });
+  it('fits up to 24 drives in a rack, inside the edges and clear of each other', () => {
+    for (const units of [1, 2, 3, 4]) for (const inches of [19, 10] as const) for (let n = 0; n <= 24; n++) {
+      const t = makeTemplate({ id: 'x', maker: '', model: 'X', kind: 'storage', units, width: RACK_WIDTH[inches], height: units * RACK_UNIT - 0.8, drives: n });
+      const { bays } = layFace({ name: 'Backup storage', kind: 'storage' }, t, faceplate(t), 'front', measure);
+      // A single unit has room for a dozen of the small ones, and a 10-inch one for half that.
+      const [least, most] = inches === 19 ? [units === 1 ? 12 : 24, 24] : [units === 1 ? 6 : 12, 24];
+      expect(bays.length, `${n} in ${units} units, ${inches}-inch`).toBeGreaterThanOrEqual(Math.min(n, least));
+      expect(bays.length, `${n} in ${units} units, ${inches}-inch`).toBeLessThanOrEqual(Math.min(n, most));
+      bays.forEach((b, i) => {
+        expect(b.x0).toBeGreaterThan(-t.width / 2 + 16 * (inches / 19)); expect(b.x1).toBeLessThan(t.width / 2 - 16 * (inches / 19));
+        expect(b.y0).toBeGreaterThanOrEqual(0); expect(b.y1).toBeLessThanOrEqual(t.height);
+        for (const c of bays.slice(i + 1)) expect(hits(b, c)).toBe(false);
+      });
+    }
   });
   it('leaves the tape off a tidy that is only called a tidy', () => {
     const t = GENERIC.find((x) => x.id === 'gen-tidy-1u')!;
@@ -78,6 +102,8 @@ describe('printing beside a jack', () => {
   it('has no lights on a patch panel or by a power socket', () => {
     const at = (id: string, port: string) => { const t = LIBRARY.find((x) => x.id === id)!; const p = faceplate(t); return jackPrint([...p.front, ...p.rear].find((j) => j.id === port)!, t, number); };
     expect(at('gen-panel-24', 'p-1').light).toBeNull();
+    expect(at('gen-server-1u', 'psu-1').light).toBeNull();
+    expect(at('gen-server-1u', 'usb-1').light).toBeNull();
     expect(at('gen-switch-24', 'lan-1').light).not.toBeNull();
   });
   it("finds room for somebody's own words clear of the jacks and the numbers, or says there is none", () => {

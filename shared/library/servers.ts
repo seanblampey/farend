@@ -53,7 +53,8 @@ const DELL_SERVERS: Template[] = [
 
 const hpe = (model: string, sheet: string, extra: Partial<Template>): Template =>
   make('HPE', `hpe-${model.toLowerCase().replaceAll(' ', '-')}`, `ProLiant ${model}`, `https://support.hpe.com/hpesc/public/api/document/${sheet}`, extra);
-const micro = (height: number, width: number, depth: number, groups: PortGroup[]): Partial<Template> => ({ form: 'desktop', height, width, depth, groups });
+/** The drives are behind a door. */
+const micro = (height: number, width: number, depth: number, groups: PortGroup[]): Partial<Template> => ({ form: 'desktop', height, width, depth, drives: 0, groups });
 
 const DL20 = [spaced(2, 135.4, 27.5), rearUsb(2, 176.9, { y: 31, block: 1 }), mains(1, { x: 406, y: 12.7 })];
 /** Its management jack was an extra. */

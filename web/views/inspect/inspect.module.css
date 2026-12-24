@@ -47,7 +47,9 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .space::before { content: ''; position: absolute; }
 .free { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .free > button { margin-right: -6px; }
-.face { width: 100%; height: auto; border-radius: 2px; }
+.face { display: grid; gap: 4px; }
+.face svg { width: 100%; height: auto; border-radius: 2px; }
+.face figcaption { font-size: var(--t-small); }
 
 /* gear with no place yet */
 .waiting { display: grid; gap: 2px; }

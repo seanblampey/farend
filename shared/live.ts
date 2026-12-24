@@ -4,7 +4,7 @@ export type { DeviceLive, HostMatch, PortLive, Sentence, Suggestion, Target } fr
 export { deviceLive, matchHosts } from './live/match.ts';
 export { switchFor } from './live/switches.ts';
 export { matchPorts } from './live/ports.ts';
-export { portLive, spareOn, spareWords, type Spare } from './live/state.ts';
+export { portLive, portsInUse, spareOn, spareWords, type Spare } from './live/state.ts';
 export { twinsOf } from './live/equipment.ts';
 export { bareJack, hostName, type BareJack } from './live/jack.ts';
 export { suggestions } from './live/suggest/index.ts';

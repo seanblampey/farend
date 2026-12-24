@@ -1,6 +1,6 @@
 // Every port on a device and what is on its far end. Free ports are counted, and listed when asked for.
 import { useMemo, useState } from 'react';
-import { bareJack, portLive, spareOn, spareWords } from '../../../shared/live.ts';
+import { bareJack, portLive, portsInUse, spareOn, spareWords } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, portName, portsOf, templateOf } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
@@ -8,9 +8,9 @@ import { farEnd, wholeRun } from '../../../shared/trace.ts';
 import { count, isPowerPort, speedText, wattsText } from '../../../shared/words.ts';
 import { sameTarget } from '../../app/where.ts';
 import { useSite } from '../../app/site.tsx';
+import { Socket } from '../../draw/Socket.tsx';
 import { Button, Tape } from '../../ui/index.ts';
 import s from './inspect.module.css';
-import { Jack } from './RunView.tsx';
 
 export function PortList({ d, power = false }: { d: Device; /** List the power outlets instead of the network ports. */ power?: boolean }) {
   const site = useSite((x) => x.site);
@@ -21,13 +21,14 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
   const rows = useMemo(() => {
     const l = lookup(site);
     const panel = isPanel(d);
+    const using = new Set(portsInUse(site, live, d).used.map((p) => p.id));
     return [...portsOf(templateOf(site, d)).values()].filter((p) => (power ? p.kind === 'outlet' : !isPowerPort(p.kind))).map((p) => {
       const cable = l.cableAt.get(endKey(d.id, p.id)) ?? (panel ? l.cableAt.get(endKey(d.id, p.id, 'back')) : undefined);
       const far = panel ? bothEnds(d.id, p.id) : farEnd(site, { deviceId: d.id, portId: p.id });
       const now = portLive(site, live, d.id, p.id);
       const bare = cable ? null : bareJack(site, live, { deviceId: d.id, portId: p.id });
       return {
-        id: p.id, name: portName(site, d.id, p.id), cable, used: !!cable || bare?.state === 'seen',
+        id: p.id, name: portName(site, d.id, p.id), kind: p.kind, cable, used: !!cable || using.has(p.id),
         title: far.title || bare?.title, detail: far.detail || (bare?.state === 'seen' ? 'No cable is recorded' : ''),
         light: panel || power ? null : portLight(site, live, d.id, p.id),
         speed: now.state === 'up' ? speedText(now.port?.speed ?? null) : '', watts: now.powering ? wattsText(now.port?.watts ?? null) : '',
@@ -56,7 +57,7 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
           return (
             <li key={r.id}>
               <button type="button" className={s.port} data-on={on || undefined} data-free={!r.used || undefined} aria-current={on || undefined} onClick={() => select(at)}>
-                <Jack plug={r.cable?.color ?? null} light={r.light?.light} />
+                <Socket kind={r.kind} plug={r.cable?.color} light={r.light?.light} />
                 <Tape>{r.name}</Tape>
                 <span className={s.rowText}><span className={s.rowTitle}>{r.title}</span>{r.detail && <span className={s.rowDetail}>{r.detail}</span>}{r.light && <span className="only-read-aloud">{r.light.words}</span>}</span>
                 {(r.speed || r.watts) && <span className={`${s.rowEnd} num`}>{r.speed}{r.watts && <span>{r.watts}</span>}</span>}

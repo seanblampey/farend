@@ -4,6 +4,7 @@ import { standIn } from '../../../../shared/library/index.ts';
 import { RACK_UNIT, RACK_WIDTH, makeGroup, makeTemplate } from '../../../../shared/make.ts';
 import type { DeviceKind, Poe, PortGroup, Template } from '../../../../shared/schema.ts';
 import { DEVICE_KINDS, count, isRackBit, midSentence, takesPower } from '../../../../shared/words.ts';
+import type { Side } from '../../../draw/flat.ts';
 import { networkGroups } from './catalogue.ts';
 
 export type Form = Template['form'];
@@ -161,13 +162,5 @@ export function describe(a: Answers, id: string): Template {
   return makeTemplate({ ...base, width: Math.min(1200, Math.max(size.width, width)), height: Math.max(size.height, height), depth: size.depth });
 }
 
-/** Where its sockets are. 'rear' only when every one of them is round the back. */
-export function socketSide(t: Template): 'front' | 'rear' {
-  const plugs = t.groups.filter((g) => g.kind !== 'usb' && g.kind !== 'console' && !takesPower(g.kind));
-  return plugs.length && plugs.every((g) => g.face === 'rear') ? 'rear' : 'front';
-}
-
-/** Side of a type worth looking at: the one with its sockets, which on small boxes and battery backups is the back. Servers and storage in a rack show their drives. */
-export const sideToShow = (t: Template): 'front' | 'rear' => (t.form === 'rack' && (t.kind === 'server' || t.kind === 'storage') ? 'front' : socketSide(t));
 /** What is said about a type, which mentions it when the drawing is of its back. */
-export const seenFrom = (side: 'front' | 'rear', about: string): string => (side === 'front' ? about : about ? `${about}, seen from the back` : 'Seen from the back');
+export const seenFrom = (side: Side, about: string): string => (side === 'front' ? about : about ? `${about}, seen from the back` : 'Seen from the back');

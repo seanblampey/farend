@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Rect } from '../../draw/faces.ts';
 import { insideOut } from './inside-out.ts';
-import { Solid, cutHoles, type Rect } from './solid.ts';
+import { Solid, cutHoles } from './solid.ts';
 
 const area = (r: Rect) => (r.x1 - r.x0) * (r.y1 - r.y0);
 const total = (rs: Rect[]) => rs.reduce((s, r) => s + area(r), 0);

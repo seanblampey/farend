@@ -3,10 +3,11 @@ import { useEffect } from 'react';
 import type { Template } from '../../../shared/schema.ts';
 import { DEVICE_KINDS } from '../../../shared/words.ts';
 import { useSession } from '../../app/session.tsx';
+import { sideToShow } from '../../draw/flat.ts';
 import { Button, ButtonLink, say } from '../../ui/index.ts';
 import { writeAddress, type Browse } from './address.ts';
 import { Gear } from './Gear.tsx';
-import { facingSide, fullName } from './glance.ts';
+import { fullName } from './glance.ts';
 import { EMPTY_CASE, startAt } from './starts.ts';
 import { dropUnfinished, keepUnfinished, rehomeUnfinished, useUnfinished, type Unfinished } from './unfinished.ts';
 import type { Mine } from './useMine.ts';
@@ -29,7 +30,7 @@ export function LeftOnBench({ types, browse, mine }: { types: Template[]; browse
     <ul className={s.left} aria-label="Left on the bench">
       {left.map((u) => (
         <li key={`${u.at} ${u.id}`}>
-          <span style={{ width: Math.min(150, (34 * u.t.width) / u.t.height) }} aria-hidden="true"><svg viewBox={`-1 -1 ${u.t.width + 2} ${u.t.height + 2}`}><Gear template={u.t} side={facingSide(u.t)} /></svg></span>
+          <span style={{ width: Math.min(150, (34 * u.t.width) / u.t.height) }} aria-hidden="true"><svg viewBox={`-1 -1 ${u.t.width + 2} ${u.t.height + 2}`}><Gear template={u.t} side={sideToShow(u.t)} /></svg></span>
           <p>You haven’t finished {u.at === 'change' && 'changing '}{working(u)}</p>
           <div className={s.leftDo}>
             <ButtonLink size="small" look="solid" to={writeAddress(browse, u.at === 'make' ? { at: 'make', from: u.id } : { at: 'change', id: u.id })}>Carry on</ButtonLink>

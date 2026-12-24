@@ -2,13 +2,13 @@
 import { useId, type ReactNode } from 'react';
 import type { PortBox } from '../../../shared/faceplate.ts';
 import type { Template } from '../../../shared/schema.ts';
-import { boxesOf, type Jack } from '../../draw/Face.tsx';
+import type { Jack } from '../../draw/Face.tsx';
+import { boxesOf, type Side } from '../../draw/flat.ts';
 import s from './big.module.css';
 import { tear, unprinted, type Drawn, type Strip } from './folds.ts';
 import { Gear } from './Gear.tsx';
 import { pathOf } from './wall.ts';
 
-export type Side = 'front' | 'rear';
 type Props = {
   t: Template;
   side: Side;

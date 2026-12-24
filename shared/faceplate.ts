@@ -21,14 +21,10 @@ export type PortBox = {
 };
 
 export type Faceplate = {
-  width: number;
-  height: number;
   /** Width of each mounting ear. 0 for gear that does not bolt to a rack. */
   ear: number;
   front: PortBox[];
   rear: PortBox[];
-  /** Free space for the maker and model names. w is 0 when there is no room. */
-  plate: { x: number; y: number; w: number; h: number };
 };
 
 export const PORT_SIZE: Record<PortKind, { w: number; h: number }> = {
@@ -171,11 +167,12 @@ export function faceplate(t: Template): Faceplate {
   const rear = t.groups.filter((g) => g.face === 'rear');
 
   const natural = front.filter((g) => g.x == null).reduce((s, g) => s + naturalWidth(g) + GROUP_GAP, 0) - GROUP_GAP;
-  const wanted = spread ? 0 : t.form === 'rack' ? 66 : 0;
-  /** Ports placed by hand can start anywhere, and the names have to stop short of them. */
+  const beside = GROUP_GAP * 0.6;
+  /** Ports placed by hand can start anywhere. */
   const firstPlaced = Math.min(right, ...front.flatMap((g) => g.x ?? []));
-  const plateW = front.length === 0 ? Math.min(150, right - left) : Math.max(0, Math.min(wanted, right - left - natural - GROUP_GAP, firstPlaced - left - GROUP_GAP * 0.6));
-  const start = left + (plateW > 0 ? plateW + (front.length ? GROUP_GAP * 0.6 : 0) : 0);
+  /** Rack gear keeps its left end clear for its name, as far as its ports leave room. */
+  const clear = t.form === 'rack' && !spread ? Math.min(66, right - left - natural - GROUP_GAP, firstPlaced - left - beside) : 0;
+  const start = left + (clear > 0 ? clear + beside : 0);
 
   let frontBoxes = layFace(t, front, start, right, spread);
   if (t.form !== 'rack' && frontBoxes.length && front.every((g) => g.x == null)) {
@@ -185,12 +182,7 @@ export function faceplate(t: Template): Faceplate {
     const shift = (t.width - (hi - lo)) / 2 - lo;
     frontBoxes = frontBoxes.map((b) => ({ ...b, x: b.x + shift }));
   }
-  const plate: Faceplate = {
-    width: t.width, height: t.height, ear,
-    front: named(frontBoxes, t.height),
-    rear: named(layFace(t, rear, left, right, false), t.height),
-    plate: { x: left, y: t.height * 0.18, w: plateW, h: t.height * 0.64 },
-  };
+  const plate: Faceplate = { ear, front: named(frontBoxes, t.height), rear: named(layFace(t, rear, left, right, false), t.height) };
   cache.set(t, plate);
   return plate;
 }

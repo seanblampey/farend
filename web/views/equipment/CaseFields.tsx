@@ -13,12 +13,18 @@ import type { Bench } from './useBench.ts';
 import s from './workshop.module.css';
 
 const PAINTS = Object.keys(FINISH) as Template['finish'][];
+const HOLDS_DRIVES = new Set<Template['kind']>(['server', 'storage', 'recorder']);
 
 export function CaseFields({ bench }: { bench: Bench }) {
   const { t, change } = bench;
   const field = (name: keyof typeof CALLED, child: ReactElement<{ id?: string }>, hint?: ReactNode) => (
     <div data-field={name}><Field label={CALLED[name]} error={bench.problems.find((p) => p.stops && !p.group && p.field === name)?.words} hint={hint}>{child}</Field></div>
   );
+  // Drives are drawn on the front, and gear like this opens on the back, where its sockets are.
+  const drives = (n: number | null) => {
+    if (bench.side !== 'front') bench.turn('front');
+    change((now) => ({ ...now, drives: n }), 'drives');
+  };
   const size = (name: 'width' | 'height' | 'depth', min: number, max: number) => field(name, <NumberBox value={t[name]} min={min} max={max} unit="mm" onChange={(n) => change((now) => ({ ...now, [name]: n ?? NaN }), name)} />);
   return (
     <section className={s.case} aria-labelledby="bench-case">
@@ -31,6 +37,7 @@ export function CaseFields({ bench }: { bench: Bench }) {
           <Labelled label="Rack width"><Segments label="Rack width" value={String(inchesOf(t)) as '19' | '10'} onChange={(v) => change((now) => withInches(now, v === '10' ? 10 : 19))} options={[{ value: '19', label: '19-inch' }, { value: '10', label: '10-inch' }]} /></Labelled>
         </div>
       ) : <div className={s.sizes} data-three>{size('width', 10, 1200)}{size('height', 5, 1200)}{size('depth', 5, 1400)}</div>}
+      {(HOLDS_DRIVES.has(t.kind) || t.drives !== null) && field('drives', <NumberBox value={t.drives} min={0} max={24} mayBeEmpty buttons={{ less: 'One drive less', more: 'One drive more' }} onChange={drives} />, 'The ones that slide out. Leave it empty if you don’t know.')}
       <fieldset className={s.paints}>
         <legend>{CALLED.finish}<span>{capital(t.finish)}</span></legend>
         <div>

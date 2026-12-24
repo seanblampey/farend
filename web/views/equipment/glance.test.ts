@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../../../shared/library/index.ts';
 import { makeGroup, makeTemplate } from '../../../shared/make.ts';
 import type { Template } from '../../../shared/schema.ts';
-import { facingSide, fastest, fullName, groupAbout, groupWords, inFacts, mm, namesOf, portCount, portLines, sizeLine } from './glance.ts';
+import { fastest, fullName, groupAbout, groupWords, inFacts, mm, namesOf, portCount, portLines, sizeLine } from './glance.ts';
 
 const lib = (id: string): Template => LIBRARY.find((t) => t.id === id)!;
 
@@ -54,17 +54,6 @@ describe('what a type says at a glance', () => {
     expect(lines(inFacts('9 ports at 1 Gb, 8 with PoE+'))).toEqual(['9\u00a0ports\u00a0at\u00a01\u00a0Gb,', '8\u00a0with\u00a0PoE+']);
     expect(inFacts('1 port at 2.5 Gb with PoE++')).toContain(' ');
     expect(inFacts('34 mm high, 118 mm deep').replaceAll('\u00a0', ' ')).toBe('34 mm high, 118 mm deep');
-  });
-
-  it('shows the back of gear that keeps its sockets there', () => {
-    expect(facingSide(lib('ubnt-ucg-ultra'))).toBe('rear');
-    expect(facingSide(lib('ubnt-u6-pro'))).toBe('rear');
-    expect(facingSide(lib('gen-switch-8'))).toBe('front');
-    expect(facingSide(lib('gen-switch-24'))).toBe('front');
-    expect(facingSide(lib('gen-server-1u'))).toBe('rear'); // two USB ports on the front are not what anyone is looking for
-    expect(facingSide(lib('gen-ups-2u'))).toBe('rear');
-    expect(facingSide(lib('gen-pdu-1u'))).toBe('front'); // its outlets
-    expect(facingSide(lib('gen-blank-1u'))).toBe('front');
   });
 });
 

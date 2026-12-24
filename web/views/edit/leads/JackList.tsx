@@ -1,8 +1,8 @@
 // The ports on a device as a list: the way in for the keyboard, screen readers and small screens.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { count } from '../../../../shared/words.ts';
+import { Socket } from '../../../draw/Socket.tsx';
 import { Tape } from '../../../ui/index.ts';
-import { Jack as JackPicture } from '../../inspect/RunView.tsx';
 import { easyOnes, isOpen, type Jack, type Room } from './ends.ts';
 import s from './chooser.module.css';
 
@@ -21,6 +21,9 @@ type Props = {
 /** One tab stop for the whole list. Arrow keys move around it, and typing a number goes straight to that port. */
 export function JackList({ jacks, room, about, start, onChoose, onNear }: Props) {
   const free = jacks.filter((j) => room.own.includes(j) || easyOnes(room).includes(j));
+  // USB, the console and power go under a title of their own when there are ports as well, so the first list is the one the words above it counted.
+  const extra = room.free.length || room.slots.length ? free.filter((j) => room.rest.includes(j) || room.power.includes(j)) : [];
+  const main = free.filter((j) => !extra.includes(j));
   const taken = jacks.filter((j) => !isOpen(j));
   const [at, setAt] = useState(start || (jacks[0]?.id ?? ''));
   const box = useRef<HTMLDivElement>(null);
@@ -50,7 +53,7 @@ export function JackList({ jacks, room, about, start, onChoose, onNear }: Props)
     return (
       <li key={j.id} data-wide={isLong(j) || undefined}>
         <button type="button" className={s.jack} data-jack={j.id} data-taken={!open || undefined} tabIndex={at === j.id ? 0 : -1} data-arrive={at === j.id || undefined} aria-disabled={!open || undefined} onFocus={() => setAt(j.id)} onClick={() => onChoose(j.id)}>
-          <JackPicture plug={j.cable?.color ?? null} /><Tape>{j.name}</Tape><span className={s.jackWords}>{brief}</span>
+          <Socket kind={j.kind} plug={j.cable?.color} /><Tape>{j.name}</Tape><span className={s.jackWords}>{brief}</span>
         </button>
       </li>
     );
@@ -61,10 +64,12 @@ export function JackList({ jacks, room, about, start, onChoose, onNear }: Props)
     return list.length > 0 && <ul className={s.free} data-words={short.some((j) => about(j).brief) || undefined} style={{ '--letters': Math.max(2, ...short.map((j) => j.name.length)) } as CSSProperties}>{list.map(row)}</ul>;
   };
   const isNumber = (j: Jack): boolean => j.printed.length <= 3;
+  const freePart = (title: string, list: Jack[]) => list.length > 0 && <section><h4>{title}</h4>{freeRows(list.filter(isNumber))}{freeRows(list.filter((j) => !isNumber(j)))}</section>;
   const part = (title: string, list: Jack[]) => list.length > 0 && <section><h4>{title}</h4><ul className={s.taken}>{list.map(row)}</ul></section>;
   return (
     <div ref={box} className={s.lists} onKeyDown={onKeyDown} onPointerOver={point} onPointerLeave={() => onNear('')} onBlur={() => onNear('')}>
-      {free.length > 0 && <section><h4>Free</h4>{freeRows(free.filter(isNumber))}{freeRows(free.filter((j) => !isNumber(j)))}</section>}
+      {freePart('Free', main)}
+      {freePart('Other free sockets', extra)}
       {part('Turned off', room.off)}
       {part('Shares a port that is in use', room.shared)}
       {part('In use, but not in the record', room.seen)}

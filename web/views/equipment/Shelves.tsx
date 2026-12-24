@@ -2,7 +2,8 @@
 import { memo, useMemo } from 'react';
 import { Link } from 'wouter';
 import type { Template } from '../../../shared/schema.ts';
-import { facingSide, inFacts, portLines, sizeLine } from './glance.ts';
+import { sideToShow } from '../../draw/flat.ts';
+import { inFacts, portLines, sizeLine } from './glance.ts';
 import { Picture } from './Picture.tsx';
 import s from './wall.module.css';
 import { bays, cutDown, isWide } from './wall.ts';
@@ -33,7 +34,7 @@ export const Piece = memo(function Piece({ t, to, named, name = t.model, about }
           {about ? <span>{about}</span> : (
             <>
               {portLines(t).map((l) => <span key={l}>{inFacts(l)}</span>)}
-              <span className={s.size}>{inFacts(`${sizeLine(t)}${facingSide(t) === 'rear' ? ', seen from the back' : ''}${cutDown(t) ? ', cut short to fit here' : ''}`)}</span>
+              <span className={s.size}>{inFacts(`${sizeLine(t)}${sideToShow(t) === 'rear' ? ', seen from the back' : ''}${cutDown(t) ? ', cut short to fit here' : ''}`)}</span>
             </>
           )}
         </span>

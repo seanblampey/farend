@@ -61,7 +61,7 @@ export function lookup(site: Site): Lookup {
 
 const UNKNOWN: Template = {
   id: 'unknown', maker: '', model: 'Unknown equipment', kind: 'other', form: 'desktop', units: 0, width: 160, height: 30, depth: 110,
-  finish: 'graphite', groups: [], source: '', custom: false,
+  finish: 'graphite', groups: [], drives: null, source: '', custom: false,
 };
 
 export const templateOf = (site: Site, d: Device): Template => site.templates[d.templateId] ?? UNKNOWN;

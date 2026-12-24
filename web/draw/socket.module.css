@@ -1,0 +1,10 @@
+.socket { overflow: visible; }
+.hole { fill: #15191a; stroke: var(--line-2); stroke-width: 0.7; }
+.notch { fill: #3e484b; }
+.inside { fill: #6f7b7e; }
+.line { fill: none; stroke: #6f7b7e; stroke-width: 1.4; stroke-linecap: round; }
+.plug { stroke: rgb(10 14 15 / 0.45); stroke-width: 0.8; }
+.led { fill: var(--led-off); }
+.led[data-light='good'] { fill: var(--led-good); }
+.led[data-light='slow'] { fill: var(--led-slow); }
+.led[data-light='bad'] { fill: var(--led-bad); }

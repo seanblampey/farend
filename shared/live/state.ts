@@ -1,9 +1,9 @@
 // What a port is doing right now, as far as any switch can tell us.
 import type { PortInfo } from '../faceplate.ts';
-import { endKey, isPanel, lookup, templateOf } from '../lookup.ts';
+import { endKey, isPanel, lookup, portsOf, templateOf } from '../lookup.ts';
 import type { Device, Site, SiteLive, SwitchPort } from '../schema.ts';
 import { followFrom } from '../trace.ts';
-import { count } from '../words.ts';
+import { count, isPowerPort } from '../words.ts';
 import { CAGES, networkPorts, twinsOf } from './equipment.ts';
 import { matchHosts } from './match.ts';
 import { linksOn, seenThrough } from './network.ts';
@@ -84,20 +84,36 @@ export type Spare = {
   slots: PortInfo[];
 };
 
+/** A patch panel jack has a cable when there is one on either side of it. */
+function hasCable(site: Site, d: Device, portId: string): boolean {
+  const { cableAt } = lookup(site);
+  return cableAt.has(endKey(d.id, portId)) || (isPanel(d) && cableAt.has(endKey(d.id, portId, 'back')));
+}
+
 /** What could still be plugged in. Everything that counts free ports counts them here. */
 export function spareOn(site: Site, live: SiteLive, d: Device): Spare {
-  const { cableAt } = lookup(site);
   const t = templateOf(site, d);
   const all = networkPorts(t);
   const hasBoth = all.some((p) => p.kind === 'rj45');
-  const hasCable = (portId: string): boolean => cableAt.has(endKey(d.id, portId)) || (isPanel(d) && cableAt.has(endKey(d.id, portId, 'back')));
-  const isTaken = (portId: string | undefined): boolean => portId !== undefined && (hasCable(portId) || ['up', 'off'].includes(portLive(site, live, d.id, portId).state));
+  const isTaken = (portId: string | undefined): boolean => portId !== undefined && (hasCable(site, d, portId) || ['up', 'off'].includes(portLive(site, live, d.id, portId).state));
   const spare: Spare = { ports: [], slots: [] };
   // Of two sockets that share one port, only one can be used.
   for (const p of all) if (!isTaken(p.id) && !isTaken(twinsOf(t).get(p.id))) spare[hasBoth && CAGES.includes(p.kind) ? 'slots' : 'ports'].push(p);
   return spare;
 }
 export const freePorts = (site: Site, live: SiteLive, d: Device): PortInfo[] => spareOn(site, live, d).ports;
+
+/**
+ * The ports something is plugged into, whether or not its cable is in the record, out of the ones worth counting.
+ * USB, the console and the port for managing it are only worth counting once they are used, or when there is nothing else.
+ */
+export function portsInUse(site: Site, live: SiteLive, d: Device): { used: PortInfo[]; all: PortInfo[] } {
+  const ports = [...portsOf(templateOf(site, d)).values()].filter((p) => !isPowerPort(p.kind));
+  const isExtra = (p: PortInfo): boolean => p.kind === 'usb' || p.kind === 'console' || p.group.role === 'management';
+  const hasMore = ports.some((p) => !isExtra(p));
+  const used = new Set(ports.filter((p) => hasCable(site, d, p.id) || portLive(site, live, d.id, p.id).state === 'up'));
+  return { used: [...used], all: ports.filter((p) => used.has(p) || !hasMore || !isExtra(p)) };
+}
 
 /** '25 free ports, all with PoE, and 2 free SFP slots'. '' when there are none. */
 export function spareWords({ ports, slots }: Spare): string {

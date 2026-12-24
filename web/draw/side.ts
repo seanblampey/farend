@@ -2,9 +2,8 @@
 import { useEffect, useState } from 'react';
 import { facesBack, lookup, templateOf, unitsHigh } from '../../shared/lookup.ts';
 import type { Device, Site, Template } from '../../shared/schema.ts';
-import { boxesOf } from './Face.tsx';
+import { boxesOf, type Side } from './flat.ts';
 
-export type Side = 'front' | 'rear';
 type Jack = { deviceId: string; portId: string };
 export type InView = { d: Device; t: Template; /** The side of it that can be seen from here. */ face: Side };
 

@@ -90,6 +90,8 @@ const TemplateShape = {
   depth: z.number().min(5).max(1400),
   finish: z.enum(['black', 'graphite', 'silver', 'white', 'blue', 'red', 'beige']),
   groups: z.array(PortGroup).max(24),
+  /** How many drives slide out of the front. null when nobody has said, and the drawing has a guess. */
+  drives: z.int().min(0).max(24).nullable().default(null),
   /** Where the port layout was checked, or ''. */
   source: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]),
   custom: z.boolean(),

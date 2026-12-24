@@ -70,7 +70,7 @@ export function SlimRack({ site, rack, side = 'front', open, without = '', child
       if (d.place.side !== side) return <rect key={d.id} x={x + 1} y={y + 1} width={t.width - 2} height={t.height - 2} rx={2} className={s.behind} />;
       return (
         <g key={d.id} transform={`translate(${x} ${y})`} className={s.gear}>
-          <Face template={t} name={d.name} jack={(portId) => ({ plug: l.cableAt.get(endKey(d.id, portId))?.color ?? null, light: null })} />
+          <Face template={t} name={d.name} kind={d.kind} jack={(portId) => ({ plug: l.cableAt.get(endKey(d.id, portId))?.color ?? null, light: null })} />
         </g>
       );
     });

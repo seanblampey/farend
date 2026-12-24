@@ -1,6 +1,7 @@
 // Collects triangles and edges into one big mesh, so a whole room of equipment is drawn in a few calls.
 // Each corner carries its own colour, finish and the number of the thing it belongs to.
 import { BufferAttribute, BufferGeometry } from 'three';
+import type { Rect } from '../../draw/faces.ts';
 import type { V3 } from '../vec.ts';
 
 /** Surface patterns worked out in the shader, so they stay sharp at any distance. */
@@ -23,7 +24,6 @@ export type Paint = {
 };
 export const PLAIN: Paint = { color: '#24292b', rough: 0.5, metal: 0, pattern: 'plain', glass: 1, open: 1 };
 
-export type Rect = { x0: number; y0: number; x1: number; y1: number };
 export type Side6 = 'left' | 'right' | 'bottom' | 'top' | 'back' | 'front';
 export type Section = { z: number; w: number; h: number; /** 2 is an ellipse, higher is squarer. */ square?: number; x?: number; y?: number; open?: number };
 

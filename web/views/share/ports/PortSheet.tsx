@@ -2,7 +2,8 @@
 import { lookup, templateOf, unitAt, whereIs } from '../../../../shared/lookup.ts';
 import type { Site, Template } from '../../../../shared/schema.ts';
 import { RACK_WIDTH } from '../../../../shared/make.ts';
-import { DeviceFace, boxesOf } from '../../../draw/Face.tsx';
+import { DeviceFace } from '../../../draw/Face.tsx';
+import { socketSide } from '../../../draw/flat.ts';
 import { PLAIN, clipTo, titleSize, widthOf } from '../labels/fit.ts';
 import type { Area, Piece } from '../print/flow.ts';
 import type { Size } from '../print/paper.ts';
@@ -22,12 +23,9 @@ function faceOf(t: Template, paper: Size): Size {
   return { width: (t.width + 2) * scale, height: (t.height + 2) * scale };
 }
 
-/** The side with most of the ports on it. A server has its network ports on the back. */
-const sideOf = (t: Template): 'front' | 'rear' => (boxesOf(t, 'rear').length > boxesOf(t, 'front').length ? 'rear' : 'front');
-
 /** Where the lists go on the first page and the ones after it. */
 export function areas(t: Template, paper: Size): { first: Area & { top: number }; later: Area & { top: number } } {
-  const top = MARGIN + HEAD + 4 + faceOf(t, paper).height + (sideOf(t) === 'rear' ? 7.5 : 4);
+  const top = MARGIN + HEAD + 4 + faceOf(t, paper).height + (socketSide(t) === 'rear' ? 7.5 : 4);
   const under = MARGIN + LATER_HEAD + 3;
   return { first: { top, height: paper.height - top - MARGIN - FOOT, columns: 1 }, later: { top: under, height: paper.height - under - MARGIN - FOOT, columns: 1 } };
 }
@@ -38,7 +36,7 @@ export function PortSheet({ site, list, rows, paper, row, piece, page, pages, pr
   const t = templateOf(site, d);
   const face = faceOf(t, paper);
   const { first, later } = areas(t, paper);
-  const side = sideOf(t);
+  const side = socketSide(t);
   const colors = new Map(list.rows.map((r) => [r.key, (r.front ?? r.back)?.color ?? null]));
   // The unit and the address are what someone needs at the rack, so on a line that is too long the name of the rack gives way to them.
   const rack = d.place.type === 'rack' ? lookup(site).rack.get(d.place.rackId) : undefined;

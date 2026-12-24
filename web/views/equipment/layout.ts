@@ -2,8 +2,8 @@
 import { faceplate, leastHeight } from '../../../shared/faceplate.ts';
 import { makeTemplate } from '../../../shared/make.ts';
 import type { PortGroup, Template } from '../../../shared/schema.ts';
+import type { Side } from '../../draw/flat.ts';
 
-export type Side = PortGroup['face'];
 export type Span = { g: PortGroup; from: number; to: number };
 
 const sizes = new WeakMap<PortGroup, { w: number; h: number }>();

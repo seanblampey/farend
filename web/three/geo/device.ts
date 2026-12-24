@@ -2,13 +2,13 @@
 import type { PortBox } from '../../../shared/faceplate.ts';
 import type { PortKind } from '../../../shared/schema.ts';
 import { isPowerPort } from '../../../shared/words.ts';
-import { fitTape, jackPrint, jackRect, layFace, tall, wide, wordsRoom, type Face, type Measure } from '../faces.ts';
+import { fitTape, jackPrint, jackRect, layFace, tall, wide, wordsRoom, type Face, type Measure, type Rect } from '../../draw/faces.ts';
 import { LIP, PANEL_BACK, RING_ROD, isBrush, lugOf, ringsOn, shortOf, type DeviceSpot } from '../layout.ts';
 import { FINISH, STEEL, TAPE_INK, isPale, toned } from '../palette.ts';
 import { PORT_SIZE } from '../../../shared/faceplate.ts';
 import { add, mul, sub, unit, type V3 } from '../vec.ts';
 import type { Parts } from './parts.ts';
-import type { Paint, Rect } from './solid.ts';
+import type { Paint } from './solid.ts';
 
 const inset = (r: Rect, by: number): Rect => ({ x0: r.x0 + by, y0: r.y0 + by, x1: r.x1 - by, y1: r.y1 - by });
 /** A path with every corner rounded off, for bars that are bent rather than welded. */

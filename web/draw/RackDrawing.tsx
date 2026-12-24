@@ -2,14 +2,15 @@
 import { useMemo } from 'react';
 import type { Target } from '../../shared/live.ts';
 import { deviceLive } from '../../shared/live.ts';
-import { portLight } from '../../shared/light.ts';
+import { deviceLight, portLight } from '../../shared/light.ts';
 import { endKey, lookup, unitAt, unitsHigh } from '../../shared/lookup.ts';
 import { RACK_UNIT, RACK_WIDTH } from '../../shared/make.ts';
 import type { Device, Site, SiteLive } from '../../shared/schema.ts';
 import { DEVICE_KINDS, capital, isRackBit } from '../../shared/words.ts';
 import s from './draw.module.css';
-import { Face, boxesOf, type Jack } from './Face.tsx';
-import { inView, type InView, type Side } from './side.ts';
+import { Face, type Jack } from './Face.tsx';
+import { boxesOf, type Side } from './flat.ts';
+import { inView, type InView } from './side.ts';
 import { spreadOut } from './spread.ts';
 
 type RackDrawingProps = {
@@ -105,7 +106,7 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
           aria-label={onPick ? spoken(d) : undefined}
           onClick={onPick && ((e) => { e.stopPropagation(); onPick({ type: 'device', id: d.id }); })}
           onKeyDown={onPick && ((e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick({ type: 'device', id: d.id }); } })}>
-          <Face template={t} side={face} jack={jackOf({ d, t, face })} name={d.name} onPort={onPick && ((portId) => onPick({ type: 'port', deviceId: d.id, portId }))} />
+          <Face template={t} side={face} jack={jackOf({ d, t, face })} name={d.name} kind={d.kind} lamp={deviceLight(site, live, d.id).light} onPort={onPick && ((portId) => onPick({ type: 'port', deviceId: d.id, portId }))} />
           <rect x={-1} y={-1} width={t.width + 2} height={t.height + 2} rx={2.4} className={s.frame} />
         </g>
       ))}

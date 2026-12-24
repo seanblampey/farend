@@ -16,7 +16,3 @@
 .up i:last-child { border-bottom-width: 1px; }
 .across i::before { content: ''; position: absolute; inset: 4px 0 auto; border-top: 1px solid var(--line-2); }
 .up i::before { content: ''; position: absolute; inset: 0 auto 0 4px; border-left: 1px solid var(--line-2); }
-
-.socket { fill: #15191a; stroke: #8f9b98; stroke-width: 0.5; }
-.socket [data-inside] { fill: #6f7b7e; stroke: none; }
-.socket [data-line] { fill: none; stroke: #6f7b7e; stroke-width: 1.4; stroke-linecap: round; }

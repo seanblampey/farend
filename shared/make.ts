@@ -84,7 +84,7 @@ export function makeTemplate(p: Partial<Template> & { id: string; maker: string;
     width: form === 'rack' ? RACK_WIDTH[19] : 160,
     height: form === 'rack' ? units * RACK_UNIT - 0.8 : 30,
     depth: form === 'rack' ? 260 : 110,
-    finish: 'black', groups: [], source: '', custom: false, ...p,
+    finish: 'black', groups: [], drives: null, source: '', custom: false, ...p,
   };
 }
 

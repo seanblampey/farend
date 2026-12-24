@@ -89,12 +89,6 @@ export const FORMS: Record<Template['form'], { where: string; short: string }> =
   ceiling: { where: 'Fixes to a ceiling', short: 'On a ceiling' },
 };
 
-/** The side to show when there is only room for one: where the network plugs in, or failing that the power. Plenty of gear keeps all of it on the back, and its front would be a blank plate. */
-export function facingSide(t: Template): 'front' | 'rear' {
-  const main = [dataGroups(t), t.groups.filter((g) => g.kind === 'outlet'), t.groups].find((groups) => groups.length > 0) ?? [];
-  return main.length > 0 && main.every((g) => g.face === 'rear') ? 'rear' : 'front';
-}
-
 /** What is printed beside the ports of a group, with runs of numbers drawn together: ['1 to 24'], ['WAN', 'LAN 1 to 4']. */
 export function namesOf(g: PortGroup): string[] {
   const out: { text: string; stem: string; from: number; to: number }[] = [];

@@ -151,6 +151,12 @@ server, the website and the sample site run the same function, which gives insta
 
 **The 3D rack is plain three.js** behind the `RackScene` interface (`web/three/types.ts`). React never reaches inside.
 
+**Every drawing of a thing comes from the same layout.** `shared/faceplate.ts` says where each socket is, and
+`web/draw/faces.ts` finds room for the rest: name, maker, drives, screen, vents. The 3D rack and the flat drawings on
+screen and on paper all use both, so they can't disagree. `web/draw/flat.ts` picks the side to show when there is room for
+one: `sideToShow` to know a thing by, `socketSide` when it is about the ports. `Template.drives` is how many drives slide
+out of the front. null means nobody has said, and the drawing guesses.
+
 **The scanner** has eight steps, matching the eight wires:
 
 1. `network`: which networks this machine is on

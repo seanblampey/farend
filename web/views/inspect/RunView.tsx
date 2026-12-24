@@ -1,30 +1,19 @@
 // A cable run drawn as what it is: jack, lead, jack, lead, jack, in the leads' real colours.
 import { CircleHelp, Globe, MapPin, Repeat } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { portLight, type Light } from '../../../shared/light.ts';
+import { portLight } from '../../../shared/light.ts';
 import { sameTarget } from '../../app/where.ts';
 import { useSite } from '../../app/site.tsx';
-import { endKey, isPanel, lookup, portName, whereIs } from '../../../shared/lookup.ts';
+import { endKey, isPanel, lookup, portInfo, portName, whereIs } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
 import { networkMap, pathToInternet, type Run } from '../../../shared/trace.ts';
 import { DEVICE_KINDS, capital, leadWords } from '../../../shared/words.ts';
+import { Socket } from '../../draw/Socket.tsx';
 import { DeviceIcon, Tape } from '../../ui/index.ts';
 import s from './run.module.css';
 
 /** 'Yellow Cat 6, 2 m' or 'Black power lead, 1.5 m' */
 export const cableWords = (c: Cable): string => [leadWords(c.kind, c.color), c.meters != null && `${c.meters} m`].filter(Boolean).join(', ');
-
-/** A small jack: what is plugged in, and its light. */
-export function Jack({ plug, light }: { plug: string | null; light?: Light | null }) {
-  return (
-    <svg viewBox="0 0 22 20" width={22} height={20} className={s.jack} aria-hidden="true">
-      <rect x="1" y="1" width="20" height="14.500" rx="2" className={s.hole} />
-      <path d="M7.500 1.500h7v2h-7z" className={s.notch} />
-      {plug && <rect x="4" y="4.200" width="14" height="9" rx="1.200" fill={plug} className={s.plug} />}
-      {light && <rect x="15" y="17" width="6" height="3" rx="0.800" className={s.led} data-light={light} />}
-    </svg>
-  );
-}
 
 const Stop = ({ mark, on, onClick, children, detail }: { mark: ReactNode; on?: boolean; onClick?: () => void; children: ReactNode; detail?: ReactNode }) => {
   const inside = <><span className={s.mark}>{mark}</span><span className={s.words}><span className={s.name}>{children}</span>{detail && <span className={s.detail}>{detail}</span>}</span></>;
@@ -62,7 +51,7 @@ export function RunView({ run }: { run: Run }) {
         const cable = l.cableAt.get(endKey(st.deviceId, st.portId, st.side)) ?? l.cableAt.get(endKey(st.deviceId, st.portId, st.side === 'front' ? 'back' : 'front'));
         const at = { type: 'port', deviceId: d.id, portId: st.portId } as const;
         return (
-          <Stop key={`${st.deviceId}/${st.portId}/${i}`} mark={<Jack plug={cable?.color ?? null} light={panel ? null : portLight(site, live, d.id, st.portId).light} />} on={sameTarget(selected, at)} onClick={() => select(at)} detail={panel ? undefined : whereIs(site, d)}>
+          <Stop key={`${st.deviceId}/${st.portId}/${i}`} mark={<Socket kind={portInfo(site, d.id, st.portId)?.kind ?? 'rj45'} plug={cable?.color} light={panel ? null : portLight(site, live, d.id, st.portId).light} />} on={sameTarget(selected, at)} onClick={() => select(at)} detail={panel ? undefined : whereIs(site, d)}>
             {d.name} <Tape>{portName(site, d.id, st.portId)}</Tape>
           </Stop>
         );

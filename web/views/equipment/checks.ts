@@ -3,10 +3,11 @@ import { capital } from '../../../shared/words.ts';
 import type { z } from 'zod';
 import { faceplate, printedLabel, type PortBox } from '../../../shared/faceplate.ts';
 import { Template, type PortGroup } from '../../../shared/schema.ts';
+import type { Side } from '../../draw/flat.ts';
 import { drawable, finished, groupOf, hasNames, nextNumber, place, setGroup } from './draft.ts';
 import { safeSource } from './file.ts';
 import { namesOf } from './glance.ts';
-import { clearSpot, reach, sizeOf, spans, usable, type Side, type Span } from './layout.ts';
+import { clearSpot, reach, sizeOf, spans, usable, type Span } from './layout.ts';
 
 export type Problem = {
   /** The group it is about, or null when it is about the whole thing. */
@@ -38,7 +39,7 @@ const many = (g: PortGroup): boolean => g.count > 1;
 
 /** What each control is called, on the page and in a message about it. */
 export const CALLED = {
-  model: 'Name', maker: 'Maker', kind: 'What it is', form: 'Where it goes', units: 'Units high', width: 'Width', height: 'Height', depth: 'Depth', finish: 'Paint', source: 'Where you checked', groups: 'Ports',
+  model: 'Name', maker: 'Maker', kind: 'What it is', form: 'Where it goes', units: 'Units high', width: 'Width', height: 'Height', depth: 'Depth', finish: 'Paint', drives: 'Drives on the front', source: 'Where you checked', groups: 'Ports',
   count: 'How many', rows: 'Rows', order: 'Numbered', start: 'First number', prefix: 'Before the number', labels: 'Names', block: 'Gap after every', speed: 'Speed', poe: 'PoE', role: 'Used for', face: 'Side', x: 'From the left edge', y: 'From the top edge',
 } as const;
 

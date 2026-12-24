@@ -16,19 +16,10 @@
 /* The lead runs up behind both jacks, so it looks plugged in. */
 .line { position: relative; justify-self: center; align-self: stretch; width: 7px; min-height: 18px; display: block; margin: 0 auto; }
 .lead > .line { width: 7px; margin-left: calc((var(--col) - 7px) / 2); height: 14px; min-height: 0; }
-.line::before { content: ''; position: absolute; inset: -13px 0; background: var(--c); border-inline: 1px solid rgb(10 14 15 / 0.32); }
+.line::before { content: ''; position: absolute; inset: -13px 0; background: var(--c); border-inline: 1px solid color-mix(in srgb, var(--ink) 32%, var(--c)); } /* so a black lead still shows on a dark panel */
 .leadWords { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: var(--t-small); color: var(--ink-2); }
 
-.jack { overflow: visible; }
-.hole { fill: #15191a; stroke: var(--line-2); stroke-width: 0.7; }
-.notch { fill: #3e484b; }
-.plug { stroke: rgb(10 14 15 / 0.45); stroke-width: 0.8; }
-.led { fill: var(--led-off); }
-.led[data-light='good'] { fill: var(--led-good); }
-.led[data-light='slow'] { fill: var(--led-slow); }
-.led[data-light='bad'] { fill: var(--led-bad); }
-
 /* Icons sit on a small plate so the lead doesn't show through them. */
-.run[data-path] .mark, .mark:not(:has(.jack)) { position: relative; }
-.mark:not(:has(.jack))::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line-2); }
-.mark:not(:has(.jack)) > svg { position: relative; }
+.run[data-path] .mark, .mark:not(:has([data-socket])) { position: relative; }
+.mark:not(:has([data-socket]))::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line-2); }
+.mark:not(:has([data-socket])) > svg { position: relative; }

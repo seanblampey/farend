@@ -3,7 +3,8 @@ import { faceplate, portsOf } from '../../../../shared/faceplate.ts';
 import { LIBRARY, standIn } from '../../../../shared/library/index.ts';
 import { DeviceKind, Template } from '../../../../shared/schema.ts';
 import { takesPower } from '../../../../shared/words.ts';
-import { asks, describe, describedName, fromTyped, sideToShow, socketSide, startWith, switchKind, type Answers } from './describe.ts';
+import { socketSide } from '../../../draw/flat.ts';
+import { asks, describe, describedName, fromTyped, startWith, switchKind, type Answers } from './describe.ts';
 
 const make = (p: Partial<Answers> & { kind: DeviceKind }): Template => describe({ ...startWith(p.kind), ...p }, 't_test');
 
@@ -84,17 +85,9 @@ group('describing equipment', () => {
   });
 });
 
-it('shows the side of a box that has its sockets', () => {
-  const type = (model: string) => LIBRARY.find((t) => t.model === model) as Template;
-  expect(sideToShow(type('Firebox T45'))).toBe('rear');
-  expect(sideToShow(type('USW-24-PoE'))).toBe('front');
-  expect(sideToShow(type('Server'))).toBe('front');
-  expect(sideToShow(type('PowerEdge R740'))).toBe('front');
-  expect(sideToShow(type('DS220+'))).toBe('rear');
-  expect(sideToShow(type('U6-Lite'))).toBe('rear');
-  expect(sideToShow(type('U6-IW'))).toBe('front');
-  expect(sideToShow(make({ kind: 'ups' }))).toBe('rear');
-  expect(sideToShow(make({ kind: 'pdu' }))).toBe('front');
+it('draws a described box from the side with its sockets', () => {
+  expect(socketSide(make({ kind: 'ups' }))).toBe('rear');
+  expect(socketSide(make({ kind: 'pdu' }))).toBe('front');
   expect(socketSide(make({ kind: 'shelf' }))).toBe('front');
 });
 

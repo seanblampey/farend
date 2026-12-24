@@ -79,11 +79,14 @@ const keyFor = (path: string): string => `farend-sign ${path}`;
 function recall(path: string): string | null { try { return sessionStorage.getItem(keyFor(path)); } catch { return null; } }
 function remember(path: string, rackId: string): void { try { sessionStorage.setItem(keyFor(path), rackId); } catch { /* storage can be switched off */ } }
 
+/** A page with a title of its own in place of a rack. */
 const Plain = ({ name, note, children }: { name: string; note?: ReactNode; children: ReactNode }) => (
-  <div className={s.app}><Bar name={name} note={note} /><main>{children}</main></div>
+  <div className={s.app}><Bar name={name} note={note} titled /><main>{children}</main></div>
 );
 
-const Opening = () => <Plain name="Farend"><div className={s.opening}><Waiting>Opening the rack</Waiting></div></Plain>;
+const Opening = () => (
+  <div className={s.app}><Bar name="Farend" /><main><div className={s.opening}><Waiting>Opening the rack</Waiting></div></main></div>
+);
 
 /** The code opened nothing, or nothing answered. */
 function Shut({ problem, again }: { problem: BackendError; again: () => Promise<void> }) {

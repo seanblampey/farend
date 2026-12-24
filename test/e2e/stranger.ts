@@ -208,6 +208,7 @@ await step('A new code shuts out everyone with the old one, at once', async () =
   ash.expects(404);
   await hearsNews();
   await ash.sees('This code doesn’t open anything');
+  await ash.checksNames();
   const old = sign;
   sign = await sam.page.getByRole('link', { name: 'See what they see' }).getAttribute('href') ?? '';
   if (sign === old) throw new Error('The new code is the old one');

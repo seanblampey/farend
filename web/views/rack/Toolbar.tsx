@@ -1,15 +1,13 @@
 // The controls under the rack: lights, where you stand, and changing things.
 import { Cable, Ellipsis, FileImage, LayoutPanelTop, Maximize, PackagePlus, Pencil, Redo2, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { describeEnd } from '../../../shared/lookup.ts';
-import { portEnd } from '../../../shared/make.ts';
 import { JACKETS } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { useNarrow } from '../../app/wide.ts';
 import { Button, IconButton, LightSwitch, Menu, MenuItem, RackIcon, Segments } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import s from './rack.module.css';
-import type { End } from './useJoin.ts';
+import { joinWords, type useJoin } from './useJoin.ts';
 
 export type Angle = 'home' | 'front' | 'back';
 
@@ -66,12 +64,12 @@ export const EditBar = ({ words, bad }: { words: string; bad: boolean }) => (
   <DoingBar label="Editing the rack" words={words} bad={bad}><Button icon={<PackagePlus size={16} />} onClick={() => openEditor({ type: 'device-new' })}><span className={s.word}>Add equipment</span></Button></DoingBar>
 );
 
-export function ConnectBar({ from, color, onColor }: { from: End | null; color: string; onColor: (hex: string) => void }) {
+export function ConnectBar({ from, pulled, color, setColor }: ReturnType<typeof useJoin>) {
   const site = useSite((x) => x.site);
   return (
-    <DoingBar label="Connecting ports" words={from ? `From ${describeEnd(site, portEnd(from.deviceId, from.portId, from.side))}. Now pick the other end.` : 'Drag from one port to another, or pick both.'}>
+    <DoingBar label="Connecting ports" {...joinWords(site, from, pulled)}>
       <div role="radiogroup" aria-label="Colour of the lead" className={s.colours}>
-        {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => onColor(j.hex)} aria-label={j.name} /><span style={{ background: j.hex }} /></label>)}
+        {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => setColor(j.hex)} aria-label={j.name} /><span style={{ background: j.hex }} /></label>)}
       </div>
     </DoingBar>
   );

@@ -3,7 +3,8 @@
 import type { Built } from './build.ts';
 import { sight } from './frame.ts';
 import { Carry, Lead } from './hands.ts';
-import type { Marked } from './marks.ts';
+import type { Mark, Marked } from './marks.ts';
+import { JACKET_YELLOW } from './palette.ts';
 import { nearPort, pickAt, type Aim, type Things } from './pick.ts';
 import type { Events3D, Pick3D } from './types.ts';
 import type { Viewer } from './viewer.ts';
@@ -15,7 +16,11 @@ type Say = <K extends keyof Events3D>(event: K, value: Events3D[K]) => void;
 export class Grip {
   private carry: Carry | null = null;
   private lead: Lead | null = null;
+  /** Whether the page knows that a cable is being pulled. */
+  private told = false;
   private built: Built | null = null;
+  /** The colour of the cable being pulled. */
+  color = JACKET_YELLOW;
   private viewer: Viewer;
   private say: Say;
   /** Called when the outlines need doing again. */
@@ -30,7 +35,7 @@ export class Grip {
     if (mode === 'connect') {
       const jack = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.start);
       if (!jack) return false;
-      this.lead = new Lead(jack.it, built.objects);
+      this.lead = new Lead(jack.it, built, this.color);
       this.drag(aim);
       return true;
     }
@@ -44,8 +49,10 @@ export class Grip {
     if (!built) return;
     const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
     if (lead) {
-      const to = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.end);
-      viewer.pull(lead.draw(to?.it ?? null, ray, viewer.print, viewer.sides));
+      const news = lead.hold(nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.end)?.it ?? null);
+      viewer.pull(lead.draw(ray, viewer.print, viewer.sides));
+      if (news || !this.told) this.say('connect', { ...lead.ends, done: false });
+      this.told = true;
       this.changed();
     } else if (carry?.over(ray)) { this.sayMove(carry, false); this.changed(); }
   }
@@ -53,9 +60,9 @@ export class Grip {
   drop(keep: boolean): void {
     const { lead, carry } = this;
     if (lead) {
-      const made = keep ? lead.report() : null;
+      const { from, to } = lead.ends;
       this.clear(true);
-      if (made) this.say('connect', made);
+      this.say('connect', { from, to: keep ? to : null, done: true });
     } else if (carry?.held) {
       const { ok } = carry.landing;
       if (keep) this.sayMove(carry, true);
@@ -68,7 +75,7 @@ export class Grip {
 
   /** Lets go of everything at once. */
   clear(redraw: boolean): void {
-    if (this.lead) { this.lead = null; this.viewer.pull(null); }
+    if (this.lead) { this.lead = null; this.told = false; this.viewer.pull(null); }
     if (this.carry) { this.carry.release(); this.carry = null; if (redraw) this.viewer.shade(); }
     if (redraw) this.changed();
   }
@@ -82,8 +89,14 @@ export class Grip {
     return carry.held ? 'still' : 'waiting';
   }
 
-  /** The jacks at each end of the cable being pulled. */
-  get jacks(): Pick3D[] { return [this.lead?.from, this.lead?.to].flatMap((p) => (p ? [{ type: 'port' as const, deviceId: p.deviceId, portId: p.portId, side: p.side }] : [])); }
+  /** The jacks at each end of the cable being pulled, in red when it can't go there. */
+  get jacks(): { pick: Pick3D; mark: Mark }[] {
+    const { lead } = this;
+    if (!lead) return [];
+    const { from, to } = lead.ends;
+    const mark = lead.ok ? 2 : 3;
+    return [from, to].flatMap((p) => (p ? [{ pick: { type: 'port' as const, ...p }, mark }] : []));
+  }
   /** Where the device being carried would go. */
   get marks(): Marked[] { return this.carry?.marks() ?? []; }
   get carrying(): boolean { return this.carry !== null; }

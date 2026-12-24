@@ -18,6 +18,8 @@ type RackViewProps = {
   followed?: string[] | null;
   lights?: boolean;
   mode?: 'look' | 'edit' | 'connect';
+  /** The colour of the cable people pull while connecting. */
+  leadColor?: string;
   /** The camera moves whenever this becomes a different object. */
   view?: View3D;
   /** Space kept clear for panels over the picture. */
@@ -54,7 +56,7 @@ export function pickToTarget(p: Pick3D | null): Target | null {
 }
 
 export function RackView(p: RackViewProps) {
-  const { site, live, rackIds, selected = null, followed = null, lights = true, mode = 'look', view, padding, label, flat, className } = p;
+  const { site, live, rackIds, selected = null, followed = null, lights = true, mode = 'look', leadColor, view, padding, label, flat, className } = p;
   const holder = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<RackScene | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>('loading');
@@ -128,7 +130,7 @@ export function RackView(p: RackViewProps) {
   useEffect(() => tell((x) => x.setLive(live)), [tell, live]);
   useEffect(() => tell((x) => x.setTheme(theme)), [tell, theme]);
   useEffect(() => tell((x) => x.setLights(lights)), [tell, lights]);
-  useEffect(() => tell((x) => x.setMode(mode)), [tell, mode]);
+  useEffect(() => tell((x) => x.setMode(mode, leadColor)), [tell, mode, leadColor]);
   useEffect(() => { if (padding) tell((x) => x.setPadding(padding)); }, [tell, padding?.top, padding?.right, padding?.bottom, padding?.left]);
   useEffect(() => tell((x) => x.follow(followed)), [tell, followed]);
   useEffect(() => tell((x) => x.select(targetToPick(selected))), [tell, selected]);

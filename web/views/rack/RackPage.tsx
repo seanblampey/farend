@@ -135,7 +135,18 @@ function Workspace() {
     ...(canEdit && !flat ? { e: () => setMode(mode === 'edit' ? 'look' : 'edit'), c: () => setMode(mode === 'connect' ? 'look' : 'connect') } : {}),
   });
 
-  const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: PANEL_WIDTH + 40, bottom: 84, left: 24 } : { top: 60, right: 14, bottom: (size === 'full' ? 86 : sheetHeights()[size]) + 66, left: 14 };
+  // The bar takes more lines where there is little room, and the picture makes way for it. Never while something is in the hand, or it would slip.
+  const [barHeight, setBarHeight] = useState(46);
+  const onBar = useCallback((el: HTMLDivElement | null) => {
+    const rest = messagesAbove(el);
+    if (!el) return;
+    const sized = new ResizeObserver(() => setBarHeight(el.offsetHeight));
+    sized.observe(el);
+    return () => { sized.disconnect(); rest?.(); };
+  }, []);
+  const bar = useRef(barHeight);
+  if (!moving && !joining.pulled) bar.current = barHeight;
+  const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: PANEL_WIDTH + 40, bottom: bar.current + 34, left: 24 } : { top: 60, right: 14, bottom: (size === 'full' ? 86 : sheetHeights()[size]) + bar.current + 20, left: 14 };
   const drawing = (
     <div className={s.drawings}>
       {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><RackDrawing site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} names /></figure>)}
@@ -149,12 +160,12 @@ function Workspace() {
       {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
         <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}
           followed={followed} lights={lights} mode={mode} view={view} padding={padding} label={`The racks at ${site.name} in 3D. The panel beside it lists everything in them.`}
-          onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={(c) => void joining.join(c.from, c.to)}
+          onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={joining.pull} leadColor={joining.color}
           onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
       )}
       {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
-      <div ref={messagesAbove} className={s.controls}>
-        {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar from={joining.from} color={joining.color} onColor={joining.setColor} />
+      <div ref={onBar} className={s.controls}>
+        {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar {...joining} />
           : <LookBar angle={flat ? (side === 'rear' ? 'back' : 'front') : view.type === angle ? angle : null} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
       </div>
       <Inspector section="rack" size={size} onSize={setSize} zoomTo={flat ? undefined : zoomTo} />

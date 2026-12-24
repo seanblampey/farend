@@ -255,10 +255,14 @@ check('shows where a device could go, says when it can’t, and leaves the recor
 });
 check('pulls a cable from one jack to another', 'mode=connect&view=device:core', async (p) => {
   await drag(p, await locate(p, port('core', 'lan-30')), await locate(p, port('panel-a', 'p-16')));
-  assert.deepEqual(await heard(p, 'connect'), [{ from: { deviceId: 'core', portId: 'lan-30', side: 'front' }, to: { deviceId: 'panel-a', portId: 'p-16', side: 'front' } }]);
+  const made = async () => (await heard(p, 'connect')).filter((c) => c.done);
+  assert.deepEqual(await made(), [{ from: { deviceId: 'core', portId: 'lan-30', side: 'front' }, to: { deviceId: 'panel-a', portId: 'p-16', side: 'front' }, done: true }]);
+  // It says where the cable is on the way, but only when that changes.
+  const told = (await heard(p, 'connect')).map((c) => c.to?.portId ?? null);
+  assert.ok(told.length < 30 && told[0] === null && told.every((id, i) => i === 0 || i === told.length - 1 || id !== told[i - 1]), told.join());
   // Let go over nothing and nothing is joined.
   await drag(p, await locate(p, port('core', 'lan-32')), { x: 700, y: 60 });
-  assert.equal((await heard(p, 'connect')).length, 1);
+  assert.deepEqual((await made()).map((c) => c.to?.portId ?? null), ['p-16', null]);
 });
 
 /* ---- following ---- */

@@ -48,5 +48,6 @@
   .bar { padding: 4px 6px 4px 9px; gap: 4px; }
   .bar[data-doing] { width: 100%; padding: 8px 8px 8px 12px; }
   .bar[data-doing] .words { flex: 1 1 100%; margin: 0; }
+  .colours { display: contents; }
   .drawings { padding: 68px var(--s4) calc(var(--low) + 80px); }
 }

@@ -2,6 +2,8 @@
 import type { Side } from '../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
 
+export type Jack3D = { deviceId: string; portId: string; side: Side };
+
 export type Pick3D =
   | { type: 'rack'; rackId: string }
   | { type: 'device'; deviceId: string }
@@ -28,8 +30,8 @@ export type Events3D = {
   pick: Pick3D | null;
   /** Dragging a device while editing. `ok` says whether it can go there; `done` is true once, on letting go. */
   move: { deviceId: string; rackId: string; u: number; offset: number; ok: boolean; done: boolean };
-  /** Dragging from one jack to another while connecting. */
-  connect: { from: { deviceId: string; portId: string; side: Side }; to: { deviceId: string; portId: string; side: Side } };
+  /** Pulling a cable out of one jack while connecting. `to` is the jack it is held to, if any; `done` is true once, on letting go. */
+  connect: { from: Jack3D; to: Jack3D | null; done: boolean };
   /** The first full picture is on screen. */
   ready: null;
   /** The graphics card gave up. Show the flat drawing instead. */
@@ -66,7 +68,8 @@ export interface RackScene {
   /** For scroll-driven pages: how much of the followed run is drawn in, 0 to 1. */
   setFollowProgress(t: number): void;
   select(pick: Pick3D | null): void;
-  setMode(mode: 'look' | 'edit' | 'connect'): void;
+  /** `lead` is the colour of the cable people pull while connecting. */
+  setMode(mode: 'look' | 'edit' | 'connect', lead?: string): void;
   on<K extends keyof Events3D>(event: K, fn: (value: Events3D[K]) => void): () => void;
   /** Where something is on the canvas, in CSS pixels. null when it is behind the camera or not shown. */
   locate(pick: Pick3D): { x: number; y: number } | null;

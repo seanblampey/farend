@@ -1,5 +1,6 @@
 // Which ports can sensibly be joined, and the cable that usually does it.
-import type { CableKind, PortKind } from './schema.ts';
+import { describeEnd, endKey, lookup, portInfo, type PortRef } from './lookup.ts';
+import type { CableKind, PortKind, Site } from './schema.ts';
 import { isPowerPort, takesPower } from './words.ts';
 
 const optical = (k: PortKind): boolean => k === 'sfp' || k === 'qsfp' || k === 'fiber';
@@ -12,6 +13,16 @@ export function whyNotJoin(a: PortKind, b: PortKind): string | null {
   if ([a, b].includes('fiber') && [a, b].some((k) => k === 'rj45' || k === 'rj11' || k === 'console')) return 'A fibre plug won’t go in a network port. Something has to turn one into the other in between.';
   if ((a === 'usb') !== (b === 'usb') && a !== 'console' && b !== 'console') return 'A USB plug won’t fit the other port.';
   return null;
+}
+
+/** Says so when a port already has a cable in it. null when it is free. */
+export function whyTaken(site: Site, { deviceId, portId, side = 'front' }: PortRef): string | null {
+  return lookup(site).cableAt.has(endKey(deviceId, portId, side)) ? `${describeEnd(site, { type: 'port', deviceId, portId, side })} already has a cable in it.` : null;
+}
+/** Why these two ports can't be connected as things stand, or null when they can. */
+export function whyNotConnect(site: Site, a: PortRef, b: PortRef): string | null {
+  const [ka, kb] = [a, b].map((e) => portInfo(site, e.deviceId, e.portId)?.kind);
+  return whyTaken(site, a) ?? whyTaken(site, b) ?? (ka && kb ? whyNotJoin(ka, kb) : 'One of those ports is no longer in the record.');
 }
 
 /** The cable most people would reach for. */

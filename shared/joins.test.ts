@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { usualCable, usualColour, whyNotJoin } from './joins.ts';
+import { demoSite } from './demo/site.ts';
+import { usualCable, usualColour, whyNotConnect, whyNotJoin, whyTaken } from './joins.ts';
 import { JACKETS } from './words.ts';
 
 describe('joining ports', () => {
@@ -16,6 +17,18 @@ describe('joining ports', () => {
     expect(whyNotJoin('usb', 'console')).toBeNull();
     expect(whyNotJoin('rj45', 'fiber')).toMatch(/fibre plug/);
     expect(whyNotJoin('sfp', 'fiber')).toBeNull(); // an optical module
+  });
+  it('says when a port of this site is taken, whichever end it is', () => {
+    const site = demoSite();
+    const [free, other, busy] = [{ deviceId: 'core', portId: 'lan-33' }, { deviceId: 'panel-a', portId: 'p-20' }, { deviceId: 'panel-a', portId: 'p-21' }];
+    expect(whyNotConnect(site, free, other)).toBeNull();
+    expect(whyNotConnect(site, free, busy)).toBe('Patch panel A port 21 already has a cable in it.');
+    expect(whyNotConnect(site, busy, free)).toBe('Patch panel A port 21 already has a cable in it.');
+    expect(whyTaken(site, busy)).toBe('Patch panel A port 21 already has a cable in it.');
+    // The back of the same jack is another matter, and so is a port that no longer exists.
+    expect(whyTaken(site, { deviceId: 'panel-a', portId: 'p-20', side: 'back' })).toBeNull();
+    expect(whyNotConnect(site, free, { deviceId: 'panel-a', portId: 'p-99' })).toMatch(/no longer in the record/);
+    expect(whyNotConnect(site, free, { deviceId: 'ups', portId: 'out-6' })).toMatch(/power/);
   });
   it('picks the usual cable', () => {
     expect(usualCable('rj45', 'rj45')).toBe('cat6');

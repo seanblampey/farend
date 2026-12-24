@@ -128,7 +128,8 @@ class Rack3D implements RackScene {
   }
   setFollowProgress(t: number): void { this.drawn = clamp(t, 0, 1); this.reach.jump(this.drawn); this.dirty = true; this.ask(); }
   select(pick: Pick3D | null): void { if (samePick(pick, this.picked)) return; this.picked = pick; this.due.marks = true; this.ask(); }
-  setMode(mode: 'look' | 'edit' | 'connect'): void {
+  setMode(mode: 'look' | 'edit' | 'connect', lead?: string): void {
+    if (lead) this.grip.color = lead;
     if (mode === this.mode) return;
     this.hands?.cancel();
     this.mode = mode; this.pointed = true;
@@ -340,7 +341,7 @@ class Rack3D implements RackScene {
     if (!built) return;
     const list = this.outlines.show(built, [
       ...(samePick(hovered, picked) ? [] : [{ pick: hovered, mark: 1 as const }]),
-      ...[picked, ...grip.jacks].map((pick) => ({ pick, mark: 2 as const })),
+      { pick: picked, mark: 2 }, ...grip.jacks,
     ]);
     viewer.marks.set([...list, ...grip.marks]);
     this.dirty = true;

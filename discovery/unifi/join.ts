@@ -1,6 +1,6 @@
 // Puts together what the two halves of a console's API said about the same things. The older half usually says more.
 import { findModel } from '../../shared/library/index.ts';
-import type { Client, Gear, GearPort, SiteAnswer, Uplink } from './model.ts';
+import { type Client, type Gear, type GearPort, MOST, type SiteAnswer, type Uplink } from './model.ts';
 
 /** Pairs up two lists. Whatever only one of them has is kept as it is. */
 function pairUp<T, K>(official: T[], classic: T[], key: (x: T) => K, join: (o: T, c: T) => T): T[] {
@@ -24,13 +24,17 @@ const joinGear = (o: Gear, c: Gear): Gear => {
   const { model, kind } = howClear(o) > howClear(c) ? o : c;
   return {
     ...c, own: [...new Set([...c.own, ...o.own])], ip: c.ip || o.ip, name: c.name || o.name, model, kind, firmware: o.firmware || c.firmware,
-    ports: pairUp(o.ports, c.ports, (p) => p.idx, joinPorts).sort((a, b) => a.idx - b.idx), uplink: joinUplinks(o.uplink, c.uplink),
+    ports: pairUp(o.ports, c.ports, (p) => p.idx, joinPorts).slice(0, MOST.ports).sort((a, b) => a.idx - b.idx), uplink: joinUplinks(o.uplink, c.uplink),
   };
 };
 
 const joinClients = (o: Client, c: Client): Client => ({ ...c, ip: c.ip || o.ip, name: c.name || o.name, on: c.on ?? o.on });
 
-export const joinSite = (official: SiteAnswer | null, classic: SiteAnswer | null): SiteAnswer => ({
-  gear: pairUp(official?.gear ?? [], classic?.gear ?? [], (g) => g.mac, joinGear),
-  clients: pairUp(official?.clients ?? [], classic?.clients ?? [], (c) => c.mac, joinClients),
-});
+export function joinSite(official: SiteAnswer | null, classic: SiteAnswer | null): SiteAnswer {
+  let room = MOST.portsInAll;
+  const gear = pairUp(official?.gear ?? [], classic?.gear ?? [], (g) => g.mac, joinGear).slice(0, MOST.gear);
+  return {
+    gear: gear.map((g) => { const ports = g.ports.slice(0, room); room -= ports.length; return { ...g, ports }; }),
+    clients: pairUp(official?.clients ?? [], classic?.clients ?? [], (c) => c.mac, joinClients).slice(0, MOST.clients),
+  };
+}

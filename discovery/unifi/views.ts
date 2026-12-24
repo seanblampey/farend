@@ -7,10 +7,8 @@ import { isGroupMac, sharedBy } from '../net/mac.ts';
 import { mayAsk } from '../snmp/allowed.ts';
 import { usualMac } from '../snmp/neighbours.ts';
 import type { HostHint, Told } from '../switches.ts';
-import type { Client, Gear, GearPort, SiteAnswer } from './model.ts';
-import { hasPorts, together, type Wiring, wiringOf } from './wiring.ts';
-
-const MOST_ON_A_PORT = 4096;
+import { type Client, type Gear, type GearPort, MOST, type SiteAnswer } from './model.ts';
+import { hasPorts, isOwn, portAt, together, type Wiring, wiringOf } from './wiring.ts';
 
 /** A UniFi device, matched with what the scan calls it. */
 type Known = { key: string; mac: string; ip: string };
@@ -42,7 +40,7 @@ const aKind = (kind: DeviceKind): string => { const word = DEVICE_KINDS[kind].on
 /** What the console calls a port until someone names it. */
 const USUAL_NAME = /^(port|q?sfp(\+|28)?|eth|wan|lan|main|secondary)? ?\d*$/i;
 const portName = (p: GearPort): string => (p.label && USUAL_NAME.test(p.label) ? p.label.replace(/^[wl]an/i, (x) => x.toUpperCase()) : `Port ${p.idx}`);
-const portWords = (g: Gear, idx: number): string => { const p = g.ports.find((x) => x.idx === idx); return !p || p.number ? `port ${idx}` : `port ${portName(p)}`; };
+const portWords = (g: Gear, idx: number): string => { const p = portAt(g, idx); return !p || p.number ? `port ${idx}` : `port ${portName(p)}`; };
 
 /** 'Tills (20)', when everything on the port is on the same network. */
 function networkOn(clients: Client[]): string {
@@ -52,27 +50,38 @@ function networkOn(clients: Client[]): string {
   return first.network ? `${first.network} (${first.vlan})` : `VLAN ${first.vlan}`;
 }
 
-export function viewsOf(site: SiteAnswer, hosts: Host[], console: string): { found: Told[]; hints: HostHint[] } {
+/** `room` is how many more addresses there is room for on all the ports together. */
+export function viewsOf(site: SiteAnswer, hosts: Host[], console: string, room = { macs: MOST.heardInAll }): { found: Told[]; hints: HostHint[] } {
   const wiring = wiringOf(site);
   const known = match(site.gear, hosts, console);
   const found = site.gear.filter((g) => g.online).map((g): Told => {
     const { mac } = known.get(g)!;
-    return { view: hasPorts(g, wiring) ? viewOf(g, wiring, known) : null, own: [...new Set([mac, ...g.own])], mac };
+    return { view: hasPorts(g, wiring) ? viewOf(g, wiring, known, room) : null, own: [...new Set([mac, ...g.own])], mac };
   });
   return { found, hints: [...site.gear.map((g) => aboutGear(g, wiring, known)), ...aboutClients(site, known), ...aboutOthers(site, found)] };
 }
 
-function viewOf(g: Gear, wiring: Wiring, known: Map<Gear, Known>): Told['view'] {
+function viewOf(g: Gear, wiring: Wiring, known: Map<Gear, Known>, room: { macs: number }): Told['view'] {
   const neighbours = new Map(g.ports.map((p) => [p, neighbourOn(g, p, wiring, known)]));
+  // Ports that work as one share what they hear. Which of the far ends each one goes to isn't said.
+  const shared = new Map<GearPort, { macs: string[]; neighbour: Neighbour | null }>();
+  const heardWith = (p: GearPort): { macs: string[]; neighbour: Neighbour | null } => {
+    const [first, ...rest] = p.up ? together(g, p).filter((x) => x.up) : [p];
+    const had = shared.get(first);
+    if (had) return had;
+    const macs = rest.length ? [...new Set([first, ...rest].flatMap((x) => wiring.past(g, x.idx)))].slice(0, MOST.heard) : wiring.past(g, first.idx);
+    const made = { macs, neighbour: [first, ...rest].map((x) => neighbours.get(x)).find(Boolean) ?? null };
+    shared.set(first, made);
+    return made;
+  };
   const ports = g.ports.map((p): SwitchPort => {
-    const group = p.up ? together(g, p).filter((x) => x.up) : [p];
-    const others = group.map((x) => neighbours.get(x)).find(Boolean);
+    const { macs, neighbour: others } = heardWith(p);
+    const isRoom = macs.length <= room.macs;
+    if (isRoom) room.macs -= macs.length;
     return {
       index: p.idx, name: portName(p), alias: USUAL_NAME.test(p.label) ? '' : p.label.slice(0, 200), number: p.number, kind: p.kind, up: p.up, enabled: p.enabled, speed: p.speed, maxSpeed: p.maxSpeed,
       watts: p.watts, poe: p.poe, vlan: wiring.down(g, p.idx).length ? '' : networkOn(wiring.clients(g, p.idx)).slice(0, 80),
-      // Ports that work as one share what they hear. Which of the far ends each one goes to isn't said.
-      macs: [...new Set(group.flatMap((x) => wiring.past(g, x.idx)))].slice(0, MOST_ON_A_PORT),
-      neighbour: neighbours.get(p) ?? (others ? { ...others, port: '' } : null), errors: p.errors,
+      macs: isRoom ? macs : [], neighbour: neighbours.get(p) ?? (others ? { ...others, port: '' } : null), errors: p.errors,
     };
   });
   return { hostKey: known.get(g)!.key, name: called(g), maker: 'Ubiquiti', model: g.model, serial: g.serial, firmware: g.firmware, source: 'unifi', ports };
@@ -85,12 +94,12 @@ function neighbourOn(g: Gear, p: GearPort, wiring: Wiring, known: Map<Gear, Know
   const direct = wires.find((w) => w.direct);
   if (direct) {
     const [other, port] = direct.child === g ? [direct.parent, direct.parentPort] : [direct.child, direct.childPort];
-    const farPort = other.ports.find((x) => x.idx === port);
+    const farPort = portAt(other, port);
     const { mac, ip } = known.get(other)!;
     return { source: 'unifi', name: called(other), port: farPort ? portName(farPort) : '', mac, ip, about: `Ubiquiti ${other.model}`.trim() };
   }
   // A plain switch in between can pass on what the UniFi device past it says about itself.
-  const isPassedOn = !!p.lldp?.mac && wires.some((w) => [...w.parent.own, ...w.child.own].includes(p.lldp!.mac));
+  const isPassedOn = !!p.lldp?.mac && wires.some((w) => isOwn(w.parent, p.lldp!.mac) || isOwn(w.child, p.lldp!.mac));
   return p.lldp && !isPassedOn ? { source: 'lldp', name: p.lldp.name, port: p.lldp.port, mac: usualMac(wiring.past(g, p.idx))({ mac: p.lldp.mac, ip: '' }), ip: '', about: '' } : null;
 }
 

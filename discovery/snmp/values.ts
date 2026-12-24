@@ -17,7 +17,7 @@ function decode(b: Buffer): string {
 
 /** Words that are safe to keep and show: one line, no control characters or invisible direction marks, not too long. */
 export function tidyText(text: string, most = 200): string {
-  const line = text.replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').replace(/[\p{Cf}\p{Cs}\p{Co}\ufffd]/gu, '').trim();
+  const line = text.slice(0, 4 * most).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').replace(/[\p{Cf}\p{Cs}\p{Co}\ufffd]/gu, '').trim();
   return line.length > most ? line.slice(0, most).trimEnd() : line;
 }
 

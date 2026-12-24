@@ -3,6 +3,18 @@ import { findModel } from '../../shared/library/index.ts';
 import type { DeviceKind, Poe, PortKind } from '../../shared/schema.ts';
 import { modelName } from './models.ts';
 
+/**
+ * The most of each thing that is read. The biggest switch has 54 ports, and the biggest places have a few thousand devices, so real
+ * consoles never come near it. Whoever answers at a console's address can say anything, though.
+ */
+export const MOST = { sites: 1000, gear: 5000, clients: 50_000, ports: 256, portsInAll: 100_000, addresses: 512, heard: 4096, heardInAll: 1_000_000, announced: 64, lags: 128 };
+
+/** The first of each, in the same order. */
+export function onceEach<T>(list: T[], key: (x: T) => unknown): T[] {
+  const seen = new Set<unknown>();
+  return list.filter((x) => { const k = key(x); return !seen.has(k) && !!seen.add(k); });
+}
+
 export type GearPort = {
   idx: number;
   /** As printed on the front, or null when the console doesn't number its ports. */

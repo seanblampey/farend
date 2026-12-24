@@ -18,6 +18,16 @@ export function pause(ms: number, signal?: AbortSignal): Promise<void> {
 /** Lets everything else have a turn. For long sums on what a device said. */
 export const breathe = (): Promise<void> => new Promise((ok) => { setImmediate(ok); });
 
+/** Does something with each thing on a list that could be long, and lets everything else have a turn after so many of them. */
+export async function inTurns<T, R>(list: readonly T[], atOnce: number, work: (item: T) => R[]): Promise<R[]> {
+  const out: R[] = [];
+  for (const [i, item] of list.entries()) {
+    if (i && i % atOnce === 0) await breathe();
+    for (const x of work(item)) out.push(x);
+  }
+  return out;
+}
+
 /** For work that might not listen: gives up waiting for it the moment someone presses stop. */
 export function orStop<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {

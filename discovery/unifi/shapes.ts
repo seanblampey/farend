@@ -4,6 +4,7 @@
 // 11.1.61 (github.com/aioue/ansible-unifi-inventory issue 47), and a UCG Ultra to call itself a 'udm' (github.com/unpoller/unpoller issue 1104).
 import { z } from 'zod';
 import { asMac, tidyText } from '../snmp/values.ts';
+import { MOST } from './model.ts';
 
 const any = z.unknown().optional();
 const text = (most = 200) => any.transform((v) => (typeof v === 'string' || typeof v === 'number' ? tidyText(String(v), most) : ''));
@@ -12,7 +13,7 @@ const mac = any.transform((v) => (typeof v === 'string' ? asMac(v) : ''));
 const amount = any.transform((v) => { const n = typeof v === 'string' && v.trim() ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null; });
 const place = amount.transform((n) => (n && Number.isInteger(n) ? n : null));
 const yes = any.transform((v) => v === true || v === 1 || v === 'true');
-const list = <T extends z.ZodType>(item: T) => any.transform((v): z.output<T>[] => (Array.isArray(v) ? v : []).flatMap((x) => { const r = item.safeParse(x); return r.success ? [r.data] : []; }));
+const list = <T extends z.ZodType>(item: T, most: number) => any.transform((v): z.output<T>[] => (Array.isArray(v) ? v.slice(0, most) : []).flatMap((x) => { const r = item.safeParse(x); return r.success ? [r.data] : []; }));
 const part = <T extends z.ZodRawShape>(shape: T) => any.transform((v) => z.object(shape).parse(v && typeof v === 'object' ? v : {}));
 
 /* ------------------------------------------------------------------ official: /integration/v1 */
@@ -26,11 +27,11 @@ const OfficialPort = z.object({
   idx: place, state: text(), connector: text(), maxSpeedMbps: amount, speedMbps: amount,
   poe: any.transform((v) => (v && typeof v === 'object' ? z.object({ standard: text(), state: text(), enabled: yes }).parse(v) : null)),
 });
-const names = any.transform((v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : v && typeof v === 'object' ? Object.keys(v) : []));
+const names = any.transform((v) => (Array.isArray(v) ? v.slice(0, 64).filter((x) => typeof x === 'string') : v && typeof v === 'object' ? Object.keys(v).slice(0, 64) : []));
 export const OfficialDevice = z.object({ id: z.string().regex(/^[\w-]+$/), macAddress: mac, ipAddress: text(45), name: text(), model: text(80), state: text(), firmwareVersion: text(80), features: names, interfaces: names });
 export const OfficialDetails = z.object({
-  interfaces: part({ ports: list(OfficialPort) }), uplink: part({ deviceId: text() }),
-  features: part({ switching: part({ lags: list(z.object({ portIdxs: list(z.int()) })) }) }),
+  interfaces: part({ ports: list(OfficialPort, MOST.ports) }), uplink: part({ deviceId: text() }),
+  features: part({ switching: part({ lags: list(z.object({ portIdxs: list(z.int(), MOST.ports) }), MOST.lags) }) }),
 });
 export const OfficialClient = z.object({ type: text(), name: text(), ipAddress: text(45), macAddress: mac, uplinkDeviceId: text() });
 
@@ -44,12 +45,12 @@ const Uplink = part({ uplink_mac: mac, uplink_remote_port: place, port_idx: plac
 const ClassicPort = z.object({
   port_idx: place, name: text(120), media: text(40), up: yes, enable: any.transform((v) => v !== false), speed: amount, max_speed: amount, is_uplink: yes, aggregated_by: place,
   port_poe: yes, poe_caps: amount, poe_good: yes, poe_enable: yes, poe_power: amount, rx_errors: amount, tx_errors: amount, mac: mac,
-  mac_table: list(z.object({ mac })), lldp_table: list(z.object({ lldp_chassis_id: mac, lldp_port_id: text(120), lldp_system_name: text() })),
+  mac_table: list(z.object({ mac }), MOST.heard), lldp_table: list(z.object({ lldp_chassis_id: mac, lldp_port_id: text(120), lldp_system_name: text() }), MOST.announced),
 });
 export const ClassicDevice = z.object({
   mac, ip: text(45), lan_ip: text(45), connect_request_ip: text(45), name: text(), model: text(80), type: text(), version: text(80), serial: text(120), state: amount,
-  ethernet_table: list(z.object({ mac })), uplink: Uplink, last_uplink: Uplink, downlink_table: list(z.object({ port_idx: place, mac })),
-  lldp_table: list(z.object({ chassis_id: mac, local_port_idx: place, port_id: text(120) })), port_table: list(ClassicPort),
+  ethernet_table: list(z.object({ mac }), MOST.addresses), uplink: Uplink, last_uplink: Uplink, downlink_table: list(z.object({ port_idx: place, mac }), MOST.heard),
+  lldp_table: list(z.object({ chassis_id: mac, local_port_idx: place, port_id: text(120) }), MOST.announced), port_table: list(ClassicPort, MOST.ports),
 });
 export type ClassicDevice = z.output<typeof ClassicDevice>;
 export const ClassicClient = z.object({

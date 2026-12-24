@@ -10,7 +10,7 @@ import { classicSites, readClassic } from './classic.ts';
 import { Client, UnifiProblem, type Why } from './client.ts';
 import { type Door, findDoor } from './door.ts';
 import { joinSite } from './join.ts';
-import type { SiteAnswer } from './model.ts';
+import { MOST, type SiteAnswer } from './model.ts';
 import { officialSites, readOfficial, type Site } from './official.ts';
 import { viewsOf } from './views.ts';
 
@@ -24,6 +24,8 @@ export type UnifiAnswers = { found: Told[]; hints: HostHint[]; problems: string[
 
 const PACE = { normal: { finding: 5000, answer: 20_000, atOnce: 4 }, gentle: { finding: 10_000, answer: 40_000, atOnce: 2 } };
 type Pace = (typeof PACE)['normal'];
+/** The most things to keep what consoles say about, however many they look after. A scan report holds a fifth of it. */
+const MOST_TOLD = 100_000;
 
 export async function askUnifi(input: {
   hosts: Host[]; credentials: NewCredential[]; speed: 'gentle' | 'normal'; signal?: AbortSignal; onProgress?: (progress: number, note: string) => void;
@@ -32,6 +34,7 @@ export async function askUnifi(input: {
   const pace = PACE[input.speed];
   const out: UnifiAnswers = { found: [], hints: [], problems: [] };
   const logins = input.credentials.filter((c) => c.type === 'unifi');
+  const room = { macs: MOST.heardInAll };
   for (const [i, login] of logins.entries()) {
     input.onProgress?.(i / logins.length, 'Asking the UniFi console');
     const place = readPlace(login.address);
@@ -43,14 +46,16 @@ export async function askUnifi(input: {
         const door = await enter(client, login, place, pace.finding);
         const sites = await sitesOn(door);
         const here = await onThisNetwork(door, sites, hosts, pace, signal);
+        if (sites.length === MOST.sites) out.problems.push(`The UniFi console at ${at} looks after a great many sites. Farend only looked at the first ${MOST.sites.toLocaleString('en-AU')}.`);
         if (!here.length) out.problems.push(`The UniFi console at ${at} looks after ${count(sites.length, 'site')}, and none of them match what this scan found.`);
         const missing = new Set<Why>();
         for (const site of here) {
+          if (out.hints.length > MOST_TOLD) { out.problems.push(`The UniFi console at ${at} looks after more than Farend can keep track of, so some of it was left out.`); break; }
           const { answer, noPorts } = await readSite(door, site, pace, signal);
           if (noPorts) missing.add(noPorts);
-          const { found, hints } = viewsOf(answer, hosts, isIP(place.host) ? place.host : '');
-          out.found.push(...found);
-          out.hints.push(...hints);
+          const { found, hints } = viewsOf(answer, hosts, isIP(place.host) ? place.host : '', room);
+          for (const f of found) out.found.push(f);
+          for (const h of hints) out.hints.push(h);
         }
         if (missing.size) out.problems.push(`The UniFi console at ${at} listed its devices, but ${missing.has('refused') ? 'this key can’t see' : 'it didn’t say'} which port each device is on. ${HELP_WITH_PORTS}`);
       } finally { client.close(); }
@@ -156,8 +161,8 @@ export async function testUnifi(login: UnifiLogin): Promise<Tested> {
     let sees = true;
     for (const site of sites) {
       const { answer, noPorts } = await readSite(door, site, PACE.normal, enough, false);
-      all.gear.push(...answer.gear);
-      all.clients.push(...answer.clients);
+      for (const g of answer.gear) all.gear.push(g);
+      for (const c of answer.clients) all.clients.push(c);
       sees &&= !noPorts;
     }
     const gateway = all.gear.find((g) => g.kind === 'router' || g.kind === 'firewall');

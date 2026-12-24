@@ -1,25 +1,26 @@
 // The older half of a console's API, which its own web pages use. It says which port everything is on, and how many watts each port gives.
+import { inTurns } from '../net/timing.ts';
 import { mayAsk } from '../snmp/allowed.ts';
 import { UnifiProblem } from './client.ts';
-import { type Gear, type GearPort, type SiteAnswer, socketOf, type Uplink, whatItIs } from './model.ts';
+import { type Client, type Gear, type GearPort, MOST, onceEach, type SiteAnswer, socketOf, type Uplink, whatItIs } from './model.ts';
 import { type Get, realName, type Site } from './official.ts';
 import { ClassicClient, ClassicDevice, ClassicSite, Envelope } from './shapes.ts';
 
-async function rows(get: Get, path: string): Promise<unknown[]> {
+async function rows(get: Get, path: string, most: number): Promise<unknown[]> {
   const reply = Envelope.safeParse(await get(path));
   if (!reply.success) throw new UnifiProblem('missing');
-  if (reply.data.meta.rc === 'ok') return reply.data.data;
+  if (reply.data.meta.rc === 'ok') return reply.data.data.slice(0, most);
   throw new UnifiProblem(/login|permission|site ?context/i.test(reply.data.meta.msg) ? 'refused' : 'broken');
 }
 
 export async function classicSites(get: Get): Promise<Site[]> {
-  return (await rows(get, '/api/self/sites')).flatMap((x) => { const s = ClassicSite.safeParse(x); return s.success ? [{ id: '', ref: s.data.name, name: s.data.desc }] : []; });
+  return (await rows(get, '/api/self/sites', MOST.sites)).flatMap((x) => { const s = ClassicSite.safeParse(x); return s.success ? [{ id: '', ref: s.data.name, name: s.data.desc }] : []; });
 }
 
 export async function readClassic(get: Get, ref: string): Promise<SiteAnswer> {
   const site = `/api/s/${encodeURIComponent(ref)}/stat`;
-  const gear = (await rows(get, `${site}/device`)).flatMap((x) => { const d = ClassicDevice.safeParse(x); return d.success && d.data.mac ? [gearFrom(d.data)] : []; });
-  const clients = (await rows(get, `${site}/sta`)).flatMap((x) => {
+  const gear = await inTurns(await rows(get, `${site}/device`, MOST.gear), 25, (x) => { const d = ClassicDevice.safeParse(x); return d.success && d.data.mac ? [gearFrom(d.data)] : []; });
+  const clients = await inTurns(await rows(get, `${site}/sta`, MOST.clients), 1000, (x): Client[] => {
     const c = ClassicClient.safeParse(x);
     if (!c.success || !c.data.mac) return [];
     const { mac, is_wired: wired, sw_mac, sw_port, ap_mac, network, vlan, oui: maker } = c.data;
@@ -28,7 +29,7 @@ export async function readClassic(get: Get, ref: string): Promise<SiteAnswer> {
     const name = realName(c.data.name) || realName(c.data.hostname);
     return [{ mac, ip: c.data.ip || c.data.last_ip || c.data.fixed_ip, name, maker, on, wifi: !wired, wasOnWifi: !wired || !!c.data._last_seen_by_uap, network, vlan }];
   });
-  return { gear, clients };
+  return { gear: onceEach(gear, (g) => g.mac), clients: onceEach(clients, (c) => c.mac) };
 }
 
 const DOES: Record<string, 'gateway' | 'switch' | 'access-point'> = { udm: 'gateway', ugw: 'gateway', uxg: 'gateway', usw: 'switch', uap: 'access-point' };
@@ -41,7 +42,7 @@ function gearFrom(d: ClassicDevice): Gear {
   const ip = does === 'gateway' ? [d.lan_ip, d.connect_request_ip].find(mayAsk) ?? '' : d.ip || d.connect_request_ip;
   return {
     mac: d.mac, own: [...new Set([d.mac, ...d.ethernet_table.map((e) => e.mac), ...d.port_table.map((p) => p.mac)].filter(Boolean))],
-    ip, name: d.name, ...whatItIs(d.model, does), firmware: d.version, serial: d.serial, online, ports: d.port_table.map(portFrom),
+    ip, name: d.name, ...whatItIs(d.model, does), firmware: d.version, serial: d.serial, online, ports: onceEach(d.port_table.map(portFrom), (p) => p.idx),
     uplink: uplinkOf(d, does, online), below: d.downlink_table.flatMap((x) => (x.port_idx && x.mac ? [{ port: x.port_idx, mac: x.mac }] : [])),
   };
 }

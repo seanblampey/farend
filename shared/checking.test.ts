@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { checkShape } from './checking.ts';
+import { demoSite } from './demo/site.ts';
 import { makeCable, makeDevice, portEnd } from './make.ts';
-import { NewCredential, Op, Ops, ScanRequest } from './schema.ts';
+import { SiteFile } from './routes.ts';
+import { NewCredential, Op, Ops, ScanRequest, Site } from './schema.ts';
 
 const why = (shape: Parameters<typeof checkShape>[0], value: unknown): string => { const c = checkShape(shape, value); return c.ok ? 'fine' : c.message; };
 const device = (patch: object): unknown => ({ op: 'device.update', id: 'd1', patch });
@@ -31,6 +33,20 @@ describe('what is wrong, in words for the person who typed it', () => {
   });
   it('asks for a network when none is chosen', () => {
     expect(why(ScanRequest, { targets: [], speed: 'normal', services: true, credentialIds: [] })).toBe('Choose a network to scan.');
+  });
+  it('counts what is kept by id before it looks at any of it', () => {
+    const many = (n: number, thing: unknown): object => Object.fromEntries(Array.from({ length: n }, (_, i) => [`x${i}`, thing]));
+    const untouched = new Proxy({}, { get: () => { throw new Error('It looked at one'); } });
+    const site = demoSite();
+    const file = { farend: 1, exportedAt: site.createdAt, site, photos: {} };
+    expect(why(Site, { ...site, templates: many(2001, untouched) })).toBe('A site can keep 2,000 types of equipment at most.');
+    expect(why(Site, { ...site, devices: [{ ...site.devices[0], ports: many(2305, untouched) }] })).toBe('A device can have notes on 2,304 ports at most.');
+    expect(why(SiteFile, { ...file, photos: many(5001, untouched) })).toBe('A site can hold 5,000 photos at most.');
+    expect(() => why(Site, { ...site, templates: many(2000, untouched) })).toThrow('It looked at one');
+    expect(why(SiteFile, { ...file, photos: many(5000, 'data:image/png;base64,') })).toBe('fine');
+    expect(why(SiteFile, { ...file, photos: many(5000, 'x') })).toBe('“x0” isn’t written the right way.');
+    expect(why(Site, { ...site, templates: undefined })).toBe('“templates” is missing.');
+    expect(why(Site, { ...site, templates: [] })).toBe('“templates” isn’t something Farend can use.');
   });
   it('has something to say about nothing at all', () => {
     expect(why(Op, undefined)).toMatch(/^That .+\.$/);

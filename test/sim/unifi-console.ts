@@ -147,8 +147,11 @@ const classicClient = (site: SimSite, c: SimClient): object => {
 /* ------------------------------------------------------------------ answering */
 
 export type UnifiOptions = {
-  /** 'official-only': the key is not accepted by the older half. 'classic-only': an older console without the official half. */
-  mode?: 'full' | 'official-only' | 'classic-only' | 'slow' | 'busy' | 'garbled' | 'not-unifi';
+  /**
+   * 'official-only': the key is not accepted by the older half. 'classic-only': an older console without the official half.
+   * 'crumbs': its lists end in millions of empty things, which are small to send and enormous to open.
+   */
+  mode?: 'full' | 'official-only' | 'classic-only' | 'slow' | 'busy' | 'garbled' | 'crumbs' | 'not-unifi';
   /** UniFi OS consoles keep the network software behind /proxy/network. Self-hosted software doesn't. */
   style?: 'unifi-os' | 'self-hosted';
   key?: string; port?: number; address?: string; sites?: SimSite[]; version?: string;
@@ -190,7 +193,8 @@ export async function startUnifi(o: UnifiOptions = {}): Promise<UnifiSim> {
     const url = new URL(req.url ?? '/', 'https://console');
     const given = String(req.headers['x-api-key'] ?? '');
     asked.push({ method: req.method ?? '', path: url.pathname + url.search, key: given });
-    const send = (status: number, body: unknown, headers: Record<string, string> = {}): void => { res.writeHead(status, { 'content-type': 'application/json;charset=UTF-8', ...headers }).end(mode === 'garbled' ? JSON.stringify(body).slice(0, -20) : JSON.stringify(body)); };
+    const send = (status: number, body: unknown, headers: Record<string, string> = {}): void => { res.writeHead(status, { 'content-type': 'application/json;charset=UTF-8', ...headers }).end(asSent(JSON.stringify(body))); };
+    const asSent = (text: string): string => (mode === 'garbled' ? text.slice(0, -20) : mode === 'crumbs' && text.endsWith(']}') ? `${text.slice(0, -2)}${',{}'.repeat(2_600_000)}]}` : text);
     const webPage = (): void => { res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>UniFi OS</title><div id="root"></div>'); };
     const page = (list: object[]): void => {
       const [offset, limit] = [Number(url.searchParams.get('offset') ?? 0), Number(url.searchParams.get('limit') ?? 25)];
@@ -246,7 +250,7 @@ export async function startUnifi(o: UnifiOptions = {}): Promise<UnifiSim> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const MODES = ['full', 'official-only', 'classic-only', 'slow', 'busy', 'garbled', 'not-unifi'];
+  const MODES = ['full', 'official-only', 'classic-only', 'slow', 'busy', 'garbled', 'crumbs', 'not-unifi'];
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: 'string', default: '8443' }, address: { type: 'string', default: '127.0.0.1' }, key: { type: 'string', default: 'sample-unifi-key' }, style: { type: 'string', default: 'unifi-os' } } });
   const mode = positionals[0] ?? 'full';
   if (!MODES.includes(mode) || !['unifi-os', 'self-hosted'].includes(values.style)) throw new Error(`Choose one of: ${MODES.join(', ')}. The style is unifi-os or self-hosted.`);

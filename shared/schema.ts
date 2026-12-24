@@ -23,6 +23,11 @@ export const MAC_RE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 export const Mac = z.union([z.literal(''), z.string().regex(MAC_RE, 'Use a hardware address like 00:00:5e:00:53:1b')]);
 /** IPv4 or IPv6, or '' when unknown. IPv6 is kept in small letters; records from before that can still have capitals. */
 export const Ip = z.union([z.literal(''), z.ipv4(), z.ipv6().toLowerCase()]);
+/** Things kept by id, up to so many. They are counted first, because otherwise each one is checked before anybody hears that there are too many. */
+export const byId = <T extends z.ZodType>(thing: T, most: number, tooMany: string) => z.preprocess((all, ctx) => {
+  if (all && typeof all === 'object' && Object.keys(all).length > most) ctx.addIssue({ code: 'custom', message: tooMany });
+  return all;
+}, z.record(Id, thing));
 export const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2563c9');
 
 export const DeviceKind = z.enum([
@@ -47,10 +52,13 @@ export type Status = z.infer<typeof Status>;
 
 /* ------------------------------------------------------------------ equipment library */
 
+/** The most sockets one type of equipment can have: so many groups of so many. */
+const [MOST_GROUPS, MOST_IN_GROUP] = [24, 96];
+
 const PortGroupShape = {
   id: Id, // 'lan', 'sfp', 'wan'. A port's id is `${group.id}-${n}`, n counting from 1.
   kind: PortKind,
-  count: z.int().min(1).max(96),
+  count: z.int().min(1).max(MOST_IN_GROUP),
   rows: z.int().min(1).max(6),
   /** 'down': 1 above 2, 3 above 4 (most switches). 'across': the top row fills first (most patch panels). */
   order: z.enum(['down', 'across']),
@@ -59,7 +67,7 @@ const PortGroupShape = {
   /** Printed before the number, e.g. 'SFP+ '. */
   prefix: z.string().max(12),
   /** Printed names that replace prefix + number, e.g. ['WAN', 'DMZ']. Empty when not used. */
-  labels: z.array(z.string().max(16)).max(96),
+  labels: z.array(z.string().max(16)).max(MOST_IN_GROUP),
   /** Leave a small gap after this many columns. 0 for none. */
   block: z.int().min(0).max(48),
   /** Fastest speed in Mb/s, or null when it does not apply (power, console) or nobody can say. */
@@ -89,7 +97,7 @@ const TemplateShape = {
   height: z.number().min(5).max(1200),
   depth: z.number().min(5).max(1400),
   finish: z.enum(['black', 'graphite', 'silver', 'white', 'blue', 'red', 'beige']),
-  groups: z.array(PortGroup).max(24),
+  groups: z.array(PortGroup).max(MOST_GROUPS),
   /** How many drives slide out of the front. null when nobody has said, and the drawing has a guess. */
   drives: z.int().min(0).max(24).nullable().default(null),
   /** Where the port layout was checked, or ''. */
@@ -169,7 +177,7 @@ const DeviceShape = {
   notes: note,
   /** Tell people when it stops answering. */
   watch: z.boolean(),
-  ports: z.record(Id, PortNote),
+  ports: byId(PortNote, MOST_GROUPS * MOST_IN_GROUP, 'A device can have notes on 2,304 ports at most'),
 };
 export const Device = z.object(DeviceShape);
 export type Device = z.infer<typeof Device>;
@@ -264,7 +272,7 @@ const SiteShape = {
   rooms: z.array(Room).max(MOST_IN_SITE.rooms),
   racks: z.array(Rack).max(MOST_IN_SITE.racks),
   /** A copy of every equipment type this site uses, so a site always stands on its own. */
-  templates: z.record(Id, Template),
+  templates: byId(Template, MOST_TYPES, 'A site can keep 2,000 types of equipment at most'),
   devices: z.array(Device).max(MOST_IN_SITE.devices),
   cables: z.array(Cable).max(MOST_IN_SITE.cables),
   photos: z.array(Photo).max(MOST_IN_SITE.photos),

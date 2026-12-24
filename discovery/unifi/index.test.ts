@@ -155,6 +155,7 @@ describe('trying a UniFi login', () => {
     expect(await message({ apiKey: 'pasted\nwith a line break' })).toMatch(/did not accept that key/);
     expect(await message({ allowSelfSigned: false })).toBe('The console at 127.0.0.1 has a home-made certificate. Tick “It has its own home-made certificate”, then try again.');
     expect(await message({}, await start({ mode: 'not-unifi' }))).toBe('Something answered at 127.0.0.1, but it isn’t a UniFi console. Check the address, then try again.');
+    expect(await message({}, await start({ mode: 'crumbs' }))).toBe('The UniFi console at 127.0.0.1 sent something Farend couldn’t read. Wait a minute, then try again.');
     expect(await message({ address: 'https://unifi.ui.com/consoles' })).toMatch(/^That is Ubiquiti’s cloud site\./);
     expect(await message({ address: '198.51.100.7' })).toMatch(/^That address is out on the internet\./);
     expect(await message({ address: 'the one in the bar' })).toBe('Type the address of the UniFi console, such as 192.168.1.1.');

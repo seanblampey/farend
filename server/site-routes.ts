@@ -46,7 +46,7 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
       return sites.add(site, user.name, 'Started this site');
     },
 
-    importSite: ({ body, user, req }) => readSiteFile(body as SiteFile, { sites, photos, who: user.name, at: iso(), checkAgain: req.checkAgain }),
+    importSite: ({ body, user, req }) => readSiteFile(body as SiteFile, { lifted: req.lifted, sites, photos, who: user.name, at: iso(), checkAgain: req.checkAgain }),
 
     site: ({ params, req }) => ({ site: sites.get(params.id), live: live.get(params.id), share: shares.get(params.id, req) }),
 

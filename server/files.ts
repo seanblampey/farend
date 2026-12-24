@@ -5,6 +5,7 @@ import { dayOf, newId } from '../shared/make.ts';
 import type { Photo, Site } from '../shared/schema.ts';
 import { rebuildSite } from '../shared/starters.ts';
 import { MIME, cleanPicture, type Picture } from './images.ts';
+import { putBack } from './json.ts';
 import type { PhotoRow, Photos } from './photos.ts';
 import { Refusal, badRequest } from './problems.ts';
 import { freshSiteId, type SiteStore } from './sites.ts';
@@ -42,16 +43,16 @@ const isTame = (id: string): boolean => /^(?!(?:con|prn|aux|nul|com\d|lpt\d)$)[a
 
 /**
  * Rebuilds a site from a file through the same checks as any other change, so nothing impossible can come in this way.
- * All or nothing: photos wait in a folder of their own until the site is saved.
+ * All or nothing: photos wait in a folder of their own until the site is saved. `lifted` are the ones that were taken out of the file.
  */
-export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos: Photos; who: string; at: string; checkAgain: () => void }): Promise<Site> {
+export async function readSiteFile(file: SiteFile, o: { lifted: Buffer[]; sites: SiteStore; photos: Photos; who: string; at: string; checkAgain: () => void }): Promise<Site> {
   const { sites, photos } = o;
   const waiting = `import-${newId('w')}`;
   try {
     const rows: PhotoRow[] = [];
     const list: Photo[] = [];
     for (const photo of file.site.photos) {
-      const picture = pictureIn(file.photos[photo.id]);
+      const picture = pictureIn(putBack(file.photos[photo.id] ?? '', o.lifted));
       const id = isTame(photo.id) && !photos.isTaken(photo.id) && !list.some((p) => p.id === photo.id) ? photo.id : newId('p');
       rows.push(await photos.write(waiting, id, picture));
       list.push({ ...photo, id, width: picture.width, height: picture.height });
@@ -72,7 +73,7 @@ export async function readSiteFile(file: SiteFile, o: { sites: SiteStore; photos
 }
 
 /** A photo out of the file. What is wrong with one is said about the file, because nobody chose the photo just now. */
-function pictureIn(url: string | undefined): Picture {
+function pictureIn(url: string): Picture {
   if (!url) throw badRequest('This file lists a photo that isn’t inside it, so it may be damaged. Try another copy of the file.');
   const at = url.indexOf(';base64,');
   const bytes = Buffer.from(at < 0 ? '' : url.slice(at + 8), 'base64');

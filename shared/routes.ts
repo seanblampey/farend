@@ -2,8 +2,8 @@
 // The server registers handlers from this list and the website calls through it, so the two can't drift apart.
 import { z } from 'zod';
 import {
-  Activity, AppState, Credential, Email, Id, NetworkChoice, NewCredential, NewUser, Ops, Password, Photo, Probe, Role, ScanReport, ScanRequest,
-  SearchHit, Settings, Share, Site, SiteCard, SiteLive, Template, User, Watch,
+  Activity, AppState, Credential, Email, Id, MOST_IN_SITE, NetworkChoice, NewCredential, NewUser, Ops, Password, Photo, Probe, Role, ScanReport, ScanRequest,
+  SearchHit, Settings, Share, Site, SiteCard, SiteLive, Template, User, Watch, byId,
 } from './schema.ts';
 
 /** 'anyone' needs no sign-in. Each later level includes the ones before it. */
@@ -39,7 +39,7 @@ export const SiteFile = z.object({
   farend: z.literal(1),
   exportedAt: z.iso.datetime(),
   site: Site,
-  photos: z.record(Id, z.string().startsWith('data:image/')),
+  photos: byId(z.string().startsWith('data:image/'), MOST_IN_SITE.photos, 'A site can hold 5,000 photos at most'),
 });
 export type SiteFile = z.infer<typeof SiteFile>;
 

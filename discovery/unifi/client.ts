@@ -5,6 +5,7 @@ import { lookup } from 'node:dns';
 import { Agent, request } from 'node:https';
 import { isIP, type LookupFunction, type Socket } from 'node:net';
 import { TLSSocket } from 'node:tls';
+import { canOpen } from '../net/json.ts';
 import { pause } from '../net/timing.ts';
 import { mayAsk } from '../snmp/allowed.ts';
 import type { Place } from './address.ts';
@@ -106,8 +107,10 @@ export class Client {
         });
         res.on('error', fail);
         res.on('end', () => {
+          const raw = Buffer.concat(parts);
+          if (!canOpen(raw)) { reject(new UnifiProblem('broken')); return; }
           let body: unknown;
-          try { body = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { /* a web page, or cut short */ }
+          try { body = JSON.parse(raw.toString()); } catch { /* a web page, or cut short */ }
           resolve({ status: res.statusCode ?? 0, body, rest: Number(res.headers['retry-after']) || 0 });
         });
       });

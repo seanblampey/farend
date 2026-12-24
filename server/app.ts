@@ -18,6 +18,7 @@ import { createEvents } from './events.ts';
 import { MOST_PHOTO } from './files.ts';
 import { Answer, addDoor, addRoutes, atMost, checkParams, inTurn, limitArrivals, onlyThroughDoors, shapeProblems } from './http.ts';
 import { createJot } from './jot.ts';
+import { readJsonOnly } from './json.ts';
 import { createLive } from './live.ts';
 import { networkHandlers } from './network-routes.ts';
 import { createPasswords, type Cost } from './passwords.ts';
@@ -196,11 +197,4 @@ async function assemble(app: FastifyInstance, db: Db, headers: Record<string, st
   addDoor(app, sessions, { method: 'GET', path: special.sharedPhoto(':token', ':photoId'), access: 'anyone', handler: sharedPhoto });
 
   await addWebsite(app, o);
-}
-
-/** Plain text is what a form on another website can send, so only JSON is read. A request with nothing in it is fine too. */
-function readJsonOnly(app: FastifyInstance): void {
-  app.removeAllContentTypeParsers();
-  const read = app.getDefaultJsonParser('error', 'error');
-  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => { if (body === '') done(null, undefined); else read(req, body as string, done); });
 }

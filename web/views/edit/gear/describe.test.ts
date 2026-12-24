@@ -35,13 +35,15 @@ group('describing equipment', () => {
   });
   it('has somewhere for its power to come in, the way the everyday ones do', () => {
     const power = (p: Partial<Answers> & { kind: DeviceKind }) => make(p).groups.filter((g) => takesPower(g.kind)).map((g) => `${g.kind} ${g.count} ${g.face}`);
-    for (const kind of DeviceKind.options.filter((k) => k !== 'mobile')) expect(power({ kind }), kind).toEqual(standIn(kind).groups.filter((g) => takesPower(g.kind)).map((g) => `${g.kind} ${g.count} ${g.face}`));
+    for (const kind of DeviceKind.options) expect(power({ kind }), kind).toEqual(standIn(kind).groups.filter((g) => takesPower(g.kind)).map((g) => `${g.kind} ${g.count} ${g.face}`));
     expect(power({ kind: 'switch', form: 'rack' })).toEqual(['inlet 1 rear']);
     expect(power({ kind: 'server', form: 'desktop' })).toEqual(['inlet 1 rear']);
     expect(power({ kind: 'server' })).toEqual(['inlet 2 rear']);
     // A camera gets its power through its network lead, until someone says it doesn't.
     expect([power({ kind: 'camera' }), power({ kind: 'camera', poe: 'none' })]).toEqual([[], ['dc 1 rear']]);
     expect(power({ kind: 'patch-panel' })).toEqual([]);
+    // A phone or tablet charges by itself. One on an adapter gets a network jack, and still no power.
+    expect([startWith('mobile').ports, make({ kind: 'mobile' }).groups, make({ kind: 'mobile', ports: 1 }).groups.map((g) => g.id)]).toEqual([0, [], ['lan']]);
   });
   it('is no smaller than its sockets, and about the size of others like it', () => {
     expect(make({ kind: 'switch', ports: 5 })).toMatchObject({ width: 100, height: 26 });

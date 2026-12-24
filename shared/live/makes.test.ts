@@ -22,7 +22,7 @@ const numberIn = (name: string): number | null => { const m = /^(?:wan|dmz|mgmt|
 
 // With no better clue, a scan takes the last two or four ports to be plug-in ones. That is often right, and here it often is not.
 const MAKES: [maker: string, model: string, ports: Named[]][] = [
-  ['Cisco', 'C9200L-24P-4G', [...names(1, 24, same, (n) => `Gi1/0/${n}`), ...names(1, 4, (n) => `SFP ${n}`, (n) => `Gi1/1/${n}`, 'sfp')]],
+  ['Cisco', 'C9200L-24P-4G', [...names(1, 24, same, (n) => `Gi1/0/${n}`), ...names(1, 4, (n) => `G ${n}`, (n) => `Gi1/1/${n}`, 'sfp')]],
   ['Cisco', 'CBS350-8P-2G', [...names(1, 8, same, (n) => `gi${n}`), ...names(9, 10, same, (n) => `gi${n}`, 'sfp')]],
   ['Cisco Meraki', 'MS120-8LP', [...names(1, 8, same, (n) => `Port ${n}`), ...names(9, 10, (n) => `SFP ${n}`, (n) => `Port ${n}`, 'sfp')]],
   ['Juniper', 'EX2300-C-12T', [...names(0, 7, same, (n) => `ge-0/0/${n}`), ...names(8, 11, same, (n) => `ge-0/0/${n}`, 'sfp'), ...names(0, 1, (n) => `SFP+ ${n}`, (n) => `xe-0/1/${n}`, 'sfp')]],
@@ -32,7 +32,7 @@ const MAKES: [maker: string, model: string, ports: Named[]][] = [
     ...names(1, 8, same, (n) => `GigabitEthernet1/1/${n}`), ...names(9, 12, same, (n) => `GigabitEthernet1/1/${n}`, 'sfp'),
     ...names(1, 2, (n) => `C${n}`, (n) => `GigabitEthernet1/2/${n}`), ...names(1, 2, (n) => `X${n}`, (n) => `10GigabitEthernet1/3/${n}`, 'sfp')]],
   ['D-Link', 'DGS-1210-28', [...names(1, 24, same, (n) => `slot0/${n}`), ...names(25, 28, same, (n) => `slot0/${n}`, 'sfp')]],
-  ['Netgear', 'GS748T', [...names(1, 48, same, (n) => `g${n}`), ...names(49, 50, (n) => `${n}F`, (n) => `g${n}`, 'sfp')]],
+  ['Netgear', 'GS748T', [...names(1, 46, same, (n) => `g${n}`), ...names(47, 48, (n) => `${n}T`, (n) => `g${n}`), ...names(49, 50, (n) => `${n}F`, (n) => `g${n}`, 'sfp')]],
   ['TP-Link', 'SG2210P', [...names(1, 8, same, (n) => `gigabitEthernet 1/0/${n}`), ...names(9, 10, (n) => `SFP${n - 8}`, (n) => `gigabitEthernet 1/0/${n}`, 'sfp')]],
   ['Fortinet', 'FortiGate 100F', [
     ...names(1, 2, (n) => `WAN${n}`, (n) => `wan${n}`), ...names(1, 2, (n) => `HA${n}`, (n) => `ha${n}`), ...names(1, 16, same, (n) => `port${n}`), ...names(17, 20, same, (n) => `port${n}`, 'sfp'),
@@ -76,7 +76,7 @@ describe('two sockets that share one port', () => {
     const pairs = (maker: string, model: string): string[] => { const x = findModel(maker, model)!; return [...twinsOf(x)].filter(([a]) => portsOf(x).get(a)!.kind === 'rj45').map((ab) => ab.map((id) => portsOf(x).get(id)!.label).join(' and ')); };
     expect(pairs('Cisco', 'CBS350-8P-2G')).toEqual(['9 and SFP 9', '10 and SFP 10']);
     expect(pairs('D-Link', 'DGS-1210-28')).toEqual(['25 and 25F', '26 and 26F', '27 and 27F', '28 and 28F']);
-    expect(pairs('Netgear', 'GS748T')).toEqual(['47 and 47F', '48 and 48F']);
+    expect(pairs('Netgear', 'GS748T')).toEqual(['47T and 47F', '48T and 48F']);
     for (const [maker, model] of [['Cisco', 'C9200L-24P-4G'], ['Cisco Meraki', 'MS120-24'], ['TP-Link', 'SG2210P'], ['Juniper', 'EX2300-24T'], ['Ubiquiti', 'US-48']]) expect(pairs(maker, model), model).toEqual([]);
   });
   it('takes it to be the one the record has a cable in, whichever kind the switch says it is', () => {

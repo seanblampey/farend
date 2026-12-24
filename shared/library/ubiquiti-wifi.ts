@@ -1,64 +1,68 @@
 // Ubiquiti UniFi access points. The network socket is on the back, out of sight once it is mounted.
-// Sizes, speeds and the power each one needs are from its page on techspecs.ui.com.
+// Sizes, speeds and the power each one needs are from its page on techspecs.ui.com. Places were measured on the pictures of its back there
+// and in its store. On most of them the socket is in the side of a hollow in the back, and it is drawn where the lead goes in.
 import { makeTemplate } from '../make.ts';
 import type { PortGroup, Template } from '../schema.ts';
-import { jack, jacks, type Codes } from './parts.ts';
+import { jack, jacks, usb, type Codes } from './parts.ts';
 
 const wifi = (slug: string, model: string, [width, height, depth]: [number, number, number], groups: PortGroup[], form: Template['form'] = 'ceiling'): Template =>
   makeTemplate({ id: `ubnt-${slug}`, maker: 'Ubiquiti', model, kind: 'access-point', form, finish: 'white', width, height, depth, groups, source: `https://techspecs.ui.com/unifi/wifi/${slug}` });
 
-/** The socket the network and the power come in by. Drawn in the middle of the back unless `x` says where it is. */
-const powered = (width: number, poe: 'af' | 'at' | 'bt', speed = 1000, extra: Partial<PortGroup> = {}): PortGroup =>
-  jack('lan', 'LAN', { poe, speed, face: 'rear', x: width / 2 - 6.6, ...extra });
+/** Millimetres from the left and from the top, looking at the back. */
+type Spot = [x: number, y: number];
+/** The socket the network and the power come in by. */
+const powered = ([x, y]: Spot, poe: 'af' | 'at' | 'bt', speed = 1000, label = 'PoE in'): PortGroup => jack('lan', label, { poe, speed, face: 'rear', x, y });
+/** A second one, only for the network. */
+const second = ([x, y]: Spot, label = 'LAN 2'): PortGroup => jack('lan2', label, { face: 'rear', x, y });
 
 /** Most of them are a round disc with one socket. */
-const disc = (slug: string, model: string, across: number, thick: number, poe: 'af' | 'at' | 'bt', speed = 1000): Template =>
-  wifi(slug, model, [across, across, thick], [powered(across, poe, speed)]);
+const disc = (slug: string, model: string, across: number, thick: number, at: Spot, poe: 'af' | 'at' | 'bt', speed = 1000): Template =>
+  wifi(slug, model, [across, across, thick], [powered(at, poe, speed)]);
 /** Taller ones, and the ones for outdoors. */
-const slab = (slug: string, model: string, size: [number, number, number], poe: 'af' | 'at', speed = 1000, form: Template['form'] = 'wall'): Template =>
-  wifi(slug, model, size, [powered(size[0], poe, speed)], form);
-/** These replace a wall socket and pass the network on through jacks underneath, which are drawn on the front. */
+const slab = (slug: string, model: string, size: [number, number, number], at: Spot, poe: 'af' | 'at', speed = 1000, form: Template['form'] = 'wall'): Template =>
+  wifi(slug, model, size, [powered(at, poe, speed)], form);
+/**
+ * These replace a wall socket: the lead from the wall goes in the middle of the back. They pass the network on through jacks underneath,
+ * which are drawn along the bottom of the front.
+ */
 const inWall = (slug: string, model: string, size: [number, number, number], needs: Partial<PortGroup>, underneath: PortGroup[]): Template =>
-  wifi(slug, model, size, [powered(size[0], 'af', 1000, { id: 'up', labels: ['Data in'], role: 'uplink', ...needs }), ...underneath], 'wall');
+  wifi(slug, model, size, [
+    jack('up', 'PoE in', { x: size[0] / 2 - 6.6, poe: 'af', role: 'uplink', face: 'rear', ...needs }), ...underneath.map((g) => ({ ...g, y: size[1] - 13.6 }))], 'wall');
 
 export const UBIQUITI_WIFI: Template[] = [
-  disc('u6-lite', 'U6-Lite', 160, 33, 'af'),
-  disc('u6-plus', 'U6+', 160, 33, 'af'),
-  disc('u6-lr', 'U6-LR', 220, 48, 'at'),
-  disc('u6-pro', 'U6-Pro', 197, 35, 'af'),
-  disc('u6-enterprise', 'U6-Enterprise', 220, 48, 'at', 2500),
-  slab('u6-mesh', 'U6-Mesh', [48.5, 159.5, 48.5], 'af', 1000, 'desktop'),
-  wifi('u6-mesh-pro', 'U6-Mesh-Pro', [181.2, 343.2, 60.2], [
-    jack('lan', 'PoE in', { x: 78.1, poe: 'af', face: 'rear' }), jack('lan2', 'LAN 2', { x: 103.8, face: 'rear' })], 'wall'),
-  disc('u7-lite', 'U7-Lite', 171.5, 33, 'af', 2500),
-  disc('u7-lr', 'U7-LR', 175.7, 43, 'af', 2500),
-  disc('u7-pro', 'U7-Pro', 206, 46, 'at', 2500),
-  disc('u7-pro-max', 'U7-Pro-Max', 206, 46, 'at', 2500),
-  disc('u7-pro-xg', 'U7-Pro-XG', 206, 32.5, 'at', 10_000),
-  disc('u7-pro-xgs', 'U7-Pro-XGS', 215, 32.5, 'bt', 10_000),
-  slab('u7-outdoor', 'U7-Outdoor', [170, 208, 54.5], 'at', 2500),
-  { ...slab('u7-pro-outdoor-us', 'U7-Pro-Outdoor', [170, 208, 66.5], 'at', 2500), id: 'ubnt-u7-pro-outdoor' },
-  slab('u7-pro-wall', 'U7-Pro-Wall', [103, 150, 36], 'at', 2500),
-  slab('u7-pro-xg-wall', 'U7-Pro-XG-Wall', [108, 155, 33.5], 'at', 10_000),
-  // Either socket can power it. The slower one takes over when the main one goes quiet.
-  wifi('e7', 'E7', [250, 250, 43.5], [
-    jack('lan2', 'Backup', { x: 83.4, poe: 'bt', face: 'rear' }), jack('lan', 'Main', { x: 153.4, speed: 10_000, poe: 'bt', face: 'rear' })]),
-  disc('uap-ac-lite', 'UAP-AC-Lite', 160, 31.45, 'af'),
-  { ...disc('unifi-ac-lr', 'UAP-AC-LR', 175.7, 43.2, 'af'), id: 'ubnt-uap-ac-lr' },
-  wifi('uap-ac-pro', 'UAP-AC-Pro', [196.7, 196.7, 35], [
-    jack('lan2', 'LAN 2', { x: 75, face: 'rear' }), jack('lan', 'PoE in', { x: 108.5, poe: 'af', face: 'rear' })]),
-  disc('uap-nanohd', 'UAP-nanoHD', 160, 32.7, 'af'),
-  slab('uap-ac-mesh', 'UAP-AC-M', [46, 353, 34.4], 'af'),
-  wifi('uap-ac-mesh-pro', 'UAP-AC-M-PRO', [181.2, 343.2, 60.2], [
-    jack('lan2', 'Secondary', { x: 77.5, face: 'rear' }), jack('lan', 'Main', { x: 104.2, poe: 'af', face: 'rear' })], 'wall'),
-  slab('uk-ultra', 'UK-Ultra', [84, 137, 34], 'af'),
+  disc('u6-lite', 'U6-Lite', 160, 33, [45, 102.1], 'af'),
+  disc('u6-plus', 'U6+', 160, 33, [45, 102.1], 'af'),
+  disc('u6-lr', 'U6-LR', 220, 48, [103.4, 153], 'at'),
+  disc('u6-pro', 'U6-Pro', 197, 35, [129.4, 142.4], 'af'), // the back says PoE+, but its page and its datasheet both say PoE will do
+  disc('u6-enterprise', 'U6-Enterprise', 220, 48, [103.4, 153], 'at', 2500),
+  slab('u6-mesh', 'U6-Mesh', [48.5, 159.5, 48.5], [17.6, 142.7], 'af', 1000, 'desktop'), // really underneath, with a notch in the back for the lead
+  wifi('u6-mesh-pro', 'U6-Mesh-Pro', [181.2, 343.2, 60.2], [powered([78.1, 309], 'af'), second([103.8, 309])], 'wall'),
+  disc('u7-lite', 'U7-Lite', 171.5, 33, [37.4, 120.9], 'af', 2500),
+  disc('u7-lr', 'U7-LR', 175.7, 43, [37.6, 122.5], 'af', 2500),
+  disc('u7-pro', 'U7-Pro', 206, 46, [132.3, 148.2], 'at', 2500),
+  disc('u7-pro-max', 'U7-Pro-Max', 206, 46, [132.3, 148.2], 'at', 2500),
+  disc('u7-pro-xg', 'U7-Pro-XG', 206, 32.5, [96.4, 125.6], 'at', 10_000),
+  disc('u7-pro-xgs', 'U7-Pro-XGS', 215, 32.5, [100.9, 130.2], 'bt', 10_000),
+  slab('u7-outdoor', 'U7-Outdoor', [170, 208, 54.5], [78.4, 145.9], 'at', 2500),
+  { ...slab('u7-pro-outdoor-us', 'U7-Pro-Outdoor', [170, 208, 66.5], [78.4, 145.6], 'at', 2500), id: 'ubnt-u7-pro-outdoor' },
+  slab('u7-pro-wall', 'U7-Pro-Wall', [103, 150, 36], [60.8, 103.4], 'at', 2500),
+  slab('u7-pro-xg-wall', 'U7-Pro-XG-Wall', [108, 155, 33.5], [63.3, 102.9], 'at', 10_000),
+  // Either socket can power it. The slower one takes over when the main one goes quiet; the back calls it 'High Availability'.
+  wifi('e7', 'E7', [250, 250, 43.5], [{ ...second([83.4, 180.6], 'High avail.'), poe: 'bt' }, powered([153.4, 180.6], 'bt', 10_000, 'Primary')]),
+  disc('uap-ac-lite', 'UAP-AC-LITE', 160, 31.45, [45, 102.1], 'af'),
+  { ...disc('unifi-ac-lr', 'UAP-AC-LR', 175.7, 43.2, [53, 137.5], 'af'), id: 'ubnt-uap-ac-lr' },
+  wifi('uap-ac-pro', 'UAP-AC-PRO', [196.7, 196.7, 35], [
+    second([55.7, 143.5]), usb(1, { face: 'rear', x: 91.9, y: 140.3 }), powered([128.3, 143.5], 'af')]),
+  disc('uap-nanohd', 'UAP-nanoHD', 160, 32.7, [45, 102.1], 'af'),
+  wifi('uap-ac-mesh', 'UAP-AC-M', [46, 353, 34.4], [powered([19.9, 327], 'af', 1000, 'LAN')], 'wall'), // faces down, behind a lid, with only a symbol beside it
+  wifi('uap-ac-mesh-pro', 'UAP-AC-M-PRO', [181.2, 343.2, 60.2], [second([77.5, 309], 'Secondary'), powered([104.2, 309], 'af', 1000, 'Main')], 'wall'),
+  slab('uk-ultra', 'UK-Ultra', [84, 137, 34], [43.6, 89.8], 'af'),
 
   /* for the wall, with a small switch inside */
-  inWall('u6-iw', 'U6-IW', [96, 139.7, 31.2], {}, [jack('out', 'PoE out', { x: 16.8, poe: 'af' }), jacks('lan', 3, { start: 2, x: 37 })]),
-  inWall('u6-enterprise-iw', 'U6-Enterprise-IW', [156.7, 159.7, 33.8], { labels: ['PoE in'], poe: 'at', speed: 2500 }, [
-    jack('out', '1', { x: 47.5, poe: 'af' }), jacks('lan', 3, { start: 2, x: 65.8 })]),
-  inWall('u7-iw', 'U7-IW', [98.7, 137, 30.2], { labels: ['PoE in'], speed: 2500 }, [jack('lan', '1', { x: 28.7, speed: 2500 }), jack('out', '2', { x: 56.8, speed: 2500, poe: 'af' })]),
-  inWall('uap-iw-hd', 'UAP-IW-HD', [86.7, 139.7, 25.8], {}, [jack('out', '1', { x: 14, poe: 'af' }), jacks('lan', 3, { start: 2, x: 31.5 })]),
+  inWall('u6-iw', 'U6-IW', [96, 139.7, 31.2], {}, [jack('out', 'PoE out', { x: 14.2, poe: 'af' }), jacks('lan', 3, { start: 2, block: 1, x: 32 })]),
+  inWall('u6-enterprise-iw', 'U6-Enterprise-IW', [156.7, 159.7, 33.8], { poe: 'at', speed: 2500 }, [jack('out', '1', { x: 47.5, poe: 'af' }), jacks('lan', 3, { start: 2, x: 65.8 })]),
+  inWall('u7-iw', 'U7-IW', [98.7, 137, 30.2], { speed: 2500 }, [jack('lan', '1', { x: 28.7, speed: 2500 }), jack('out', '2', { x: 56.8, speed: 2500, poe: 'af' })]),
+  inWall('uap-iw-hd', 'UAP-IW-HD', [86.7, 139.7, 25.8], {}, [jack('out', '1', { x: 12.1, poe: 'af' }), jacks('lan', 3, { start: 2, x: 30.8 })]),
   inWall('uap-ac-iw', 'UAP-AC-IW', [86.7, 139.7, 25.8], { labels: ['PoE in + data'] }, [jack('out', 'PoE out + data', { x: 22.7, poe: 'af' }), jack('lan', 'Data', { x: 50.8 })]),
 ];
 

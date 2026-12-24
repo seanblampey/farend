@@ -77,14 +77,40 @@ export const leastHeight = (g: PortGroup): number => g.rows * PORT_SIZE[g.kind].
 
 type Placed = Omit<PortBox, 'labelAt' | 'room'>;
 
+/** The least bare metal a name can still be read in, above a socket and below it. */
+const LEAST = { above: 6.6, below: 5.4 };
+const NETWORK = new Set<PortKind>(['rj45', 'sfp', 'qsfp', 'fiber']);
+
 /** Prints each name above its socket, or below when that is where the bare metal is. */
 function named(boxes: Placed[], height: number): PortBox[] {
-  return boxes.map((b) => {
-    const near = boxes.filter((o) => o !== b && o.x < b.x + b.w - 0.1 && b.x < o.x + o.w - 0.1);
-    const above = Math.min(b.y, ...near.filter((o) => o.y < b.y).map((o) => b.y - o.y - o.h));
-    const below = Math.min(height - b.y - b.h, ...near.filter((o) => o.y > b.y).map((o) => o.y - b.y - b.h));
-    const up = b.group.rows === 2 ? b.row === 0 : above >= NAME_ROOM - 0.01 || above >= below - 0.01;
-    return { ...b, labelAt: up ? 'above' : 'below', room: Math.max(0, up ? above : below) };
+  type Spot = { box: Placed; over: Spot[]; under: Spot[]; above: number; below: number; up: boolean };
+  const spots = boxes.map((box): Spot => ({ box, over: [], under: [], above: box.y, below: height - box.y - box.h, up: true }));
+  for (const s of spots) for (const o of spots) {
+    const [a, b] = [s.box, o.box];
+    if (o === s || a.y === b.y || a.x >= b.x + b.w - 0.1 || b.x >= a.x + a.w - 0.1) continue;
+    if (b.y < a.y) { s.over.push(o); s.above = Math.min(s.above, a.y - b.y - b.h); } else { s.under.push(o); s.below = Math.min(s.below, b.y - a.y - a.h); }
+  }
+  for (const s of spots) s.up = s.box.group.rows === 2 ? s.box.row === 0 : s.above >= NAME_ROOM - 0.01 || s.above >= s.below - 0.01;
+
+  const strip = (s: Spot): number => (s.up ? s.above : s.below);
+  const between = (upper: Spot, lower: Spot): number => lower.box.y - upper.box.y - upper.box.h;
+  /** The sockets whose names want the same strip of metal, from its other side. */
+  const across = (s: Spot, up = s.up): Spot[] => (up ? s.over.filter((o) => !o.up && s.above + o.below > between(o, s) + 0.01) : s.under.filter((o) => o.up && s.below + o.above > between(s, o) + 0.01));
+  const least = (up: boolean): number => (up ? LEAST.above : LEAST.below);
+  const hasRoom = (s: Spot, up: boolean): boolean => (up ? s.above : s.below) >= (across(s, up).length ? LEAST.above + LEAST.below : least(up));
+  // When a strip only has room for one of them, the other goes on the far side of its own socket if it can.
+  for (const s of spots) for (const o of s.up ? [] : across(s)) {
+    if (s.up || hasRoom(s, false)) break;
+    if (hasRoom(s, true)) s.up = true;
+    else if (hasRoom(o, false)) o.up = false;
+  }
+  /** Otherwise one of them has it: a name that fits there, then a network socket's, then the one above its socket, where people look first. */
+  const claim = (s: Spot): number => (strip(s) >= least(s.up) ? 4 : 0) + (NETWORK.has(s.box.kind) ? 2 : 0) + (s.up ? 1 : 0);
+  return spots.map((s) => {
+    const [all, others] = [Math.max(0, strip(s)), across(s)];
+    const first = Math.min(all, NAME_ROOM);
+    const share = all >= LEAST.above + LEAST.below ? (all + least(s.up) - least(!s.up)) / 2 : others.every((o) => claim(s) > claim(o)) ? first : all - first;
+    return { ...s.box, labelAt: s.up ? 'above' : 'below', room: others.length ? share : all };
   });
 }
 

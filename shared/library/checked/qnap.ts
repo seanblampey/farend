@@ -1,0 +1,23 @@
+// Typed in from each model's own hardware page (www.qnap.com, product, specs, hardware): the rows for network jacks, USB sockets, form factor and power supply,
+// then counted again on QNAP's photo of the front and the back of the same model. HDMI sockets and empty card slots are left out.
+export const COUNTED: Record<string, string> = {
+  'qnap-ts-133': '1 rj45 1G, 2 usb, 1 dc',
+  'qnap-ts-233': '1 rj45 1G, 3 usb, 1 dc',
+  'qnap-ts-433': '1 rj45 1G, 1 rj45 2.5G, 3 usb, 1 dc',
+  'qnap-ts-262': '1 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-264': '2 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-462': '1 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-464': '2 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-664': '2 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-253d': '2 rj45 2.5G, 5 usb, 1 dc',
+  'qnap-ts-453d': '2 rj45 2.5G, 5 usb, 1 dc',
+  'qnap-ts-653d': '2 rj45 2.5G, 5 usb, 1 dc',
+  'qnap-ts-253e': '2 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-453e': '2 rj45 2.5G, 4 usb, 1 dc',
+  'qnap-ts-473a': '2 rj45 2.5G, 4 usb, 1 inlet',
+  'qnap-ts-673a': '2 rj45 2.5G, 4 usb, 1 inlet',
+  'qnap-ts-873a': '2 rj45 2.5G, 4 usb, 1 inlet',
+  'qnap-ts-464u': '2 rj45 2.5G, 4 usb, 1 inlet',
+  'qnap-ts-464u-rp': '2 rj45 2.5G, 4 usb, 2 inlet',
+  'qnap-ts-1264u-rp': '2 rj45 2.5G, 4 usb, 2 inlet',
+};

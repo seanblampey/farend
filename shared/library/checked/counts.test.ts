@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Template } from '../../schema.ts';
+import { GENERIC } from '../generic.ts';
 import { LIBRARY } from '../index.ts';
 import { sumUp } from './sum.ts';
 
@@ -12,4 +13,9 @@ const models = new Map(LIBRARY.map((t): [string, Template] => [t.id, t]));
 
 describe.each(tables)('what the maker’s pages say is on them, %s', (_, counted) => {
   it.each(Object.entries(counted))('%s', (id, said) => expect(sumUp(models.get(id)!)).toBe(said));
+});
+
+it('has one line for every model with a maker, and none for anything else', () => {
+  const said = tables.flatMap(([, counted]) => Object.keys(counted));
+  expect(said.toSorted()).toEqual(LIBRARY.slice(GENERIC.length).map((t) => t.id).toSorted());
 });

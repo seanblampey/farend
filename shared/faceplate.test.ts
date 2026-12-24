@@ -28,6 +28,36 @@ describe('where sockets go on a face', () => {
     expect([plain.labelAt, plain.room]).toEqual(['above', expect.closeTo((43.65 - 11.6) / 2, 5)]);
   });
 
+  it('never prints two names on one strip of metal that only has room for one', () => {
+    const face = (...groups: PortGroup[]) => faceplate(box(groups, { kind: 'storage', form: 'desktop', width: 170, height: 160, depth: 200 })).front;
+    const usb = (y: number) => makeGroup({ id: 'usb', kind: 'usb', count: 1, x: 40, y, labels: ['USB'] });
+    // The lower one has bare metal under it, so its name goes there.
+    expect(face(jacks('com', 1, { x: 40, y: 3 }), usb(24)).map((b) => b.labelAt)).toEqual(['below', 'below']);
+    // The upper one has some above it.
+    const over = face(jacks('lan', 1, { x: 40, y: 7 }), usb(26), makeGroup({ id: 'more', kind: 'usb', count: 1, x: 40, y: 34 }));
+    expect(over.map((b) => b.labelAt)).toEqual(['above', 'above', 'below']);
+    // Neither has anywhere else: the network socket keeps the strip, and says how much of it is its own.
+    const [sock, stick] = face(jacks('lan', 2, { rows: 2, x: 40, y: 3 }), usb(38), makeGroup({ id: 'more', kind: 'usb', count: 1, x: 40, y: 46 })).slice(1);
+    expect([sock.labelAt, stick.labelAt]).toEqual(['below', 'above']);
+    expect(sock.room).toBeCloseTo(7.4, 5);
+    expect(sock.room + stick.room).toBeCloseTo(38 - 3 - 2 * 11.6 - 2.4, 5);
+    // Of two alike, the one above its socket stays, so nobody reads "USB 1" as the name of the one under it.
+    const column = face(jacks('lan', 2, { rows: 2, x: 40, y: 3 }), makeGroup({ id: 'usb', kind: 'usb', count: 3, rows: 3, x: 40, y: 34.2, prefix: 'USB ' }), makeGroup({ id: 'dc', kind: 'dc', count: 1, x: 42, y: 68 })).slice(2, 5);
+    expect(column.map((b) => [b.label, b.labelAt, Math.round(b.room * 10) / 10])).toEqual([['USB 1', 'below', 0], ['USB 2', 'above', 7.4], ['USB 3', 'above', 7.4]]);
+    // A strip with room for both is shared.
+    const both = face(jacks('com', 1, { x: 40, y: 3 }), usb(34));
+    expect(both.map((b) => [b.labelAt, Math.round(b.room * 10) / 10])).toEqual([['below', 9.1], ['above', 10.3]]);
+    // One that only a name under the upper socket fits in goes to that one, whichever kinds they are.
+    const slim = faceplate(box([makeGroup({ id: 'con', kind: 'usb', count: 1, x: 40, y: 5, labels: ['Console'] }), jacks('mgmt', 1, { x: 40, y: 17, labels: ['Mgmt'] })], { height: 32 })).front;
+    expect(slim.map((b) => [b.labelAt, Math.round(b.room * 10) / 10])).toEqual([['below', 6.2], ['above', 0]]);
+  });
+
+  it('counts a strip with another socket in the middle of it as two', () => {
+    const mid = makeGroup({ id: 'mid', kind: 'usb', count: 1, x: 40, y: 20, labels: ['Mid'] });
+    const { front } = faceplate(box([jacks('top', 1, { x: 40, y: 3 }), mid, jacks('low', 1, { x: 40, y: 34 })], { kind: 'storage', form: 'desktop', width: 170, height: 48, depth: 200 }));
+    expect(front.map((b) => [b.labelAt, Math.round(b.room * 10) / 10])).toEqual([['below', 5.4], ['below', 0.8], ['above', 7.4]]);
+  });
+
   it('gives a tall column of jacks a gap for each number, when there is the height for it', () => {
     const tower = faceplate(box([jacks('lan', 5, { rows: 5 })], { form: 'desktop', width: 110, height: 184, depth: 110 })).front;
     expect(new Set(tower.map((b) => b.x)).size).toBe(1);

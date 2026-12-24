@@ -50,7 +50,7 @@ describe('describing equipment in a few words', () => {
     expect(aboutWords(type('gen-panel-48'))).toBe('48 ports, 2 units tall');
     expect(aboutWords(type('gen-panel-fiber'))).toBe('12 fibre ports');
     expect(aboutWords(type('gen-pdu-1u'))).toBe('8 outlets');
-    expect(aboutWords(type('gen-switch-24'))).toBe('24 ports, 2 SFP');
+    expect(aboutWords(type('gen-switch-24'))).toBe('24 ports, 4 SFP');
   });
   it('leaves out a socket that is only for managing it, unless there is nothing else', () => {
     expect(aboutWords(type('meraki-ms120-24'))).toBe('24 ports, 4 SFP');
@@ -60,7 +60,7 @@ describe('describing equipment in a few words', () => {
   });
   it('leaves out what the name beside it has already said', () => {
     expect(aboutBeside(type('gen-switch-5'))).toBe('');
-    expect(aboutBeside(type('gen-switch-24'))).toBe('2 SFP slots');
+    expect(aboutBeside(type('gen-switch-24'))).toBe('4 SFP slots');
     expect(aboutBeside(type('gen-switch-48-poe'))).toBe('4 SFP+ slots');
     expect(aboutBeside({ ...type('gen-switch-48-poe'), model: '48-port switch' })).toBe('48 ports with PoE, 4 SFP+');
     expect(aboutBeside(type('gen-switch-8-poe'))).toBe('9 ports, 8 with PoE');

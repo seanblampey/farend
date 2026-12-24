@@ -151,7 +151,8 @@ describe('ports somebody could use', () => {
   });
   it.each<[Partial<Device>, Cable[], string]>([
     [{}, [], '48 free ports, all with PoE, and 4 free SFP slots'],
-    [{ templateId: 'gen-switch-24' }, [cord('sw/sfp-1', 'Shed')], '24 free ports and 1 free SFP slot'],
+    [{ templateId: 'gen-switch-24' }, [cord('sw/sfp-1', 'Shed')], '24 free ports and 3 free SFP slots'],
+    [{ templateId: 'gen-switch-24' }, [cord('sw/sfp-1', 'Shed'), cord('sw/sfp-2', 'Yard'), cord('sw/sfp-3', 'Gate')], '24 free ports and 1 free SFP slot'],
     [{ templateId: 'gen-switch-8-poe' }, [], '9 free ports, 8 with PoE'],
     [{ templateId: 'gen-ap' }, [], '1 free port, with PoE'],
     [{ templateId: 'gen-computer' }, [], '1 free port'],

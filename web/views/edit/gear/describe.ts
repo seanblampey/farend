@@ -65,8 +65,7 @@ export function startWith(kind: DeviceKind, ports = 0): Answers {
   const lan = mainJacks(t);
   return {
     kind, maker: '', model: '', form: t.form, units: Math.max(1, t.units), inches: 19,
-    // Nobody runs a cable to a phone or a tablet.
-    ports: kind === 'mobile' ? 0 : networkGroups(t).filter((g) => g.kind === 'rj45').reduce((n, g) => n + g.count, 0), speed: lan ? lan.speed : 1000, poe: asks(kind).poe ? lan?.poe ?? 'none' : 'none',
+    ports: networkGroups(t).filter((g) => g.kind === 'rj45').reduce((n, g) => n + g.count, 0), speed: lan ? lan.speed : 1000, poe: asks(kind).poe ? lan?.poe ?? 'none' : 'none',
     slots: asks(kind).slots ? sum(t, 'sfp') : 0, slotSpeed: 10_000, outlets: sum(t, 'outlet'), line: 'fiber', finish: t.finish,
   };
 }
@@ -105,9 +104,9 @@ export function describedName(a: Answers): string {
   return `${a.ports}-port ${q.poe === 'gives' && a.poe !== 'none' ? 'PoE ' : ''}${midSentence(word)}${tail}`;
 }
 
-/** Where its power comes in, as on the everyday ones: a mains lead, a plug pack, or neither when it runs on PoE or needs none. */
+/** Where its power comes in, as on the everyday ones: a mains lead, a plug pack, or neither when it runs on PoE, charges by itself or needs none. */
 function powerIn(a: Answers, form: Form): PortGroup[] {
-  if (onlyInRacks(a.kind) || (asks(a.kind).poe === 'takes' && a.poe !== 'none')) return [];
+  if (onlyInRacks(a.kind) || a.kind === 'mobile' || (asks(a.kind).poe === 'takes' && a.poe !== 'none')) return [];
   const everyday = standIn(a.kind);
   const same = everyday.groups.filter((g) => takesPower(g.kind));
   if (same.length && (everyday.form === 'rack') === (form === 'rack')) return same;

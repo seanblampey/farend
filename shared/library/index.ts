@@ -48,8 +48,10 @@ const find = finder(MODELS, {
 /** The best match for what a device calls itself, or null. Handles codes such as 'US-8-60W' and names with the maker in front. */
 export function findModel(maker: string, model: string): Template | null { return find(maker, model); }
 
-/** What to draw when nobody has said how many ports there are: the size most often found of that kind. */
-const USUAL: Partial<Record<DeviceKind, number>> = { switch: 8, 'patch-panel': 24, firewall: 5, modem: 5, storage: 2 };
+/** How many ports to draw when nobody has said, for kinds where the size most often found isn't the smallest. */
+const USUAL: Partial<Record<DeviceKind, number>> = { switch: 8, modem: 5 };
+/** For people to pick. The number of ports does not say that something stands on the floor, fits a 10-inch rack or takes fibre. */
+const NEVER_A_GUESS = new Set(['gen-server-tower', 'gen-panel-12', 'gen-panel-fiber']);
 const NETWORK = new Set(['rj45', 'sfp', 'qsfp', 'fiber']);
 const networkPorts = (t: Template): number => t.groups.reduce((sum, g) => sum + (NETWORK.has(g.kind) ? g.count : 0), 0);
 const givesPower = (t: Template): boolean => t.kind === 'switch' && t.groups.some((g) => g.poe !== 'none');
@@ -57,9 +59,10 @@ const givesPower = (t: Template): boolean => t.kind === 'switch' && t.groups.som
 /** Something sensible to draw when the exact model is unknown. `ports` is how many network ports it says it has. */
 export function standIn(kind: DeviceKind, ports = 0): Template {
   const wanted = ports || USUAL[kind] || 0;
-  // Closest size that is big enough, or the biggest there is. Between equals, one that does not claim PoE.
+  // One that is big enough, or the biggest there is. Then one that does not claim PoE, as nobody said it has any. Then the closest size.
   const short = (t: Template) => Math.max(0, wanted - networkPorts(t));
-  const [best] = GENERIC.filter((t) => t.kind === kind)
-    .sort((a, b) => short(a) - short(b) || networkPorts(a) - networkPorts(b) || Number(givesPower(a)) - Number(givesPower(b)));
-  return best ?? (GENERIC.find((t) => t.id === 'gen-other') as Template);
+  const [best] = GENERIC.filter((t) => t.kind === kind && !NEVER_A_GUESS.has(t.id))
+    .sort((a, b) => short(a) - short(b) || Number(givesPower(a)) - Number(givesPower(b)) || networkPorts(a) - networkPorts(b));
+  // A phone or tablet has no sockets. One that is said to have some is on an adapter, and that has to be drawn with somewhere to plug in.
+  return best && !(kind === 'mobile' && ports) ? best : (GENERIC.find((t) => t.id === 'gen-other') as Template);
 }

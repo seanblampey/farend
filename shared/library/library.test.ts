@@ -108,126 +108,8 @@ describe('every model', () => {
   });
 });
 
-/** Counted by hand from the maker's page: network jacks, module slots, and how many jacks have PoE (given out by a switch, taken in by an access point). */
-const COUNTED: [id: string, jacks: number, slots: number, poe: number][] = [
-  ['ubnt-usw-flex-mini', 5, 0, 0],
-  ['ubnt-usw-flex-2-5g-8-poe', 9, 1, 8],
-  ['ubnt-usw-lite-16-poe', 16, 0, 8],
-  ['ubnt-usw-ultra', 8, 0, 7],
-  ['ubnt-usw-24-poe', 24, 2, 16],
-  ['ubnt-usw-48-poe', 48, 4, 32],
-  ['ubnt-usw-pro-24-poe', 24, 2, 24],
-  ['ubnt-usw-pro-max-48-poe', 48, 4, 48],
-  ['ubnt-usw-pro-aggregation', 0, 32, 0],
-  ['ubnt-usw-pro-hd-24-poe', 24, 4, 24],
-  ['ubnt-usw-pro-xg-8-poe', 8, 2, 8],
-  ['ubnt-usw-pro-xg-10-poe', 10, 2, 10],
-  ['ubnt-usw-pro-xg-48', 48, 4, 0],
-  ['ubnt-usw-pro-xg-aggregation', 0, 32, 0],
-  ['ubnt-usw-flex-xg', 5, 0, 0],
-  ['ubnt-usw-industrial', 10, 0, 8],
-  ['ubnt-us-8-60w', 8, 0, 4],
-  ['ubnt-us-24-500w', 24, 2, 24],
-  ['ubnt-us-48-500w', 48, 4, 48],
-  ['ubnt-udm-pro', 9, 2, 0],
-  ['ubnt-udm-se', 9, 2, 8],
-  ['ubnt-ucg-ultra', 5, 0, 0],
-  ['ubnt-ucg-fiber', 5, 2, 1],
-  ['ubnt-uxg-pro', 2, 2, 0],
-  ['ubnt-usg-pro-4', 4, 2, 0],
-  ['ubnt-udm-beast', 10, 4, 0],
-  ['ubnt-ucg-industrial', 5, 1, 5],
-  ['ubnt-unvr-g2-pro', 1, 1, 0],
-  ['ubnt-unas-pro-8', 1, 2, 0],
-  ['ubnt-unas-4', 1, 0, 1],
-  ['ubnt-u7-pro', 1, 0, 1],
-  ['ubnt-u6-iw', 5, 0, 2],
-  ['ubnt-u6-enterprise-iw', 5, 0, 2],
-  ['ubnt-uap-ac-iw', 3, 0, 2],
-  ['ubnt-e7', 2, 0, 2],
-  ['ubnt-utp-g3-touch-pro', 2, 0, 1],
-  ['watchguard-t40', 5, 0, 1],
-  ['watchguard-t85-poe', 8, 0, 2],
-  ['watchguard-m390', 8, 0, 0],
-  ['watchguard-m690', 10, 2, 0],
-  ['fortinet-60f', 10, 0, 0],
-  ['fortinet-80f-poe', 10, 2, 8],
-  ['fortinet-100f', 22, 10, 0],
-  ['sophos-xgs-107', 8, 1, 0],
-  ['sophos-xgs-136', 12, 2, 2],
-  ['sophos-xgs-3100', 9, 4, 0],
-  ['sonicwall-tz470', 8, 2, 0],
-  ['meraki-mx68', 12, 0, 2],
-  ['meraki-ms120-8fp', 8, 2, 8],
-  ['meraki-ms130-24x', 25, 4, 24],
-  ['meraki-ms130-48', 49, 4, 0],
-  ['cisco-cbs350-24p-4g', 24, 4, 24],
-  ['cisco-cbs350-8p-e-2g', 10, 2, 8],
-  ['cisco-c1300-48fp-4x', 48, 4, 48],
-  ['cisco-c9200l-24t-4x', 25, 4, 0],
-  ['cisco-c9300-48p', 49, 8, 48],
-  ['aruba-1830-24g-poe', 24, 2, 12],
-  ['aruba-1930-48g-poe', 48, 4, 48],
-  ['aruba-1960-24g-poe', 26, 2, 24],
-  ['aruba-2530-8g', 10, 2, 0],
-  ['aruba-2530-24g-poe', 24, 4, 24],
-  ['aruba-2930f-12g-poe-2sfp-plus', 14, 2, 12],
-  ['aruba-6100-48g', 48, 4, 0],
-  ['aruba-6200f-24g', 25, 4, 0],
-  ['juniper-ex2300-c-12p', 13, 2, 12],
-  ['juniper-ex3400-48p', 49, 6, 48],
-  ['ruckus-icx7150-c12p', 15, 2, 12],
-  ['ruckus-icx7150-48p', 51, 4, 48],
-  ['netgear-gs108', 8, 0, 0],
-  ['netgear-gs724t', 24, 2, 0],
-  ['netgear-gs748t', 48, 4, 0],
-  ['netgear-m4250-10g2f-poe-plus', 11, 2, 8],
-  ['netgear-m4250-40g8xf-poe-plus', 41, 8, 40],
-  ['tplink-tl-sg1024d', 24, 0, 0],
-  ['tplink-sg2008p', 8, 0, 4],
-  ['tplink-sg2210p', 8, 2, 8],
-  ['tplink-er7206', 5, 1, 0],
-  ['mikrotik-hex-s', 5, 1, 0],
-  ['mikrotik-rb4011', 10, 1, 0],
-  ['mikrotik-crs328-24p-4s', 24, 4, 24],
-  ['dlink-dgs-1100-24pv2', 24, 0, 12],
-  ['dlink-dgs-1210-10p', 8, 2, 8],
-  ['dlink-dgs-1210-28', 28, 4, 0], // four of the jacks share their number with a slot
-  ['dlink-dgs-1210-52mp', 52, 4, 48],
-  ['dell-n1524p', 24, 4, 24],
-  ['dell-n2248px-on', 49, 6, 48],
-  ['synology-ds124', 1, 0, 0],
-  ['synology-ds923-plus', 2, 0, 0],
-  ['synology-ds1821-plus', 4, 0, 0],
-  ['synology-rs2423-plus', 3, 0, 0],
-  ['qnap-ts-462', 1, 0, 0],
-  ['qnap-ts-433', 2, 0, 0],
-  ['qnap-ts-464u-rp', 2, 0, 0],
-  ['dell-r250', 3, 0, 0], // two for the network and one for management
-  ['dell-r540', 3, 0, 0],
-  ['dell-r740', 5, 0, 0],
-  ['hpe-dl20-gen10-plus', 3, 0, 0],
-  ['hpe-dl380-gen10', 5, 0, 0],
-  ['hpe-microserver-gen11', 4, 0, 0],
-  ['hikvision-ds-7608ni-i2-8p', 9, 0, 8],
-  ['hikvision-ds-7616ni-m2', 2, 0, 0],
-  ['hikvision-ds-7616nxi-i2-16p-s', 17, 0, 16],
-  ['dahua-nvr4108hs-p-4ks2', 5, 0, 4], // records eight cameras but powers four
-  ['dahua-nvr4208-8p-4ks2', 9, 0, 8],
-  ['dahua-nvr5216-16p-ei', 17, 0, 16],
-  ['yealink-sip-t54w', 2, 0, 1],
-  ['nbn-fibre-box-1-port', 1, 0, 0],
-  ['nbn-fibre-box-4-port', 4, 0, 0],
-];
-
-describe('ports counted by hand', () => {
-  it.each(COUNTED)('%s has %i jacks, %i slots and %i with PoE', (id, jacks, slots, poe) => {
-    const ports = [...portsOf(get(id)).values()];
-    expect(ports.filter((p) => p.kind === 'rj45').length).toBe(jacks);
-    expect(ports.filter((p) => p.kind === 'sfp' || p.kind === 'qsfp').length).toBe(slots);
-    expect(ports.filter((p) => p.group.poe !== 'none').length).toBe(poe);
-  });
-
+/** How many there are of each is held against the makers' pages in checked/. This is about which is which, and where. */
+describe('ports on a face', () => {
   it('knows which ports on a mixed switch are faster or stronger', () => {
     const at = (id: string, label: string) => [...portsOf(get(id)).values()].find((p) => p.label === label)!.group;
     expect([1, 24, 25, 32, 33, 40, 41, 48].map((n) => { const g = at('ubnt-usw-pro-max-48-poe', `${n}`); return `${g.speed} ${g.poe}`; }))
@@ -272,23 +154,13 @@ describe('servers', () => {
   });
 
   it('set the management jack apart, under the name the maker gave it', () => {
-    const names = servers.flatMap((t) => t.groups.filter((g) => g.role === 'management').map((g) => `${t.maker} ${g.labels}`));
+    const names = servers.flatMap((t) => t.groups.filter((g) => g.kind === 'rj45' && g.role === 'management').map((g) => `${t.maker} ${g.labels}`));
     expect([...new Set(names)].sort()).toEqual(['Dell iDRAC', 'HPE iLO']);
   });
 });
 
 describe('battery backups and power strips', () => {
   const power = real.filter((t) => t.kind === 'ups' || t.kind === 'pdu');
-  const outlets = (id: string) => faceplate(get(id));
-
-  /** How many things can be plugged in, counted by hand from the maker's page. */
-  it.each([
-    ['apc-smt1500rmi2uc', 4], ['apc-smt3000rmi2uc', 9], ['apc-smt1500rmi1u', 4], ['apc-smc2000i-2u', 6], ['apc-srt1500rmxli', 6], ['apc-srt3000rmxli', 10],
-    ['apc-ap7920b', 8], ['apc-ap9559', 12], ['cyberpower-or1000erm1u-au', 6], ['cyberpower-pr1500ert2uc', 10], ['cyberpower-pr2200ert2u', 8],
-    ['cyberpower-ols3000ert2ua', 10], ['cyberpower-ol2000ertxl2u', 9], ['cyberpower-pdu41004', 8], ['cyberpower-pdu20bhviec12ra', 12],
-  ])('%s has %i outlets', (id, count) => {
-    expect([...portsOf(get(id)).values()].filter((p) => p.kind === 'outlet').length).toBe(count);
-  });
 
   it('take power in once and give it out, a battery backup always from the back', () => {
     expect(power.length).toBeGreaterThan(30);
@@ -306,7 +178,7 @@ describe('battery backups and power strips', () => {
 
   it('keep the outlet numbers printed on the back', () => {
     const rows = (id: string) => {
-      const all = outlets(id).rear.filter((p) => p.kind === 'outlet').sort((a, b) => a.y - b.y || a.x - b.x);
+      const all = faceplate(get(id)).rear.filter((p) => p.kind === 'outlet').sort((a, b) => a.y - b.y || a.x - b.x);
       return [...new Set(all.map((p) => p.y))].map((y) => all.filter((p) => p.y === y).map((p) => p.label).join(' '));
     };
     expect(rows('cyberpower-pr1500ert2uc')).toEqual(['1 2 3 4 5', '6 7 8 9 10']);
@@ -345,7 +217,8 @@ describe('camera recorders, phones and nbn boxes', () => {
     const phones = real.filter((t) => t.kind === 'phone');
     expect(phones.length).toBeGreaterThan(6);
     for (const t of phones) {
-      const [wall, computer] = [t.groups.filter((g) => g.poe !== 'none'), t.groups.filter((g) => g.poe === 'none')];
+      const jacks = t.groups.filter((g) => g.kind === 'rj45'); // some have a socket for a plug pack as well
+      const [wall, computer] = [jacks.filter((g) => g.poe !== 'none'), jacks.filter((g) => g.poe === 'none')];
       expect(wall.map((g) => g.labels[0]), t.id).toEqual([t.maker === 'Ubiquiti' ? 'PoE in' : 'LAN']);
       expect(computer.map((g) => g.labels[0]), t.id).toEqual(['PC']);
       expect(t.groups.every((g) => g.face === 'rear' && g.count === 1), t.id).toBe(true);
@@ -377,9 +250,9 @@ describe('standing in for an unknown model', () => {
     }
   });
 
-  it('picks the closest switch with room for every port, counting the fibre slots', () => {
-    const picked = [5, 8, 10, 16, 24, 26, 28, 48, 52].map((n) => standIn('switch', n).id.replace('gen-switch-', ''));
-    expect(picked).toEqual(['5', '8', '16', '16', '24', '24', '24-poe', '48', '48']);
+  it('picks the closest switch with room for every port, counting the fibre slots, and never says it has PoE', () => {
+    const picked = [5, 8, 9, 16, 24, 26, 28, 29, 48, 52].map((n) => standIn('switch', n).id.replace('gen-switch-', ''));
+    expect(picked).toEqual(['5', '8', '16', '16', '24', '24', '24', '48', '48', '48']);
     expect(standIn('switch', 500).id).toBe('gen-switch-48'); // the biggest there is
     expect(standIn('switch').id).toBe('gen-switch-8'); // nobody said, so a common one
   });
@@ -388,5 +261,14 @@ describe('standing in for an unknown model', () => {
     expect(ports(standIn('server', 2))).toBeGreaterThanOrEqual(2);
     expect(ports(standIn('firewall', 8))).toBeGreaterThanOrEqual(8);
     expect(ports(standIn('patch-panel', 30))).toBeGreaterThanOrEqual(30);
+  });
+
+  it('does not take a server for a tower, or a panel for a narrow one, because few of its ports are known', () => {
+    for (const n of [0, 1, 2, 12]) expect([standIn('server', n).id, standIn('patch-panel', n).id]).toEqual(['gen-server-1u', 'gen-panel-24']);
+  });
+
+  it('draws a phone or tablet without sockets, unless it is said to have one', () => {
+    expect(standIn('mobile').groups).toEqual([]);
+    expect(ports(standIn('mobile', 1))).toBeGreaterThanOrEqual(1);
   });
 });

@@ -5,7 +5,7 @@ import type { Light } from '../../shared/light.ts';
 import type { Template } from '../../shared/schema.ts';
 import s from './draw.module.css';
 import { FINISH } from './finish.ts';
-import { nameSize } from './print.ts';
+import { nameBox } from './print.ts';
 
 /** What to show in one jack. */
 export type Jack = {
@@ -87,7 +87,7 @@ const JackBox = memo(function JackBox({ b, j, ink, onPort }: { b: PortBox; j: Ja
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
   const above = b.labelAt === 'above';
-  const size = nameSize(b);
+  const name = nameBox(b);
   /** Its name is part of what can be pressed, but never the socket next to it. */
   const reach = Math.min(6.8, b.room);
   const copper = b.kind === 'rj45' || b.kind === 'console' || b.kind === 'rj11';
@@ -102,8 +102,8 @@ const JackBox = memo(function JackBox({ b, j, ink, onPort }: { b: PortBox; j: Ja
       {power && !j.plug && [-1, 1].map((d) => <path key={d} d={`M${cx + d * 4.6} ${cy - 3.6}v5.400M${cx} ${cy + 3}v3.800`} className={s.slot} />)}
       {j.plug && (round ? <circle cx={cx} cy={cy} r={b.h * 0.34} fill={j.plug} className={s.plug} /> : <rect x={b.x + b.w * 0.13} y={b.y + b.h * 0.15} width={b.w * 0.74} height={b.h * 0.7} rx={1} fill={j.plug} className={s.plug} />)}
       {j.light && <rect x={b.x + b.w - 3.4} y={above ? b.y - 2.2 : b.y + b.h + 0.7} width={3.4} height={1.5} rx={0.4} className={s.led} data-light={j.light} />}
-      {size > 0 && (
-        <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={above ? b.y - 2.6 : b.y + b.h + size + 1.4} className={s.number} fontSize={size} fill={ink} textLength={b.label.length > 3 ? Math.min(b.w - 0.6, b.label.length * size * 0.5) : undefined} lengthAdjust="spacingAndGlyphs">{b.label}</text>
+      {name && (
+        <text x={j.light && b.label.length < 4 ? b.x + (b.w - 3.4) / 2 : cx} y={name.base} className={s.number} fontSize={name.size} fill={ink} textLength={name.length} lengthAdjust="spacingAndGlyphs">{b.label}</text>
       )}
       <rect x={b.x - 0.45} y={b.y - (above ? reach : 0.8)} width={b.w + 0.9} height={b.h + reach + 0.8} rx={1.4} className={s.hit} data-port={b.id} onClick={onPort && ((e) => { e.stopPropagation(); onPort(b.id); })} data-click={onPort ? true : undefined} />
     </g>

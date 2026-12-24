@@ -55,7 +55,7 @@ describe('ports in the wrong place', () => {
     const p = one(problems(bad));
     expect(p).toMatchObject({ group: 'sfp', field: 'x', stops: false });
     expect(p.words).toMatch(/^Overlaps ports 1 to 24 by \d+ mm$/);
-    expect(p.aloud).toMatch(/^SFP 1 and SFP 2 overlap ports 1 to 24 by \d+ mm$/);
+    expect(p.aloud).toMatch(/^SFP 1 to 4 overlap ports 1 to 24 by \d+ mm$/);
     expect(problems(p.fix!.to(bad))).toEqual([]);
   });
 
@@ -68,10 +68,10 @@ describe('ports in the wrong place', () => {
   it('notices ports past the edge and on the ears', () => {
     const off = place(t, 'sfp', 470);
     const p = one(problems(off));
-    expect(p.words).toBe('Runs 16 mm off the right edge');
+    expect(p.words).toBe('Runs 46 mm off the right edge');
     expect(problems(p.fix!.to(off))).toEqual([]);
     expect(one(problems(place(t, 'lan', 4))).words).toBe('Sits on the ear that bolts to the rack');
-    expect(one(problems(place(t, 'sfp', 440))).words).toBe('Sits on the ear that bolts to the rack');
+    expect(one(problems(place(t, 'sfp', 410))).words).toBe('Sits on the ear that bolts to the rack');
   });
 
   it('notices more ports than the case has room for, and offers more rows when that would do it', () => {
@@ -106,7 +106,7 @@ describe('names on ports', () => {
   });
 
   it('mentions names there are no ports for', () => {
-    expect(one(problems(setGroup(t, 'sfp', { labels: ['A', 'B', 'C'] }))).words).toBe('The last name isn’t used, because there are only 2 ports');
+    expect(one(problems(setGroup(t, 'sfp', { labels: ['A', 'B', 'C', 'D', 'E'] }))).words).toBe('The last name isn’t used, because there are only 4 ports');
   });
 });
 

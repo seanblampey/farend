@@ -50,7 +50,7 @@ describe('the case', () => {
 });
 
 describe('one group of ports', () => {
-  const t = lib('gen-switch-24');
+  const t = withCount(lib('gen-switch-24'), 'sfp', 2);
   it('follows what a socket is usually called when its sort or speed changes', () => {
     expect(labels(withSpeed(t, 'sfp', 10_000), 'sfp')).toEqual(['SFP+ 1', 'SFP+ 2']);
     expect(labels(withSpeed(t, 'sfp', 25_000), 'sfp')).toEqual(['SFP28 1', 'SFP28 2']);
@@ -96,7 +96,7 @@ describe('adding, copying and moving groups', () => {
     const more = addGroup(setGroup(t, 'lan', { speed: 2500 }), 'rj45', 'front');
     expect(groupOf(more.t, more.id)).toMatchObject({ start: 25, count: 4, speed: 2500 });
     expect(labels(copyGroup(t, 'lan').t, 'lan2')[0]).toBe('25');
-    expect(nextNumber(t, { id: 'new', kind: 'sfp', prefix: 'SFP ' })).toBe(3);
+    expect(nextNumber(t, { id: 'new', kind: 'sfp', prefix: 'SFP ' })).toBe(5);
     const con = addGroup(t, 'console', 'front');
     expect(labels(con.t, con.id)).toEqual(['Console']);
     expect(labels(copyGroup(con.t, con.id).t, 'con2')).toEqual(['Console 2']);
@@ -212,10 +212,10 @@ describe('finishing', () => {
   });
 
   it('tidies spaces, names nobody can see, and PoE on sockets that can’t have it', () => {
-    const t = setGroup(lib('gen-switch-24'), 'sfp', { labels: ['A', 'B', 'C'], poe: 'at' });
+    const t = setGroup(lib('gen-switch-24'), 'sfp', { labels: ['A', 'B', 'C', 'D', 'E'], poe: 'at' });
     const done = finished({ ...t, maker: ' TP-Link ', model: ' SG1016 ', source: ' https://example.com/x ' });
     expect(done).toMatchObject({ maker: 'TP-Link', model: 'SG1016', source: 'https://example.com/x', custom: true });
-    expect(groupOf(done, 'sfp')).toMatchObject({ labels: ['A', 'B'], poe: 'none' });
+    expect(groupOf(done, 'sfp')).toMatchObject({ labels: ['A', 'B', 'C', 'D'], poe: 'none' });
     for (const each of LIBRARY) expect(valid(startFrom(each)), each.id).toBe(true);
   });
 });

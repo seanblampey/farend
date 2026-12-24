@@ -21,7 +21,7 @@ export const GENERIC: Template[] = [
   rack('gen-switch-24-poe', '24-port PoE switch', 'switch', { finish: 'graphite', depth: 260, groups: [
     makeGroup({ id: 'lan', kind: 'rj45', count: 24, rows: 2, block: 6, poe: 'at' }), sfp(4), mains] }),
   rack('gen-switch-24', '24-port switch', 'switch', { finish: 'graphite', depth: 200, groups: [
-    makeGroup({ id: 'lan', kind: 'rj45', count: 24, rows: 2, block: 6 }), sfp(2, 'SFP ', 1000), mains] }),
+    makeGroup({ id: 'lan', kind: 'rj45', count: 24, rows: 2, block: 6 }), sfp(4, 'SFP ', 1000), mains] }),
   rack('gen-switch-16', '16-port switch', 'switch', { finish: 'graphite', depth: 180, groups: [
     makeGroup({ id: 'lan', kind: 'rj45', count: 16, rows: 2, block: 4 }), mains] }),
   small('gen-switch-8-poe', '8-port PoE switch', 'switch', [212, 34, 118], { finish: 'white', groups: [
@@ -60,6 +60,9 @@ export const GENERIC: Template[] = [
   rack('gen-server-2u', 'Server, 2 units', 'server', { finish: 'black', units: 2, height: 2 * RACK_UNIT - 0.8, depth: 700, groups: [
     makeGroup({ id: 'nic', kind: 'rj45', count: 4, prefix: 'NIC ', face: 'rear' }), one('mgmt', 'Remote', { face: 'rear', role: 'management' }),
     makeGroup({ id: 'psu', kind: 'inlet', count: 2, prefix: 'Power ', face: 'rear' })] }),
+  small('gen-server-tower', 'Server, tower', 'server', [175, 360, 450], { finish: 'black', groups: [
+    makeGroup({ id: 'psu', kind: 'inlet', count: 1, labels: ['Power'], face: 'rear', y: 34 }),
+    makeGroup({ id: 'nic', kind: 'rj45', count: 2, prefix: 'NIC ', face: 'rear', y: 118 }), one('mgmt', 'Remote', { face: 'rear', role: 'management', y: 118 })] }),
   rack('gen-storage-2u', 'Network storage', 'storage', { finish: 'black', units: 2, height: 2 * RACK_UNIT - 0.8, depth: 430, groups: [
     makeGroup({ id: 'lan', kind: 'rj45', count: 4, prefix: 'LAN ', face: 'rear' }), makeGroup({ id: 'psu', kind: 'inlet', count: 1, labels: ['Power'], face: 'rear' })] }),
   small('gen-storage', 'Network storage, desktop', 'storage', [168, 165, 230], { groups: [makeGroup({ id: 'lan', kind: 'rj45', count: 2, prefix: 'LAN ', face: 'rear' }), pack] }),
@@ -82,6 +85,7 @@ export const GENERIC: Template[] = [
   small('gen-printer', 'Printer', 'printer', [420, 380, 420], { finish: 'white', groups: [one('lan', 'LAN', { speed: null }), mains] }),
   small('gen-computer', 'Computer', 'computer', [95, 290, 290], { groups: [one('lan', 'LAN'), mains] }),
   small('gen-laptop', 'Laptop', 'laptop', [320, 18, 220], { finish: 'silver', groups: [one('lan', 'LAN'), pack] }),
+  small('gen-mobile', 'Phone or tablet', 'mobile', [135, 195, 7], { finish: 'black' }), // it charges by itself, so there is nothing on it to record a cable in
   makeTemplate({ id: 'gen-tv', maker: '', model: 'Screen', kind: 'tv', form: 'wall', width: 1110, height: 640, depth: 60, groups: [one('lan', 'LAN', { speed: null }), mains] }),
   small('gen-speaker', 'Music player', 'speaker', [140, 90, 120], { groups: [one('lan', 'LAN', { speed: 100 }), mains] }),
   small('gen-till', 'Till', 'till', [350, 300, 250], { groups: [one('lan', 'LAN', { speed: null }), pack] }),

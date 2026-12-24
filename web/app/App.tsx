@@ -1,33 +1,38 @@
 // Which page shows at which address.
-import { Component, Suspense, lazy, useEffect, useMemo, type ComponentType, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
 import { Button, ButtonLink, Empty, Toasts, Waiting, moveOn } from '../ui/index.ts';
 import type { Backend } from './backend.ts';
 import { createHttpBackend, createSharedBackend } from './http-backend.ts';
+import { fetchAhead, isMissingPart, mayOpenAfresh, waitForFarend } from './parts.ts';
 import { SessionProvider, useSession } from './session.tsx';
 import { Shell, SiteShell } from './Shell.tsx';
 import { SiteProvider } from './site.tsx';
 import { siteLink, useWhere, type Section } from './where.ts';
 
 const page = <T extends string>(load: () => Promise<Record<T, ComponentType>>, name: T) => lazy(() => load().then((m) => ({ default: m[name] })));
+const everyday: (() => Promise<unknown>)[] = [];
+/** One that people go back and forth to all day, so it is fetched before they ask for it. */
+const everydayPage: typeof page = (load, name) => { everyday.push(load); return page(load, name); };
 
 const Front = lazy(() => import('../views/front/Front.tsx').then((m) => ({ default: m.Front })));
 const SetupPage = page(() => import('../views/start/SetupPage.tsx'), 'SetupPage');
 const SignInPage = page(() => import('../views/start/SignInPage.tsx'), 'SignInPage');
 const SharedPage = page(() => import('../views/shared/SharedPage.tsx'), 'SharedPage');
-const SitesPage = page(() => import('../views/lists/SitesPage.tsx'), 'SitesPage');
-const EquipmentPage = page(() => import('../views/equipment/EquipmentPage.tsx'), 'EquipmentPage');
-const SettingsPage = page(() => import('../views/settings/SettingsPage.tsx'), 'SettingsPage');
+const SitesPage = everydayPage(() => import('../views/lists/SitesPage.tsx'), 'SitesPage');
+const EquipmentPage = everydayPage(() => import('../views/equipment/EquipmentPage.tsx'), 'EquipmentPage');
+const SettingsPage = everydayPage(() => import('../views/settings/SettingsPage.tsx'), 'SettingsPage');
 const Kit = import.meta.env.DEV ? page(() => import('../views/kit/Kit.tsx'), 'Kit') : null;
 const SECTION: Record<Section, ComponentType> = {
-  rack: page(() => import('../views/rack/RackPage.tsx'), 'RackPage'),
-  map: page(() => import('../views/map/MapPage.tsx'), 'MapPage'),
-  devices: page(() => import('../views/lists/DevicesPage.tsx'), 'DevicesPage'),
-  cables: page(() => import('../views/lists/CablesPage.tsx'), 'CablesPage'),
-  network: page(() => import('../views/network/NetworkPage.tsx'), 'NetworkPage'),
-  history: page(() => import('../views/lists/HistoryPage.tsx'), 'HistoryPage'),
-  share: page(() => import('../views/share/SharePage.tsx'), 'SharePage'),
+  rack: everydayPage(() => import('../views/rack/RackPage.tsx'), 'RackPage'),
+  map: everydayPage(() => import('../views/map/MapPage.tsx'), 'MapPage'),
+  devices: everydayPage(() => import('../views/lists/DevicesPage.tsx'), 'DevicesPage'),
+  cables: everydayPage(() => import('../views/lists/CablesPage.tsx'), 'CablesPage'),
+  network: everydayPage(() => import('../views/network/NetworkPage.tsx'), 'NetworkPage'),
+  history: everydayPage(() => import('../views/lists/HistoryPage.tsx'), 'HistoryPage'),
+  share: everydayPage(() => import('../views/share/SharePage.tsx'), 'SharePage'),
 };
+everyday.push(() => import('../views/edit/Editors.tsx'), () => import('../three/scene.ts'));
 
 let http: Backend | undefined;
 
@@ -111,6 +116,7 @@ function Pages({ home }: { home: string }) {
 }
 
 function SitePages({ id, section }: { id: string; section: string }) {
+  useEffect(() => { if (import.meta.env.PROD) void fetchAhead(everyday); }, []); // while building, that would be hundreds of small files
   const Section = Object.hasOwn(SECTION, section) ? SECTION[section as Section] : null;
   if (!Section) return <Shell><Nowhere /></Shell>;
   return (
@@ -135,13 +141,36 @@ class Catcher extends Component<{ path: string; children: ReactNode }, { broken:
   override componentDidUpdate(before: { path: string }) { if (this.state.broken && before.path !== this.props.path) this.setState({ broken: null }); }
   override render() { return this.state.broken ? <Broken error={this.state.broken} /> : this.props.children; }
 }
+const PATIENCE = 5000;
+/** Whether Farend can be reached. A copy that is only files has nobody to ask, and its files are always there. */
+const isThere = async (): Promise<boolean> => {
+  if (__DEMO_ONLY__) return true;
+  http ??= createHttpBackend();
+  const tooLate = new Promise<false>((go) => { setTimeout(() => go(false), PATIENCE); }); // on a weak signal an answer can take for ever
+  return Promise.race([tooLate, http.state().then(() => true, () => false)]);
+};
+/** What stands in for a page that broke. One that broke because a part of the website is missing puts itself right as soon as Farend answers. */
 function Broken({ error }: { error: Error }) {
-  // After an update the old page may ask for files that are gone. One reload fetches the new ones.
-  const stale = /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(error.message);
+  const isMissing = isMissingPart(error);
+  const [state, setState] = useState<'looking' | 'away' | 'broken'>(isMissing ? 'looking' : 'broken');
+  const hurry = useRef(() => {});
   useEffect(() => {
-    if (!stale || sessionStorage.getItem('farend-reloaded')) return;
-    sessionStorage.setItem('farend-reloaded', '1');
-    location.reload();
-  }, [stale]);
+    if (!isMissing) return;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const wait = waitForFarend(isThere, {
+      onAway: () => setState('away'),
+      onBack: () => {
+        if (!mayOpenAfresh()) { setState('broken'); return; }
+        setState('looking');
+        location.reload();
+        late = setTimeout(() => setState('broken'), PATIENCE); // still here, because the browser asked whether to leave, and the answer was no
+      },
+    });
+    hurry.current = wait.hurry;
+    addEventListener('online', wait.hurry);
+    return () => { wait.stop(); clearTimeout(late); removeEventListener('online', wait.hurry); };
+  }, [isMissing]);
+  if (state === 'looking') return <Waiting>Opening</Waiting>;
+  if (state === 'away') return <Empty alone title="Farend isn’t answering" actions={<Button look="main" onClick={() => hurry.current()}>Try again</Button>}>This page opens by itself as soon as Farend can be reached again.</Empty>;
   return <Empty alone title="This page stopped working" actions={<Button look="main" onClick={() => location.reload()}>Load it again</Button>}>Nothing you saved is lost. If it keeps happening, this is what went wrong: {error.message}</Empty>;
 }

@@ -142,7 +142,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 @media (max-width: 560px) { dialog > .toasts.toasts.toasts { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
 .toast {
   display: flex; align-items: center; gap: var(--s3); max-width: min(560px, 100%); padding: 8px 8px 8px var(--s4); border-radius: 8px; pointer-events: auto;
-  background: var(--solid); color: var(--on-solid); box-shadow: var(--float-high); font-weight: 520; min-height: 44px;
+  background: var(--solid); color: var(--on-solid); box-shadow: var(--float-high); font-weight: 520; min-height: 44px; text-wrap: pretty;
   animation: toast-in var(--steady) var(--in);
 }
 .toast[data-tone='bad'] { background: var(--bad); color: var(--panel); }

@@ -233,6 +233,10 @@ sockets (`drawnAs`), which `KnownKind` makes sure of.
 **The website talks to a `Backend`** (`web/app/backend.ts`). `HttpBackend` calls the server through `shared/routes.ts`;
 `DemoBackend` keeps the sample site in memory and plays a pretend scan, so the front page demo needs no server.
 
+**What somebody may do can change while their page is open.** The server tells their own pages, and a page that is refused
+something or comes back into sight asks as well (`web/app/notice.ts`). Whatever depends on it reads `can()` or `useCanEdit()` as
+it draws, so buttons and windows come and go by themselves, and a message says why.
+
 **The 3D rack is plain three.js** behind the `RackScene` interface (`web/three/types.ts`). React never reaches inside.
 
 **Every drawing of a thing comes from the same layout.** `shared/faceplate.ts` says where each socket is, and

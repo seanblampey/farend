@@ -641,5 +641,7 @@ export const SiteEvent = z.discriminatedUnion('type', [
   /** `targets` is where this scan is looking, and `recent` the newest names it has found. */
   z.object({ type: z.literal('scan'), scanId: Id, targets: z.array(z.string()), stages: z.array(Stage), found: z.int(), recent: z.array(z.string()) }),
   z.object({ type: z.literal('scan-ended'), scanId: Id, ok: z.boolean(), message: z.string() }),
+  /** The name of whoever is listening, or what they may do, was changed. Their page asks again who they are. */
+  z.object({ type: z.literal('you') }),
 ]);
 export type SiteEvent = z.infer<typeof SiteEvent>;

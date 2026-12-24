@@ -220,6 +220,17 @@ await step('With letters half as large again, nothing is out of reach on a small
   }
 });
 
+await step('Jo is allowed to change things, and then not any more, and the phone in their hand knows at once', async () => {
+  const may = sam.page.getByRole('combobox', { name: 'What Jo Marsh can do' });
+  const add = jo.page.getByRole('button', { name: 'Add equipment' });
+  await may.selectOption('editor');
+  await jo.sees('You’re now an editor. You can change sites and scan.');
+  await add.waitFor();
+  await may.selectOption('viewer');
+  await jo.sees('You’re now a viewer. You can look, but not change anything.');
+  await add.waitFor({ state: 'detached' });
+});
+
 await step('Farend is stopped and started again, and nothing is lost', async () => {
   await sam.page.goto('/sites');
   await sam.follows('Saltbush Brewing');

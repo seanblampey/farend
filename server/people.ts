@@ -45,6 +45,8 @@ export function peopleHandlers(o: {
   /** May this person set Farend up without the code? */
   isHere: (req: FastifyRequest) => boolean;
   about: (req: FastifyRequest, user: User | null) => Pick<AppState, 'version' | 'addresses' | 'settings'>;
+  /** Told whose name or role is a different one now, so that their open pages can hear about it. */
+  onChange: (userId: string) => void;
 }): Pick<Handlers, Names> {
   const { db, passwords, sessions, now } = o;
   const byPlace = createLimit({ most: 30, minutes: 15, now });
@@ -165,7 +167,7 @@ export function peopleHandlers(o: {
     updatePerson: async ({ params, body, user, req, reply }) => {
       find(params.id);
       const password = body.password === undefined ? null : await passwords.hash(body.password);
-      return db.tx(() => {
+      const { row, next } = db.tx(() => {
         req.checkAgain();
         const row = find(params.id);
         if (body.role && body.role !== 'admin') keepAnAdmin(row);
@@ -175,8 +177,10 @@ export function peopleHandlers(o: {
           sessions.endAll(next.id);
           if (next.id === user.id) welcome(next, req, reply);
         }
-        return toUser(next);
+        return { row, next };
       });
+      if (next.name !== row.name || next.role !== row.role) o.onChange(next.id);
+      return toUser(next);
     },
 
     removePerson: ({ params }) => {

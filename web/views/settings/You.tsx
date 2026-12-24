@@ -1,11 +1,11 @@
 // Your own name, email and password.
 import { KeyRound, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { ROLES } from '../../../shared/words.ts';
 import { useSession } from '../../app/session.tsx';
 import { Button, IconButton } from '../../ui/index.ts';
 import { ChangeName } from './ChangeName.tsx';
 import { ChangePassword } from './ChangePassword.tsx';
-import { ROLES } from './roles.ts';
 import { Section } from './Section.tsx';
 import s from './settings.module.css';
 import { useWayBack } from './way-back.ts';

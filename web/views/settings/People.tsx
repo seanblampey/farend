@@ -1,7 +1,7 @@
 // Who can use this Farend, and what each of them may do.
 import { Ellipsis, KeyRound, Pencil, Trash2, UserRoundPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { count } from '../../../shared/words.ts';
+import { ROLES, ROLE_ORDER, count } from '../../../shared/words.ts';
 import type { Role, User } from '../../../shared/schema.ts';
 import { asBackendError, useLoad, useSession } from '../../app/session.tsx';
 import { useNow } from '../../app/time.ts';
@@ -11,7 +11,6 @@ import { ChangeName } from './ChangeName.tsx';
 import { ChangePassword } from './ChangePassword.tsx';
 import { lastHere, lastHereInFull } from './last-here.ts';
 import { NewPassword } from './NewPassword.tsx';
-import { ROLES, ROLE_ORDER } from './roles.ts';
 import { Section } from './Section.tsx';
 import s from './settings.module.css';
 import { useWayBack } from './way-back.ts';
@@ -42,7 +41,8 @@ export function People() {
     replace({ ...person, role });
     try {
       replace(await backend.updatePerson(person.id, { role }));
-      say(`${person.name} is ${undoing ? '' : 'now '}${ROLES[role].one}${undoing ? ' again' : ''}`, undoing ? {} : { action: { label: 'Undo', run: () => void setRole({ ...person, role }, person.role, true) } });
+      const undo = { label: 'Undo', run: () => void setRole({ ...person, role }, person.role, true) };
+      say(`${person.name} is ${undoing ? '' : 'now '}${ROLES[role].one}${undoing ? ' again' : ''}`, { about: `role ${person.id}`, action: undoing ? undefined : undo });
     } catch (e) {
       replace(person);
       say(asBackendError(e).message, { tone: 'bad' });
@@ -57,7 +57,7 @@ export function People() {
   };
   const stepDown = async (role: Role) => {
     if (!me) return;
-    try { await backend.updatePerson(me.id, { role }); await refresh(); say(`You are now ${ROLES[role].one}`); } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); }
+    try { await backend.updatePerson(me.id, { role }); await refresh(); } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); }
   };
 
   const admins = data?.filter((x) => x.role === 'admin').length ?? 0;

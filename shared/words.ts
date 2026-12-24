@@ -1,5 +1,5 @@
 // Plain names for things. If the website shows a word for a kind of device, cable or speed, it comes from here.
-import type { CableKind, DeviceKind, Poe, PortKind, RackKind, Status } from './schema.ts';
+import type { CableKind, DeviceKind, Poe, PortKind, RackKind, Role, Status } from './schema.ts';
 import { shadeWord } from './shades.ts';
 
 type KindWords = {
@@ -80,6 +80,14 @@ export const CABLE_KINDS: Record<CableKind, string> = {
 export const STATUS_WORDS: Record<Status, string> = {
   confirmed: 'Confirmed', 'to-confirm': 'To confirm', flagged: 'Flagged',
 };
+
+/** What people may do. `can` follows the name of the role, and `you` is said to somebody whose role it has just become. */
+export const ROLES: Record<Role, { name: string; one: string; can: string; you: string }> = {
+  admin: { name: 'Admin', one: 'an admin', can: 'everything, including people and logins', you: 'Everything is open to you.' },
+  editor: { name: 'Editor', one: 'an editor', can: 'change sites and scan', you: 'You can change sites and scan.' },
+  viewer: { name: 'Viewer', one: 'a viewer', can: 'look only', you: 'You can look, but not change anything.' },
+};
+export const ROLE_ORDER: Role[] = ['admin', 'editor', 'viewer'];
 
 /** Real jacket colours, tuned to read well on both the light and the dark page. */
 export const JACKETS = [

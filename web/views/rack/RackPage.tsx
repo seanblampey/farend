@@ -112,6 +112,7 @@ function Workspace() {
     setView((mode === 'connect' && gearView(site, selected)?.view) || { type: 'front' });
   }, [mode]);
   useEffect(() => () => { store.getState().setMode('look'); }, [store]);
+  useEffect(() => { if (!canEdit) setMode('look'); }, [canEdit, setMode]); // an admin may have changed what they may do just now
 
   const onPick = (p: Pick3D | null) => {
     if (mode === 'connect') {

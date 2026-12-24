@@ -1,7 +1,10 @@
 // Who is using Farend, where its data comes from, and what they may do.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppState, Role, User } from '../../shared/schema.ts';
-import { BackendError, asBackendError, type Backend } from './backend.ts';
+import { ROLES } from '../../shared/words.ts';
+import { say } from '../ui/index.ts';
+import { asBackendError, type Backend, type BackendError } from './backend.ts';
+import { noticing } from './notice.ts';
 
 type Session = {
   backend: Backend;
@@ -22,30 +25,28 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
   const [app, setApp] = useState<AppState | null>(null);
   const [problem, setProblem] = useState<BackendError | null>(null);
   const [wasPutOut, setPutOut] = useState(false);
-  const isIn = useRef(false);
+  /** Who was signed in when we last asked. */
+  const last = useRef<User | null>(null);
   const refresh = useCallback(async () => {
     try {
       const now = await backend.state();
-      if (now.user) setPutOut(false); else if (isIn.current) setPutOut(true);
-      isIn.current = !!now.user;
-      setApp(now);
+      const [was, is] = [last.current, now.user];
+      last.current = is;
+      if (is) setPutOut(false); else if (was) setPutOut(true);
+      if (is && was?.id === is.id && was.role !== is.role) say(`You’re now ${ROLES[is.role].one}. ${ROLES[is.role].you}`, { about: 'role' });
+      setApp((before) => (JSON.stringify(before) === JSON.stringify(now) ? before : now));
       setProblem(null);
     } catch (e) { setProblem(asBackendError(e)); }
   }, [backend]);
-  useEffect(() => { void refresh(); }, [refresh]);
-  // If the sign-in runs out while working, any refused call brings the sign-in page up.
-  const watched = useMemo(() => new Proxy(backend, {
-    get(from, name) {
-      const member: unknown = Reflect.get(from, name);
-      if (typeof member !== 'function' || name === 'state' || name === 'signIn') return typeof member === 'function' ? member.bind(from) : member;
-      return (...args: unknown[]) => {
-        if (name === 'signOut') isIn.current = false; // they asked for it, so there is nothing to explain
-        const reply: unknown = member.apply(from, args);
-        if (reply instanceof Promise) reply.catch((e) => { if (e instanceof BackendError && e.kind === 'signed-out') void refresh(); });
-        return reply;
-      };
-    },
-  }), [backend, refresh]);
+  useEffect(() => {
+    void refresh();
+    // A page nobody was looking at may have missed the news, and only the pages of a site get any.
+    const onSight = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onSight);
+    return () => document.removeEventListener('visibilitychange', onSight);
+  }, [refresh]);
+  // Signed out without having asked for it, they get the sign-in page, which says so.
+  const watched = useMemo(() => noticing(backend, { onChange: () => void refresh(), onSignOut: () => { last.current = null; } }), [backend, refresh]);
   const value = useMemo<Session>(() => {
     let user = app?.user ?? null;
     // While building: sessionStorage.setItem('farend-as', 'viewer') shows every page the way a viewer sees it.

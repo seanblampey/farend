@@ -63,6 +63,9 @@ export function createEvents({ isAlive, now, beatMs = 20_000 }: { isAlive: (sess
       for (const s of streams) if (s.siteId === siteId) write(s, line);
     },
 
+    /** Tells every open page of one person that something about their account has changed. */
+    tellPerson(userId: string): void { for (const s of streams) if (s.userId === userId) write(s, lineFor({ type: 'you' })); },
+
     cutSessions(hashes: string[]): void { for (const s of streams) if (hashes.includes(s.session)) cut(s); },
     cutSite(siteId: string): void { for (const kind of KEPT) latest[kind].delete(siteId); for (const s of streams) if (s.siteId === siteId) cut(s); },
     /** How many pages are listening. */

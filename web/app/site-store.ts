@@ -254,7 +254,7 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
   const onEvent = (e: SiteEvent): void => {
     if (e.type === 'live') store.setState({ live: e.live });
     else if (e.type === 'scan' || e.type === 'scan-ended') scans.hear(e);
-    else {
+    else if (e.type === 'ops') {
       record.hear(e.version, e.ops, e.from);
       const site = record.site();
       if (site !== store.getState().site) store.setState((s) => ({ site, ...keepSelection(site, s.selected) }));

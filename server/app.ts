@@ -170,7 +170,7 @@ async function assemble(app: FastifyInstance, db: Db, headers: Record<string, st
   const trying = atMost(3, 'Farend is trying 3 logins already. Wait until one of them is done, then try again.'); // each in a program of its own
   addRoutes(app, sessions, {
     ...peopleHandlers({
-      db, passwords: createPasswords(o.passwordCost), sessions, now, setupCode, isHere,
+      db, passwords: createPasswords(o.passwordCost), sessions, now, setupCode, isHere, onChange: events.tellPerson,
       // Strangers don't need to know our other addresses, but whoever is setting Farend up on this computer does.
       about: (req, user) => ({ version: pkg.version, ...(user || isHere(req) ? { addresses: addresses(), settings: readSettings(db) } : { addresses: [], settings: { publicUrl: '' } }) }),
     }),

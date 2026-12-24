@@ -31,6 +31,23 @@ describe('live updates', () => {
     expect(page.events).toHaveLength(1);
   });
 
+  it('tells somebody’s own pages that their account has changed, and nobody else’s', async () => {
+    const id = kit.viewer.user?.id ?? '';
+    const other = await addSite(kit, 'Another');
+    const [here, there, eddies] = [await open(), await open(kit.viewer, other.id), await open(kit.editor)];
+    await kit.admin.call('updatePerson', { id }, { body: { role: 'editor' } });
+    await until(() => here.events.length && there.events.length);
+    expect([here.events, there.events]).toEqual([[{ type: 'you' }], [{ type: 'you' }]]);
+    expect(SiteEvent.safeParse(here.events[0]).success).toBe(true);
+    expect((await kit.viewer.call('state')).body.user.role).toBe('editor');
+    // Nothing is different after these two, so there is nothing to tell.
+    await kit.admin.call('updatePerson', { id }, { body: { role: 'editor' } });
+    expect((await kit.editor.call('updatePerson', { id }, { body: { role: 'admin' } })).status).toBe(403);
+    await kit.admin.call('updatePerson', { id }, { body: { name: 'Vera Voss' } });
+    await until(() => here.events.length > 1);
+    expect([here.events.length, there.events.length, eddies.events]).toEqual([2, 2, []]);
+  });
+
   it('is set up so nothing in between keeps it back or stores it', async () => {
     const page = await open();
     expect(page.status).toBe(200);

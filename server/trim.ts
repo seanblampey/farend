@@ -9,6 +9,7 @@ import { lookup, portsOf, templateOf } from '../shared/lookup.ts';
 import { tidyMac } from '../shared/make.ts';
 import type { Cable, CableEnd, Device, Host, Neighbour, Photo, Place, PortNote, Site, SiteLive, SwitchPort, SwitchView, Template } from '../shared/schema.ts';
 import { DEVICE_KINDS } from '../shared/words.ts';
+import { mentionsOf, wordsIn } from './mentions.ts';
 import { sha256 } from './sessions.ts';
 
 type Both = { site: Site; live: SiteLive };
@@ -54,29 +55,6 @@ type Secrets = {
   bare: (text: string) => string;
 };
 
-const wordsIn = (text: string): string[] => text.toLowerCase().normalize('NFKD').match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/**
- * Which of these names are in a piece of text, however it is written. A name starts where a word does, and only a long one may
- * stop halfway: 'safe-room-cam' is in 'Safe room camera', but 'bar' isn't in 'Barrel room', nor 'till-1' in 'Till 12'.
- */
-function namesIn(text: string, names: Set<string>): string[] {
-  const words = names.size ? wordsIn(text) : [];
-  return words.flatMap((_, i) => {
-    const found: string[] = [];
-    let before = '';
-    for (const word of words.slice(i)) {
-      for (let n = 1; n <= word.length; n++) {
-        const name = before + word.slice(0, n);
-        const isCutOff = n < word.length && (name.length < 6 || /^\d\d$/.test(word.slice(n - 1, n + 1)));
-        if (names.has(name) && !isCutOff) found.push(name);
-      }
-      before += word;
-    }
-    return found;
-  });
-}
-
 function secretsOf(site: Site, live: SiteLive, details: boolean): Secrets {
   const keys = new Set(live.hidden);
   const hosts = live.hosts.filter((h) => keys.has(h.key));
@@ -90,9 +68,11 @@ function secretsOf(site: Site, live: SiteLive, details: boolean): Secrets {
     ...site.devices.flatMap((d) => [d.name, details ? d.hostname : '']),
     ...live.hosts.filter((h) => device.has(h.key) && !keys.has(h.key)).flatMap((h) => [h.name, ...h.names.map((n) => n.name)]),
   ];
-  for (const text of onThePage) for (const name of namesIn(text, words)) words.delete(name);
+  const { all } = mentionsOf(words);
+  for (const text of onThePage) for (const name of all(text)) words.delete(name);
+  const { any } = mentionsOf(words);
   return {
-    keys, macs, ips: new Set(ips.map(plainIp).filter(Boolean)), words, say: (text) => (namesIn(text, words).length ? '' : text), bare: details ? (text) => text : withoutAddresses(site, live),
+    keys, macs, ips: new Set(ips.map(plainIp).filter(Boolean)), words, say: (text) => (any(text) ? '' : text), bare: details ? (text) => text : withoutAddresses(site, live),
   };
 }
 

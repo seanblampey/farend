@@ -81,6 +81,8 @@ Write the way you would explain it to a mate at the rack. Sentence case everywhe
 - Two counts of different things have different names. *To do* is everything there is to do about devices or cables, whatever the
   reason: flagged, gone quiet, no link, to confirm. *Worth a look* is only what a scan found that the record doesn't say.
 - A number that can be pressed leads to a list with exactly that many in it (`todoLink` in `web/app/where.ts`).
+- Find anything also goes to every page and does what can be done from anywhere. A new page or window goes into `web/app/ways.ts` too,
+  with the other words people have for it.
 - Australian and British spelling: colour, grey, fibre, metre. Code identifiers may use American spelling.
 
 Never use: tracked-out capitals above headings, middle dots between facts, "Word — fragment" labels, arrows on the end

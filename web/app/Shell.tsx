@@ -1,15 +1,16 @@
 // The frame around every page: which site, which part of it, search, and who you are.
-import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Pencil, Plus, QrCode, Radar, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
+import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, LogOut, Moon, Pencil, Plus, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { closeEditor, openEditor, useEditor } from '../views/edit/open.ts';
 import { groupWorth } from '../views/network/find/worth.ts';
 import type { SiteCard } from '../../shared/schema.ts';
-import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
+import { Button, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
 import { useKeepKeyboard } from './lost-keyboard.ts';
 import { useScanNews } from './scan-news.ts';
 import { SearchDialog } from './Search.tsx';
+import { SECTIONS } from './sections.ts';
 import { useSession } from './session.tsx';
 import s from './shell.module.css';
 import { useCanEdit, useSite, useSiteStore, useSuggestions } from './site.tsx';
@@ -18,15 +19,6 @@ import { siteLink, type Section } from './where.ts';
 
 const Editors = lazy(() => import('../views/edit/Editors.tsx').then((m) => ({ default: m.Editors })));
 
-const SECTIONS: { id: Section; name: string; Icon: (p: { size?: number }) => ReactNode }[] = [
-  { id: 'rack', name: 'Racks', Icon: RackIcon },
-  { id: 'map', name: 'Map', Icon: MapIcon },
-  { id: 'devices', name: 'Devices', Icon: List },
-  { id: 'cables', name: 'Cables', Icon: CableIcon },
-  { id: 'network', name: 'Network', Icon: Radar },
-  { id: 'history', name: 'History', Icon: History },
-  { id: 'share', name: 'Share and print', Icon: QrCode },
-];
 const ON_PHONE: Section[] = ['rack', 'devices', 'network'];
 
 /** For pages that belong to no one site: the list of sites, equipment, settings. */
@@ -81,7 +73,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
         </nav>
       )}>
       {children}
-      {searching && <SearchDialog siteId={site.id} section={section} onClose={() => setSearching(false)} />}
+      {searching && <SearchDialog siteId={site.id} section={section} onKeys={() => setHelping(true)} onClose={() => setSearching(false)} />}
       {helping && <Shortcuts section={section} onClose={() => setHelping(false)} />}
       {editing && <Suspense fallback={null}><Editors /></Suspense>}
     </Frame>

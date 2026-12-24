@@ -1,10 +1,10 @@
 // Everything on the network as rows for a table: what it is, whether it is in the record, and which of them to show.
+import { ipToInt } from '../../../../shared/addresses.ts';
 import { hostTitle, isVisitor, mainIp, matchHosts } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import type { Device, Host, Site, SiteLive } from '../../../../shared/schema.ts';
 import { searchSite } from '../../../../shared/search.ts';
 import { ago } from '../../../app/time.ts';
-import { ipNumber } from './targets.ts';
 
 export type FoundRow = {
   /** The host's key. */
@@ -34,7 +34,7 @@ export function foundRows(site: Site, live: SiteLive): FoundRow[] {
   return live.hosts.map((host) => {
     const device = devices.get(recorded.get(host.key) ?? '') ?? null;
     const address = mainIp(host);
-    return { id: host.key, host, name: hostTitle(host), device, hidden: hidden.has(host.key), passing: !device && isVisitor(host), address, seen: seenAt(host.lastSeen), order: ipNumber(address) ?? NO_ADDRESS };
+    return { id: host.key, host, name: hostTitle(host), device, hidden: hidden.has(host.key), passing: !device && isVisitor(host), address, seen: seenAt(host.lastSeen), order: ipToInt(address) ?? NO_ADDRESS };
   });
 }
 

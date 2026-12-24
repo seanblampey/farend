@@ -15,12 +15,6 @@ export const MOST_PHOTO = 15 * 1024 * 1024;
 /** Three bytes become four letters, so only pieces that divide by three fit together again. */
 const PIECE = 48 * 1024;
 
-/** 'Saltbush Brewing' becomes 'saltbush-brewing.farend.json'. Plain letters only, so every computer can save it. */
-export function fileName(site: Site): string {
-  const plain = site.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-  return `${plain || 'site'}.farend.json`;
-}
-
 /** Refuses straight away when the file would be too big to open again. */
 export function checkFits(site: Site, rows: PhotoRow[]): void {
   const size = Buffer.byteLength(JSON.stringify(site)) + rows.reduce((sum, p) => sum + Math.ceil(p.bytes / 3) * 4 + 150, 200);

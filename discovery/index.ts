@@ -2,6 +2,7 @@
 //
 // There are eight steps, always in the same order. A step that goes wrong is marked as such, and the rest carry on with
 // whatever there is.
+import { type TargetPlan, inCidr, inPlan, intToIp, isLoopback, planTargets, reservedIn, touchesNetwork } from '../shared/addresses.ts';
 import { type Advice, type Host, type NetworkChoice, type NewCredential, ScanReport, SeenLink, type Stage, type StageId, SwitchView, type Vantage } from '../shared/schema.ts';
 import { newId, nowIso } from '../shared/make.ts';
 import { count } from '../shared/words.ts';
@@ -12,7 +13,6 @@ import { type OnFound, type Roster, openRoster } from './fingerprint/roster.ts';
 import type { Clue } from './names/clues.ts';
 import { askNames } from './names/index.ts';
 import { clean } from './names/text.ts';
-import { type TargetPlan, inCidr, inPlan, intToIp, isLoopback, planTargets, reservedIn, touchesNetwork } from './net/addresses.ts';
 import { ScanError } from './net/errors.ts';
 import type { Gateway } from './net/gateway.ts';
 import { type Grouped, isHere } from './net/group.ts';
@@ -62,7 +62,8 @@ const SLOWEST = { gentle: 10_000, normal: 500 };
 
 /** How long a scan may take, in ms. One that is still going after that is stuck. */
 export function longestScan({ targets, speed }: Pick<ScanOptions, 'targets' | 'speed'>): number {
-  try { return Math.max(HALF_AN_HOUR, planTargets(targets, true).count * SLOWEST[speed]); } catch { return HALF_AN_HOUR; } // the scan will say what is wrong with them
+  const plan = planTargets(targets, true);
+  return plan.problem ? HALF_AN_HOUR : Math.max(HALF_AN_HOUR, plan.count * SLOWEST[speed]); // the scan will say what is wrong with them
 }
 
 /* ------------------------------------------------------------------ one scan */
@@ -103,10 +104,17 @@ const STEPS: [id: StageId, sorry: string, work: (s: Scan, move: Move) => Promise
   ['kinds', 'Couldn’t work out what everything is', describeEverything],
 ];
 
+/** The addresses to call, or a ScanError that says what to change. */
+function planFor({ targets, allowPublic }: ScanOptions): TargetPlan {
+  const plan = planTargets(targets, allowPublic);
+  if (plan.problem || !plan.count) throw new ScanError(plan.problem || 'Choose a network to scan first.');
+  return plan;
+}
+
 export async function scanWith(o: ScanOptions, parts: Parts): Promise<ScanReport> {
   checkStopped(o.signal);
   const s: Scan = {
-    o, parts, plan: planTargets(o.targets, o.allowPublic), startedAt: nowIso(), roster: openRoster(parts.system, o.onFound),
+    o, parts, plan: planFor(o), startedAt: nowIso(), roster: openRoster(parts.system, o.onFound),
     adapters: [], gateways: [], here: [], asked: { near: 0, far: 0, tunnel: 0 }, pingMissing: false, began: 0,
     grouped: { devices: [], standIns: [], shared: [], turnedAway: 0 }, ipv6: new Map(), book: null, hosts: [], switches: [], links: [], problems: [], advice: [],
   };
@@ -156,7 +164,7 @@ function vantage(s: Scan): Vantage {
   const best = chooseNetworks(s.adapters, s.gateways)[0]?.adapter;
   const from = s.here.length ? s.here : s.adapters.filter((a) => a.name === best);
   return {
-    machine: clean(s.parts.system.machine, 120), targets: s.plan.labels.slice(0, 256),
+    machine: clean(s.parts.system.machine, 120), targets: s.plan.targets.slice(0, 256),
     networks: from.slice(0, 32).map((a) => ({ adapter: clean(a.name, 80), ip: a.ip, cidr: partToScan(a), gateway: wayOut(s, a) })),
   };
 }
@@ -301,7 +309,7 @@ async function describeEverything(s: Scan): Promise<Ended> {
   const own = new Set(s.book?.entries().filter((e) => e.self).flatMap((e) => [...e.keys]));
   s.advice = adviseOn({
     platform: process.platform, inside: system.inside, addresses: s.adapters.map((a) => a.ip),
-    networks: s.here.map((a) => ({ cidr: a.cidr, ip: a.ip, gateway: wayOut(s, a), tunnel: isTunnel(a) })), targets: plan.labels, loopback: isLocal(s) && !s.here.length, big: plan.big,
+    networks: s.here.map((a) => ({ cidr: a.cidr, ip: a.ip, gateway: wayOut(s, a), tunnel: isTunnel(a) })), targets: plan.targets, loopback: isLocal(s) && !s.here.length, big: plan.big,
     asked, pingMissing, standIns: grouped.standIns, shared: grouped.shared, turnedAway: grouped.turnedAway, hosts: s.hosts, own, asking: s.switches.length, problems,
   });
   return { note: `${s.hosts.filter((h) => h.kind !== 'other').length} of ${count(s.hosts.length, 'device')} recognised` };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { between, fileName, rowsInView, sift, sortBy, tally } from './lists.ts';
+import { between, rowsInView, sift, sortBy, tally } from './lists.ts';
 
 describe('sifting', () => {
   const rows = [{ id: 'a', kind: 'camera', room: 'bar' }, { id: 'b', kind: 'camera', room: 'dock' }, { id: 'c', kind: 'till', room: 'bar' }];
@@ -64,9 +64,4 @@ describe('holding Shift', () => {
     expect(between(rows, 'gone', 'c')).toEqual(['c']);
     expect(between(rows, 'a', 'gone')).toEqual([]);
   });
-});
-
-it('names files so any computer can save them', () => {
-  expect(fileName('Saltbush Brewing', '-devices.csv')).toBe('saltbush-brewing-devices.csv');
-  expect([fileName('Café Zoë / Bar #2', '.farend.json'), fileName('../../etc', '.csv'), fileName('東京', '.csv')]).toEqual(['cafe-zoe-bar-2.farend.json', 'etc.csv', 'site.csv']);
 });

@@ -1,6 +1,5 @@
-// IPv4 arithmetic, and reading what people type as a place to scan. Nothing here touches the network.
-import { count } from '../../shared/words.ts';
-import { ScanError } from './errors.ts';
+// IPv4 arithmetic, and reading what people type as a place to scan. The page and the scanner both use it, so they always agree.
+import { count } from './words.ts';
 
 export const MOST_ADDRESSES = 65_536;
 const TAKES_A_WHILE = 4096;
@@ -73,24 +72,37 @@ export function isPrivateIp(ip: string): boolean {
 export const isLoopback = (ip: string): boolean => inCidr(ip, '127.0.0.0/8');
 
 type Target = { label: string; range: Range; /** The first address in what was typed, to suggest something near it. */ near: number };
+const EXAMPLES = 'Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.';
 
-function readTarget(text: string): Target {
+/** One place, or what to change about it. */
+function readTarget(text: string): Target | string {
   const t = text.replace(/\s*[-–—]\s*/g, '-');
   const shown = t.length > 40 ? `${t.slice(0, 40)}…` : t;
   const near = ipToInt(t.split('/')[0]);
   if (near != null && /^[\d.]+\/\d{1,2}$/.test(t)) {
     const n = readCidr(t);
-    if (!n) throw new ScanError(`Farend can’t scan ${shown}. The number after the slash goes up to 32.`);
-    return { label: `${intToIp(n.base)}/${n.bits}`, range: usable(n), near };
+    return n ? { label: `${intToIp(n.base)}/${n.bits}`, range: usable(n), near } : `Farend can’t scan ${shown}. The number after the slash goes up to 32.`;
   }
   const [first, last, extra] = t.split('-');
   const from = ipToInt(first);
   const to = last == null ? from : /^\d{1,3}$/.test(last) ? ipToInt(first.replace(/\d+$/, last)) : ipToInt(last);
-  if (from == null || to == null || extra != null) throw new ScanError(`Farend can’t scan “${shown}”. Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.`);
-  if (to < from) throw new ScanError(`The range ${shown} runs backwards. Put the lower address first.`);
+  if (from == null || to == null || extra != null) return `Farend can’t scan “${shown}”. ${EXAMPLES}`;
+  if (to < from) return `The range ${shown} runs backwards. Put the lower address first.`;
   const end = intToIp(to);
   const sameStart = first.slice(0, first.lastIndexOf('.')) === end.slice(0, end.lastIndexOf('.'));
   return { label: from === to ? first : `${first}-${sameStart ? end.slice(end.lastIndexOf('.') + 1) : end}`, range: { from, to }, near: from };
+}
+
+/** Whether two ways of writing a place mean the same one: '10.20.0.7/24' is '10.20.0.0/24'. */
+export function samePlace(a: string, b: string): boolean {
+  const [x, y] = [readTarget(a), readTarget(b)];
+  return typeof x === 'string' || typeof y === 'string' ? a.trim() === b.trim() : x.label === y.label;
+}
+
+function outOfBounds({ label, range }: Target, allowPublic: boolean): string {
+  if (NEVER.some((n) => touches(range, n))) return `Some of the addresses in ${label} can’t belong to a device. ${EXAMPLES}`;
+  if (allowPublic || allPrivate(range)) return '';
+  return `Farend only looks at private networks, such as 192.168.1.0/24, and ${label} is on the public internet. If it really is your own network, start Farend with FAREND_ALLOW_PUBLIC=1.`;
 }
 
 function mergeRanges(ranges: Range[]): Range[] {
@@ -105,29 +117,26 @@ function mergeRanges(ranges: Range[]): Range[] {
 export type TargetPlan = {
   /** Lowest first, none overlapping. */
   ranges: Range[];
+  /** Different addresses in all of them together. */
   count: number;
-  /** What was asked for, tidied: '10.0.0.0/24', '10.0.0.10-50', '10.0.0.5'. */
-  labels: string[];
+  /** What was asked for, tidied and without repeats: '10.0.0.0/24', '10.0.0.10-50', '10.0.0.5'. */
+  targets: string[];
   /** Enough addresses that people should expect to wait. */
   big: boolean;
+  /** What to change before any of it can be scanned, or ''. Everything above is then about the parts that could be read. */
+  problem: string;
 };
 
-/** Turns what people typed into addresses, or throws a ScanError that says what to change. */
-export function planTargets(targets: string[], allowPublic = false): TargetPlan {
-  const list = targets.flatMap((t) => t.split(/[,;\n]/)).map((t) => t.trim()).filter(Boolean).map(readTarget);
-  if (!list.length) throw new ScanError('Choose a network to scan first.');
+/** Turns what people typed into addresses. Only the computer that scans knows whether public ones are allowed there. */
+export function planTargets(typed: string[], allowPublic = false): TargetPlan {
+  const read = typed.flatMap((t) => t.split(/[,;\n]/)).map((t) => t.trim()).filter(Boolean).map(readTarget);
+  const list = read.filter((t) => typeof t !== 'string');
   const ranges = mergeRanges(list.map((t) => t.range));
   const total = ranges.reduce((sum, r) => sum + r.to - r.from + 1, 0);
-  for (const { label, range } of list) {
-    if (NEVER.some((n) => touches(range, n))) throw new ScanError(`Some of the addresses in ${label} can’t belong to a device. Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.`);
-    if (!allowPublic && !allPrivate(range)) {
-      throw new ScanError(`Farend only looks at private networks, such as 192.168.1.0/24, and ${label} is on the public internet. If it really is your own network, start Farend with FAREND_ALLOW_PUBLIC=1.`);
-    }
-  }
-  if (total > MOST_ADDRESSES) {
-    throw new ScanError(`That is ${count(total, 'address', 'addresses')}. Farend looks at up to ${MOST_ADDRESSES.toLocaleString('en-AU')} at a time, so choose a smaller range, such as ${intToIp(list[0].near & ~255)}/24.`);
-  }
-  return { ranges, count: total, labels: [...new Set(list.map((t) => t.label))], big: total > TAKES_A_WHILE };
+  const tooMany = total > MOST_ADDRESSES
+    ? `That is ${count(total, 'address', 'addresses')}. Farend looks at up to ${MOST_ADDRESSES.toLocaleString('en-AU')} at a time, so choose a smaller range, such as ${intToIp(list[0].near & ~255)}/24.` : '';
+  const problem = [read.find((t) => typeof t === 'string'), ...list.map((t) => outOfBounds(t, allowPublic)), tooMany].find(Boolean) ?? '';
+  return { ranges, count: total, targets: [...new Set(list.map((t) => t.label))], big: total > TAKES_A_WHILE, problem };
 }
 
 /** Is this one of the addresses to look at? */

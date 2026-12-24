@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { Dialog, Field, Segments, Select, TextInput } from '../../../ui/index.ts';
 import { Added, AttemptButtons, AttemptNews } from './Added.tsx';
 import s from './ask.module.css';
-import { useStartIn } from './focus.ts';
 import { EverySite, SecretInput } from './pieces.tsx';
 import { AUTH_WORDS, NEW_SNMP, PRIV_WORDS, readSnmp, secretNote, type SnmpForm, type SnmpProblems } from './snmp.ts';
 import { SwitchPicker, useSwitchPicker } from './SwitchPicker.tsx';
@@ -16,8 +15,6 @@ export function SnmpWindow(p: AddingProps) {
   const picked = useSwitchPicker(true);
   const { attempt, busy, isKept, everywhere, setEverywhere, run, keep, close } = useAttempt(p);
   const form = useRef<HTMLDivElement>(null);
-  const first = useRef<HTMLInputElement>(null);
-  useStartIn(first);
 
   /** Changes one box and takes back what was said about it. */
   const set = <K extends keyof SnmpForm>(k: K, v: SnmpForm[K]) => { setForm((x) => ({ ...x, [k]: v })); setWrong((x) => ({ ...x, [k]: '' })); };
@@ -36,7 +33,7 @@ export function SnmpWindow(p: AddingProps) {
     const note = secretNote(f[k]) || hint;
     return (
       <Field label={label} error={wrong[k]} hint={know ? <>{note}<span className={s.know}>{know}</span></> : note}>
-        <SecretInput ref={k === 'community' ? first : undefined} what={k === 'community' ? 'name' : 'password'} name={k} value={f[k]} disabled={busy} maxLength={200} onChange={(e) => set(k, e.target.value)} />
+        <SecretInput what={k === 'community' ? 'name' : 'password'} name={k} value={f[k]} disabled={busy} maxLength={200} onChange={(e) => set(k, e.target.value)} />
       </Field>
     );
   };

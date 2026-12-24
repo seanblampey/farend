@@ -2,8 +2,8 @@
 //
 // On a network this computer is on, a nudge finds every device, even the ones that ignore ping. See ./nudge.ts.
 // Beyond a router there is no such trick, so there we ping, then knock on a few common doors.
+import { type TargetPlan, addressesIn, intToIp, inCidr, maskBits, reservedIn } from '../../shared/addresses.ts';
 import { count } from '../../shared/words.ts';
-import { type TargetPlan, addressesIn, intToIp, inCidr, maskBits, reservedIn } from './addresses.ts';
 import { A_FEW, type Answer, type Sign, isProven } from './group.ts';
 import { type Adapter, isTunnel } from './interfaces.ts';
 import { openNudger } from './nudge.ts';

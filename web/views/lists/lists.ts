@@ -54,9 +54,3 @@ export function between<T extends { id: string }>(rows: T[], a: string | null, b
   if (j < 0) return [];
   return i < 0 ? [b] : rows.slice(Math.min(i, j), Math.max(i, j) + 1).map((r) => r.id);
 }
-
-/** 'saltbush-brewing-devices.csv': plain letters only, so every computer can save it. Matches what the server calls a saved site. */
-export function fileName(name: string, end: string): string {
-  const plain = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-  return `${plain || 'site'}${end}`;
-}

@@ -14,3 +14,4 @@ export { canTypeAtOnce, startHere, useModal } from './modal.ts';
 export { Toasts, messagesAbove, say } from './Toast.tsx';
 export { CableIcon, DeviceIcon, JackIcon, PanelIcon, RackIcon, SwitchIcon, TidyIcon } from './icons.tsx';
 export { placeNear } from './place.ts';
+export { saveFile } from './save.ts';

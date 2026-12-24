@@ -2,8 +2,8 @@
 //
 // Where the network has a way to ask everyone at once, we use it. We also ask each device directly, because a firewall
 // on this computer often throws away answers to the first kind of question.
+import { intToIp, reservedIn } from '../../shared/addresses.ts';
 import { count } from '../../shared/words.ts';
-import { intToIp, reservedIn } from '../net/addresses.ts';
 import { getPage } from '../net/http.ts';
 import type { Adapter } from '../net/interfaces.ts';
 import type { Speed } from '../net/sweep.ts';

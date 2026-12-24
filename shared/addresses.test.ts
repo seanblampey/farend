@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { addressesIn, cidrOf, inCidr, inPlan, intToIp, ipToInt, isLoopback, isPrivateIp, planTargets, sizeOf, touchesNetwork } from './addresses.ts';
-import { ScanError } from './errors.ts';
+import { addressesIn, cidrOf, inCidr, inPlan, intToIp, ipToInt, isLoopback, isPrivateIp, planTargets, samePlace, sizeOf, touchesNetwork } from './addresses.ts';
 
 const ips = (...targets: string[]): string[] => [...addressesIn(planTargets(targets))].map(intToIp);
-const refused = (targets: string[], allowPublic = false): string => {
-  try { planTargets(targets, allowPublic); } catch (e) { if (e instanceof ScanError) return e.message; throw e; }
-  return 'allowed';
-};
+const refused = (targets: string[], allowPublic = false): string => planTargets(targets, allowPublic).problem || 'allowed';
 
 describe('IPv4 arithmetic', () => {
   it('goes there and back, and refuses things that only look like addresses', () => {
@@ -50,8 +46,26 @@ describe('what people type as a place to scan', () => {
     expect(ips('10.0.0.1-5', '10.0.0.4-7', '10.0.0.2')).toHaveLength(7);
     expect(planTargets(['10.0.0.0/24', '10.0.0.0/24']).count).toBe(254);
   });
-  it('tidies the labels it shows', () => {
-    expect(planTargets(['10.20.0.57/24', '10.0.0.10-10.0.0.50', '10.0.0.5']).labels).toEqual(['10.20.0.0/24', '10.0.0.10-50', '10.0.0.5']);
+  it('tidies what was asked for, and says each place once', () => {
+    expect(planTargets(['10.20.0.57/24', '10.0.0.10-10.0.0.50', '10.0.0.5']).targets).toEqual(['10.20.0.0/24', '10.0.0.10-50', '10.0.0.5']);
+    expect(planTargets(['10.20.0.0/24', '10.20.0.7/24, 10.20.0.0/24']).targets).toEqual(['10.20.0.0/24']);
+    expect(planTargets(['10.20.0.250-10.20.1.5']).targets).toEqual(['10.20.0.250-10.20.1.5']);
+  });
+  it('reads its own tidied words the same way again', () => {
+    for (const t of ['10.20.0.57/24', '10.20.0.10 – 10.20.0.50', '10.20.0.250-10.20.1.5', '10.20.0.8/31', '10.20.0.1-5, 10.20.0.4-9']) {
+      const plan = planTargets([t]);
+      expect(planTargets(plan.targets), t).toEqual(plan);
+    }
+  });
+  it('still tells about the parts it could read when something else is wrong', () => {
+    expect(planTargets(['10.20.0.0/24', 'the shed'])).toMatchObject({ targets: ['10.20.0.0/24'], count: 254, problem: 'Farend can’t scan “the shed”. Use something like 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5.' });
+  });
+  it('knows when two ways of writing a place mean the same one', () => {
+    expect(samePlace('10.20.0.7/24', '10.20.0.0/24')).toBe(true);
+    expect(samePlace('10.20.0.0/24', '10.20.0.0/25')).toBe(false);
+    expect(samePlace('10.20.0.10 - 10.20.0.50', '10.20.0.10-50')).toBe(true);
+    expect(samePlace('nonsense', 'nonsense ')).toBe(true);
+    expect(samePlace('nonsense', '10.20.0.0/24')).toBe(false);
   });
   it('allows a /16 and no more, without ever building the full list first', () => {
     expect(planTargets(['10.20.0.0/16']).count).toBe(65_534);
@@ -83,9 +97,10 @@ describe('what people type as a place to scan', () => {
       expect(refused([t]), t).not.toBe('allowed');
     }
   });
+  it('finds nothing wrong with nothing', () => {
+    for (const none of [[], ['  '], [' , ']]) expect(planTargets(none)).toEqual({ ranges: [], count: 0, targets: [], big: false, problem: '' });
+  });
   it('explains everything else in plain words', () => {
-    expect(refused([])).toBe('Choose a network to scan first.');
-    expect(refused(['  '])).toBe('Choose a network to scan first.');
     for (const t of ['printer.local', '10.0.0', '10.0.0.0/', '10.0.0.0/2x', '10.0.0.1-', '10.0.0.1-2-3', '10.0.0.1-300', 'fe80::1', '10.0.0.0/24/24', '; rm -rf /']) {
       expect(refused([t]), t).toMatch(/^Farend can’t scan “.+”\. Use something like 10\.0\.0\.0\/24, 10\.0\.0\.10-50 or 10\.0\.0\.5\.$/);
     }

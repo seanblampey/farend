@@ -1,6 +1,6 @@
 // One UDP socket that never throws. Networks are allowed to refuse, and a refused datagram is not our problem.
 import { createSocket } from 'node:dgram';
-import { inCidr } from './addresses.ts';
+import { inCidr } from '../../shared/addresses.ts';
 import { mayTalk } from './doors.ts';
 import type { System } from './system.ts';
 

@@ -1,7 +1,7 @@
 // What to tell people once a scan is over. Each piece is plain, useful, and only said when it is true.
+import { inCidr, ipToInt, intToIp, sizeOf } from '../../shared/addresses.ts';
 import type { Advice, Host } from '../../shared/schema.ts';
 import { count, listOf } from '../../shared/words.ts';
-import { inCidr, ipToInt, intToIp, sizeOf } from '../net/addresses.ts';
 import type { Grouped } from '../net/group.ts';
 import { isSelfAssigned } from '../net/interfaces.ts';
 import type { Swept } from '../net/sweep.ts';

@@ -1,6 +1,6 @@
 // Small things the three parts and their windows share.
 import { ChevronDown, Eye, EyeOff } from 'lucide-react';
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useSite } from '../../../app/site.tsx';
 import { Busy, Check, IconButton, PortLight, TextInput } from '../../../ui/index.ts';
 import s from './ask.module.css';
@@ -35,7 +35,7 @@ export function More({ title, children }: { title: string; children: ReactNode }
 }
 
 /** A box for a key or a password. It isn't a real password box, or browsers would fill in Farend's own and offer to save this one. */
-export function SecretInput({ what, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & { /** 'key', 'password' */ what: string; ref?: Ref<HTMLInputElement> }) {
+export function SecretInput({ what, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & { /** 'key', 'password' */ what: string }) {
   const [shown, setShown] = useState(false);
   return (
     <div className={s.secret} data-shown={shown || undefined}>

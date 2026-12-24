@@ -1,5 +1,5 @@
 // Finds the router that leads off a network, from what each operating system prints. Text in, answers out.
-import { intToIp, ipToInt } from './addresses.ts';
+import { intToIp, ipToInt } from '../../shared/addresses.ts';
 
 export type Gateway = {
   ip: string;

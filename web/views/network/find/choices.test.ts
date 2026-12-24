@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { planTargets } from '../../../../shared/addresses.ts';
 import { emptyLive } from '../../../../shared/make.ts';
 import { ScanRequest, type Credential, type NetworkChoice, type SiteLive, type Vantage } from '../../../../shared/schema.ts';
 import { awayFrom, networkHint, networkName, optionWords, placeWords, requestFor, startWith } from './choices.ts';
-import { planScan } from './targets.ts';
 
 const net = (cidr: string, p: Partial<NetworkChoice> = {}): NetworkChoice => ({ adapter: 'eth0', ip: cidr.replace(/\d+\/.*/, '10'), cidr, gateway: '', size: 254, type: 'wired', suggested: false, ...p });
 const WIRED = net('10.20.0.0/24', { suggested: true });
@@ -41,7 +41,7 @@ describe('what the scan form starts with', () => {
   });
   it('never asks for more logins than one scan can carry', () => {
     const many = Array.from({ length: 40 }, (_, i) => login(`l${i}`, OLD.createdAt));
-    const request = requestFor(startWith([WIRED], many, emptyLive('site')), planScan(['10.20.0.0/24'], ''));
+    const request = requestFor(startWith([WIRED], many, emptyLive('site')), planTargets(['10.20.0.0/24']));
     expect(ScanRequest.safeParse(request).success).toBe(true);
   });
 });

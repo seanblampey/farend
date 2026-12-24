@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../../../shared/library/index.ts';
 import { makeGroup, makeTemplate } from '../../../shared/make.ts';
-import { fileName, readFile, settle, writeFile } from './file.ts';
+import { readFile, settle, writeFile } from './file.ts';
 
 const mine = makeTemplate({ id: 't_abc', maker: 'Boerderij', model: 'Tapkast 12+', kind: 'other', custom: true, source: 'https://example.com/tap', groups: [makeGroup({ id: 'a', kind: 'rj45', count: 12 })] });
 const wrap = (equipment: unknown, more = {}) => JSON.stringify({ farend: 1, equipment, ...more });
@@ -10,12 +10,6 @@ describe('an equipment file', () => {
   it('comes back exactly as it was saved', () => {
     expect(readFile(writeFile(mine))).toEqual(mine);
     for (const t of LIBRARY.slice(0, 60)) expect(readFile(writeFile(t))).toEqual({ ...t, custom: true });
-  });
-
-  it('has a name a person can recognise', () => {
-    expect(fileName(LIBRARY.find((t) => t.id === 'ubnt-usw-24-poe')!)).toBe('ubiquiti-usw-24-poe.json');
-    expect(fileName({ ...mine, maker: '', model: 'Café №3 / «rack»' })).toBe('cafe-no3-rack.json');
-    expect(fileName({ ...mine, maker: '', model: '机柜' })).toBe('equipment.json');
   });
 
   it('says what is wrong with a file it can’t use', () => {

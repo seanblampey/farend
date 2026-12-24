@@ -1,7 +1,7 @@
 // Which networks this computer is on, and which one a person most likely wants to scan.
 import type { NetworkInterfaceInfo } from 'node:os';
+import { MOST_ADDRESSES, cidrOf, inCidr, intToIp, ipToInt, maskBits, sizeOf } from '../../shared/addresses.ts';
 import type { NetworkChoice } from '../../shared/schema.ts';
-import { MOST_ADDRESSES, cidrOf, inCidr, intToIp, ipToInt, maskBits, sizeOf } from './addresses.ts';
 import type { Gateway } from './gateway.ts';
 
 export type AdapterType = NetworkChoice['type'];

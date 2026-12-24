@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { inCidr } from '../../shared/addresses.ts';
 import { BREWERY, type Device, type Sim, startSim } from '../../test/sim/devices.ts';
-import { inCidr } from '../net/addresses.ts';
 import type { System } from '../net/system.ts';
 import { bestName } from './choose.ts';
 import type { Clue } from './clues.ts';

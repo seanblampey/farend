@@ -1,7 +1,7 @@
 import { createSocket } from 'node:dgram';
 import { type AddressInfo, type Server, createServer } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { planTargets } from './addresses.ts';
+import { planTargets } from '../../shared/addresses.ts';
 import type { ArpEntry } from './arp.ts';
 import type { Answer } from './group.ts';
 import type { Adapter } from './interfaces.ts';

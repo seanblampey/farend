@@ -153,3 +153,9 @@ export function listOf(items: string[], max = 3): string {
   const last = items.length > max ? `${items.length - shown.length} more` : items[items.length - 1];
   return `${shown.join(', ')} and ${last}`;
 }
+
+/** 'Saltbush Brewing' with '-cables.csv' makes 'saltbush-brewing-cables.csv'. Plain letters and numbers only, so any computer can keep it. */
+export function fileName(name: string, end: string, otherwise = 'site'): string {
+  const plain = name.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '');
+  return `${plain || otherwise}${end}`;
+}

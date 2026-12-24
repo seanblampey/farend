@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import { fileName } from './files/save.ts';
 import { STOCK } from './labels/stock.ts';
 import { dayOf, onItsSide, usualPaper } from './print/paper.ts';
 import { LabelHabits, NOTHING_PRINTED, PrintedLabels, keep, recall } from './remember.ts';
@@ -38,11 +37,4 @@ describe('paper', () => {
     expect(onItsSide({ width: 210, height: 297 })).toEqual({ width: 297, height: 210 });
     expect(dayOf(new Date(2026, 11, 23))).toBe('23 December 2026');
   });
-});
-
-test('files get names any computer can keep', () => {
-  expect(fileName('Saltbush Brewing', '-cables.csv')).toBe('saltbush-brewing-cables.csv');
-  expect(fileName('Café “Zoë” / 2nd floor', '.farend.json')).toBe('cafe-zoe-2nd-floor.farend.json');
-  expect(fileName('北京', '-devices.csv')).toBe('site-devices.csv');
-  expect(fileName('x'.repeat(200), '.csv').length).toBeLessThan(70);
 });

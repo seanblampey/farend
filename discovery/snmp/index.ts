@@ -1,9 +1,9 @@
 // Asks everything on the network about itself over SNMP, and the switches among them what is plugged into each port.
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { ipToInt } from '../../shared/addresses.ts';
 import type { Host, NewCredential } from '../../shared/schema.ts';
 import { count, listOf } from '../../shared/words.ts';
-import { ipToInt } from '../net/addresses.ts';
 import { isGroupMac, sharedBy } from '../net/mac.ts';
 import { eachLimit } from '../net/timing.ts';
 import type { HostHint, Told } from '../switches.ts';

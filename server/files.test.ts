@@ -5,7 +5,7 @@ import { demoSite } from '../shared/demo/site.ts';
 import { makePhoto } from '../shared/make.ts';
 import { SiteFile, special } from '../shared/routes.ts';
 import type { PhotoOn, Site } from '../shared/schema.ts';
-import { MOST_PHOTO, checkFits, fileName, writeSiteFile } from './files.ts';
+import { MOST_PHOTO, checkFits, writeSiteFile } from './files.ts';
 import type { Photos } from './photos.ts';
 import { JPG, PNG, PRIVATE, WEBP, form, jpgWithNotes } from './test-pictures.ts';
 import { ASK, addSite, change, read, startKit, until, type Answer, type Kit } from './testkit.ts';
@@ -53,11 +53,6 @@ describe('saving a site to a file', () => {
     await kit.admin.call('addCredential', {}, { body: { type: 'snmp-community', name: 'Switches', community: 'hush-hush' } });
     const { text } = await save(site.id);
     for (const hidden of ['hush-hush', 'Switches', 'ada@example.com', 'vantage']) expect(text).not.toContain(hidden);
-  });
-
-  it('gives it a name any computer can save', () => {
-    const named = (name: string): string => fileName({ name } as Site);
-    expect([named('Café Zoë / Bar #2'), named('../../etc'), named('東京'), named('"; x="'), named('x'.repeat(200))]).toEqual(['cafe-zoe-bar-2.farend.json', 'etc.farend.json', 'site.farend.json', 'x.farend.json', `${'x'.repeat(60)}.farend.json`]);
   });
 
   it('takes little room at a time, however big the photos are', async () => {

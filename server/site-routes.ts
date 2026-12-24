@@ -7,7 +7,8 @@ import type { Photo, Site } from '../shared/schema.ts';
 import { searchSites } from '../shared/search.ts';
 import { siteCard } from '../shared/site-card.ts';
 import { starterSite } from '../shared/starters.ts';
-import { MOST_PHOTO, checkFits, fileName, readSiteFile, writeSiteFile } from './files.ts';
+import { fileName } from '../shared/words.ts';
+import { MOST_PHOTO, checkFits, readSiteFile, writeSiteFile } from './files.ts';
 import { checkParams, type Handlers } from './http.ts';
 import { cleanPicture } from './images.ts';
 import type { LiveStore } from './live.ts';
@@ -103,6 +104,6 @@ export function exportSite({ sites, photos, now }: Tools, req: FastifyRequest, r
   const site = sites.get(checkParams(req.params).id);
   const rows = photos.rows(site.id);
   checkFits(site, rows);
-  return reply.type('application/json; charset=utf-8').header('content-disposition', `attachment; filename="${fileName(site)}"`)
+  return reply.type('application/json; charset=utf-8').header('content-disposition', `attachment; filename="${fileName(site.name, '.farend.json')}"`)
     .send(Readable.from(whileAllowed(req, writeSiteFile(site, rows, photos, new Date(now()).toISOString())), { objectMode: false }));
 }

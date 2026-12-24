@@ -4,13 +4,13 @@ import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { portsOf } from '../../../shared/faceplate.ts';
 import type { PortGroup, Template } from '../../../shared/schema.ts';
-import { DEVICE_KINDS, capital } from '../../../shared/words.ts';
+import { DEVICE_KINDS, capital, fileName } from '../../../shared/words.ts';
 import { useSession } from '../../app/session.tsx';
 import { boxesOf, type Jack } from '../../draw/Face.tsx';
-import { Button, ButtonLink, Fact, Facts, IconButton, Menu, MenuItem, MenuRule, Tape, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, Fact, Facts, IconButton, Menu, MenuItem, MenuRule, Tape, saveFile, useTitle } from '../../ui/index.ts';
 import { writeAddress, type Browse } from './address.ts';
 import { Across, BigFace, Up, topOf, type Side } from './BigFace.tsx';
-import { fileName, safeSource, saveFile, writeFile } from './file.ts';
+import { safeSource, writeFile } from './file.ts';
 import { drawnBoth } from './folds.ts';
 import { fullName, goesWords, groupAbout, groupWords, mm, namesOf, portWords, sizeWords } from './glance.ts';
 import { Head } from './Head.tsx';
@@ -31,7 +31,7 @@ export function TypePage({ t, browse, mine }: { t: Template; browse: Browse; min
   const { can } = useSession();
   const [, go] = useLocation();
   const remove = async () => { if (await mine.remove(t)) go(writeAddress(browse)); };
-  const save = () => saveFile(fileName(t), writeFile(t));
+  const save = () => saveFile(fileName(fullName(t), '.json', 'equipment'), writeFile(t), 'application/json');
   const start = writeAddress(browse, { at: 'make', from: t.id });
   return (
     <article className={s.page}>

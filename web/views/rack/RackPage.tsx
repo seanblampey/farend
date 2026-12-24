@@ -4,6 +4,7 @@ import { whyNot } from '../../../shared/ops.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import type { Target } from '../../../shared/live.ts';
 import type { Rack } from '../../../shared/schema.ts';
+import { fileName } from '../../../shared/words.ts';
 import { useKeys } from '../../app/keys.ts';
 import { followedCables } from '../../app/site-store.ts';
 import { useCanEdit, useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
@@ -14,7 +15,7 @@ import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
 import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
-import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, say, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, saveFile, say, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
 import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
@@ -124,9 +125,7 @@ function Workspace() {
   const picture = async () => {
     const file = await scene.current?.picture(2400, 1500).catch(() => null);
     if (!file) { say('The picture could not be made.', { tone: 'bad' }); return; }
-    const url = URL.createObjectURL(file);
-    Object.assign(document.createElement('a'), { href: url, download: `${site.name} racks.png` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile(fileName(site.name, '-racks.png'), file);
   };
 
   useKeys({

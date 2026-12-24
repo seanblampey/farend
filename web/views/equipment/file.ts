@@ -2,13 +2,10 @@
 import { LIBRARY } from '../../../shared/library/index.ts';
 import { newId } from '../../../shared/make.ts';
 import { Template } from '../../../shared/schema.ts';
-import { fullName } from './glance.ts';
 
 const NOT_OURS = 'That isn’t an equipment file from Farend. Choose one that was saved from an equipment page. Its name ends in .json.';
 const LARGEST = 400_000;
 
-/** 'Ubiquiti USW-24-PoE' becomes 'ubiquiti-usw-24-poe.json'. */
-export const fileName = (t: Template): string => `${fullName(t).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'equipment'}.json`;
 export const writeFile = (t: Template): string => `${JSON.stringify({ farend: 1, equipment: t }, null, 2)}\n`;
 
 /** Only ever a page on the web. Anything else in that field could do harm when someone clicks it. */
@@ -38,11 +35,4 @@ export function settle(t: Template, mine: Template[]): { already: Template } | {
   const already = all.find((x) => content(x) === content(t));
   if (already) return { already };
   return { add: all.some((x) => x.id === t.id) ? { ...t, id: newId('t') } : t };
-}
-
-/** Hands a file to the browser to keep. */
-export function saveFile(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

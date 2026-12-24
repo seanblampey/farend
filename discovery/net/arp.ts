@@ -1,7 +1,7 @@
 // Reads the table of hardware addresses each operating system keeps for its neighbours.
 // These only turn text into entries. Fetching the text is up to ./system.ts, so tests never look at a real network.
+import { ipToInt } from '../../shared/addresses.ts';
 import { tidyMac } from '../../shared/make.ts';
-import { ipToInt } from './addresses.ts';
 import { isGroupMac } from './mac.ts';
 
 export type ArpEntry = {

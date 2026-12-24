@@ -2,12 +2,11 @@
 import { FileDown, FileJson, FileSpreadsheet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { cablesToCsv, devicesToCsv } from '../../../../shared/csv.ts';
-import { count } from '../../../../shared/words.ts';
+import { count, fileName } from '../../../../shared/words.ts';
 import { asBackendError, useSession } from '../../../app/session.tsx';
 import { useCanEdit, useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, say } from '../../../ui/index.ts';
+import { Button, saveFile, say } from '../../../ui/index.ts';
 import s from './files.module.css';
-import { fileName, saveFile } from './save.ts';
 
 export function FilesTab() {
   const site = useSite((x) => x.site);

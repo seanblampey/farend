@@ -3,24 +3,23 @@ import { Bell, BellOff, ChevronDown, CircleCheck, DoorOpen, Ellipsis, FileDown, 
 import { useDeferredValue, useLayoutEffect, useMemo } from 'react';
 import { Link, useSearch } from 'wouter';
 import { devicesToCsv } from '../../../shared/csv.ts';
-import { count } from '../../../shared/words.ts';
+import { count, fileName } from '../../../shared/words.ts';
 import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, saveFile, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { deviceBlock, deviceCols } from './device-cells.tsx';
 import { EVERY_DEVICE, checkDevices, deviceRows, matchDevices, moveDevices, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
 import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
 import s from './list.module.css';
-import { byWords, fileName, sortBy } from './lists.ts';
+import { byWords, sortBy } from './lists.ts';
 import { ListTable } from './ListTable.tsx';
 import { noDevices } from './nothing.ts';
 import { Paper, printPage } from './Paper.tsx';
 import { Picked, useBulk } from './Picked.tsx';
-import { saveFile } from './save.ts';
 import { SortMenu } from './SortMenu.tsx';
 import { useListing } from './useListing.ts';
 

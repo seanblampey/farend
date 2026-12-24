@@ -1,6 +1,6 @@
 // Turns addresses that answered into devices. Sees through routers that answer for addresses nobody is using, and through
 // Wi-Fi extenders that lend their own hardware address to everything connected through them.
-import { ipToInt } from './addresses.ts';
+import { ipToInt } from '../../shared/addresses.ts';
 import { sharedBy } from './mac.ts';
 
 /** How we know something is at an address. 'remembered' alone is weak: the computer knew it before we asked. */

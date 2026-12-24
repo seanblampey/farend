@@ -2,6 +2,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { planTargets, samePlace } from '../../../../shared/addresses.ts';
 import type { Credential, NetworkChoice, ScanRequest } from '../../../../shared/schema.ts';
 import { count } from '../../../../shared/words.ts';
 import { useLoad, useSession } from '../../../app/session.tsx';
@@ -11,7 +12,6 @@ import { Bone, Button, Check, Field, TextInput } from '../../../ui/index.ts';
 import { loginsFor, whose } from '../ask/whose.ts';
 import { awayFrom, isTooBig, isTucked, networkHint, networkName, optionWords, placeWords, requestFor, startWith, type Choices } from './choices.ts';
 import s from './form.module.css';
-import { TAKES_A_WHILE, planScan, samePlace } from './targets.ts';
 
 /** What the form holds. It starts from last time and only keeps what someone changes, so a login added meanwhile still turns up ticked. */
 export function useScanForm(saved: Credential[] | null, isOn: boolean) {
@@ -25,7 +25,7 @@ export function useScanForm(saved: Credential[] | null, isOn: boolean) {
   const list = networks.data ?? [];
   const start = useMemo(() => startWith(networks.data ?? [], logins, live), [networks.data, logins, live]);
   const choices: Choices = { ...start, ...mine, logins: logins.filter((c) => flips[c.id] ?? start.logins.includes(c.id)).map((c) => c.id) };
-  const plan = planScan(choices.ticked, choices.typed);
+  const plan = planTargets([...choices.ticked, choices.typed], true); // whoever scans has the last word on public addresses
   const last = live.lastScan?.vantage.targets;
   return {
     networks, list, logins, choices, plan, away: awayFrom(list, live),
@@ -60,6 +60,7 @@ export function ScanForm({ form, startsOpen, look, refusal, onEdit, onStart, onA
   const open = opened ?? (startsOpen || (away !== null && !plan.targets.length));
   const change = (p: Partial<Choices>) => { setTried(false); onEdit(); set(p); };
   const nothing = !plan.targets.length && !plan.problem;
+  const wrong = tried || refusal ? plan.problem : ''; // it comes with examples of its own
   const go = (e: FormEvent) => {
     e.preventDefault();
     if (nothing || plan.problem) { setTried(true); setOpened(true); return; }
@@ -77,7 +78,7 @@ export function ScanForm({ form, startsOpen, look, refusal, onEdit, onStart, onA
           <fieldset className={s.places}>
             <legend>Where to look</legend>
             <Places form={form} change={change} />
-            <Field label={list.length ? 'Somewhere else' : 'Addresses'} error={tried || refusal ? plan.problem : null} hint="Such as 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5">
+            <Field label={list.length ? 'Somewhere else' : 'Addresses'} error={wrong} hint={!wrong && 'Such as 10.0.0.0/24, 10.0.0.10-50 or 10.0.0.5'}>
               <TextInput value={choices.typed} onChange={(e) => change({ typed: e.target.value })} spellCheck={false} autoCapitalize="off" inputMode="text" maxLength={400} className="num" />
             </Field>
           </fieldset>
@@ -91,7 +92,7 @@ export function ScanForm({ form, startsOpen, look, refusal, onEdit, onStart, onA
         {!startsOpen && <Button look="plain" size={look === 'main' ? 'normal' : 'small'} aria-expanded={open} aria-controls={open ? id : undefined} onClick={flip}>{open ? 'Close these' : 'Change where or how'}</Button>}
       </div>
       {refusal || (tried && nothing) ? <p ref={intoView} className={s.refusal} role="alert">{refusal || (list.length ? 'Choose a network to scan first.' : 'Type the addresses to scan first.')}</p>
-        : plan.count > TAKES_A_WHILE && !plan.problem ? <p className={s.slow}>That is {count(plan.count, 'address', 'addresses')}, so it will take a while. If you know which part you need, a smaller range is quicker.</p>
+        : plan.big && !plan.problem ? <p className={s.slow}>That is {count(plan.count, 'address', 'addresses')}, so it will take a while. If you know which part you need, a smaller range is quicker.</p>
           : !open && !nothing && <p className={s.what}>{[!form.isSamePlace && placeWords(plan.targets, list), optionWords(choices)].filter(Boolean).join('. ')}</p>}
     </form>
   );

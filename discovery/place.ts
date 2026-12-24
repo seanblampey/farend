@@ -3,11 +3,11 @@
 //
 // Addresses prove nothing, because half the world uses the same ones. Hardware addresses do: the router's above all, and
 // otherwise those of whatever stays put.
+import { type TargetPlan, inCidr, planTargets, touchesNetwork } from '../shared/addresses.ts';
 import { covering } from '../shared/live/targets.ts';
 import type { Host, Vantage } from '../shared/schema.ts';
 import { DEVICE_KINDS } from '../shared/words.ts';
 import { askNames } from './names/index.ts';
-import { inCidr, planTargets, touchesNetwork } from './net/addresses.ts';
 import { gatewayOn, isTunnel } from './net/interfaces.ts';
 import { isPrivateMac, sharedBy } from './net/mac.ts';
 import { type System, realSystem } from './net/system.ts';
@@ -70,18 +70,19 @@ const SETTLE = 1000;
  * word being sent. Otherwise it calls the router and a few things it remembers, and asks who else is about, as phones do all day.
  */
 export async function placeNow(last: Look | null, targets: string[], signal?: AbortSignal, system: System = realSystem()): Promise<Place> {
-  if (!last || !landmarks(last).length) return 'unsure';
+  const plan = planTargets(targets, true);
+  if (!last || !landmarks(last).length || plan.problem || !plan.count) return 'unsure';
   try {
-    return placeOf(last, await glance(last, targets, system, signal));
+    return placeOf(last, await glance(last, plan, system, signal));
   } catch {
     checkStopped(signal);
     return 'unsure'; // whatever is wrong, a proper look has better words for it
   }
 }
 
-async function glance(last: Look, targets: string[], system: System, signal?: AbortSignal): Promise<Look> {
+async function glance(last: Look, plan: TargetPlan, system: System, signal?: AbortSignal): Promise<Look> {
   const [adapters, gateways] = [(await system.adapters(signal)).filter((a) => !isTunnel(a)), await system.gateways(signal)];
-  const touched = adapters.filter((a) => touchesNetwork(planTargets(targets, true), a.cidr));
+  const touched = adapters.filter((a) => touchesNetwork(plan, a.cidr));
   const networks = (touched.length ? touched : adapters).map((a) => ({ adapter: a.name, ip: a.ip, cidr: a.cidr, gateway: gatewayOn(a.cidr, adapters, gateways) }));
   const table = async (asked: string[]): Promise<Look> => ({
     vantage: { networks, targets: asked },

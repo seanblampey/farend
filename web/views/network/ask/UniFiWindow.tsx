@@ -6,7 +6,6 @@ import { Button, Check, Dialog, Field, TextInput } from '../../../ui/index.ts';
 import { Added, AttemptButtons, AttemptNews } from './Added.tsx';
 import { isPaste } from './address.ts';
 import s from './ask.module.css';
-import { useStartIn } from './focus.ts';
 import { consolesOn } from './found.ts';
 import { KeySteps } from './KeySteps.tsx';
 import { EverySite, SecretInput } from './pieces.tsx';
@@ -28,8 +27,6 @@ export function UniFiWindow(p: AddingProps) {
   const [wrong, setWrong] = useState<Wrong>({});
   const { attempt, busy, isKept, everywhere, setEverywhere, run, keep, close } = useAttempt(p);
   const form = useRef<HTMLDivElement>(null);
-  const first = useRef<HTMLInputElement>(null);
-  useStartIn(first);
 
   const at = tidyConsole(address);
   const clean = tidyKey(key);
@@ -52,7 +49,7 @@ export function UniFiWindow(p: AddingProps) {
         <ol className={s.steps}>
           <li className={s.step}>
             <Field label="Where is the console?" error={wrong.address} hint={only && address === only.ip ? `Farend filled this in. It’s the address of “${only.name}”.` : 'The address you open it at. You can paste the whole thing from your browser.'}>
-              <TextInput ref={first} name="address" value={address} disabled={busy} inputMode="url" autoCapitalize="off" spellCheck={false} placeholder="192.168.1.1" className="num"
+              <TextInput name="address" value={address} disabled={busy} inputMode="url" autoCapitalize="off" spellCheck={false} placeholder="192.168.1.1" className="num"
                 onChange={(e) => { const tidy = tidyConsole(e.target.value); setAddress(isPaste(e) && !tidy.problem ? tidy.value : e.target.value); setWrong((x) => ({ ...x, address: '' })); }}
                 onBlur={() => { if (address) { setAddress(at.value); setWrong((x) => ({ ...x, address: at.problem })); } }} />
             </Field>

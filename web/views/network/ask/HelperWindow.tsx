@@ -4,7 +4,7 @@ import type { Probe } from '../../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../../app/session.tsx';
 import { Button, Dialog, Field, TextInput } from '../../../ui/index.ts';
 import s from './ask.module.css';
-import { useKeepFocus, useStartIn } from './focus.ts';
+import { useKeepFocus } from './focus.ts';
 import { HelperCommand } from './HelperCommand.tsx';
 import { News } from './pieces.tsx';
 
@@ -27,7 +27,6 @@ function NameIt({ siteId, onMade, onClose }: { siteId: string; onMade: (h: NewHe
   const box = useRef<HTMLInputElement>(null);
   const isOpen = useRef(true);
   useEffect(() => { isOpen.current = true; return () => { isOpen.current = false; }; }, []);
-  useStartIn(box);
   const submit = async () => {
     if (busy) return;
     if (!name.trim()) { setWrong('Give it a name, such as the place it will be.'); box.current?.focus(); return; }

@@ -1,13 +1,8 @@
-// Where the keyboard goes as windows, rows and buttons come and go. Without this it falls back to the top of the page.
+// Where the keyboard goes as rows, buttons and answers come and go. Without this it falls back to the top of the page.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { canTypeAtOnce } from '../../../ui/index.ts';
 
 const isLost = (): boolean => !document.activeElement || document.activeElement === document.body;
-const hasMouse = (): boolean => matchMedia('(pointer: fine)').matches;
-
-/** Puts the cursor in the first box when a window opens. Not on a phone, where the keyboard would cover half of it. */
-export function useStartIn(ref: RefObject<HTMLElement | null>): void {
-  useEffect(() => { if (hasMouse()) ref.current?.focus(); }, [ref]);
-}
 
 /** Moves to something that has just appeared, so the keyboard and screen readers follow along. */
 export function useMoveTo(ref: RefObject<HTMLElement | null>): void {
@@ -38,6 +33,6 @@ export function useKeepFocus(busy: boolean): void {
     if (busy) { was.current = document.activeElement; return; }
     const back = was.current;
     was.current = null;
-    if (back?.isConnected && back instanceof HTMLElement && isLost() && hasMouse()) back.focus({ preventScroll: true });
+    if (back?.isConnected && back instanceof HTMLElement && isLost() && canTypeAtOnce()) back.focus({ preventScroll: true });
   }, [busy]);
 }

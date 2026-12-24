@@ -9,6 +9,7 @@ import { AT, sayYes } from './live/test-kit.ts';
 import { lookup, portsOf, templateOf } from './lookup.ts';
 import { hostKey } from './make.ts';
 import { applyOps } from './ops.ts';
+import { lossWithout } from './power.ts';
 import type { Cable, Device, Op, Site, SiteLive } from './schema.ts';
 import { DEVICE_KINDS } from './words.ts';
 
@@ -85,7 +86,13 @@ describe('over hundreds of muddled-up copies of the sample', () => {
       for (const s of suggestions(site, live)) {
         if (s.kind !== 'quiet' || s.about.type !== 'device') continue;
         const d = lookup(site).device.get(s.about.id) as Device;
-        const h = matchHosts(site, live).host.get(d.id);
+        const { host } = matchHosts(site, live);
+        const h = host.get(d.id);
+        if (s.title.startsWith('Everything on ')) {
+          const { off, cut } = lossWithout(site, { deviceId: d.id });
+          if (off.some((id) => host.get(id)?.online) || ![...off, ...cut].some((id) => lookup(site).device.get(id)?.watch && host.get(id)?.online === false)) throw new Error(s.title);
+          continue;
+        }
         const kind = d.kind === 'other' ? h?.kind ?? 'other' : d.kind;
         // A camera stays where it was put, whatever it does with its address.
         const mayHaveLeft = kind === 'mobile' || kind === 'laptop' || (h?.privateMac && !DEVICE_KINDS[kind].steady && kind !== 'other');

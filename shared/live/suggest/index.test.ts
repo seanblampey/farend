@@ -29,6 +29,14 @@ describe('everything worth a person’s attention', () => {
     const quiet = live({ hosts: hostsFor(s).map((h) => ({ ...h, online: h.mac === mac(200) })), lastScan: scanned() });
     expect(suggestions(s, quiet).map((x) => x.title)).toEqual(['Zed switch has stopped answering', 'Till 3 has stopped answering']);
   });
+  it('puts the power strip that took the most with it first', () => {
+    const on = [1, 2, 3, 4].map((n) => device(`sw${n}`, 'switch', { name: `Switch ${n}`, templateId: 'gen-switch-8', mac: mac(70 + n), watch: true }));
+    const s = siteOf([core, ...on, device('a', 'pdu', { name: 'Attic strip' }), device('z', 'pdu', { name: 'Zed strip' }), till(1), till(2)], { cables: [
+      cord('Internet: fibre', 'sw/lan-48'), ...[1, 2, 3, 4].flatMap((n) => [cord(`sw/lan-${n}`, `sw${n}/lan-8`), cord(`${n < 3 ? 'a' : 'z'}/out-${n}`, `sw${n}/dc-1`)]), cord('sw3/lan-1', 'till-1/lan-1'), cord('sw4/lan-1', 'till-2/lan-1'),
+    ] });
+    const quiet = live({ hosts: hostsFor(s).map((h) => ({ ...h, online: h.mac === mac(200) })), lastScan: scanned() });
+    expect(suggestions(s, quiet).map((x) => x.title)).toEqual(['Everything on Zed strip has stopped answering', 'Everything on Attic strip has stopped answering']);
+  });
   it('takes no for an answer, and leaves everything else as it was', () => {
     for (const s of suggestions(site, now)) expect(suggestions(site, { ...now, dismissed: [s.id] })).toEqual(suggestions(site, now).filter((x) => x.id !== s.id));
     expect(suggestions(site, { ...now, dismissed: suggestions(site, now).map((s) => s.id) })).toEqual([]);

@@ -23,6 +23,43 @@ function poweredBy(site: Site, { deviceId, cableId }: { deviceId?: string; cable
   return cables.flatMap((c) => [c.a, c.b]).flatMap((e) => (e.type === 'port' && e.deviceId !== deviceId && takesPower(portInfo(site, e.deviceId, e.portId)?.kind) ? e.deviceId : []));
 }
 
+/** Where its power comes from: 'Power strip outlet 3', 'Battery backup outlet 2 and Wall socket 2', or '' when nobody has written that down. */
+export const supplyWords = (site: Site, d: Device): string => listOf(feedsOf(site, d).flatMap((f) => (f.from ? [describeEnd(site, f.from)] : [])));
+
+/** Every power strip and battery backup its power comes through, nearest first. */
+export function powerThrough(site: Site, id: string): string[] {
+  const { device } = lookup(site);
+  const through = new Set([id]);
+  // It grows while it is being read, so this goes all the way back to the wall.
+  for (const at of through) for (const { from } of device.has(at) ? feedsOf(site, device.get(at)!) : []) if (from?.type === 'port') through.add(from.deviceId);
+  through.delete(id);
+  return [...through];
+}
+
+/** Takes the power away from a device or a lead, and from everything that has no other supply left. */
+function powerDown(site: Site, without: { deviceId?: string; cableId?: string }) {
+  const l = lookup(site);
+  const off = new Set(without.deviceId ? [without.deviceId] : []);
+  const onBattery = new Set<string>();
+  /** Something with two supplies only goes off once both have. One that nobody has written down may well be keeping it going. */
+  const isDead = (d: Device, gone: Set<string>): boolean => {
+    const feeds = feedsOf(site, d);
+    return feeds.length > 0 && feeds.every((f) => f.from && (f.cableId === without.cableId || (f.from.type === 'port' && gone.has(f.from.deviceId))));
+  };
+  const loses = (id: string, gone: Set<string>): void => {
+    const d = l.device.get(id);
+    if (d && !gone.has(id) && isDead(d, gone)) (d.kind === 'ups' && gone === off ? onBattery : gone).add(id);
+  };
+  const first = without.cableId ? poweredBy(site, { cableId: without.cableId }) : [];
+  for (const id of first) loses(id, off);
+  // These sets grow while they are being read, so this goes on until there is nothing further along.
+  for (const deviceId of off) for (const id of poweredBy(site, { deviceId })) loses(id, off);
+  return { off, onBattery, first, loses };
+}
+
+/** Everything that goes off as soon as this device does, nearest first. */
+export const offWithout = (site: Site, deviceId: string): string[] => [...powerDown(site, { deviceId }).off].filter((id) => id !== deviceId);
+
 export type Loss = {
   /** Devices with no power left, nearest first. */
   off: string[];
@@ -40,21 +77,7 @@ export const NO_LOSS: Loss = { off: [], onBattery: [], later: [], cut: [], stays
 /** What is lost when this device stops, or this cable comes out. The device itself isn't counted. */
 export function lossWithout(site: Site, without: { deviceId?: string; cableId?: string }): Loss {
   const l = lookup(site);
-  const off = new Set(without.deviceId ? [without.deviceId] : []);
-  const onBattery = new Set<string>();
-  /** Something with two supplies only goes off once both have. One that nobody has written down may well be keeping it going. */
-  const isDead = (d: Device, gone: Set<string>): boolean => {
-    const feeds = feedsOf(site, d);
-    return feeds.length > 0 && feeds.every((f) => f.from && (f.cableId === without.cableId || (f.from.type === 'port' && gone.has(f.from.deviceId))));
-  };
-  const loses = (id: string, gone: Set<string>): void => {
-    const d = l.device.get(id);
-    if (d && !gone.has(id) && isDead(d, gone)) (d.kind === 'ups' && gone === off ? onBattery : gone).add(id);
-  };
-  const first = without.cableId ? poweredBy(site, { cableId: without.cableId }) : [];
-  for (const id of first) loses(id, off);
-  // These sets grow while they are being read, so this goes on until there is nothing further along.
-  for (const deviceId of off) for (const id of poweredBy(site, { deviceId })) loses(id, off);
+  const { off, onBattery, first, loses } = powerDown(site, without);
   const flat = new Set([...off, ...onBattery]);
   for (const deviceId of flat) for (const id of poweredBy(site, { deviceId })) loses(id, flat);
 

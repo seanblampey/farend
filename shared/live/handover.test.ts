@@ -140,6 +140,25 @@ describe('when something that carries traffic goes quiet', () => {
   });
 });
 
+describe('when it is the power that went', () => {
+  const site = siteOf([
+    device('fw', 'router', { name: 'Router', templateId: 'gen-router', mac: mac(50), watch: true }), device('strip', 'pdu', { name: 'Shed strip' }),
+    ...[1, 2].map((n) => device(`sw${n}`, 'switch', { name: `Switch ${n}`, templateId: 'gen-switch-8', mac: mac(200 + n), watch: true })), till(1), till(2), till(3),
+  ], { cables: [
+    cord('Internet: fibre', 'fw/wan-1'), ...[1, 2].flatMap((n) => [cord(`fw/lan-${n}`, `sw${n}/lan-8`), cord(`strip/out-${n}`, `sw${n}/dc-1`)]), ...[1, 2, 3].map((n) => cord(`sw1/lan-${n}`, `till-${n}/lan-1`)),
+  ] });
+  const say = (ids: string[], when = at(23, 14, 14)): string[] => read(site, { hosts: tills(site, Object.fromEntries(ids.map((id) => [id, when]))) });
+  it('says so once, for all of it', () => {
+    const [a, b] = say(['sw1', 'sw2', 'till-1', 'till-2', 'till-3']);
+    expect(a).toBe('Everything on [Shed strip] has been quiet since 2:14 pm, and so have 3 things behind it. Start there.');
+    expect(b).toBe('Everything else on watch is answering.');
+  });
+  it('has nothing to add when nothing was behind it', () => {
+    const bare = { ...site, cables: site.cables.filter((c) => !c.id.startsWith('sw1-lan')) };
+    expect(first(bare, { hosts: tills(bare, { sw1: at(22), sw2: at(22) }) })).toBe('Everything on [Shed strip] has been quiet since yesterday. Start there.');
+  });
+});
+
 describe('what the network and the record disagree about', () => {
   /** Three tills recorded on ports 1 to 3, seen on whichever ports are given. */
   const wired = siteOf([CORE, till(1), till(2), till(3)], { cables: [1, 2, 3].map((n) => cord(`sw/lan-${n}`, `till-${n}/lan-1`)) });

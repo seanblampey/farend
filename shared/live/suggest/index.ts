@@ -1,4 +1,5 @@
 // Everything worth a person's attention, most important first.
+import { lossWithout, offWithout } from '../../power.ts';
 import type { Site, SiteLive } from '../../schema.ts';
 import { remember } from '../remember.ts';
 import type { Suggestion } from '../types.ts';
@@ -22,7 +23,12 @@ const FINDERS: ((f: Facts) => Suggestion[])[] = [quietFindings, cableFindings, s
 
 /** Most important first. */
 function inOrder(site: Site, all: Suggestion[]): Suggestion[] {
-  const behind = (s: Suggestion): number => (s.kind === 'quiet' && s.about.type === 'device' ? countBehind(site, s.about.id) : 0);
+  const goesWith = (id: string): number => {
+    if (!offWithout(site, id).length) return countBehind(site, id);
+    const { off, cut } = lossWithout(site, { deviceId: id });
+    return off.length + cut.length;
+  };
+  const behind = (s: Suggestion): number => (s.kind === 'quiet' && s.about.type === 'device' ? goesWith(s.about.id) : 0);
   const rank = (s: Suggestion): number => ((TONES.indexOf(s.tone) * 10 + SURENESS.indexOf(s.confidence)) * 10 + KINDS.indexOf(s.kind)) * 1e6 - behind(s);
   return all.map((s) => ({ s, at: rank(s) }))
     .sort((a, b) => a.at - b.at || inWords(a.s.title, b.s.title) || (a.s.id < b.s.id ? -1 : 1))

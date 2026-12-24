@@ -10,7 +10,8 @@ which port each thing is plugged into. You check what it found and say yes. Afte
 - pick any port or cable and follow it to its far end, through the patch panels
 - turn the lights off to see what is live, and each thing's way to the internet
 - see what stops if a network cable or a power lead comes out, before you pull it
-- hear about it when the network and the record stop agreeing
+- hear about it when something stops answering, and where to start looking
+- find out where the network and the record no longer agree
 - print labels for the cables, and a code for the rack's door that shows whoever is standing there what is what
 
 It works with any make of gear, on any private network. Nothing is sent anywhere, and it runs without the internet.

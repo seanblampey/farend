@@ -125,7 +125,11 @@ function wideOutages(wide: Outage[], now: string): Sentence[] {
     const behind = wide.reduce((n, o) => n + o.others.length, 0);
     return [line('fault', ...linksTo(wide.map((o) => toDevice(o.cause))), ` have gone quiet, and so have ${behind} things behind them.`)];
   }
-  return wide.map(({ cause, first, others }) => {
+  return wide.map(({ cause, first, others, power }) => {
+    if (power) {
+      const more = power.behind ? `, and so ${power.behind === 1 ? 'has' : 'have'} ${count(power.behind, 'thing')} behind it` : '';
+      return line('fault', 'Everything on ', toDevice(cause), ` has been quiet since ${timeOrDay(power.since, now)}${more}. Start there.`);
+    }
     if (!first) return line('fault', `${atStart(others.length)} things behind `, toDevice(cause), ` ${haveBeenQuiet(others, now)}. Start there.`);
     const behind = others.length > 3 ? [`${others.length} things`] : names(others);
     return line('fault', toDevice(cause), ` ${haveBeenQuiet([first], now)}, and so ${others.length === 1 ? 'has' : 'have'} `, ...behind, ' behind it.');

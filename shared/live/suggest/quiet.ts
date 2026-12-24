@@ -1,6 +1,7 @@
 // Watched devices that have stopped answering. When something that carries traffic dies, it gets one finding for everything it took with it.
 import { networkPorts } from '../equipment.ts';
 import { templateOf } from '../../lookup.ts';
+import { offWithout, powerThrough, supplyWords } from '../../power.ts';
 import type { Device, DeviceKind, Host } from '../../schema.ts';
 import { networkMap } from '../../trace.ts';
 import { DEVICE_KINDS, count, listOf } from '../../words.ts';
@@ -92,7 +93,46 @@ export type Outage = {
   others: Quiet[];
   /** Things that rely on it and still answer. */
   stillUp: string[];
+  /** Set when it is most likely their power that went. */
+  power: PowerCut | null;
 };
+/** What gets its power from the cause, how many more were behind those, and when they last answered. */
+type PowerCut = { fed: Device[]; behind: number; since: string };
+
+/** Things that went within this long of each other went together. A scan of a big network takes minutes. */
+const TOGETHER = 20 * 60_000;
+
+/**
+ * Things with nothing in common but a power strip or a battery backup, that went quiet together, when nothing else it powers still answers: then it is most likely that.
+ * They are made into one group.
+ */
+function blamePower(f: Facts, groups: Map<string, Quiet[]>, all: Map<string, Quiet>, answering: Set<string>): Map<string, PowerCut> {
+  const cuts = new Map<string, PowerCut>();
+  const runsFrom = new Map<string, string[]>();
+  for (const id of groups.keys()) for (const up of powerThrough(f.site, id)) { const list = runsFrom.get(up); if (list) list.push(id); else runsFrom.set(up, [id]); }
+  /** When it went. The last of what was on it, if it never answers for itself. */
+  const wentAt = (id: string): string => all.get(id)?.host.lastSeen ?? groups.get(id)!.map((q) => q.host.lastSeen).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
+  // Whatever explains the most comes first, then something that is quiet itself, then whatever is nearest to them.
+  const suspects = [...runsFrom].filter(([id]) => !answering.has(id)).sort((a, b) => b[1].length - a[1].length || Number(all.has(b[0])) - Number(all.has(a[0])));
+  for (const [id, list] of suspects) {
+    const there = [...new Set([id, ...list])].filter((x) => groups.has(x));
+    if (there.length < 2) continue;
+    const off = new Set(offWithout(f.site, id));
+    if ([...off].some((x) => answering.has(x))) continue;
+    const went = there.filter((x) => x === id || off.has(x)).map((x) => ({ x, at: wentAt(x) })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const together = went.filter((w) => Date.parse(went[0].at) - Date.parse(w.at) <= TOGETHER);
+    if (together.length < 2) continue;
+    const members = together.flatMap(({ x }) => groups.get(x)!);
+    const inThere = new Set([...together.map(({ x }) => x), ...members.map((q) => q.device.id)]);
+    for (const { x } of together) groups.delete(x);
+    groups.set(id, members);
+    cuts.set(id, {
+      fed: [...off].filter((x) => inThere.has(x)).map((x) => f.l.device.get(x) as Device).sort(byName),
+      behind: members.filter((q) => q.device.id !== id && !off.has(q.device.id)).length, since: together.at(-1)!.at,
+    });
+  }
+  return cuts;
+}
 
 /** Every silence that matters, by what most likely caused it. Something watched is in each of them. */
 export function outages(f: Facts): Outage[] {
@@ -121,15 +161,17 @@ export function outages(f: Facts): Outage[] {
     const cause = reach.filter((x) => all.has(x)).at(-1) ?? reach.find(isSuspect) ?? id;
     groups.set(cause, [...(groups.get(cause) ?? []), q]);
   }
+  const cuts = blamePower(f, groups, all, answering);
   return [...groups].filter(([, members]) => members.some((q) => q.device.watch)).map(([cause, members]) => ({
-    cause: f.l.device.get(cause) as Device, first: all.get(cause), stillUp: upBehind.get(cause) ?? [],
+    cause: f.l.device.get(cause) as Device, first: all.get(cause), stillUp: upBehind.get(cause) ?? [], power: cuts.get(cause) ?? null,
     others: members.filter((q) => q.device.id !== cause).sort((a, b) => byName(a.device, b.device)),
   }));
 }
 
 export function quietFindings(f: Facts): Suggestion[] {
   if (sawNothing(f)) return [nothingAnswered(f)];
-  return outages(f).map(({ cause, first, others, stillUp }) => {
+  return outages(f).map(({ cause, first, others, stillUp, power }) => {
+    if (power) return aboutPower(f, cause, power);
     if (first?.device.watch) return aboutOne(f, first, others, stillUp);
     const watched = others.filter((q) => q.device.watch);
     return watched.length === 1 ? aboutOne(f, watched[0], [], [], cause) : aboutMany(f, cause, others, watched);
@@ -140,6 +182,7 @@ function aboutOne(f: Facts, { device, host }: Quiet, others: Quiet[], stillUp: s
   const names = others.map((q) => q.device.name);
   const link = whatThePortSays(f, device, host);
   const ip = mainIp(host);
+  const supply = supplyWords(f.site, device);
   return {
     id: findingId('quiet', host.key, stampOf(host.lastSeen)), kind: 'quiet', title: `${device.name} has stopped answering`,
     detail: sentences(
@@ -147,7 +190,7 @@ function aboutOne(f: Facts, { device, host }: Quiet, others: Quiet[], stillUp: s
       others.length > 0 && `${things(others.length)} it ${hasOrHave(others.length)} gone quiet too${others.length <= 3 ? `: ${listOf(names)}` : ''}.`,
       cause && `${cause.name}, which it relies on, ${f.hostOf(cause.id) ? 'has gone quiet as well, so start there' : 'never answers for itself, and everything else on it is quiet too, so start there'}.`,
       !others.length && stillUp.length > 0 && (device.kind === 'switch' || device.kind === 'access-point') && `${things(stillUp.length)} it still ${stillUp.length === 1 ? 'answers' : 'answer'}, so it is still passing traffic along.`,
-      !cause && link?.advice,
+      !cause && (link ? link.advice : supply && `Its power comes from ${supply}.`),
     ),
     because: reasons(ip ? `Nothing answers at ${ip}` : 'The last scan couldn’t find it', link?.fact), confidence: matchIsCertain(device, host) ? 'certain' : 'likely',
     tone: 'fault', ops: [], action: '', about: { type: 'device', id: device.id },
@@ -169,6 +212,22 @@ function aboutMany(f: Facts, cause: Device, members: Quiet[], watched: Quiet[]):
   };
 }
 
+function aboutPower(f: Facts, cause: Device, { fed, behind, since }: PowerCut): Suggestion {
+  const supply = supplyWords(f.site, cause);
+  const check = `check that it is on and has power${supply && ` from ${supply}`}`;
+  const isKnown = f.hostOf(cause.id) !== null;
+  return {
+    id: findingId('quiet', cause.id, stampOf(since)), kind: 'quiet', title: `Everything on ${cause.name} has stopped answering`,
+    detail: sentences(
+      `${listOf(fed.map((d) => d.name), 4)} ${fed.length === 1 ? 'gets its' : fed.length === 2 ? 'both get their' : 'all get their'} power from ${cause.name}.`,
+      behind > 0 && `${things(behind)} ${fed.length === 1 ? 'it' : 'them'} ${hasOrHave(behind)} gone quiet too.`,
+      isKnown ? `${cause.name} has gone quiet as well, so start there: ${check}.` : `Start with ${cause.name}: ${check}.`,
+      `They last answered on ${moment(since)}.`,
+    ),
+    because: [`Nothing on ${cause.name} answers`, 'They went quiet at about the same time'], confidence: isKnown ? 'certain' : 'likely', tone: 'fault', ops: [], action: '', about: { type: 'device', id: cause.id },
+  };
+}
+
 /** Whether the switch at the other end of its cable still has a link, which tells a dead device from a sulking one. */
 function whatThePortSays(f: Facts, d: Device, itself: Host): { fact: string; advice: string } | null {
   const ends = networkPorts(templateOf(f.site, d)).flatMap((p) => {
@@ -186,5 +245,6 @@ function whatThePortSays(f: Facts, d: Device, itself: Host): { fact: string; adv
   }
   if (end.port.up) return { fact: `${end.name} still has a link`, advice: `${end.name} still has a link, so it is plugged in and has power. Try restarting it.` };
   if (!end.port.enabled) return { fact: `${end.name} is turned off`, advice: `${end.name} has been turned off on the switch.` };
-  return { fact: `${end.name} has no link`, advice: `${end.name} has no link, so check its power and its cable.` };
+  const supply = supplyWords(f.site, d);
+  return { fact: `${end.name} has no link`, advice: `${end.name} has no link, so check its ${supply ? `cable, and its power from ${supply}` : 'power and its cable'}.` };
 }

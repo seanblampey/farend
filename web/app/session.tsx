@@ -1,5 +1,5 @@
 // Who is using Farend, where its data comes from, and what they may do.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppState, Role, User } from '../../shared/schema.ts';
 import { BackendError, asBackendError, type Backend } from './backend.ts';
 
@@ -8,6 +8,8 @@ type Session = {
   app: AppState | null;
   problem: BackendError | null;
   user: User | null;
+  /** Whether somebody was signed in on this page until a moment ago, and is out without having asked to be. */
+  wasPutOut: boolean;
   /** True when this person may do things that need `role`. */
   can: (role: Role) => boolean;
   /** Asks the server again: after signing in or out, or after changing settings. */
@@ -19,8 +21,16 @@ const RANK: Record<Role, number> = { viewer: 0, editor: 1, admin: 2 };
 export function SessionProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
   const [app, setApp] = useState<AppState | null>(null);
   const [problem, setProblem] = useState<BackendError | null>(null);
+  const [wasPutOut, setPutOut] = useState(false);
+  const isIn = useRef(false);
   const refresh = useCallback(async () => {
-    try { setApp(await backend.state()); setProblem(null); } catch (e) { setProblem(asBackendError(e)); }
+    try {
+      const now = await backend.state();
+      if (now.user) setPutOut(false); else if (isIn.current) setPutOut(true);
+      isIn.current = !!now.user;
+      setApp(now);
+      setProblem(null);
+    } catch (e) { setProblem(asBackendError(e)); }
   }, [backend]);
   useEffect(() => { void refresh(); }, [refresh]);
   // If the sign-in runs out while working, any refused call brings the sign-in page up.
@@ -29,6 +39,7 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
       const member: unknown = Reflect.get(from, name);
       if (typeof member !== 'function' || name === 'state' || name === 'signIn') return typeof member === 'function' ? member.bind(from) : member;
       return (...args: unknown[]) => {
+        if (name === 'signOut') isIn.current = false; // they asked for it, so there is nothing to explain
         const reply: unknown = member.apply(from, args);
         if (reply instanceof Promise) reply.catch((e) => { if (e instanceof BackendError && e.kind === 'signed-out') void refresh(); });
         return reply;
@@ -39,8 +50,8 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
     let user = app?.user ?? null;
     // While building: sessionStorage.setItem('farend-as', 'viewer') shows every page the way a viewer sees it.
     if (import.meta.env.DEV && user) user = { ...user, role: (sessionStorage.getItem('farend-as') as Role | null) ?? user.role };
-    return { backend: watched, app, problem, user, refresh, can: (role) => !!user && RANK[user.role] >= RANK[role] };
-  }, [watched, app, problem, refresh]);
+    return { backend: watched, app, problem, user, wasPutOut, refresh, can: (role) => !!user && RANK[user.role] >= RANK[role] };
+  }, [watched, app, problem, wasPutOut, refresh]);
   return <Context value={value}>{children}</Context>;
 }
 

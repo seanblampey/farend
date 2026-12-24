@@ -13,7 +13,7 @@ import { PasswordInput } from './PasswordInput.tsx';
 import type { Plug } from './Wall.tsx';
 
 export function SignInPage() {
-  const { backend, problem, refresh } = useSession();
+  const { backend, problem, wasPutOut, refresh } = useSession();
   const emailBox = useRef<HTMLInputElement>(null);
   const passwordBox = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
@@ -49,8 +49,9 @@ export function SignInPage() {
   };
   const onChange = () => { setSlips({}); if (plug === 'refused') setPlug('out'); };
 
+  const onward = isInside(next) && (wasPutOut ? 'Sign in, and you’ll be back where you were.' : 'You’ll go straight on to the page you opened.');
   return (
-    <Door title="Sign in" plug={plug} tape={location.hostname} intro={isInside(next) && 'You’ll go straight on to the page you opened.'}>
+    <Door title="Sign in" plug={plug} tape={location.hostname} intro={[wasPutOut && 'You have been signed out.', onward].filter(Boolean).join(' ')}>
       <form className={s.form} noValidate onSubmit={submit} onChange={onChange}>
         <Field label="Email" error={slips.email}>
           <TextInput ref={emailBox} name="email" type="email" className={s.box} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setEmail(e.target.value)} />

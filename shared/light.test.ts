@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoLive } from './demo/live.ts';
 import { demoSite } from './demo/site.ts';
 import { deviceLight, portLight } from './light.ts';
-import { CORE, CORE_HOST, cord, device, host, live, mac, port, siteOf, view } from './live/test-kit.ts';
+import { CORE, CORE_HOST, cord, device, host, live, mac, port, scanned, siteOf, view } from './live/test-kit.ts';
 import { lookup } from './lookup.ts';
 import type { Cable, Device, SwitchPort } from './schema.ts';
 import { networkMap } from './trace.ts';
@@ -83,7 +83,9 @@ it('lights a device green when it answers, and red only when it was meant to', (
   expect(deviceLight(site(pc), seen(true), 'pc')).toEqual({ light: 'good', words: 'On the network' });
   expect(deviceLight(site(pc), seen(false), 'pc')).toEqual({ light: 'off', words: 'Gone quiet' });
   expect(deviceLight(site(watched(pc)), seen(false), 'pc')).toEqual({ light: 'bad', words: 'Gone quiet' });
-  expect([deviceLight(site(pc), live({}), 'pc'), deviceLight(site(watched(pc)), null, 'pc')].map((x) => x.words)).toEqual(['Not seen on the network', 'Not seen on the network']);
+  expect(deviceLight(site(watched(pc)), live({ lastScan: scanned() }), 'pc')).toEqual({ light: 'off', words: 'Not seen on the network' });
+  // Before the first scan nobody has looked, and 'not seen' would sound as if something were wrong with it.
+  expect([deviceLight(site(pc), live({}), 'pc'), deviceLight(site(watched(pc)), null, 'pc')].map((x) => x.words)).toEqual(['Not scanned yet', 'Not scanned yet']);
 });
 
 it('shows the same light at both ends of every cable in the sample, except where a lead was moved', () => {

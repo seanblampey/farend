@@ -1,5 +1,6 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
+import { unseen } from '../../../shared/light.ts';
 import { deviceLive, portsInUse, spareOn, switchFor } from '../../../shared/live.ts';
 import { aboutDevice, canAnswer, endKey, isPanel, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import { lossWithout } from '../../../shared/power.ts';
@@ -78,7 +79,7 @@ export function DeviceCard({ id }: { id: string }) {
             <Fact name="Right now">
               {state === 'up' ? <State tone="good">On the network</State>
                 : state === 'quiet' ? <><State tone={d.watch ? 'bad' : 'plain'}>Gone quiet</State>{host && <span className="quiet">, last answered {ago(host.lastSeen, now)}</span>}</>
-                  : <State tone="plain">Not seen on the network</State>}
+                  : <State tone="plain">{unseen(live)}</State>}
             </Fact>
           )}
           <Fact name="Address">{d.ip && <span className={s.address}><Copy text={d.ip} what="address" />{d.link && <a href={d.link} target="_blank" rel="noreferrer" className={s.out} onClick={isSample && MADE_UP.test(d.link) ? noSuchPage : undefined}>Open its page<ExternalLink size={13} aria-hidden="true" /></a>}</span>}</Fact>

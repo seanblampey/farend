@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { demoLive } from '../../../shared/demo/live.ts';
 import { demoSite } from '../../../shared/demo/site.ts';
 import { spareOn, spareWords } from '../../../shared/live.ts';
+import { cord, device, scanned, siteOf } from '../../../shared/live/test-kit.ts';
+import { emptyLive } from '../../../shared/make.ts';
 import type { Device } from '../../../shared/schema.ts';
 import { wiringOf, type Thing } from './plan/wiring.ts';
 import { freeWords, lightOf, pluggedInto, sayThing } from './tell.ts';
@@ -31,5 +33,17 @@ describe('saying how things are', () => {
       expect(['good', 'slow', 'bad', 'off']).toContain(light);
       expect(words, t.name).not.toBe('');
     }
+  });
+  it('never says that something wasn’t seen before anybody has looked', () => {
+    const said = [...w.things.values()].map((t) => lightOf(site, emptyLive(site.id), w, t).words);
+    expect(said.filter((x) => /seen|quiet/i.test(x))).toEqual([]);
+  });
+  it('says there is no cable only when there is none, wherever the ones there are lead to', () => {
+    // A camera on a cable that goes into a wall, and a shed whose way to the internet nobody has written down.
+    const more = siteOf([device('cam', 'camera'), device('sw', 'switch'), device('pc', 'computer'), device('spare', 'computer')], { cables: [cord('cam/lan-1', 'A hole in the wall'), cord('sw/lan-1', 'pc/lan-1')] });
+    const wiring = wiringOf(more);
+    const said = (l: typeof live) => Object.fromEntries(['cam', 'sw', 'pc', 'spare'].map((id) => [id, lightOf(more, l, wiring, wiring.things.get(id) as Thing).words]));
+    expect(said(emptyLive('test'))).toEqual({ cam: 'Not scanned yet', sw: 'Not scanned yet', pc: 'Cable recorded, link not known', spare: 'No cable recorded' });
+    expect(said({ ...emptyLive('test'), lastScan: scanned() })).toMatchObject({ cam: 'Not seen on the network', sw: 'Not seen on the network', spare: 'No cable recorded' });
   });
 });

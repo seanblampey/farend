@@ -45,6 +45,12 @@ describe('the panel, for every single thing in the sample', () => {
   it('reads well for someone who can change things', () => expect(read({})).toEqual([]));
   it('reads well for someone who can only look', () => expect(read({ role: 'viewer' })).toEqual([]));
   it('reads well before the first scan', () => expect(read({ live: emptyLive(site.id) })).toEqual([]));
+  it('never says that something wasn’t seen before anybody has looked', () => {
+    const early = (t: Target) => words(draw(t, { live: emptyLive(site.id) }));
+    expect(everything.filter((t) => /not seen|gone quiet/i.test(early(t)))).toEqual([]);
+    expect(early({ type: 'device', id: 'till-1' })).toContain('Not scanned yet');
+    expect(words(draw({ type: 'device', id: 'till-1' }, { live: { ...live, hosts: [] } }))).toContain('Not seen on the network');
+  });
   it('offers a viewer nothing that would be refused', () => {
     const offers = /Edit|Unplug|Connect a cable|Remove|Confirm it|Sorted|Add to the record|Add equipment|Scan/;
     expect(everything.filter((t) => offers.test(draw(t, { role: 'viewer' }).match(/<button[\s\S]*?<\/button>|<a [\s\S]*?<\/a>/g)?.map(words).join('\n') ?? ''))).toEqual([]);

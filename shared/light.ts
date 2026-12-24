@@ -40,10 +40,13 @@ export function portLight(site: Site, live: SiteLive | null, deviceId: string, p
   return { light: 'off', words: run.cables.length ? 'Cable recorded, no link right now' : 'Nothing plugged in' };
 }
 
+/** What to say of a device that no scan has seen. Before the first scan nobody has looked, and 'not seen' would sound as if it were down. */
+export const unseen = (live: SiteLive | null): string => (live && (live.lastScan || live.hosts.length) ? 'Not seen on the network' : 'Not scanned yet');
+
 /** The same for a whole device. Red only when it is on watch and has stopped answering: other things get switched off all the time. */
 export function deviceLight(site: Site, live: SiteLive | null, deviceId: string): { light: Light; words: string } {
   const state = live ? deviceLive(site, live, deviceId).state : 'unknown';
   if (state === 'up') return { light: 'good', words: 'On the network' };
   if (state === 'quiet') return { light: lookup(site).device.get(deviceId)?.watch ? 'bad' : 'off', words: 'Gone quiet' };
-  return { light: 'off', words: 'Not seen on the network' };
+  return { light: 'off', words: unseen(live) };
 }

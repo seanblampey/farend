@@ -1,5 +1,5 @@
 // How something on the map is doing, and how to say it.
-import { portLight, type Light } from '../../../shared/light.ts';
+import { portLight, unseen, type Light } from '../../../shared/light.ts';
 import { deviceLive, spareOn, spareWords } from '../../../shared/live.ts';
 import { portsOf, templateOf } from '../../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
@@ -24,7 +24,8 @@ export function lightOf(site: Site, live: SiteLive, w: Wiring, t: Thing): Now {
   if (link && link.light !== 'off') return link;
   if (state === 'up') return { light: 'good', words: 'On the network' };
   if (state === 'quiet') return { light: 'off', words: 'Gone quiet' };
-  return link ?? { light: 'off', words: lead ? 'Not seen on the network' : 'No cable recorded' };
+  // Not every cable is on the way to the internet: it can go to a wall jack, or nobody has written down where the internet comes in.
+  return link ?? { light: 'off', words: w.leadsOf.get(t.id)?.length ? unseen(live) : 'No cable recorded' };
 }
 
 /** '25 free ports', for gear that passes the network on. The side panel counts them the same way, and says more about them. */

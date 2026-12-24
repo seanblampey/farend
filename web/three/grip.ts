@@ -1,0 +1,90 @@
+// What is in someone's hand: a device being moved about, or a cable being pulled from one jack to another. It says what would
+// happen and leaves the record alone.
+import type { Built } from './build.ts';
+import { sight } from './frame.ts';
+import { Carry, Lead } from './hands.ts';
+import type { Marked } from './marks.ts';
+import { nearPort, pickAt, type Aim, type Things } from './pick.ts';
+import type { Events3D, Pick3D } from './types.ts';
+import type { Viewer } from './viewer.ts';
+
+/** How near a jack counts as on it, in pixels: to start a cable, and to end one. Fingers get more. */
+const NEAR = { start: 22, end: 30, touch: 44 };
+type Say = <K extends keyof Events3D>(event: K, value: Events3D[K]) => void;
+
+export class Grip {
+  private carry: Carry | null = null;
+  private lead: Lead | null = null;
+  private built: Built | null = null;
+  private viewer: Viewer;
+  private say: Say;
+  /** Called when the outlines need doing again. */
+  private changed: () => void;
+  constructor(viewer: Viewer, say: Say, changed: () => void) { this.viewer = viewer; this.say = say; this.changed = changed; }
+
+  /** Returns false when there is nothing here to take hold of. */
+  grab(built: Built, mode: 'edit' | 'connect', aim: Aim, things: Things): boolean {
+    this.clear(false);
+    this.built = built;
+    const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
+    if (mode === 'connect') {
+      const jack = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.start);
+      if (!jack) return false;
+      this.lead = new Lead(jack.it, built.objects);
+      this.drag(aim);
+      return true;
+    }
+    const p = pickAt({ ...things, routes: [], spaces: false }, aim);
+    this.carry = p?.type === 'device' || p?.type === 'port' ? Carry.start(built, p.deviceId, ray) : null;
+    if (this.carry) this.changed();
+    return this.carry !== null;
+  }
+  drag(aim: Aim): void {
+    const { built, viewer, lead, carry } = this;
+    if (!built) return;
+    const ray = sight(aim.x, aim.y, aim.pose, aim.size, aim.pad);
+    if (lead) {
+      const to = nearPort(built.layout, ray, aim, Infinity, aim.touch ? NEAR.touch : NEAR.end);
+      viewer.pull(lead.draw(to?.it ?? null, ray, viewer.print, viewer.sides));
+      this.changed();
+    } else if (carry?.over(ray)) { this.sayMove(carry, false); this.changed(); }
+  }
+  /** `keep` is false when the drag was called off. */
+  drop(keep: boolean): void {
+    const { lead, carry } = this;
+    if (lead) {
+      const made = keep ? lead.report() : null;
+      this.clear(true);
+      if (made) this.say('connect', made);
+    } else if (carry?.held) {
+      const { ok } = carry.landing;
+      if (keep) this.sayMove(carry, true);
+      // Until the record catches up it waits where it was dropped, and then the new version of the site takes over.
+      this.carry?.drop(keep && ok, performance.now());
+      this.changed();
+    }
+  }
+  private sayMove({ landing: l, d }: Carry, done: boolean): void { this.say('move', { deviceId: d.device.id, rackId: l.rackId, u: l.u, offset: l.offset, ok: l.ok, done }); }
+
+  /** Lets go of everything at once. */
+  clear(redraw: boolean): void {
+    if (this.lead) { this.lead = null; this.viewer.pull(null); }
+    if (this.carry) { this.carry.release(); this.carry = null; if (redraw) this.viewer.shade(); }
+    if (redraw) this.changed();
+  }
+  /** Moves a carried device a little closer to where it is going. */
+  step(t: number, seconds: number): 'moving' | 'waiting' | 'still' {
+    const { carry, viewer } = this;
+    if (!carry) return 'still';
+    const state = carry.step(t, seconds);
+    if (state === 'moving') { viewer.reshade(5); return 'moving'; }
+    if (state === 'done') { this.carry = null; viewer.shade(); this.changed(); return 'moving'; }
+    return carry.held ? 'still' : 'waiting';
+  }
+
+  /** The jacks at each end of the cable being pulled. */
+  get jacks(): Pick3D[] { return [this.lead?.from, this.lead?.to].flatMap((p) => (p ? [{ type: 'port' as const, deviceId: p.deviceId, portId: p.portId, side: p.side }] : [])); }
+  /** Where the device being carried would go. */
+  get marks(): Marked[] { return this.carry?.marks() ?? []; }
+  get carrying(): boolean { return this.carry !== null; }
+}

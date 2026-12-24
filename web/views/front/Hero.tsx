@@ -1,4 +1,4 @@
-// The opening: a rack you walk up to by scrolling. First the whole thing, then one port and its far end, then the lights go off.
+// The opening: a rack you walk up to by scrolling. First the whole thing, then one lead from port to panel, then the lights go off.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { portLight } from '../../../shared/light.ts';
 import { lookup, whereIs } from '../../../shared/lookup.ts';
@@ -15,9 +15,9 @@ import { between, smooth, useOnScroll } from './scroll.ts';
 
 const PORT = { deviceId: 'core', portId: 'lan-17' };
 const HOME: View3D = { type: 'home' };
-const CLOSE: View3D = { type: 'port', ...PORT };
+const CLOSE: View3D = { type: 'lead', ...PORT };
 
-/** 0 the whole rack, 1 one port, 2 lights off, 3 scrolled past. */
+/** 0 the whole rack, 1 one lead, 2 lights off, 3 scrolled past. */
 type Step = 0 | 1 | 2 | 3;
 
 export function Hero({ site, live, buttons }: { site: Site; live: SiteLive; /** What to do next, main one first. */ buttons: ReactNode }) {

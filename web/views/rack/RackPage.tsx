@@ -73,17 +73,18 @@ function Workspace() {
   // Picking something in the picture leaves the camera alone. Choosing it anywhere else goes and finds it.
   const fromPicture = useRef(false);
   const pickHere = (t: Target | null) => { fromPicture.current = true; select(t); if (t && !wide) setSize((x) => (x === 'peek' ? 'half' : x)); };
-  const zoomTo = useCallback((t: Target) => {
+  const goTo = useCallback((t: Target, close: boolean) => {
     const now = store.getState();
-    const to = viewOf(now.site, t);
+    const to = viewOf(now.site, t, close);
     if (!to) return;
     if (now.rackId && now.rackId !== to.rackId) now.showRack(to.rackId);
     setView(to.view);
   }, [store]);
+  const zoomTo = useCallback((t: Target) => goTo(t, true), [goTo]);
   useEffect(() => {
-    if (!fromPicture.current && selected) zoomTo(selected);
+    if (!fromPicture.current && selected) goTo(selected, false);
     fromPicture.current = false;
-  }, [selected, zoomTo]);
+  }, [selected, goTo]);
 
   /** The flat drawing turns over for a jack that only shows on the other side. */
   const jack = useMemo(() => (flat && selected ? jackFor(site, selected) : null), [flat, site, selected]);

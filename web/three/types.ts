@@ -16,7 +16,9 @@ export type View3D =
   | { type: 'back' }
   | { type: 'rack'; rackId: string }
   | { type: 'device'; deviceId: string }
-  | { type: 'port'; deviceId: string; portId: string };
+  | { type: 'port'; deviceId: string; portId: string }
+  /** The lead in this jack from one end to the other. Just the jack when its other end can't be seen from the same side. */
+  | { type: 'lead'; deviceId: string; portId: string };
 
 export type Hover3D = { pick: Pick3D; /** Pixels from the canvas's top-left corner. */ x: number; y: number } | null;
 

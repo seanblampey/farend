@@ -76,12 +76,13 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const close = useAddress(open, rackId, home);
   const stand = (a: Angle) => { setAngle(a); turnBack(); setView({ type: a }); };
   const whole = useCallback(() => setView({ type: angle }), [angle]);
-  const zoomTo = useCallback((t: Target) => {
-    const to = viewOf(store.getState().site, t);
+  const show = useCallback((t: Target, close: boolean) => {
+    const to = viewOf(store.getState().site, t, close);
     if (!to) return;
     store.getState().showRack(to.rackId);
     setView(to.view);
   }, [store]);
+  const zoomTo = useCallback((t: Target) => show(t, true), [show]);
 
   // With a mouse, picking something in the picture leaves the camera alone. A fingertip covers three or four ports of a whole rack,
   // so by touch it always goes close, where the numbers can be read and the next port along is easy to hit.
@@ -91,13 +92,13 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const wasOpen = useRef(false);
   useEffect(() => {
     if (open) {
-      if (!still.current) zoomTo(open);
+      if (!still.current) show(open, touch);
       setSize('half');
     } else if (wasOpen.current && phone) { whole(); setSize('peek'); }
     still.current = false;
     wasOpen.current = !!open;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, phone, zoomTo]);
+  }, [open, phone, show, touch]);
   const goTo = (id: string) => { showRack(id); home(id); whole(); };
   // At once: on a slow computer the first letter typed would otherwise be gone before the box has the keyboard.
   const find = () => { flushSync(() => { if (open) home(); setSize('full'); }); field.current?.focus(); field.current?.select(); };

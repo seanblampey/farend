@@ -3,6 +3,9 @@
 
 .racks { position: absolute; z-index: 1; top: var(--s4); left: var(--s4); }
 .racks > div { box-shadow: var(--float); }
+/* It floats over the picture, so nothing shows through it. */
+.racks > button { background: var(--sheet); border-color: transparent; box-shadow: var(--float); }
+.racks > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, var(--sheet)); }
 
 /* controls under the rack */
 .controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); max-width: calc(100% - 392px - 3 * var(--s4)); }

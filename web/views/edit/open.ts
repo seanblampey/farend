@@ -10,7 +10,8 @@ export type Edit =
   | { type: 'cable-new'; from?: CableEnd; to?: CableEnd }
   | { type: 'cable'; id: string }
   | { type: 'rack-new' }
-  | { type: 'rack'; id: string }
+  /** `size` starts at how tall it is, for a rack that turns out to be too small. */
+  | { type: 'rack'; id: string; size?: boolean }
   | { type: 'rooms' }
   /** The site's own name, code, address and notes. */
   | { type: 'site' }

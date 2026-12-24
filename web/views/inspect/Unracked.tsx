@@ -53,7 +53,7 @@ export function Unracked({ gear }: { gear: Device[] }) {
       {full && <p>{racks.length === 1 ? `The record says ${racks[0].name} is ${count(racks[0].units, 'unit')} tall, and there’s no room left in it. If yours is taller, change its size. If not, add the rack ${chosen.length === 1 ? 'this is' : 'these are'} in.` : `There’s no room left in any of the racks. Make one taller if it really is, or add the rack ${chosen.length === 1 ? 'this is' : 'these are'} in.`}</p>}
       <div className={s.buttons}>
         {full
-          ? <>{racks.length === 1 && <Button look="main" onClick={() => openEditor({ type: 'rack', id: racks[0].id })}>Change its size</Button>}<Button look={racks.length === 1 ? 'line' : 'main'} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button></>
+          ? <>{racks.length === 1 && <Button look="main" onClick={() => openEditor({ type: 'rack', id: racks[0].id, size: true })}>Change its size</Button>}<Button look={racks.length === 1 ? 'line' : 'main'} onClick={() => openEditor({ type: 'rack-new' })}>Add a rack</Button></>
           : racks.length === 1
             ? <Button look="main" busy={busy} disabled={!chosen.length} onClick={() => void put(racks[0])}>{words} in {racks[0].name}</Button>
             : (

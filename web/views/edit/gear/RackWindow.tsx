@@ -20,14 +20,14 @@ import s from './rack.module.css';
 
 const KINDS = Object.keys(RACK_KINDS) as RackKind[];
 
-type RackWindowProps = { /** Leave out to add one. */ id?: string; onClose: () => void; /** Gets the new rack instead of showing it, for a window that needs one. */ onAdded?: (rackId: string) => void };
+type RackWindowProps = { /** Leave out to add one. */ id?: string; /** Starts at how tall it is instead of at its name. */ size?: boolean; onClose: () => void; /** Gets the new rack instead of showing it, for a window that needs one. */ onAdded?: (rackId: string) => void };
 
-export function RackWindow({ id, onClose, onAdded }: RackWindowProps) {
+export function RackWindow({ id, size, onClose, onAdded }: RackWindowProps) {
   const site = useSite((x) => x.site);
   // What it was when the window opened, so only this person's own changes are sent.
   const [before] = useState(() => (id ? lookup(site).rack.get(id) ?? null : null));
   if (id && !lookup(site).rack.has(id)) return <Gone title="Edit a rack" what="rack" onClose={onClose} />;
-  return <RackEditor key={id ?? 'new'} site={site} before={before} onClose={onClose} onAdded={onAdded} />;
+  return <RackEditor key={id ?? 'new'} site={site} before={before} size={size} onClose={onClose} onAdded={onAdded} />;
 }
 
 /** Adds a rack over the top of another window, which stays as it was. */
@@ -43,7 +43,7 @@ function start(site: Site, before: Rack | null): RackForm {
   return { rack, room: lookup(site).room.get(rack.roomId ?? '') ?? null, at: before ? placeInRow(site.racks, before) : site.racks.length };
 }
 
-function RackEditor({ site, before, onClose, onAdded }: { site: Site; before: Rack | null } & Pick<RackWindowProps, 'onClose' | 'onAdded'>) {
+function RackEditor({ site, before, size, onClose, onAdded }: { site: Site; before: Rack | null } & Omit<RackWindowProps, 'id'>) {
   const store = useSiteStore();
   const [form, setForm] = useState(() => start(site, before));
   const [typed, setTyped] = useState({ name: !!before, size: !!before });
@@ -104,11 +104,11 @@ function RackEditor({ site, before, onClose, onAdded }: { site: Site; before: Ra
               ))}
             </div>
             <div className={g.pair}>
-              <Field label="Name" error={nameless}><TextInput ref={startHere} value={name} maxLength={120} spellCheck={false} onFocus={(e) => { if (!typed.name) e.target.select(); }} onChange={(e) => { put({ name: e.target.value }); setTyped({ ...typed, name: true }); setNameless(null); }} /></Field>
+              <Field label="Name" error={nameless}><TextInput ref={size ? undefined : startHere} value={name} maxLength={120} spellCheck={false} onFocus={(e) => { if (!typed.name) e.target.select(); }} onChange={(e) => { put({ name: e.target.value }); setTyped({ ...typed, name: true }); setNameless(null); }} /></Field>
               <RoomField site={site} value={form.room} onChange={(room) => setForm((f) => ({ ...f, room }))} />
             </div>
             <div className={s.sizes}>
-              <Field label="Units tall"><Stepper by="1 unit" wrong={wrong.units && why} value={rack.units} min={1} max={60} onChange={(units) => { put({ units }); setTyped({ ...typed, size: true }); }} /></Field>
+              <Field label="Units tall"><Stepper ref={size ? startHere : undefined} by="1 unit" wrong={wrong.units && why} value={rack.units} min={1} max={60} onChange={(units) => { put({ units }); setTyped({ ...typed, size: true }); }} /></Field>
               <Field label="Depth in cm"><Stepper by="5 cm" step={5} value={Math.round(rack.depth / 10)} min={15} max={140} onChange={(cm) => { put({ depth: cm * 10 }); setTyped({ ...typed, size: true }); }} /></Field>
               <div className={s.width}>
                 <span className={s.label} aria-hidden="true">Width</span>

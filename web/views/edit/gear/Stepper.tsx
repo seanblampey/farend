@@ -1,9 +1,10 @@
 // A whole number with a button either side, for thumbs. Goes inside a Field, which gives it its label.
 import { Minus, Plus } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type Ref } from 'react';
 import s from './stepper.module.css';
 
 type StepperProps = {
+  ref?: Ref<HTMLInputElement>;
   value: number;
   onChange: (n: number) => void;
   min: number;

@@ -17,7 +17,7 @@ export function GearWindow({ edit, onClose }: { edit: GearEdit; onClose: () => v
     case 'device-new': return <NewDevice edit={edit} onClose={onClose} />;
     case 'device': return <DeviceWindow id={edit.id} onClose={onClose} />;
     case 'rack-new': return <RackWindow onClose={onClose} />;
-    case 'rack': return <RackWindow id={edit.id} onClose={onClose} />;
+    case 'rack': return <RackWindow id={edit.id} size={edit.size} onClose={onClose} />;
     case 'rooms': return <RoomsWindow onClose={onClose} />;
     case 'site': return <SiteWindow onClose={onClose} />;
   }

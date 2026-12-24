@@ -209,6 +209,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .panelHead h2 { font-size: var(--t-lead); }
 .panelBody { padding: var(--s4); display: grid; gap: var(--s4); min-width: 0; }
 .facts { display: grid; gap: 0; }
+.facts:empty { display: none; }
 .fact { display: grid; grid-template-columns: minmax(96px, 34%) minmax(0, 1fr); gap: var(--s3); padding: 7px 0; border-top: 1px solid var(--line); align-items: baseline; }
 .fact:first-child { border-top: 0; }
 .fact dt { color: var(--ink-3); font-size: var(--t-small); }

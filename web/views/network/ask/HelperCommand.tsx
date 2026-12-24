@@ -2,6 +2,7 @@
 import { Check, Copy } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Probe } from '../../../../shared/schema.ts';
+import { capital } from '../../../../shared/words.ts';
 import { useSession } from '../../../app/session.tsx';
 import { Button, Dialog, Field, Segments, Select, TextInput, writeClipboard } from '../../../ui/index.ts';
 import s from './ask.module.css';
@@ -9,7 +10,7 @@ import { commandFor, commandParts, farendAddress, isOnlyHere, tidyFarend, type S
 import { useMoveTo } from './focus.ts';
 import type { NewHelper } from './HelperWindow.tsx';
 import { News, type Tone } from './pieces.tsx';
-import { capital, everyChoices, everyWords } from './watch.ts';
+import { everyChoices, everyWords } from './watch.ts';
 
 const POLL = 5000;
 const ONCE = 'once';

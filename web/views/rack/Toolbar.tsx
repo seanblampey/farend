@@ -13,7 +13,7 @@ import type { End } from './useJoin.ts';
 
 export type Angle = 'home' | 'front' | 'back';
 
-type LookProps = { angle: Angle; onAngle: (a: Angle) => void; onWhole: () => void; flat: boolean; onFlat: ((flat: boolean) => void) | null; onPicture: (() => void) | null };
+type LookProps = { /** null while the camera has gone up to something. */ angle: Angle | null; onAngle: (a: Angle) => void; onWhole: () => void; flat: boolean; onFlat: ((flat: boolean) => void) | null; onPicture: (() => void) | null };
 export function LookBar({ angle, onAngle, onWhole, flat, onFlat, onPicture }: LookProps) {
   const canEdit = useCanEdit();
   const lights = useSite((x) => x.lights);
@@ -23,21 +23,21 @@ export function LookBar({ angle, onAngle, onWhole, flat, onFlat, onPicture }: Lo
   return (
     <div className={s.bar} role="toolbar" aria-label="The view">
       <div className={s.lights}><LightSwitch on={lights} onChange={setLights} tip={lights ? 'Lights off: see what is live' : 'Lights on: see the gear'} /><span className={s.lightsWord} aria-hidden="true">{lights ? 'Lights on' : 'Lights off'}</span></div>
-      <Segments label="Where you are standing" value={angle} onChange={onAngle} options={flat ? [{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }] : [{ value: 'home', label: 'Corner' }, { value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} />
+      <Segments label="Where you are standing" value={angle} onChange={onAngle} onAgain={angle ? () => onAngle(angle) : undefined} options={flat ? [{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }] : [{ value: 'home', label: 'Corner' }, { value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} />
       {!flat && !narrow && <IconButton icon={<Maximize size={17} />} label="See the whole rack" keys="0" onClick={onWhole} />}
       {canEdit && !flat && !narrow && <span className={s.gap} />}
       {canEdit && !flat && (narrow
         ? <IconButton icon={<Pencil size={17} />} label="Edit" onClick={() => setMode('edit')} />
         : <Button look="plain" icon={<Pencil size={16} />} onClick={() => setMode('edit')}><span className={s.word}>Edit</span></Button>)}
       {canEdit && !flat && !narrow && <Button look="plain" icon={<Cable size={16} />} onClick={() => setMode('connect')}><span className={s.word}>Connect</span></Button>}
-      <Menu label="More" button={<IconButton icon={<Ellipsis size={18} />} label="More" />}>
+      {(canEdit || onFlat || onPicture || (!flat && narrow)) && <Menu label="More" button={<IconButton icon={<Ellipsis size={18} />} label="More" />}>
         {!flat && narrow && <MenuItem icon={<Maximize size={16} />} onSelect={onWhole}>See the whole rack</MenuItem>}
         {onFlat && <MenuItem icon={<LayoutPanelTop size={16} />} checked={flat} onSelect={() => onFlat(!flat)}>Flat drawing</MenuItem>}
         {onPicture && <MenuItem icon={<FileImage size={16} />} onSelect={onPicture}>Save a picture</MenuItem>}
         {canEdit && !flat && narrow && <MenuItem icon={<Cable size={16} />} onSelect={() => setMode('connect')}>Connect two ports</MenuItem>}
         {canEdit && <MenuItem icon={<PackagePlus size={16} />} onSelect={() => openEditor({ type: 'device-new' })}>Add equipment</MenuItem>}
         {canEdit && <MenuItem icon={<RackIcon size={16} />} onSelect={() => openEditor({ type: 'rack-new' })}>Add a rack</MenuItem>}
-      </Menu>
+      </Menu>}
     </div>
   );
 }

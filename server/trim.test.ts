@@ -90,8 +90,19 @@ describe('what someone with only the code can see', () => {
   });
   it('lists only recorded devices when details are off, and never hidden ones', () => {
     expect(trimForSharing(site, live, false).live.hosts.map((h) => h.key)).toEqual(['d1']);
-    expect(trimForSharing(site, live, true).live.hosts.map((h) => h.key)).toEqual(['d1', 'h1']);
+    expect(trimForSharing(site, live, true).live.hosts.map((h) => h.key)).toEqual(['d1', expect.stringMatching(/^h[\da-f]{10}$/)]);
     expect(trimForSharing(site, live, true).live.links).toHaveLength(1);
+  });
+  it('calls a device nobody has written down the same thing every time, so a link to it never opens another one', () => {
+    const keyOf = (s: Site, hosts: Host[], ip: string): string | undefined => trimForSharing(s, { ...live, hosts }, true).live.hosts.find((h) => h.ips.includes(ip))?.key;
+    const others = [host(5, 'fifth'), host(6, 'sixth')];
+    const before = keyOf(site, [...live.hosts, ...others], '10.20.0.6')!;
+    expect(keyOf(site, [others[1], ...live.hosts], '10.20.0.6')).toBe(before);
+    expect(keyOf(site, [...live.hosts, ...others], '10.20.0.5')).not.toBe(before);
+    // Somebody may have given a device in the record that very id.
+    const taken: Site = { ...site, devices: [...site.devices, makeDevice({ id: before, name: 'Odd one', templateId: 't1', kind: 'switch', place: { type: 'room', roomId: 'r1', spot: '' } })] };
+    expect(keyOf(taken, [...live.hosts, ...others], '10.20.0.6')).toMatch(/^h[\da-f]{10}$/);
+    expect(keyOf(taken, [...live.hosts, ...others], '10.20.0.6')).not.toBe(before);
   });
   it('says whether something is answering when it was hidden first and written down later, but nothing else the network said about it', () => {
     const later: Site = { ...site, devices: [...site.devices, makeDevice({ id: 'd4', name: 'Pump controller', templateId: 't1', kind: 'controller', place: { type: 'room', roomId: 'r1', spot: '' }, mac: '00:00:5e:00:53:04' })] };

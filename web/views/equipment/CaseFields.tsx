@@ -1,6 +1,7 @@
 // The box itself: where it goes, how big it is, what colour it is painted, and where all that was checked.
 import type { ReactElement, ReactNode } from 'react';
 import type { Template } from '../../../shared/schema.ts';
+import { capital } from '../../../shared/words.ts';
 import { FINISH } from '../../draw/finish.ts';
 import { Field, Segments, Select, TextInput } from '../../ui/index.ts';
 import { CALLED } from './checks.ts';
@@ -12,7 +13,6 @@ import type { Bench } from './useBench.ts';
 import s from './workshop.module.css';
 
 const PAINTS = Object.keys(FINISH) as Template['finish'][];
-const paintName = (p: Template['finish']): string => p.charAt(0).toUpperCase() + p.slice(1);
 
 export function CaseFields({ bench }: { bench: Bench }) {
   const { t, change } = bench;
@@ -32,11 +32,11 @@ export function CaseFields({ bench }: { bench: Bench }) {
         </div>
       ) : <div className={s.sizes} data-three>{size('width', 10, 1200)}{size('height', 5, 1200)}{size('depth', 5, 1400)}</div>}
       <fieldset className={s.paints}>
-        <legend>{CALLED.finish}<span>{paintName(t.finish)}</span></legend>
+        <legend>{CALLED.finish}<span>{capital(t.finish)}</span></legend>
         <div>
           {PAINTS.map((p) => (
-            <label key={p} title={paintName(p)}>
-              <input type="radio" name="paint" checked={t.finish === p} onChange={() => change((now) => ({ ...now, finish: p }), 'paint')} aria-label={paintName(p)} />
+            <label key={p} title={capital(p)}>
+              <input type="radio" name="paint" checked={t.finish === p} onChange={() => change((now) => ({ ...now, finish: p }), 'paint')} aria-label={capital(p)} />
               <span style={{ background: FINISH[p].body }} />
             </label>
           ))}

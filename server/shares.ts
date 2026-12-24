@@ -25,7 +25,7 @@ export function createShares({ db, jot, base, now }: { db: Db; jot: Jot; base: (
   const read = (siteId: string): Row | undefined => db.get<Row>('SELECT * FROM shares WHERE site_id = ?', siteId);
   const get = (siteId: string, req: FastifyRequest): Share => {
     const row = read(siteId);
-    return { on: !!row?.is_on, url: row?.is_on ? `${base(req)}/s/${row.token}` : '', details: !!row?.details, views: row?.views ?? 0 };
+    return { on: !!row?.is_on, made: !!row, url: row?.is_on ? `${base(req)}/s/${row.token}` : '', details: !!row?.details, views: row?.views ?? 0 };
   };
   return {
     get,

@@ -187,7 +187,7 @@ export function createSharedBackend(token: string, base = ''): Backend {
   return {
     mode: 'shared',
     state: async () => structuredClone(NOBODY),
-    site: async () => ({ ...await ask('shared', { params: { token } }), share: { on: true, url: '', details: false, views: 0 } }),
+    site: async () => ({ ...await ask('shared', { params: { token } }), share: { on: true, made: true, url: '', details: false, views: 0 } }),
     photoUrl: (_id, photoId) => base + special.sharedPhoto(token, photoId),
     listen: () => () => {},
 

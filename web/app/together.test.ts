@@ -46,7 +46,7 @@ function world(d: Dice, first: Site) {
         if (d.chance(0.25 * bad)) throw away();
         const copy = site;
         await later(delay());
-        return { site: copy, live: emptyLive(copy.id), share: { on: false, url: '', details: false, views: 0 } };
+        return { site: copy, live: emptyLive(copy.id), share: { on: false, made: false, url: '', details: false, views: 0 } };
       },
       change: async (_: string, ops: Op[], id: string) => {
         await later(delay());
@@ -133,7 +133,7 @@ it(`always ends with one record (${SEEDS.length} stories)`, async () => {
     const first = demoSite();
     const w = world(d, first);
     const people = Array.from({ length: 2 + (seed % 2) }, (_, i) => {
-      const store: SiteStore = createSiteStore(w.connect(), { site: first, live: emptyLive(first.id), share: { on: false, url: '', details: false, views: 0 } });
+      const store: SiteStore = createSiteStore(w.connect(), { site: first, live: emptyLive(first.id), share: { on: false, made: false, url: '', details: false, views: 0 } });
       return { i, store, tally: 0 };
     });
     /** Everybody keeps a tally on a port of their own. Nobody else touches it, so no page may ever show one going backwards. */

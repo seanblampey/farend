@@ -37,6 +37,12 @@ export function viewOf(site: Site, t: Target): { view: View3D; rackId: string } 
 }
 const jack = (j: { deviceId: string; portId: string }) => ({ deviceId: j.deviceId, portId: j.portId });
 
+/** The jack to look at when what was picked is a port, a cable, or something out in the building. null for a whole rack or something in one. */
+export function jackFor(site: Site, t: Target): { deviceId: string; portId: string; rackId: string } | null {
+  const to = viewOf(site, t);
+  return to?.view.type === 'port' ? { ...jack(to.view), rackId: to.rackId } : null;
+}
+
 /** For plugging things together: the gear that was picked, near enough for its ports to be easy to hit. */
 export function gearView(site: Site, t: Target | null): View3D | null {
   const to = t && viewOf(site, t);

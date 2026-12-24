@@ -19,9 +19,9 @@ const visit = (token: string, from = '10.20.0.77', agent = 'Phone'): Promise<Ans
 
 describe('the page behind a QR code', () => {
   it('opens for anyone with the code, once it is turned on', async () => {
-    expect((await read(kit.viewer, site.id)).share).toEqual({ on: false, url: '', details: false, views: 0 });
+    expect((await read(kit.viewer, site.id)).share).toEqual({ on: false, made: false, url: '', details: false, views: 0 });
     const s = await share();
-    expect(s).toEqual({ on: true, url: expect.stringMatching(/^http:\/\/localhost:4870\/s\/[\w-]{22}$/), details: false, views: 0 }); // 128 bits
+    expect(s).toEqual({ on: true, made: true, url: expect.stringMatching(/^http:\/\/localhost:4870\/s\/[\w-]{22}$/), details: false, views: 0 }); // 128 bits
     const r = await visit(tokenOf(s));
     expect(r.status).toBe(200);
     expect(routes.shared.reply.parse(r.body)).toEqual(r.body);
@@ -50,7 +50,7 @@ describe('the page behind a QR code', () => {
   it('keeps the same code when it is turned off and on, and makes a new one when asked', async () => {
     const first = await share();
     await visit(tokenOf(first));
-    await share({ on: false });
+    expect(await share({ on: false })).toEqual({ on: false, made: true, url: '', details: false, views: 1 });
     expect(await share()).toMatchObject({ url: first.url, views: 1 });
     const second = await share({ fresh: true });
     expect(second.url).not.toBe(first.url);

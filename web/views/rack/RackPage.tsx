@@ -12,6 +12,7 @@ import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
+import { useSide } from '../../draw/side.ts';
 import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/types.ts';
 import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, say, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
@@ -21,7 +22,7 @@ import { HoverCard } from './HoverCard.tsx';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
 import { useJoin } from './useJoin.ts';
-import { gearView, viewOf } from './views.ts';
+import { gearView, jackFor, viewOf } from './views.ts';
 
 const canHover = matchMedia('(hover: hover)');
 
@@ -84,7 +85,10 @@ function Workspace() {
     fromPicture.current = false;
   }, [selected, zoomTo]);
 
-  const stand = (a: Angle) => { setAngle(a); setView({ type: a }); };
+  /** The flat drawing turns over for a jack that only shows on the other side. */
+  const jack = useMemo(() => (flat && selected ? jackFor(site, selected) : null), [flat, site, selected]);
+  const { side, turnBack } = useSide(site, jack, angle === 'back' ? 'rear' : 'front');
+  const stand = (a: Angle) => { setAngle(a); turnBack(); setView({ type: a }); };
   const whole = () => setView({ type: angle });
   const joining = useJoin((id) => pickHere({ type: 'cable', id }));
   const { drop } = joining;
@@ -131,7 +135,6 @@ function Workspace() {
   });
 
   const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: PANEL_WIDTH + 40, bottom: 84, left: 24 } : { top: 60, right: 14, bottom: (size === 'full' ? 86 : sheetHeights()[size]) + 66, left: 14 };
-  const side = angle === 'back' ? 'rear' : 'front';
   const drawing = (
     <div className={s.drawings}>
       {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><RackDrawing site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} names /></figure>)}
@@ -151,7 +154,7 @@ function Workspace() {
       {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
       <div ref={messagesAbove} className={s.controls}>
         {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar from={joining.from} color={joining.color} onColor={joining.setColor} />
-          : <LookBar angle={flat && angle === 'home' ? 'front' : angle} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
+          : <LookBar angle={flat ? (side === 'rear' ? 'back' : 'front') : view.type === angle ? angle : null} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
       </div>
       <Inspector section="rack" size={size} onSize={setSize} zoomTo={flat ? undefined : zoomTo} />
     </div>

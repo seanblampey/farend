@@ -1,5 +1,6 @@
 // Finding things by address, however it is written. The rest of what the search box does is checked in records.test.ts.
 import { describe, expect, it } from 'vitest';
+import { demoLive } from './demo/live.ts';
 import { demoSite } from './demo/site.ts';
 import { dice } from './live/muddle.ts';
 import { emptyLive, tidyMac } from './make.ts';
@@ -151,4 +152,38 @@ it('writes IPv6 addresses in small letters from now on, and leaves everything el
   expect(['2001:DB8::AB:1', '2001:db8::ab:1', '10.20.0.5', ''].map((x) => Ip.parse(x))).toEqual(['2001:db8::ab:1', '2001:db8::ab:1', '10.20.0.5', '']);
   expect(DevicePatch.parse({ ip: 'FE80::1' })).toEqual({ ip: 'fe80::1' });
   for (const bad of ['2001:db8::g', '10.20.0.300', 'printer', ' ::1', '::1%eth0']) expect(Ip.safeParse(bad).success, bad).toBe(false);
+});
+
+describe('finding a socket', () => {
+  const live = demoLive('2026-12-01T02:00:00.000Z');
+  const answers = (q: string, l: SiteLive | null = live): string[] => searchSite(sample, l, q, 100).map((h) => `${h.title}: ${h.detail}`);
+  const sockets = (q: string): string[] => searchSite(sample, live, q, 100).filter((h) => h.type === 'port').map((h) => `${h.id}.${h.portId}`);
+
+  it('calls it what is printed next to it', () => {
+    expect(answers('battery backup 3')[0]).toBe('Battery backup outlet 3: Nothing recorded here');
+    expect(answers('core 17')[0]).toMatch(/^Core switch port 17: To Taproom access point/);
+    expect(answers('core power')[0]).toMatch(/^Core switch power inlet: /);
+    // The only one on it. Without a word for it this would read as the till itself.
+    expect(answers('till 1 lan')[0]).toMatch(/^Till 1 port LAN: To Core switch, port 1/);
+  });
+  it('takes the word for the kind of socket', () => {
+    expect(sockets('battery backup outlet 3')).toEqual(['ups.out-3', 'pack-ups.out-3']);
+    expect(sockets('outlet 3').every((x) => x.endsWith('.out-3'))).toBe(true);
+    expect(sockets('outlet 3').length).toBeGreaterThan(1);
+    expect(sockets('core port 3')).toEqual(['core.lan-3', 'core.sfp-3']);
+  });
+  it('says what the switch can see when nobody has written it down', () => {
+    expect(answers('office switch 7')[0]).toBe('Office switch port 7: Office printer. The switch can see it here, but no cable is recorded');
+    expect(answers('packaging switch 9')[0]).toBe('Packaging switch port 9: Barrel room sensor. The switch can see it here, but no cable is recorded');
+    expect(answers('core 48')[0]).toBe('Core switch port 48: Turned off on purpose');
+  });
+  it('only says that nothing is plugged in when the switch says so', () => {
+    expect(answers('core 30')[0]).toBe('Core switch port 30: Nothing plugged in');
+    expect(answers('core 30', null)[0]).toBe('Core switch port 30: Nothing recorded here');
+  });
+  it('leaves power sockets out unless it is asked about that very thing', () => {
+    expect(sockets('power')).toEqual([]);
+    expect(sockets('core power')).toEqual(['core.in-1']);
+    expect(answers('core power')).toEqual(['Core switch power inlet: Nothing recorded here']);
+  });
 });

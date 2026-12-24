@@ -107,6 +107,12 @@ export function otherEnd(c: Cable, from: { deviceId: string; portId: string; sid
   return same ? c.b : c.a;
 }
 
+/** Bolted to the back of its rack, so it looks out of that side. On a set of shelves everything faces the room. */
+export const facesBack = (site: Site, d: Pick<Device, 'place'>): boolean => d.place.type === 'rack' && d.place.side === 'rear' && lookup(site).rack.get(d.place.rackId)?.kind !== 'shelf';
+
+/** 'unit 5', or 'unit 5 at the back'. '' for anything that isn't in a rack. */
+export const unitAt = (site: Site, d: Pick<Device, 'place'>): string => (d.place.type === 'rack' ? `unit ${d.place.u}${facesBack(site, d) ? ' at the back' : ''}` : '');
+
 /** Words a spot can start with that aren't anybody's name. After the room's name they read on, without their capital. */
 const ORDINARY = /^(Above|Against|Along|At|Back|Behind|Below|Beside|Between|Bottom|By|Cabinet|Ceiling|Corner|Counter|Cupboard|Desk|East|End|Floor|Front|Hanging|High|In|Inside|Left|Low|Middle|Near|Next|North|On|Opposite|Outside|Over|Rear|Right|Shelf|Side|South|Top|Under|Underneath|Up|Upstairs|Wall|West|Window)(?= [^\p{Lu}]|,|$)/u;
 
@@ -115,7 +121,7 @@ export function whereIs(site: Site, d: Device, asTyped = false): string {
   const l = lookup(site);
   if (d.place.type === 'rack') {
     const r = l.rack.get(d.place.rackId);
-    return r ? `${r.name}, unit ${d.place.u}` : 'Not placed yet';
+    return r ? `${r.name}, ${unitAt(site, d)}` : 'Not placed yet';
   }
   const room = d.place.roomId ? l.room.get(d.place.roomId)?.name : '';
   const spot = room && !asTyped ? d.place.spot.replace(ORDINARY, (word) => word.toLowerCase()) : d.place.spot;

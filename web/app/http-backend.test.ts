@@ -365,7 +365,7 @@ describe('the page behind a QR code', () => {
     expect(AppState.parse(await shared.state())).toMatchObject({ setupNeeded: false, user: null });
     expect(seen).toEqual([]); // nothing to ask: nobody is signed in here
     const { site, live } = await demo.site(id);
-    expect(await shared.site('any')).toEqual({ site, live, share: { on: true, url: '', details: false, views: 0 } });
+    expect(await shared.site('any')).toEqual({ site, live, share: { on: true, made: true, url: '', details: false, views: 0 } });
     expect(seen.map((s) => s.path)).toEqual([`/api/shared/${id}`]);
     expect(shared.photoUrl('any', 'p1')).toBe(`${base}/api/shared/${id}/photos/p1`);
     expect(await refused(createSharedBackend('old-code', base).site('any'))).toMatchObject({ kind: 'not-found' });

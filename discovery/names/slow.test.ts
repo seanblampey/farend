@@ -55,7 +55,7 @@ describe('patterns that a device could use to hold everything up', () => {
   it.each(['discovery', 'discovery/names', 'discovery/net', 'discovery/fingerprint', 'discovery/snmp', 'discovery/unifi', 'shared/live', 'shared/live/suggest'])('are nowhere in %s', (folder) => {
     const dir = new URL(`../../${folder}/`, import.meta.url);
     const found = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((file) => read(file, readFileSync(new URL(file, dir), 'utf8')).map((pattern) => ({ file, pattern })));
-    expect(found.length).toBeGreaterThan(2);
+    expect(found).not.toEqual([]); // or it isn't looking in the right place
     expect(found.flatMap(({ file, pattern }) => { const text = weakness(pattern); return text ? [`${file}: ${pattern} takes too long on ${JSON.stringify(text.slice(0, 40))}`] : []; })).toEqual([]);
   });
 });

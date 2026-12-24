@@ -1,4 +1,5 @@
 // What is wrong with a piece of equipment someone is making, in plain words, beside the thing that puts it right.
+import { capital } from '../../../shared/words.ts';
 import type { z } from 'zod';
 import { faceplate, printedLabel, type PortBox } from '../../../shared/faceplate.ts';
 import { Template, type PortGroup } from '../../../shared/schema.ts';
@@ -23,7 +24,6 @@ export type Problem = {
 };
 
 const whole = (n: number): string => Math.max(1, Math.round(n)).toLocaleString('en-AU');
-const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A group in the middle of a sentence: 'ports 1 to 24', 'SFP+ 1 to 4', 'outlet 3'. */
 export function callIt(g: PortGroup): string {
@@ -103,7 +103,7 @@ function overlaps(t: Template, side: Side, all: Span[], moving: string | null): 
     const by = `${whole(Math.min(a.to, b.to) - Math.max(a.from, b.from))} mm`;
     const fix = moveClear(t, g.id);
     const rest = fix ? '' : '. There is no room beside it, so use more rows or a wider case';
-    out.push({ group: g.id, field: 'x', words: `Overlaps ${callIt(other)} by ${by}${rest}`, aloud: `${upper(callIt(g))} overlap${many(g) ? '' : 's'} ${callIt(other)} by ${by}`, stops: false, fix });
+    out.push({ group: g.id, field: 'x', words: `Overlaps ${callIt(other)} by ${by}${rest}`, aloud: `${capital(callIt(g))} overlap${many(g) ? '' : 's'} ${callIt(other)} by ${by}`, stops: false, fix });
   }));
   return out;
 }
@@ -116,7 +116,7 @@ function offTheEdge(t: Template, all: Span[]): Problem[] {
     const { w } = sizeOf(g);
     const past = from + w - t.width;
     const { least, most } = reach(t, g);
-    const about = (words: string, aloud: string, fix?: Problem['fix']): Problem[] => [{ group: g.id, field: 'x', words, aloud: `${upper(callIt(g))} ${aloud}`, stops: false, fix }];
+    const about = (words: string, aloud: string, fix?: Problem['fix']): Problem[] => [{ group: g.id, field: 'x', words, aloud: `${capital(callIt(g))} ${aloud}`, stops: false, fix }];
     if (w > right - left + 0.5) return about(`Needs ${whole(w)} mm, and the case is ${whole(right - left)} mm wide. Use more rows or a wider case`, `need${many(g) ? '' : 's'} ${whole(w)} mm, and the case is ${whole(right - left)} mm wide`, inMoreRows(t, g));
     const back: Problem['fix'] = { words: 'Bring it back', to: (now) => place(now, g.id, Math.min(Math.max(from, least), most)) };
     if (past > 0.5) return about(`Runs ${whole(past)} mm off the right edge`, `run${many(g) ? '' : 's'} ${whole(past)} mm off the right edge`, back);
@@ -153,13 +153,13 @@ function squashed(t: Template, side: Side, on: string, all: Span[]): Problem[] {
     const { h } = sizeOf(g);
     if (g.y != null && g.y + h > t.height + 0.5 && h <= t.height) {
       const past = `${whole(g.y + h - t.height)} mm off the bottom edge`;
-      out.push({ group: g.id, field: 'y', words: `Runs ${past}`, aloud: `${upper(callIt(g))} run${many(g) ? '' : 's'} ${past}`, stops: false, fix: { words: 'Bring it back', to: (now) => setGroup(now, g.id, { y: Math.max(0, Math.floor(t.height - h)) }) } });
+      out.push({ group: g.id, field: 'y', words: `Runs ${past}`, aloud: `${capital(callIt(g))} run${many(g) ? '' : 's'} ${past}`, stops: false, fix: { words: 'Bring it back', to: (now) => setGroup(now, g.id, { y: Math.max(0, Math.floor(t.height - h)) }) } });
       continue;
     }
     if ((t.height - 3) / h >= SQUASHED) continue;
     const words = `${g.rows === 1 ? 'These need' : `${g.rows} rows need`} ${whole(h + 3)} mm, and the case is ${whole(t.height)} mm high`;
     const fits = [5, 4, 3, 2, 1].find((rows) => rows < g.rows && (t.height - 3) / sizeOf({ ...g, rows }).h >= SQUASHED);
-    out.push({ group: g.id, field: 'rows', words, aloud: `${upper(callIt(g))}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`, stops: false, fix: fits ? { words: fits === 1 ? 'Use one row' : `Use ${fits} rows`, to: (now) => setGroup(now, g.id, { rows: fits }) } : undefined });
+    out.push({ group: g.id, field: 'rows', words, aloud: `${capital(callIt(g))}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`, stops: false, fix: fits ? { words: fits === 1 ? 'Use one row' : `Use ${fits} rows`, to: (now) => setGroup(now, g.id, { rows: fits }) } : undefined });
   }
   return out;
 }

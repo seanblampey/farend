@@ -1,14 +1,13 @@
 // Suggests what to call a new device, in the style of the names a site already has: after Till 3 comes Till 4.
 import { lookup } from '../../../../shared/lookup.ts';
 import type { DeviceKind, Place, Site, Template } from '../../../../shared/schema.ts';
-import { DEVICE_KINDS, isRackBit, midSentence } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, capital, isRackBit, midSentence } from '../../../../shared/words.ts';
 
 /** Kinds whose everyday word is too long to sit inside a name. */
 const SHORT: Partial<Record<DeviceKind, string>> = { 'access-point': 'access point', tv: 'screen', mobile: 'phone', phone: 'phone', door: 'door reader', recorder: 'recorder', other: 'device' };
 /** Things that hold or tidy other things. Nobody gives these names of their own. */
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
-const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Numbered = { base: string; n: number; letter: boolean };
 function readNumber(name: string): Numbered | null {
@@ -57,5 +56,5 @@ export function suggestName(site: Site, t: Template, place: Place, kind: DeviceK
   const word = kind === 'modem' && !t.maker && !t.custom ? t.model : DEVICE_KINDS[kind].one;
   const noun = SHORT[kind] ?? midSentence(word);
   const where = place.type === 'rack' ? placeWord(l.rack.get(place.rackId)?.name ?? '') : l.room.get(place.roomId ?? '')?.name ?? '';
-  return free(upper(where ? `${where} ${noun}` : noun));
+  return free(capital(where ? `${where} ${noun}` : noun));
 }

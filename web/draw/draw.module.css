@@ -12,7 +12,7 @@
 .led[data-light='bad'] { fill: #ff5a4d; }
 .hit { fill: transparent; }
 .hit[data-click] { cursor: pointer; }
-.hit[data-click]:hover { stroke: var(--jacket); stroke-width: 1.4; }
+@media (hover: hover) { .hit[data-click]:hover { stroke: var(--jacket); stroke-width: 1.4; } } /* a finger leaves its mark behind */
 .jack[data-state='followed'] .hit { stroke: var(--jacket); stroke-width: 1.5; }
 .jack[data-state='selected'] .hit { stroke: var(--jacket); stroke-width: 2.4; }
 .jack[data-state='dim'] .plug { opacity: 0.28; }
@@ -26,7 +26,7 @@
 .device { outline: none; }
 .device[data-click] { cursor: pointer; }
 .frame { fill: none; stroke: transparent; stroke-width: 2.6; pointer-events: none; }
-.device[data-click]:hover .frame { stroke: color-mix(in srgb, var(--jacket) 70%, transparent); }
+@media (hover: hover) { .device[data-click]:hover .frame { stroke: color-mix(in srgb, var(--jacket) 70%, transparent); } }
 .device[data-on] .frame { stroke: var(--jacket); stroke-width: 3.4; }
 .device:focus-visible .frame { stroke: var(--ring); stroke-width: 3.4; }
 .device[data-dim] { opacity: 0.4; }

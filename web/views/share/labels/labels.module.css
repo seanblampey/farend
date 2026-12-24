@@ -1,0 +1,21 @@
+/* the print itself */
+.page { display: block; width: 100%; height: 100%; font-family: var(--font); font-stretch: var(--narrow); font-variant-numeric: tabular-nums slashed-zero; font-kerning: none; }
+.big { fill: #000000; font-weight: 700; }
+.small { fill: #000000; font-weight: 560; }
+.edge { fill: none; stroke: #000000; stroke-width: 0.15; }
+
+/* the sheet it goes on, on screen only */
+.backing { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The waxy yellow paper that labels peel off. */
+.liner { fill: #f1ebd9; }
+.label { fill: transparent; stroke: #cbc2a8; stroke-width: 0.25; }
+.label[data-gone] { fill: #e8e0c8; stroke-dasharray: 1.4 1; }
+.backing[data-pick] .label { cursor: pointer; }
+.backing[data-pick] .label:hover { stroke: #1a2123; stroke-width: 0.6; }
+
+/* how a label goes on */
+.picture { width: 100%; max-width: 150px; height: auto; overflow: hidden; border-radius: 3px; }
+.shine { stroke: rgb(255 255 255 / 0.28); stroke-width: 1.6; }
+.sticker { fill: #ffffff; stroke: #8f9b98; stroke-width: 0.8; }
+.crease { stroke: #c3cac8; stroke-width: 0.8; }
+.sample { font-weight: 700; font-stretch: var(--narrow); fill: #15191a; text-anchor: middle; }

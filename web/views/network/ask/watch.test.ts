@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteLive } from '../../../../shared/schema.ts';
-import { capital, everyChoices, everyWords, hasFallenBehind } from './watch.ts';
+import { capital } from '../../../../shared/words.ts';
+import { everyChoices, everyWords, hasFallenBehind } from './watch.ts';
 
 it('says how often the way people do', () => {
   expect([5, 30, 60, 90, 120, 720, 1440].map(everyWords)).toEqual(['every 5 minutes', 'every 30 minutes', 'every hour', 'every 90 minutes', 'every 2 hours', 'every 12 hours', 'once a day']);

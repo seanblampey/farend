@@ -62,7 +62,7 @@ export function RackSpot({ site, rackId, template: t, side = 'front', value, onC
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     const unit = Math.min(rack.units, Math.max(1, rack.units - Math.floor((p.y - top) / RACK_UNIT)));
     const x = p.x - drawingOf(rack).left;
-    return { unit, spot: spotAt(spots, t, unit, side === 'front' ? x : inside - x) };
+    return { unit, spot: spotAt(spots, t, unit, x) };
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const to = { ArrowUp: above, ArrowRight: below, ArrowDown: below, ArrowLeft: above, Home: spots[0], End: spots.at(-1) }[e.key];
@@ -75,7 +75,7 @@ export function RackSpot({ site, rackId, template: t, side = 'front', value, onC
   const taken = over && !over.spot ? (lookup(site).inRack.get(rackId) ?? []).find((d) => d.id !== self && d.place.type === 'rack' && d.place.side === side && over.unit >= d.place.u && over.unit < d.place.u + unitsHigh(templateOf(site, d))) : null;
   const said = at ? `${unitWords(at.u, high)}${beside ? `, ${beside}` : ''}` : '';
   const ghost = (x: Where, look: string, withShelf: boolean) => {
-    const c = cornerOf(rack, t, x, side);
+    const c = cornerOf(rack, t, x);
     return (
       <g className={look}>
         {withShelf && <g transform={`translate(${(inside - Math.min(inside, SHELF.width)) / 2} ${(rack.units - x.u) * RACK_UNIT + 0.4})`}><Face template={SHELF.width > inside + 1 ? { ...SHELF, width: inside } : SHELF} /></g>}

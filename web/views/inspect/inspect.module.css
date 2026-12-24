@@ -25,6 +25,7 @@
 .fold h3 > button[aria-expanded='true'] svg { transform: rotate(180deg); }
 .foldBody { padding: 0 18px var(--s4); }
 .buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.buttons:empty { display: none; }
 .buttons button:only-child { justify-self: start; }
 
 /* rows */
@@ -33,7 +34,7 @@
 .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; padding: 6px 8px; min-height: max(42px, var(--touch)); }
 .row:not(:has(.rowIcon)) { grid-template-columns: minmax(0, 1fr) auto; }
 button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-.row[data-on], .port[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+.row[data-on], .port[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); --ink-2: var(--ink); --ink-3: var(--ink); }
 .rowIcon { display: grid; place-items: center; width: 24px; color: var(--ink-3); }
 .rowText { display: grid; min-width: 0; line-height: 1.35; }
 .rowTitle { font-weight: 560; overflow-wrap: anywhere; }

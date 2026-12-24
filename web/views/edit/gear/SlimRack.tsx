@@ -20,12 +20,12 @@ export const drawingOf = (rack: Pick<Rack, 'units' | 'inches'>) => {
   return { inside, tall, width, height, left: ROOM + POST, top: ROOM + TOP };
 };
 
-/** Top-left corner of a piece of equipment, in millimetres from the top-left of the inside of the rack. */
-export function cornerOf(rack: Pick<Rack, 'units' | 'inches'>, t: Template, at: { u: number; offset: number }, side: RackSide): { x: number; y: number } {
+/** Top-left corner of a piece of equipment, in millimetres from the top-left of the inside of the rack. `near` is false for what is bolted to the other side. */
+export function cornerOf(rack: Pick<Rack, 'units' | 'inches'>, t: Template, at: { u: number; offset: number }, near = true): { x: number; y: number } {
   const inside = RACK_WIDTH[rack.inches];
   const bottom = (rack.units - at.u + 1) * RACK_UNIT;
   if (t.form === 'rack') return { x: (inside - t.width) / 2, y: bottom - unitsHigh(t) * RACK_UNIT + 0.4 };
-  return { x: side === 'front' ? at.offset : inside - at.offset - t.width, y: bottom - 4 - t.height };
+  return { x: near ? at.offset : inside - at.offset - t.width, y: bottom - 4 - t.height };
 }
 
 /** What the drawing has to show. While someone tries a size that is too small some gear sticks out, and that is worth seeing. */
@@ -33,7 +33,7 @@ function extentOf(site: Site, rack: Rack, side: RackSide): { x: number; y: numbe
   const { width, height, left, top } = drawingOf(rack);
   const boxes = (lookup(site).inRack.get(rack.id) ?? []).flatMap((d) => {
     const t = templateOf(site, d);
-    return d.place.type === 'rack' ? [{ ...cornerOf(rack, t, d.place, side), w: t.width }] : [];
+    return d.place.type === 'rack' ? [{ ...cornerOf(rack, t, d.place, d.place.side === side), w: t.width }] : [];
   });
   const [x, y] = [Math.min(0, ...boxes.map((b) => left + b.x)), Math.min(0, ...boxes.map((b) => top + b.y))];
   return { x, y, w: Math.max(width, ...boxes.map((b) => left + b.x + b.w)) - x, h: height - y };
@@ -62,17 +62,15 @@ export function SlimRack({ site, rack, side = 'front', open, without = '', child
   const gear = useMemo(() => {
     const l = lookup(site);
     const here = (l.inRack.get(rack.id) ?? []).filter((d) => d.id !== without && d.place.type === 'rack');
-    const jackSide = side === 'front' ? 'front' : 'back';
     return [...here].sort((a, b) => Number(b.kind === 'shelf') - Number(a.kind === 'shelf')).map((d) => {
       const t = templateOf(site, d);
       if (d.place.type !== 'rack') return null;
-      const { x, y } = cornerOf(rack, t, d.place, side);
+      const { x, y } = cornerOf(rack, t, d.place, d.place.side === side);
       // Bolted to the other side of the rack: it is not in the way, but it is good to know it is there.
       if (d.place.side !== side) return <rect key={d.id} x={x + 1} y={y + 1} width={t.width - 2} height={t.height - 2} rx={2} className={s.behind} />;
-      const panel = d.kind === 'patch-panel';
       return (
         <g key={d.id} transform={`translate(${x} ${y})`} className={s.gear}>
-          <Face template={t} name={d.name} jack={(portId) => ({ plug: l.cableAt.get(endKey(d.id, portId, panel ? jackSide : 'front'))?.color ?? null, light: null })} />
+          <Face template={t} name={d.name} jack={(portId) => ({ plug: l.cableAt.get(endKey(d.id, portId))?.color ?? null, light: null })} />
         </g>
       );
     });

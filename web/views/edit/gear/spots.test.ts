@@ -5,6 +5,7 @@ import { lookup, unitsHigh } from '../../../../shared/lookup.ts';
 import { makeDevice, makeRack, makeSite } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
 import type { Device, Site, Template } from '../../../../shared/schema.ts';
+import { cornerOf, drawingOf } from './SlimRack.tsx';
 import { bestSpot, besideWords, fitsAround, inRackPlace, spotAfter, spotAt, spotsIn, stepSpot, whyNowhere } from './spots.ts';
 
 const type = (id: string): Template => LIBRARY.find((t) => t.id === id) as Template;
@@ -36,6 +37,13 @@ describe('places in a rack', () => {
 
 describe('small gear', () => {
   const smart = type('gen-iot'); // 80 mm wide
+  it('is measured from the left as you stand in front of it, so from the other side it is as far from the right', () => {
+    const rack = makeRack({ id: 'k', name: 'Rack', kind: 'open', units: 6 });
+    const inside = drawingOf(rack).inside;
+    const near = cornerOf(rack, smart, { u: 2, offset: 30 });
+    expect(near.x).toBe(30);
+    expect(cornerOf(rack, smart, { u: 2, offset: 30 }, false)).toEqual({ x: inside - 30 - smart.width, y: near.y });
+  });
   it('goes in the gaps on a shelf, clear of what is already there', () => {
     const shelf = spotsIn(site, 'rack-main', smart).filter((x) => !x.bare);
     expect(shelf.map((x) => x.u)).toEqual([16]);

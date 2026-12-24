@@ -1,9 +1,9 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { deviceLive } from '../../../shared/live.ts';
-import { freeSpace, lookup, templateOf, unitsHigh } from '../../../shared/lookup.ts';
+import { facesBack, freeSpace, lookup, templateOf, unitsHigh } from '../../../shared/lookup.ts';
 import type { Device } from '../../../shared/schema.ts';
-import { DEVICE_KINDS, RACK_KINDS, count } from '../../../shared/words.ts';
+import { DEVICE_KINDS, RACK_KINDS, capital, count } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Confirm, DeviceIcon, Fact, Facts, MenuItem, PortLight, RackIcon } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
@@ -31,7 +31,7 @@ export function RackCard({ id }: { id: string }) {
   const lines = [...gear.map((d) => ({ at: top(d), d })), ...spaces.map((x) => ({ at: x.to, space: x }))].sort((a, b) => b.at - a.at);
   return (
     <Card subject={id} icon={<RackIcon size={21} />} title={rack.name} sub={[RACK_KINDS[rack.kind].name, l.room.get(rack.roomId ?? '')?.name].filter(Boolean).join(', ')}
-      menu={<MoreMenu of={of} onRemove={() => setRemoving(true)} removeWords="Remove this rack"><MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'rack', id })}>Edit the rack</MenuItem></MoreMenu>}>
+      menu={<MoreMenu of={of} onRemove={() => setRemoving(true)} removeWords="Remove this rack" prints={[{ sheet: 'racks', words: 'Print a rack sheet' }]}><MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'rack', id })}>Edit the rack</MenuItem></MoreMenu>}>
       <Section>
         <Facts>
           <Fact name="Size">{count(rack.units, 'unit')} tall, {rack.inches} inch, {Math.round(rack.depth / 10)} cm deep</Fact>
@@ -45,7 +45,7 @@ export function RackCard({ id }: { id: string }) {
           {lines.map((x) => {
             if ('space' in x) return <li key={`free-${x.space.from}`} className={s.space}>{units(x.space.from, x.space.to)}, free</li>;
             const quiet = deviceLive(site, live, x.d.id).state === 'quiet' && x.d.watch;
-            return <Row key={x.d.id} to={{ type: 'device', id: x.d.id }} icon={<DeviceIcon kind={x.d.kind} size={17} />} title={x.d.name} detail={DEVICE_KINDS[x.d.kind].one !== x.d.name && DEVICE_KINDS[x.d.kind].one} end={<>{quiet && <PortLight state="bad" label="Gone quiet" />}{x.d.place.type === 'rack' && x.d.place.u}</>} />;
+            return <Row key={x.d.id} to={{ type: 'device', id: x.d.id }} icon={<DeviceIcon kind={x.d.kind} size={17} />} title={x.d.name} detail={capital([DEVICE_KINDS[x.d.kind].one !== x.d.name && DEVICE_KINDS[x.d.kind].one, facesBack(site, x.d) && 'at the back'].filter(Boolean).join(', '))} end={<>{quiet && <PortLight state="bad" label="Gone quiet" />}{x.d.place.type === 'rack' && x.d.place.u}</>} />;
           })}
         </ul>
       </Section>

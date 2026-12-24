@@ -1,0 +1,10 @@
+.files { max-width: 860px; border-top: 1px solid var(--line); }
+.file { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: var(--s3) var(--s4); align-items: start; padding: var(--s5) 0; border-bottom: 1px solid var(--line); }
+.icon { padding-top: 2px; color: var(--ink-3); }
+.words { display: grid; gap: var(--s2); color: var(--ink-2); }
+.words h2 { font-size: var(--t-lead); color: var(--ink); }
+.words p { max-width: 58ch; }
+.words .inside { margin-top: calc(-1 * var(--s1)); font-size: var(--t-small); color: var(--ink-3); }
+@media (max-width: 620px) {
+  .action { grid-column: 1 / -1; display: grid; }
+}

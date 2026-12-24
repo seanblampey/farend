@@ -29,7 +29,7 @@ describe('the life of a site', () => {
     const { site: now, live, share } = await read(kit.viewer, site.id);
     expect([now.version, now.devices.length, now.cables.length, now.racks.length]).toEqual([2, 2, 1, site.racks.length + 1]);
     expect(live).toMatchObject({ siteId: site.id, hosts: [], watch: { on: false } });
-    expect(share).toEqual({ on: false, url: '', details: false, views: 0 });
+    expect(share).toEqual({ on: false, made: false, url: '', details: false, views: 0 });
 
     const [card] = (await kit.viewer.call('sites')).body;
     expect(card).toMatchObject({ id: site.id, devices: 2, cables: 1, toCheck: 0, quiet: 0, lastScanAt: null });

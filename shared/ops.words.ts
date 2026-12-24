@@ -1,8 +1,8 @@
 // What History says about each change. Undo says the same words: 'Undone: moved Till 1 to Office'.
 import { modelWords } from './live/names.ts';
-import { describeEnd, lookup, portInfo, whereIs, whichPort } from './lookup.ts';
+import { describeEnd, lookup, portInfo, unitAt, whereIs, whichPort } from './lookup.ts';
 import type { Cable, CableEnd, Op, PhotoOn, Place, Site } from './schema.ts';
-import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, count, isUsualJacket, jacketName, listOf, midSentence, speedText, takesPower, wattsText } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, listOf, midSentence, speedText, takesPower, wattsText } from './words.ts';
 
 /** One plain sentence, for whoever reads it next month. */
 export function describeOps(before: Site, after: Site, ops: Op[]): string {
@@ -164,7 +164,7 @@ function sayOne(before: Site, after: Site, one: Exclude<Op, { op: 'device.remove
     case 'device.update': {
       const [it, from, { name, place, templateId }] = [device(one.id), was.device.get(one.id), one.patch];
       if (from && name && name !== from.name) return `Renamed ${from.name} to ${name}`;
-      if (place?.type === 'rack') return `Moved ${it} to unit ${place.u} of ${rack(place.rackId)}`;
+      if (place?.type === 'rack') return `Moved ${it} to ${unitAt(after, { place })} of ${rack(place.rackId)}`;
       if (from && place && (place.roomId || place.spot)) return `Moved ${it} to ${whereIs(after, { ...from, place })}`;
       const left = place && from && (from.place.type === 'rack' ? rack(from.place.rackId) : from.place.roomId ? room(from.place.roomId) : from.place.spot);
       if (left) return `Moved ${it} out of ${left}`;
@@ -249,5 +249,5 @@ function saySeveral(before: Site, after: Site, told: Op[], { into, outOf, units 
   }).filter(([, things]) => things.length).map(([verb, things]) => `${verb} ${list(things)}`);
   // 'Added 2 racks and removed 1 cable', but 'Added Till 4 and 2 cables, and changed 1 port'.
   const said = did.length === 1 ? did[0] : `${did.slice(0, -1).join(', ')}${did.some((x) => x.includes(' and ')) ? ',' : ''} and ${did.at(-1)}`;
-  return said.charAt(0).toUpperCase() + said.slice(1);
+  return capital(said);
 }

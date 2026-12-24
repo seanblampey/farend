@@ -35,7 +35,7 @@ describe('the sample, as it opens', () => {
     expect(undated(bundle.site)).toEqual(undated(demoSite()));
     expect(bundle.live.siteId).toBe(id);
     expect(bundle.live.hosts.length).toBeGreaterThan(20);
-    expect(bundle.share).toEqual({ on: false, url: '', details: false, views: 0 });
+    expect(bundle.share).toEqual({ on: false, made: false, url: '', details: false, views: 0 });
     const [card, ...others] = await b.sites();
     expect(others).toEqual([]);
     expect(card).toMatchObject({ id, name: 'Saltbush Brewing', racks: 2, devices: bundle.site.devices.length, cables: bundle.site.cables.length, lastScanAt: bundle.live.lastScan!.finishedAt });
@@ -402,7 +402,7 @@ describe('sites', () => {
     expect(on).toMatchObject({ on: true, details: false, views: 0 });
     expect(new URL(on.url).hostname).toBe('farend.example'); // .example can never be a real address
     expect((await b.site(id)).share).toEqual(on);
-    expect(await b.setShare(id, { on: false, details: false, fresh: false })).toMatchObject({ on: false, url: '' });
+    expect(await b.setShare(id, { on: false, details: false, fresh: false })).toMatchObject({ on: false, made: true, url: '' });
     expect(await b.setShare(id, { on: true, details: true, fresh: false })).toEqual({ ...on, details: true });
     expect((await b.setShare(id, { on: true, details: true, fresh: true })).url).not.toBe(on.url);
   });

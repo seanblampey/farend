@@ -5,14 +5,13 @@ import { portLight } from '../../../shared/light.ts';
 import { aboutDevice, describeEnd, endKey, isPanel, lookup, portInfo, portName } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
 import { farEnd } from '../../../shared/trace.ts';
-import { isPowerPort } from '../../../shared/words.ts';
+import { capital, isPowerPort } from '../../../shared/words.ts';
 import { useSite } from '../../app/site.tsx';
 import type { Hover3D } from '../../three/types.ts';
 import { DeviceIcon, PortLight, State, Swatch, Tape } from '../../ui/index.ts';
 import { cableWords } from '../inspect/RunView.tsx';
 import s from './rack.module.css';
 
-const upper = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const CableLine = ({ c }: { c: Cable }) => <span className={s.tipLine}><Swatch color={c.color} />{cableWords(c)}{c.label && <Tape look={c.status === 'flagged'}>{c.label}</Tape>}</span>;
 
 export function HoverCard({ hover, width, height, connecting }: { hover: NonNullable<Hover3D>; width: number; height: number; connecting: boolean }) {
@@ -34,7 +33,7 @@ export function HoverCard({ hover, width, height, connecting }: { hover: NonNull
       <>
         <span className={s.tipTop}><Tape>{portName(site, p.deviceId, p.portId)}</Tape>{d.name}{isPanel(d) && p.side === 'back' && ', at the back'}</span>
         <strong>{title}</strong>
-        {(far.detail || bare?.state === 'seen') && <span className={s.tipLine}>{far.detail ? upper(far.detail) : 'No cable is recorded'}</span>}
+        {(far.detail || bare?.state === 'seen') && <span className={s.tipLine}>{far.detail ? capital(far.detail) : 'No cable is recorded'}</span>}
         {c && <CableLine c={c} />}
         {light && (light.light !== 'off' || c) && <span className={s.tipLine}><PortLight state={light.light} />{light.words}</span>}
       </>

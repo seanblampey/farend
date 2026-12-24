@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { portLight } from '../../../shared/light.ts';
 import { lookup, whereIs } from '../../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
+import { capital } from '../../../shared/words.ts';
 import { farEnd } from '../../../shared/trace.ts';
 import { useLightsOff, useReducedMotion } from '../../app/theme.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
@@ -94,7 +95,7 @@ export function Hero({ site, live, buttons }: { site: Site; live: SiteLive; /** 
           <div ref={callout} className={s.callout}>
             <div className={s.port}><Tape>A-17</Tape><span>Core switch, port 17</span></div>
             <h2>{run.title}</h2>
-            <p>{cap(run.detail)}. {run.meters} metres of cable, ending at {run.place.replace(/^(\S+), (\S)/, (_, room: string, c: string) => `the ${room.toLowerCase()} ${c.toLowerCase()}`)}.</p>
+            <p>{capital(run.detail)}. {run.meters} metres of cable, ending at {run.place.replace(/^(\S+), (\S)/, (_, room: string, c: string) => `the ${room.toLowerCase()} ${c.toLowerCase()}`)}.</p>
             <p className={s.light}><PortLight state={run.light.light} />{run.light.words}</p>
           </div>
         </div>
@@ -107,7 +108,6 @@ export function Hero({ site, live, buttons }: { site: Site; live: SiteLive; /** 
   );
 }
 
-const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** From the side of the card to a port beside it, or from its lower edge to one below, with one 45 degree bend and a gap before the port. */
 function leaderTo(to: { x: number; y: number }, card: { left: number; right: number; top: number; bottom: number }): string {

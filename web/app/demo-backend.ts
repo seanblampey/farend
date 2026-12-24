@@ -27,7 +27,7 @@ import { BackendError, type Backend } from './backend.ts';
 type Picture = { file: Blob; url: string };
 type Running = { id: string; control: AbortController; latest: SiteEvent; done: Promise<void> };
 type Entry = {
-  site: Site; live: SiteLive; share: { on: boolean; details: boolean; code: string };
+  site: Site; live: SiteLive; share: { on: boolean; made: boolean; details: boolean; code: string };
   history: Activity[]; probes: Probe[]; pictures: Map<string, Picture>; listeners: Set<(e: SiteEvent) => void>;
   scan: Running | null; watching: ReturnType<typeof setInterval> | undefined;
 };
@@ -88,7 +88,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     tell(entry, { type: 'live', live });
   };
   const add = (site: Site, live: SiteLive, text: string | Activity[], pictures: Entry['pictures'] = new Map()): Site => {
-    const entry: Entry = { site, live, share: { on: false, details: false, code: newId('sample') }, history: typeof text === 'string' ? [] : text, probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
+    const entry: Entry = { site, live, share: { on: false, made: false, details: false, code: newId('sample') }, history: typeof text === 'string' ? [] : text, probes: [], pictures, listeners: new Set(), scan: null, watching: undefined };
     sites.set(site.id, entry);
     if (typeof text === 'string') note(entry, text);
     keepWatch(entry);
@@ -112,7 +112,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     tell(entry, { type: 'ops', ops, version: entry.site.version, who: you().name, from: name });
   };
   /** `.example` can never be a real address, so nobody can mistake this code for one that works. */
-  const shareOf = ({ share }: Entry): Share => ({ on: share.on, url: share.on ? `https://farend.example/s/${share.code}` : '', details: share.details, views: 0 });
+  const shareOf = ({ share }: Entry): Share => ({ on: share.on, made: share.made, url: share.on ? `https://farend.example/s/${share.code}` : '', details: share.details, views: 0 });
 
   /* ------------------------------------------------------------------ the network */
 
@@ -315,7 +315,7 @@ export function createDemoBackend(o: { reducedMotion?: boolean } = {}): Backend 
     },
     setShare: answer((id, { on, details, fresh }) => {
       const entry = open(id);
-      entry.share = { on, details, code: fresh ? newId('sample') : entry.share.code };
+      entry.share = { on, made: true, details, code: fresh ? newId('sample') : entry.share.code };
       return shareOf(entry);
     }),
 

@@ -1,7 +1,7 @@
 // What the mouse is over, in a few words, right beside it.
 import type { ReactNode, Ref } from 'react';
 import { lookup } from '../../../shared/lookup.ts';
-import { count, DEVICE_KINDS } from '../../../shared/words.ts';
+import { DEVICE_KINDS, capital, count } from '../../../shared/words.ts';
 import { PortLight, Swatch, Tape } from '../../ui/index.ts';
 import { cableWords } from '../inspect/RunView.tsx';
 import { KindIcon } from './drawing/Things.tsx';
@@ -12,7 +12,6 @@ import type { Lead, Thing } from './plan/wiring.ts';
 import { lightOf, pluggedInto, ROLE_WORDS } from './tell.ts';
 import type { Spot } from './spot.ts';
 
-const upper = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const endWords = (scene: Scene, thing: string, port: string): string => { const t = scene.w.things.get(thing) as Thing; return `${t.kind === 'internet' ? `The internet, ${t.name}` : t.name}${port && ` port ${port}`}`; };
 
 export function HoverCard({ scene, spot, card }: { scene: Scene; spot: Spot; card: Ref<HTMLDivElement> }) {
@@ -31,7 +30,7 @@ function thing(scene: Scene, id: string): ReactNode {
     <>
       <strong className={s.tipName}><KindIcon kind={t.kind} size={16} />{t.name}</strong>
       {!t.name.toLowerCase().includes(what.toLowerCase()) && <span className={s.tipLine}>{what}</span>}
-      {into.length > 0 && <span className={s.tipLine}>{upper(into.map((x) => (into.length > 1 ? x : `plugged into ${x}`)).join(' and '))}</span>}
+      {into.length > 0 && <span className={s.tipLine}>{capital(into.map((x) => (into.length > 1 ? x : `plugged into ${x}`)).join(' and '))}</span>}
       {words && <span className={s.tipLine}><PortLight state={light} />{words}</span>}
       {t.device?.status === 'flagged' && <span className={s.tipLine}><Tape look>{t.device.flag || 'Flagged for a look'}</Tape></span>}
     </>

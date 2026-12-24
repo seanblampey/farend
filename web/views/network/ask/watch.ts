@@ -12,7 +12,6 @@ export function everyWords(minutes: number): string {
 }
 
 /** For words that start a line of their own: 'every hour' to 'Every hour'. */
-export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The choices to offer, with whatever is set now among them. */
 export const everyChoices = (now: number): number[] => [...new Set([...USUAL, now])].sort((a, b) => a - b);

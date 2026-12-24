@@ -31,15 +31,31 @@ export const useWhere: BaseLocationHook = __DEMO_ONLY__ ? useHash : useBrowserLo
 
 export type Section = 'rack' | 'map' | 'devices' | 'cables' | 'network' | 'history' | 'share';
 
+/** What can be printed or saved under 'Share and print'. */
+export type Sheet = 'sign' | 'labels' | 'racks' | 'ports' | 'files';
+
+const asking = (path: string, asks: Record<string, string>): string => {
+  const said = Object.entries(asks).filter(([, x]) => x).map(([name, x]) => `${name}=${encodeURIComponent(x)}`).join('&');
+  return said ? `${path}?${said}` : path;
+};
+
 /**
  * Address of a section of a site, relative to the app (the sample's '/demo' is added by the router).
  * `at` selects something there. `see` lands on the part of the page with that id instead of its top.
  */
-export function siteLink(siteId: string, section: Section = 'rack', at?: Target | null, see = ''): string {
-  const base = `/sites/${encodeURIComponent(siteId)}${section === 'rack' ? '' : `/${section}`}`;
-  const text = at ? targetToText(at) : '';
-  const asks = [text && `at=${encodeURIComponent(text)}`, see && `see=${encodeURIComponent(see)}`].filter(Boolean).join('&');
-  return asks ? `${base}?${asks}` : base;
+export const siteLink = (siteId: string, section: Section = 'rack', at?: Target | null, see = ''): string =>
+  asking(`/sites/${encodeURIComponent(siteId)}${section === 'rack' ? '' : `/${section}`}`, { at: at ? targetToText(at) : '', see });
+
+/** The same for something to print, set up for one rack or device. */
+export const printLink = (siteId: string, sheet: Sheet, at?: Target | null): string =>
+  asking(siteLink(siteId, 'share'), { print: sheet === 'sign' ? '' : sheet, at: at ? targetToText(at) : '' });
+
+/** A whole address to hand to somebody else. `here` is where this page is. A visitor with a code has no page but this one, so theirs stays on it. */
+export function passOn(here: string, to: { siteId: string; section: Section; at: Target }, visiting: boolean): string {
+  const page = here.split(/[?#]/)[0];
+  if (visiting) return asking(page, { at: targetToText(to.at) });
+  const link = siteLink(to.siteId, to.section, to.at);
+  return __DEMO_ONLY__ ? `${here.split('#')[0]}#/demo${link}` : `${page.replace(/\/sites\/.*$/, '')}${link}`;
 }
 
 export function targetToText(t: Target): string {

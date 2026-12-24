@@ -1,13 +1,14 @@
 // Finds anything in a site by name, label, address or port.
 // The words of a site are gathered once per version and remembered, so each key press only takes a few milliseconds.
 import { portsOf, type PortInfo } from './faceplate.ts';
+import { portLight } from './light.ts';
 import { hostTitle, mainIp, modelWords, plainIp } from './live/names.ts';
-import { matchHosts } from './live.ts';
+import { bareJack, matchHosts } from './live.ts';
 import { describeEnd, isPanel, lookup, templateOf, whereIs } from './lookup.ts';
 import { tidyMac } from './make.ts';
 import type { Cable, Device, Rack, SearchHit, Site, SiteLive } from './schema.ts';
 import { farEnd, networkMap, wholeRun, type Run } from './trace.ts';
-import { CABLE_KINDS, DEVICE_KINDS, RACK_KINDS, count, isUsualJacket, jacketName } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, takesPower } from './words.ts';
 
 /* ------------------------------------------------------------------ addresses */
 
@@ -142,10 +143,11 @@ type Field = {
   /** For notes: the full text, to show the piece that matched. */
   long: string;
 };
+type Detail = (live: SiteLive | null) => string;
 type Doc = {
   type: SearchHit['type']; id: string; portId: string; title: string;
-  /** Worked out only for the few that are shown. */
-  detail: () => string;
+  /** Worked out only for the few that are shown, with what the network knows by then. */
+  detail: Detail;
   fields: Field[];
   /** Each as it was written down, in its short spelling, and with every nought for people who type the whole thing. */
   ips: { ip: string; short: string; long: string }[];
@@ -158,7 +160,7 @@ type Index = { docs: Doc[]; gear: Gear[]; words: Set<string> | null };
 
 const field = (worth: Worth, raw: string, why: string | null = null): Field => ({ worth, text: ` ${plain(raw)} `, why, long: worth === 'note' ? raw : '' });
 
-function doc(type: Doc['type'], id: string, title: string, detail: () => string, fields: Field[], more: { portId?: string; ips?: string[]; macs?: string[] } = {}): Doc {
+function doc(type: Doc['type'], id: string, title: string, detail: Detail, fields: Field[], more: { portId?: string; ips?: string[]; macs?: string[] } = {}): Doc {
   const used = fields.filter((f) => f.text.trim());
   return { type, id, portId: more.portId ?? '', title, detail, fields: used, ips: (more.ips ?? []).map((ip) => ({ ip, short: tidyIp(ip) || ip.toLowerCase(), long: plainIp(ip) })), macs: (more.macs ?? []).filter(Boolean), everything: used.map((f) => f.text).join(''), order: 0 };
 }
@@ -167,7 +169,6 @@ function doc(type: Doc['type'], id: string, title: string, detail: () => string,
 const flagFields = ({ status, flag }: Device | Cable): Field[] => [
   field('about', status === 'flagged' ? 'flagged' : '', flag ? `Flagged: ${flag}` : 'Flagged'), field('note', flag, 'Flagged: '),
 ];
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const sentences = (parts: (string | false | undefined)[]): string => parts.filter(Boolean).join('. ');
 const roomName = (site: Site, id: string | null | undefined): string => (id ? lookup(site).room.get(id)?.name ?? '' : '');
 
@@ -186,7 +187,7 @@ function deviceDoc(site: Site, d: Device): Doc {
 function rackDoc(site: Site, r: Rack): Doc {
   const room = roomName(site, r.roomId);
   const kind = RACK_KINDS[r.kind].name;
-  return doc('rack', r.id, r.name, () => cap([room, room ? kind.toLowerCase() : kind, count(r.units, 'unit')].filter(Boolean).join(', ')), [
+  return doc('rack', r.id, r.name, () => capital([room, room ? kind.toLowerCase() : kind, count(r.units, 'unit')].filter(Boolean).join(', ')), [
     field('name', r.name), field('about', `${room} ${kind} rack`), field('note', r.notes, 'Note: '),
   ]);
 }
@@ -205,13 +206,13 @@ function describeRun(site: Site, run: Run): string {
   if (run.end.type === 'loop') return `${near.text}, round in a circle`;
   const far = run.end.type === 'port' || run.end.type === 'open' ? at(run.end.deviceId, run.end.portId) : said(run.end);
   // The end nearest the internet goes first, so the same run always reads the same way.
-  return cap(far.depth < near.depth ? `${far.text} to ${near.text}` : `${near.text} to ${far.text}`);
+  return capital(far.depth < near.depth ? `${far.text} to ${near.text}` : `${near.text} to ${far.text}`);
 }
 
 function cableLooks(c: Cable): string {
   const [main, sort] = CABLE_KINDS[c.kind].split(', ');
   const kind = c.kind === 'other' ? '' : sort ? `${sort} ${main.toLowerCase()}` : main.startsWith('Cat') ? main : main.toLowerCase();
-  return cap([isUsualJacket(c.color) && jacketName(c.color), kind, 'cable'].filter(Boolean).join(' '));
+  return capital([isUsualJacket(c.color) && jacketName(c.color), kind, 'cable'].filter(Boolean).join(' '));
 }
 
 /** One answer for each label on a run. A lead and the wall cable behind it often share a label, and are one thing to the person asking. */
@@ -238,20 +239,32 @@ function cableDocs(site: Site): Doc[] {
   });
 }
 
-function portDetail(site: Site, d: Device, portId: string): string {
+/** 'Core switch port 17', 'Battery backup outlet 3' or 'Core switch power inlet', by what is printed on it: a label somebody gave it is said below. */
+function portTitle(site: Site, d: Device, portId: string): string {
+  const ports = portsOf(templateOf(site, d));
+  const { kind, label } = ports.get(portId) ?? { kind: 'rj45', label: portId };
+  if (!takesPower(kind)) return `${d.name} ${kind === 'outlet' ? 'outlet' : 'port'} ${label}`;
+  return `${d.name} ${[...ports.values()].filter((p) => takesPower(p.kind)).length > 1 ? label : PORT_KINDS[kind].toLowerCase()}`;
+}
+
+function portDetail(site: Site, live: SiteLive | null, d: Device, portId: string): string {
   const note = d.ports[portId];
   const far = farEnd(site, { deviceId: d.id, portId });
   const run = isPanel(d) ? wholeRun(site, { deviceId: d.id, portId }) : far.run;
   const end = far.run.end.type;
-  const goes = !run.cables.length ? 'Nothing plugged in' : isPanel(d) ? describeRun(site, run)
+  const bare = (): string => {
+    const seen = live && !isPanel(d) ? bareJack(site, live, { deviceId: d.id, portId }) : null;
+    return seen?.state === 'seen' ? sentences([seen.title, seen.detail.replace(/\.$/, '')]) : portLight(site, live, d.id, portId).words;
+  };
+  const goes = !run.cables.length ? bare() : isPanel(d) ? describeRun(site, run)
     : end === 'open' ? `${far.title}. ${far.detail}` : `${end === 'port' || end === 'place' ? 'To ' : ''}${[far.title, far.detail].filter(Boolean).join(', ')}`;
-  return sentences([note?.label && `Labelled ${note.label}`, note?.off && 'Turned off', goes]);
+  return sentences([note?.label && `Labelled ${note.label}`, note?.off && run.cables.length > 0 && 'Turned off', goes]);
 }
 
 /** Ports somebody has written something on. Plain ones are found by their device and number in portsAsked(). */
 const notedPorts = (site: Site, d: Device): Doc[] => Object.entries(d.ports).map(([portId, n]) => {
-  const title = `${d.name} port ${portsOf(templateOf(site, d)).get(portId)?.label ?? portId}`;
-  return doc('port', d.id, title, () => portDetail(site, d, portId), [
+  const title = portTitle(site, d, portId);
+  return doc('port', d.id, title, (live) => portDetail(site, live, d, portId), [
     field('name', n.label), field('about', title), field('about', n.vlan && `VLAN ${n.vlan}`, `VLAN ${n.vlan}`), field('note', n.note, 'Note: '),
   ], { portId });
 });
@@ -290,6 +303,9 @@ function inOrder(docs: Doc[]): Doc[] {
   return docs;
 }
 
+/** What people call a socket that isn't for the network, printed on it or not. */
+const sortWord = (p: PortInfo): string => (p.kind === 'outlet' ? 'outlet' : takesPower(p.kind) ? 'power' : '');
+
 const sites = new WeakMap<Site, Index>();
 const lives = new WeakMap<SiteLive, { site: Site; index: Index }>();
 
@@ -304,7 +320,7 @@ function indexOf(site: Site): Index {
     let ports = labels.get(t.id);
     if (!ports) {
       labels.set(t.id, ports = new Map());
-      for (const p of portsOf(t).values()) for (const w of new Set(plain(p.label).split(' '))) ports.set(w, [...(ports.get(w) ?? []), p]);
+      for (const p of portsOf(t).values()) for (const w of new Set([...plain(p.label).split(' '), sortWord(p)])) if (w) ports.set(w, [...(ports.get(w) ?? []), p]);
     }
     return ports.size ? [{ device, name: ` ${plain(device.name)}  ${plain(device.hostname)} `, about: ` ${plain(`${DEVICE_KINDS[device.kind].one} ${device.place.type === 'room' ? whereIs(site, device) : ''}`)} `, ports, order }] : [];
   });
@@ -325,7 +341,7 @@ function liveIndex(site: Site, live: SiteLive): Index {
 
 /* ------------------------------------------------------------------ asking */
 
-type Found = { points: number; order: number; type: SearchHit['type']; id: string; portId: string; title: string; detail: () => string };
+type Found = { points: number; order: number; type: SearchHit['type']; id: string; portId: string; title: () => string; detail: Detail };
 
 /** The part of a note around the word that matched. */
 function snippet(text: string, words: Word[]): string {
@@ -341,9 +357,9 @@ function snippet(text: string, words: Word[]): string {
 /** How well something answers the question. Whole addresses and names first, then words, then bits of words. */
 function judge(d: Doc, q: Query): Found | null {
   const found = (points: number, why: string[] = [], address = ''): Found => ({
-    points, order: d.order, type: d.type, id: d.id, portId: d.portId, title: d.title,
-    detail: () => {
-      const main = d.detail();
+    points, order: d.order, type: d.type, id: d.id, portId: d.portId, title: () => d.title,
+    detail: (live) => {
+      const main = d.detail(live);
       return sentences([main, ...why, !!address && !`${d.title} ${main}`.includes(address) && `${address.includes(':') && d.macs.includes(address) ? 'MAC' : 'IP'} ${address}`]);
     },
   });
@@ -400,8 +416,11 @@ function portsAsked(site: Site, gear: Gear[], q: Query): Found[] {
     const points = named ? (vague ? 650 : 850) : vague ? 640 : said ? 620 : 300;
     for (const p of g.ports.get(label[0].text) ?? []) {
       if (!label.every((w) => g.ports.get(w.text)?.includes(p))) continue;
-      const exact = plain(p.label).split(' ').length === label.length;
-      out.push({ points: exact ? points : points - 70, order: 2e6 + g.order % 1e6 + p.index / 1000, type: 'port', id: g.device.id, portId: p.id, title: `${g.device.name} port ${p.label}`, detail: () => portDetail(site, g.device, p.id) });
+      // Everything has a power socket, so 'power' by itself would bring up the whole site.
+      if (takesPower(p.kind) && !named && !vague) continue;
+      const printed = plain(p.label).split(' ');
+      const exact = printed.length === label.filter((w) => printed.includes(w.text)).length;
+      out.push({ points: exact ? points : points - 70, order: 2e6 + g.order % 1e6 + p.index / 1000, type: 'port', id: g.device.id, portId: p.id, title: () => portTitle(site, g.device, p.id), detail: (live) => portDetail(site, live, g.device, p.id) });
     }
   }
   return out;
@@ -451,15 +470,15 @@ export function searchSites(places: { site: Site; live: SiteLive | null }[], q: 
   if (there.length) return there;
   const asked = parse(q);
   if (!asked) return [];
-  const all = places.map(({ site, live }) => ({ site, indexes: live ? [indexOf(site), liveIndex(site, live)] : [indexOf(site)] }));
-  const ask = (query: Query): { site: Site; f: Found }[] => all.flatMap(({ site, indexes }) => {
+  const all = places.map(({ site, live }) => ({ site, live, indexes: live ? [indexOf(site), liveIndex(site, live)] : [indexOf(site)] }));
+  const ask = (query: Query): { site: Site; live: SiteLive | null; f: Found }[] => all.flatMap(({ site, live, indexes }) => {
     const best = new Map<string, Found>();
     for (const f of indexes.flatMap((ix) => [...ix.docs.flatMap((d) => judge(d, query) ?? []), ...portsAsked(site, ix.gear, query)])) {
       const key = `${f.type} ${f.id} ${f.portId}`;
       const other = best.get(key);
       if (!other || other.points < f.points) best.set(key, f);
     }
-    return [...best.values()].map((f) => ({ site, f }));
+    return [...best.values()].map((f) => ({ site, live, f }));
   });
   let found = ask(asked);
   if (!found.length && !asked.ip && !(asked.hex.length && asked.hexSure)) {
@@ -468,7 +487,7 @@ export function searchSites(places: { site: Site; live: SiteLive | null }[], q: 
     if (!found.length && asked.words.length > 1) found = ask({ ...(spelt ?? asked), settle: true });
   }
   return found.sort((a, b) => b.f.points - a.f.points || a.f.order - b.f.order).slice(0, max)
-    .map(({ site, f }) => ({ siteId: site.id, siteName: site.name, type: f.type, id: f.id, portId: f.portId, title: f.title, detail: f.detail() }));
+    .map(({ site, live, f }) => ({ siteId: site.id, siteName: site.name, type: f.type, id: f.id, portId: f.portId, title: f.title(), detail: f.detail(live) }));
 }
 
 /** Everything in one site that answers `q`, best first. */

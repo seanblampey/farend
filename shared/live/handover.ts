@@ -2,7 +2,7 @@
 import { describeEnd, lookup } from '../lookup.ts';
 import type { Device, Host, Site, SiteLive } from '../schema.ts';
 import { wholeRun } from '../trace.ts';
-import { count, listOf } from '../words.ts';
+import { capital, count, listOf } from '../words.ts';
 import { SILENT } from './match.ts';
 import { hostTitle } from './names.ts';
 import { networkOf } from './network.ts';
@@ -24,7 +24,6 @@ const MOST = 6;
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A number to start a sentence with. */
 const atStart = (n: number): string => NUMBERS[n] ?? n.toLocaleString('en-AU');
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function line(tone: Sentence['tone'], ...parts: Part[]): Sentence {
   const joined: Part[] = [];

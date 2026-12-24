@@ -126,7 +126,7 @@ describe('changing a site', () => {
     const nas = makeDevice({ name: 'Big NAS', kind: 'storage', templateId: 'gen-switch-24-poe', place: { type: 'room', roomId: null, spot: '' } });
     // What comes along with a device goes without saying.
     expect(say([{ op: 'template.put', template: GENERIC[0] }, { op: 'device.add', device: nas }])).toBe('Added Big NAS');
-    expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2)])).toBe('Moved Core switch to unit 2 of Packaging cabinet');
+    expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2)])).toBe('Moved Core switch to unit 2 at the back of Packaging cabinet');
     expect(say([{ op: 'device.add', device: shelf }])).toBe('Added Shelf');
     expect(say([{ op: 'template.put', template: GENERIC[0] }])).toBe(`Updated the equipment type ${GENERIC[0].model}`);
     expect(say([{ op: 'device.add', device: nas }, { op: 'cable.remove', id: 'server-1' }])).toBe('Added Big NAS and removed 1 cable');
@@ -134,7 +134,7 @@ describe('changing a site', () => {
     expect(say([{ op: 'device.add', device: shelf }, into('core', 'rack-pack', 2), into('office-switch', 'rack-pack', 4)])).toBe('Put 2 devices in Packaging cabinet');
     expect(say([into('core', 'rack-main', 10), into('office-switch', 'rack-main', 8)])).toBe('Moved 2 devices in Main rack');
     expect(say([{ op: 'rack.update', id: 'rack-pack', patch: { units: 12 } }, into('core', 'rack-pack', 10), into('office-switch', 'rack-pack', 11)])).toBe('Put 2 devices in Packaging cabinet and made it 12 units tall');
-    expect(say([{ op: 'rack.update', id: 'rack-pack', patch: { units: 12 } }, into('core', 'rack-pack', 10)])).toBe('Moved Core switch to unit 10 of Packaging cabinet');
+    expect(say([{ op: 'rack.update', id: 'rack-pack', patch: { units: 12 } }, into('core', 'rack-pack', 10)])).toBe('Moved Core switch to unit 10 at the back of Packaging cabinet');
     expect(say([{ op: 'rack.update', id: 'rack-main', patch: { units: 27 } }, into('core', 'rack-pack', 2)])).toBe('Moved Core switch and changed Main rack');
     expect(say([into('core', 'rack-main', 10), { op: 'device.update', id: 'till-1', patch: { place: { type: 'room', roomId: null, spot: '' } } }])).toBe('Moved 2 devices');
     expect(say([{ op: 'device.update', id: 'core', patch: { status: 'confirmed' } }, { op: 'device.update', id: 'till-1', patch: { status: 'confirmed' } }])).toBe('Confirmed 2 devices');

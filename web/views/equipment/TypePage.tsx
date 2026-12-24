@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { portsOf } from '../../../shared/faceplate.ts';
 import type { PortGroup, Template } from '../../../shared/schema.ts';
-import { DEVICE_KINDS } from '../../../shared/words.ts';
+import { DEVICE_KINDS, capital } from '../../../shared/words.ts';
 import { useSession } from '../../app/session.tsx';
 import { boxesOf, type Jack } from '../../draw/Face.tsx';
 import { Button, ButtonLink, Fact, Facts, IconButton, Menu, MenuItem, MenuRule, Tape, useTitle } from '../../ui/index.ts';
@@ -24,7 +24,7 @@ const PLAIN: Jack = { plug: null, light: null };
 const SHOWN: Jack = { plug: null, light: null, state: 'followed' };
 const PICKED: Jack = { plug: null, light: null, state: 'selected' };
 const SIDES: { side: Side; name: string }[] = [{ side: 'front', name: 'Front' }, { side: 'rear', name: 'Back' }];
-const paintName = (t: Template): string => t.finish.charAt(0).toUpperCase() + t.finish.slice(1);
+const paintName = (t: Template): string => capital(t.finish);
 
 export function TypePage({ t, browse, mine }: { t: Template; browse: Browse; mine: Mine }) {
   useTitle(fullName(t));

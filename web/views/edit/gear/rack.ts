@@ -1,6 +1,7 @@
 // What the rack window works out: a first name, the usual sizes, where a rack stands in the row, and what a smaller rack would push out.
 import { lookup, templateOf } from '../../../../shared/lookup.ts';
 import type { Op, Rack, RackKind, Room, Site } from '../../../../shared/schema.ts';
+import { capital } from '../../../../shared/words.ts';
 import { changes, readName, tryOut } from './checks.ts';
 import { nextName } from './names.ts';
 import { inOrder } from './spots.ts';
@@ -18,7 +19,7 @@ export function suggestRack(site: Site, kind: RackKind, room: Room | null): stri
   const where = room && !/\b(comms?|cupboard|rack|server|network|data)\b/i.test(room.name) ? room.name : 'Main';
   const name = `${where} ${word}`;
   const taken = site.racks.map((r) => r.name);
-  return taken.some((x) => x.trim().toLowerCase() === name.toLowerCase()) ? nextName(where === 'Main' ? word.charAt(0).toUpperCase() + word.slice(1) : name, taken) : name;
+  return taken.some((x) => x.trim().toLowerCase() === name.toLowerCase()) ? nextName(where === 'Main' ? capital(word) : name, taken) : name;
 }
 
 /** To the right of every other rack. */

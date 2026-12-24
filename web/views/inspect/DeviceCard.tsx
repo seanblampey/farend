@@ -9,6 +9,7 @@ import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
 import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
+import { hasPortList } from '../share/ports/which.ts';
 import { Card, Checked, Find, MoreMenu, useFrame } from './Card.tsx';
 import s from './inspect.module.css';
 import { Fold, Jump, Section } from './parts.tsx';
@@ -52,7 +53,8 @@ export function DeviceCard({ id }: { id: string }) {
   return (
     <Card subject={id} icon={<DeviceIcon kind={d.kind} size={21} />} title={d.name} sub={aboutDevice(site, d)}
       menu={(
-        <MoreMenu of={of} flagged={d.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={() => (cables.length ? setRemoving(true) : void remove())} removeWords="Remove from the record">
+        <MoreMenu of={of} flagged={d.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={() => (cables.length ? setRemoving(true) : void remove())} removeWords="Remove from the record"
+          prints={[hasPortList(site, d) && { sheet: 'ports', words: 'Print a port list' }, cables.length > 0 && { sheet: 'labels', words: 'Print cable labels' }]}>
           <MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'device', id })}>Edit the details</MenuItem>
           {firstFree && <MenuItem icon={<Cable size={16} />} onSelect={() => openEditor({ type: 'cable-new', from: { type: 'port', deviceId: id, portId: firstFree.id, side: 'front' } })}>Connect a cable</MenuItem>}
         </MoreMenu>

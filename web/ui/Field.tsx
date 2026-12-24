@@ -57,14 +57,23 @@ export function Check({ label, hint, ...p }: Omit<InputHTMLAttributes<HTMLInputE
   );
 }
 
+type SegmentsProps<T extends string> = {
+  label: string;
+  /** null when none of them is how things are now. */
+  value: T | null;
+  onChange: (v: T) => void;
+  /** Pressing the one that is chosen already. */
+  onAgain?: () => void;
+  options: { value: T; label: ReactNode; title?: string; disabled?: boolean }[];
+};
 /** Pick one of a few. Works like radio buttons from the keyboard. */
-export function Segments<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; title?: string; disabled?: boolean }[] }) {
+export function Segments<T extends string>({ label, value, onChange, onAgain, options }: SegmentsProps<T>) {
   const name = useId();
   return (
     <div role="radiogroup" aria-label={label} className={s.segments}>
       {options.map((o) => (
         <label key={o.value} className={s.segment} title={o.title}>
-          <input type="radio" name={name} checked={o.value === value} disabled={o.disabled} onChange={() => onChange(o.value)} />
+          <input type="radio" name={name} checked={o.value === value} disabled={o.disabled} onChange={() => onChange(o.value)} onClick={o.value === value ? onAgain : undefined} />
           {o.label}
         </label>
       ))}

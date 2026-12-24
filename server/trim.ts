@@ -8,6 +8,7 @@ import { hostNames, plainIp, plainName } from '../shared/live/names.ts';
 import { lookup, portsOf, templateOf } from '../shared/lookup.ts';
 import { tidyMac } from '../shared/make.ts';
 import type { Cable, CableEnd, Device, Host, Neighbour, Photo, Place, PortNote, Site, SiteLive, SwitchPort, SwitchView, Template } from '../shared/schema.ts';
+import { sha256 } from './sessions.ts';
 
 type Both = { site: Site; live: SiteLive };
 
@@ -132,10 +133,16 @@ function trimLive(site: Site, live: SiteLive, details: boolean, { keys: hidden, 
   const shown = live.hosts.filter((h) => recorded.has(h.key) || (details && !hidden.has(h.key)));
   /** What was hidden before it was written down still answers or doesn't, but whatever else the network said about it stays hidden. */
   const inFull = (k: string): boolean => details && !hidden.has(k);
-  // The usual keys are made from hardware and IP addresses, so each is swapped for the device's id in the record, or for a number.
-  let n = 0;
-  const number = (): string => { do n++; while (device.has(`h${n}`)); return `h${n}`; };
-  const keys = new Map(shown.map((h) => [h.key, recorded.get(h.key) ?? number()]));
+  // The usual keys are made from hardware and IP addresses, so each is swapped for the device's id in the record. Something that
+  // isn't in the record gets one made from its key. It stays the same from visit to visit, so a link never opens another device.
+  const taken = new Set<string>();
+  const madeUp = (k: string): string => {
+    for (let n = 0; ; n++) {
+      const id = `h${sha256(n ? `${k} ${n}` : k).slice(0, 10)}`;
+      if (!device.has(id) && !taken.has(id)) { taken.add(id); return id; }
+    }
+  };
+  const keys = new Map(shown.map((h) => [h.key, recorded.get(h.key) ?? madeUp(h.key)]));
   const key = (k: string): string => keys.get(k) ?? '';
   const known = (k: string): Device | undefined => device.get(recorded.get(k) ?? '');
   const isSecret = (name: string): boolean => words.has(plainName(name));

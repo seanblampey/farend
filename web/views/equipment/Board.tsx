@@ -1,6 +1,6 @@
 // The drawing on the bench. It is the editor: groups of ports are picked up and pulled along it, by mouse, finger or arrow keys.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { DEVICE_KINDS } from '../../../shared/words.ts';
+import { DEVICE_KINDS, capital } from '../../../shared/words.ts';
 import { boxesOf, type Jack } from '../../draw/Face.tsx';
 import s from './bench.module.css';
 import { BigFace } from './BigFace.tsx';
@@ -15,7 +15,6 @@ import { useRoom } from './useRoom.ts';
 
 const HEAD = 24; // the ruler, in pixels
 const PLAIN: Jack = { plug: null, light: null };
-const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** `onOpen` is a press on a group rather than a pull: show its settings. `byKey` when it came from the keyboard, which then belongs there. */
 export function Board({ bench, onOpen }: { bench: Bench; onOpen: (id: string, byKey: boolean) => void }) {
@@ -127,7 +126,7 @@ function Handle({ span: { g, from, to }, strip, height, scale, reach: { least, m
   const spare = Math.min(Math.max(20 / scale - (to - from) / 2, 1.6), 5.5);
   return (
     <g className={s.handle} data-handle={g.id} data-on={on || undefined} data-wrong={wrong || undefined} onPointerDown={start} onPointerMove={move} onPointerUp={(e) => stop(e, true)} onPointerCancel={(e) => stop(e, false)}
-      {...(first ? { role: 'slider', tabIndex: 0, 'aria-label': upper(callIt(g)), 'aria-valuemin': least, 'aria-valuemax': most, 'aria-valuenow': Math.round(from), 'aria-valuetext': `${Math.round(from)} mm from the left edge`, onKeyDown: onKey } : { 'aria-hidden': true })}>
+      {...(first ? { role: 'slider', tabIndex: 0, 'aria-label': capital(callIt(g)), 'aria-valuemin': least, 'aria-valuemax': most, 'aria-valuenow': Math.round(from), 'aria-valuetext': `${Math.round(from)} mm from the left edge`, onKeyDown: onKey } : { 'aria-hidden': true })}>
       <rect x={from - spare} y={0} width={to - from + 2 * spare} height={height} />
       {/* A dark line under the bright one, so it shows on pale paint as well as on black. */}
       {[4, 2].map((px) => <rect key={px} x={from - 1.6} y={0.8} width={to - from + 3.2} height={height - 1.6} rx={1.8} strokeWidth={px / scale} data-line={px === 2 ? 'bright' : 'dark'} />)}

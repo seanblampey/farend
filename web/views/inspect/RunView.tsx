@@ -7,7 +7,7 @@ import { useSite } from '../../app/site.tsx';
 import { endKey, isPanel, lookup, portName, whereIs } from '../../../shared/lookup.ts';
 import type { Cable } from '../../../shared/schema.ts';
 import { networkMap, pathToInternet, type Run } from '../../../shared/trace.ts';
-import { DEVICE_KINDS, leadWords } from '../../../shared/words.ts';
+import { DEVICE_KINDS, capital, leadWords } from '../../../shared/words.ts';
 import { DeviceIcon, Tape } from '../../ui/index.ts';
 import s from './run.module.css';
 
@@ -92,7 +92,7 @@ export function PathView({ deviceId }: { deviceId: string }) {
         const ways = [st.down && `in on port ${portName(site, d.id, st.down)}`, st.up && i < path.stops.length - 1 && `out on port ${portName(site, d.id, st.up)}`].filter(Boolean).join(', ');
         const kind = DEVICE_KINDS[d.kind].one;
         return [
-          <Stop key={d.id} mark={<DeviceIcon kind={d.kind} size={18} />} onClick={i > 0 ? () => select({ type: 'device', id: d.id }) : undefined} detail={i > 0 ? ways.charAt(0).toUpperCase() + ways.slice(1) : kind !== d.name && kind}>{d.name}</Stop>,
+          <Stop key={d.id} mark={<DeviceIcon kind={d.kind} size={18} />} onClick={i > 0 ? () => select({ type: 'device', id: d.id }) : undefined} detail={i > 0 ? capital(ways) : kind !== d.name && kind}>{d.name}</Stop>,
           c && <Lead key={`${d.id}-up`} color={c.color} />,
         ];
       })}

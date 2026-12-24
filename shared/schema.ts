@@ -128,7 +128,7 @@ export const Place = z.discriminatedUnion('type', [
     rackId: Id,
     /** The lowest rack unit it fills. Unit 1 is at the bottom. */
     u: z.int().min(1).max(60),
-    /** Millimetres from the left rail, for small gear sharing a shelf. 0 for full-width gear. */
+    /** Millimetres from the left rail as you stand in front of it, for small gear sharing a shelf. 0 for full-width gear. */
     offset: z.number().min(0).max(1200),
     side: z.enum(['front', 'rear']),
   }),
@@ -549,6 +549,8 @@ export type Probe = z.infer<typeof Probe>;
 
 export const Share = z.object({
   on: z.boolean(),
+  /** There is a code, though it may be turned off. Turning it on again brings back the same one. */
+  made: z.boolean(),
   /** The full address to put in a QR code, or '' while sharing is off. */
   url: z.string(),
   /** Show addresses to people who only have the code. Notes never leave Farend. */

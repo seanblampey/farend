@@ -1,0 +1,25 @@
+/* Paper is white with black words whatever the theme, so the few colour names the drawings use are set again here, for paper only. */
+.paper {
+  --ink: #000000; --ink-2: #2a3133; --ink-3: #4a5557; --line: #c3cac8; --line-2: #7d8886; --sunk: #ffffff;
+  position: relative; overflow: hidden; background: #ffffff; color: var(--ink); color-scheme: light; font-weight: 440; line-height: 1.3; text-align: left;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+
+/* on screen */
+.papers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s5); min-width: 0; }
+.papers:not([data-measured]) { visibility: hidden; }
+.sheet { position: relative; flex: none; margin: 0; overflow: hidden; content-visibility: auto; box-shadow: 0 0 0 1px var(--line-2); }
+.sheet > .paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pick { flex: 1 0 100%; }
+.rest { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s3); color: var(--ink-3); }
+
+/* on paper */
+.printout { display: none; }
+@media print {
+  html:has(.printout) { color-scheme: light; background: #ffffff; }
+  body:has(> .printout) { background: #ffffff; min-height: 0; }
+  body:has(> .printout) > :not(.printout) { display: none; }
+  .printout { display: block; }
+  .printout > .paper { break-inside: avoid; break-after: page; }
+  .printout > .paper:last-child { break-after: auto; }
+}

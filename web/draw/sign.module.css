@@ -1,13 +1,19 @@
-/* Sized by its own width, so it looks the same on screen and on an A5 sheet. */
+/* Sized by its own width, so it looks the same on screen and on an A5 sheet. --one is a hundredth of the part between its margins.
+   Firefox doesn't know that width yet when it lays out a page to print, so whoever prints one says how many millimetres that is. */
 .sheet {
+  --unit: var(--one, 1cqw);
   container-type: inline-size; position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; aspect-ratio: 148 / 210; padding: 8% 8% 0; overflow: hidden;
   background: #fdfefd; color: #15191a; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
-.name { justify-self: stretch; display: grid; gap: 1cqw; font-weight: 780; font-stretch: var(--wide); font-size: 11cqw; line-height: 1; letter-spacing: -0.03em; text-align: left; overflow-wrap: anywhere; }
-.name small { font-size: 5cqw; font-weight: 520; font-stretch: var(--normal); letter-spacing: 0; color: #46524f; }
-.code { width: 80cqw; margin: 2cqw 0; }
-.how { font-size: 5.7cqw; font-weight: 620; line-height: 1.24; max-width: 24ch; }
-.small { margin-top: 3cqw; font-size: 3.7cqw; color: #46524f; }
-.wires { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(8, 1fr); height: 3.4cqw; }
+.name { justify-self: stretch; display: grid; gap: var(--unit); font-weight: 780; font-stretch: var(--wide); font-size: calc(11 * var(--unit)); line-height: 1; letter-spacing: -0.03em; text-align: left; overflow-wrap: anywhere; }
+.name[data-long='yes'] { font-size: calc(8 * var(--unit)); }
+.name[data-long='very'] { font-size: calc(6 * var(--unit)); }
+.name small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: calc(5 * var(--unit)); font-weight: 520; font-stretch: var(--normal); line-height: 1.2; letter-spacing: 0; color: #46524f; }
+.code { width: calc(80 * var(--unit)); margin: calc(2 * var(--unit)) 0; aspect-ratio: 1; }
+.blank { display: grid; place-items: center; padding: calc(7 * var(--unit)); }
+.blank span { display: grid; place-items: center; width: 100%; height: 100%; border: calc(0.6 * var(--unit)) dashed #7d8886; color: #4a5557; font-size: calc(4.4 * var(--unit)); }
+.how { font-size: calc(5.7 * var(--unit)); font-weight: 620; line-height: 1.24; max-width: 24ch; }
+.small { margin-top: calc(3 * var(--unit)); font-size: calc(3.7 * var(--unit)); color: #46524f; }
+.wires { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(8, 1fr); height: calc(3.4 * var(--unit)); }
 .wires i { background: var(--wire); }
-.wires i[data-striped] { background: repeating-linear-gradient(118deg, #e4eae8 0 2.4cqw, var(--wire) 2.4cqw 4.2cqw); }
+.wires i[data-striped] { background: repeating-linear-gradient(118deg, #e4eae8 0 calc(2.4 * var(--unit)), var(--wire) calc(2.4 * var(--unit)) calc(4.2 * var(--unit))); }

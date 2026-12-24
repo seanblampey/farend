@@ -63,6 +63,9 @@ export const PORT_KINDS: Record<PortKind, string> = {
   rj45: 'Network', sfp: 'SFP', qsfp: 'QSFP', fiber: 'Fibre', coax: 'Coax', rj11: 'Phone',
   usb: 'USB', console: 'Console', outlet: 'Power outlet', inlet: 'Power inlet', dc: 'Plug pack socket',
 };
+/** 'Unit 5' from 'unit 5'. */
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Where power comes in: a mains lead, or a plug pack or USB-C lead on small gear. */
 export const takesPower = (k: PortKind | undefined): boolean => k === 'inlet' || k === 'dc';
 export const isPowerPort = (k: PortKind): boolean => k === 'outlet' || takesPower(k);
@@ -107,7 +110,7 @@ export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' 
 /** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out. */
 export function leadWords(k: CableKind, color: string): string {
   const words = `${isUsualJacket(color) ? `${jacketName(color)} ` : ''}${typeWords(k)}`;
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return capital(words);
 }
 
 /** The eight wires of a network cable in T568B order: Farend's mark, and the eight steps of a scan. */

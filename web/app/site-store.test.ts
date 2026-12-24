@@ -15,7 +15,7 @@ vi.mock('../ui/Toast.tsx', () => ({
   unsay: (about: string) => { heard.now = heard.now.filter((m) => m.about !== about); },
 }));
 
-const share: Share = { on: false, url: '', details: false, views: 0 };
+const share: Share = { on: false, made: false, url: '', details: false, views: 0 };
 const live = emptyLive(demoSite().id);
 const LAST = demoLive('2026-03-02T01:00:00.000Z').lastScan!;
 const look: ScanRequest = { targets: ['10.20.0.0/24'], speed: 'normal', services: true, credentialIds: [] };

@@ -1,12 +1,12 @@
 // Keep watch: Farend looks again by itself, with the same choices as the last scan.
 import type { Credential, Watch } from '../../../../shared/schema.ts';
-import { count, listOf } from '../../../../shared/words.ts';
+import { capital, count, listOf } from '../../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { ago, useNow } from '../../../app/time.ts';
 import { Button, Check, Fact, Facts, Select, State, say } from '../../../ui/index.ts';
 import s from './ask.module.css';
 import { useSetWatch } from './useSetWatch.ts';
-import { capital, everyChoices, everyWords, hasFallenBehind } from './watch.ts';
+import { everyChoices, everyWords, hasFallenBehind } from './watch.ts';
 
 export function KeepWatch({ logins }: { logins: Credential[] | null }) {
   const live = useSite((x) => x.live);

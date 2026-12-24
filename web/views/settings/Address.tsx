@@ -1,4 +1,4 @@
-// The address that goes into QR codes on labels and door signs, with a code to try it out.
+// The address that goes into the QR codes on door signs and rack sheets, with a code to try it out.
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { useWide } from '../../app/wide.ts';
@@ -63,7 +63,7 @@ export function Address() {
   );
 
   return (
-    <Section title="Address on QR codes" about={<p>Scanning a label or a door sign opens this address, so it has to be one a phone on your network can reach.</p>}>
+    <Section id="address" title="Address on QR codes" about={<p>Scanning a door sign or a rack sheet opens this address, so it has to be one a phone on your network can reach.</p>}>
       <div className={s.address}>
         <div>
           <div role="radiogroup" aria-label="Address on QR codes" className={s.choices}>

@@ -1,0 +1,58 @@
+.tabs { min-width: 0; }
+.short { display: none; }
+
+/* choices beside the paper they change */
+.bench { display: grid; grid-template-columns: minmax(270px, 330px) minmax(0, 1fr); gap: var(--s5) var(--s7); align-items: start; }
+.options { display: grid; gap: var(--s5); min-width: 0; }
+.group { display: grid; gap: var(--s2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.group > legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: var(--t-small); color: var(--ink-2); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: end; }
+.hint { font-size: var(--t-small); color: var(--ink-3); }
+.wrong { font-size: var(--t-small); font-weight: 560; color: var(--bad); }
+
+.work { display: grid; gap: var(--s4); min-width: 0; }
+.bar {
+  position: sticky; top: var(--bar-h); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4);
+  margin-top: calc(-1 * var(--s3)); padding: var(--s3) 0; background: var(--wall); border-bottom: 1px solid var(--line);
+}
+.barWords { flex: 1 1 260px; display: grid; min-width: 0; }
+.barWords strong { font-weight: 640; }
+.barWords span { font-size: var(--t-small); color: var(--ink-3); }
+
+/* one of two, with a picture or an example of each */
+.choices { display: grid; gap: var(--s2); }
+.choices[data-side] { grid-template-columns: 1fr 1fr; }
+.choice { position: relative; display: grid; gap: 7px; align-content: start; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--r-control); background: var(--sheet); cursor: pointer; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.choice > span { font-weight: 560; line-height: 1.3; }
+.example { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.choice > small { font-size: var(--t-small); color: var(--ink-3); line-height: 1.35; }
+
+.note { display: grid; gap: var(--s2); padding: 12px 14px; border-radius: var(--r-control); background: var(--sunk); color: var(--ink-2); }
+.note[data-tone='look'] { background: var(--slow-wash); color: var(--ink); }
+.note[data-tone='bad'] { background: var(--bad-wash); color: var(--ink); }
+.note strong { font-weight: 640; }
+
+@media (max-width: 940px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .bar { margin: 0 calc(-1 * var(--s4)); padding: 10px var(--s4); border-top: 1px solid var(--line); }
+  .wrong { display: none; } /* the bar right under it says the same */
+}
+@media (max-width: 560px) {
+  /* Five tabs have to fit across a phone. */
+  .tabs > div { display: flex; }
+  .tabs > div > label { flex: 1 1 auto; justify-content: center; padding-inline: 6px; }
+  .long { display: none; }
+  .short { display: inline; }
+  .bar > button { flex: 1 1 auto; }
+}
+
+.fold { border-top: 1px solid var(--line); }
+.fold > button { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; min-height: max(44px, var(--touch)); padding: 0; border: 0; background: none; text-align: left; font-weight: 600; font-size: var(--t-small); color: var(--ink-2); }
+.fold > button:hover { color: var(--ink); }
+.fold > button > svg { color: var(--ink-3); transition: transform var(--quick) var(--in); }
+.fold > button[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.foldBody { display: grid; gap: var(--s3); justify-items: start; padding-bottom: var(--s3); }
+.foldBody > .pair { justify-self: stretch; }

@@ -1,10 +1,11 @@
 // The top of every card, and the bits of a record that work the same for devices and cables.
-import { ChevronLeft, Ellipsis, Flag, Link2, Trash2, X } from 'lucide-react';
+import { ChevronLeft, Ellipsis, Flag, Link2, Printer, Trash2, X } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { Target } from '../../../shared/live.ts';
 import type { Status } from '../../../shared/schema.ts';
+import { useSession } from '../../app/session.tsx';
 import { useCanEdit, useSite } from '../../app/site.tsx';
-import { siteLink, type Section } from '../../app/where.ts';
+import { passOn, printLink, siteLink, type Section, type Sheet } from '../../app/where.ts';
 import { Button, ButtonLink, IconButton, Menu, MenuItem, MenuRule, TextInput, say, writeClipboard } from '../../ui/index.ts';
 import s from './inspect.module.css';
 import { SidePanel, type SheetSize } from './SidePanel.tsx';
@@ -52,15 +53,16 @@ export function Find({ to }: { to: Target }) {
   return zoomTo ? <Button size="small" onClick={() => zoomTo(to)}>Zoom to it</Button> : <ButtonLink size="small" to={siteLink(id, 'rack', to)}>Show in the rack</ButtonLink>;
 }
 
-/** The three-dot menu. `children` go first; flagging, copying a link and removing are the same everywhere. */
-export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, children }: { of: Target; flagged?: boolean; onFlag?: () => void; onRemove?: () => void; removeWords?: string; children?: ReactNode }) {
+type Print = { sheet: Sheet; words: string };
+type MoreMenuProps = { of: Target; flagged?: boolean; onFlag?: () => void; onRemove?: () => void; removeWords?: string; /** What can be printed about it. */ prints?: (Print | false)[]; children?: ReactNode };
+/** The three-dot menu. `children` go first; flagging, copying a link, printing and removing are the same everywhere. */
+export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, prints = [], children }: MoreMenuProps) {
   const id = useSite((x) => x.site.id);
   const canEdit = useCanEdit();
   const { section } = useFrame();
+  const visiting = useSession().backend.mode === 'shared';
   const copy = async () => {
-    const link = siteLink(id, section, of);
-    const base = location.href.split(/[?#]/)[0].replace(/\/sites\/.*$/, '');
-    await writeClipboard(__DEMO_ONLY__ ? `${location.href.split('#')[0]}#/demo${link}` : `${base}${link}`);
+    await writeClipboard(passOn(location.href, { siteId: id, section, at: of }, visiting));
     say('Link copied');
   };
   return (
@@ -68,6 +70,7 @@ export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, children 
       {canEdit && children}
       {canEdit && onFlag && !flagged && <MenuItem icon={<Flag size={16} />} onSelect={onFlag}>Flag it for a look</MenuItem>}
       <MenuItem icon={<Link2 size={16} />} onSelect={() => void copy()}>Copy a link to this</MenuItem>
+      {!visiting && prints.map((p) => p && <MenuItem key={p.sheet} icon={<Printer size={16} />} to={printLink(id, p.sheet, of)}>{p.words}</MenuItem>)}
       {canEdit && onRemove && <><MenuRule /><MenuItem icon={<Trash2 size={16} />} bad onSelect={onRemove}>{removeWords}</MenuItem></>}
     </Menu>
   );

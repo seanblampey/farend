@@ -71,7 +71,7 @@ describe('finding things', () => {
     expect(find('firewall wan').slice(0, 2)).toEqual(['port firewall.wan-1', 'port firewall.wan-2']);
     expect(find('port wan 1 firewall')[0]).toBe('port firewall.wan-1');
     expect(first('panel a 17')).toMatchObject({ type: 'port', id: 'panel-a', portId: 'p-17', detail: 'Core switch port 17 to Taproom access point' });
-    expect(first('core 30').detail).toBe('Nothing plugged in');
+    expect(first('core 30').detail).toBe('Nothing recorded here');
     expect(first('office switch 11').detail).toBe('Stops at Patch panel B port 11. Nothing is recorded past there');
     expect(find('port 17')).toEqual(['port core.lan-17', 'port office-switch.lan-17', 'port pack-switch.lan-17', 'port panel-a.p-17', 'port panel-b.p-17', 'port panel-c.p-17', 'cable lead-core-17']);
   });
@@ -84,7 +84,7 @@ describe('finding things', () => {
   });
   it('finds what people wrote on ports, in notes, and in the other details', () => {
     expect(first('canning crew')).toMatchObject({ type: 'port', id: 'core', portId: 'lan-24', title: 'Core switch port 24' });
-    expect(first('canning crew').detail).toBe('Nothing plugged in. Note: Kept free for the visiting canning crew.');
+    expect(first('canning crew').detail).toBe('Nothing recorded here. Note: Kept free for the visiting canning crew.');
     expect(first('fermentation')).toMatchObject({ id: 'tank-control' });
     expect(first('fermentation').detail).toMatch(/^Brewhouse, Grey box beside tank 6\. Note: .*fermentation/);
     expect(first('SAMPLE-CORE-01')).toMatchObject({ id: 'core', detail: 'Main rack, unit 22. Serial number SAMPLE-CORE-01' });
@@ -94,7 +94,7 @@ describe('finding things', () => {
       { op: 'port.update', deviceId: 'core', portId: 'lan-30', patch: { label: 'Stage box', vlan: 'Guests 40' } },
     ]).site;
     expect(first('sb0042', changed)).toMatchObject({ id: 'printer', detail: 'Office, by the kitchenette. Asset tag SB 0042' });
-    expect(first('stage box', changed)).toMatchObject({ type: 'port', portId: 'lan-30', title: 'Core switch port 30', detail: 'Labelled Stage box. Nothing plugged in' });
+    expect(first('stage box', changed)).toMatchObject({ type: 'port', portId: 'lan-30', title: 'Core switch port 30', detail: 'Labelled Stage box. Nothing recorded here' });
     expect(first('vlan 40', changed)).toMatchObject({ type: 'port', portId: 'lan-30' });
   });
   it('finds racks, rooms, spots and the site itself', () => {

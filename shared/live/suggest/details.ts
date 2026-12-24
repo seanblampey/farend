@@ -4,7 +4,7 @@ import { portsOf } from '../../lookup.ts';
 import { tidyMac } from '../../make.ts';
 import { whyNot } from '../../ops.ts';
 import { DevicePatch, type Device, type Host, type Op, type SwitchView, type Template } from '../../schema.ts';
-import { count, listOf } from '../../words.ts';
+import { capital, count, listOf } from '../../words.ts';
 import { SILENT, matchIsCertain } from '../match.ts';
 import { hasIp, hostnameOf, linkOf, mainIp, modelWords, plainIp, plainName } from '../names.ts';
 import { switchFor } from '../switches.ts';
@@ -84,7 +84,7 @@ const hasBlanks = (d: Device, patch: DevicePatch): boolean =>
 function blankWords(patch: DevicePatch): string {
   return listOf([patch.ip && `its address is ${patch.ip}`, patch.mac && `its hardware address (MAC) is ${patch.mac}`, patch.hostname && `it calls itself ${patch.hostname}`].filter((x): x is string => !!x));
 }
-const sentence = (s: string): string => `${s[0].toUpperCase()}${s.slice(1)}.`;
+const sentence = (s: string): string => `${capital(s)}.`;
 
 function oneBlank({ d, h, patch }: { d: Device; h: Host; patch: DevicePatch }): Suggestion {
   return {

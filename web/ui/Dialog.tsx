@@ -16,14 +16,16 @@ type DialogProps = {
   onSubmit?: () => void;
   /** Clicking outside does nothing, so typed work isn't lost by accident. Escape still closes. */
   keepOpen?: boolean;
+  /** The address already says that it is open, as '/sites?new=1' does, so going back closes it anyway. */
+  inAddress?: boolean;
 };
 
 /** A window over the page. The keyboard goes to its first box, or to whatever has `ref={startHere}`, stays inside, and goes back where it was. */
-export function Dialog({ title, onClose, children, foot, width, onSubmit, keepOpen }: DialogProps) {
+export function Dialog({ title, onClose, children, foot, width, onSubmit, keepOpen, inAddress }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  useModal(ref, (el) => markStart(el, heading.current));
+  useModal(ref, { before: (el) => markStart(el, heading.current), inAddress });
   const inside = (
     <>
       <div className={s.dialogHead}><h2 ref={heading} id={id}>{title}</h2><IconButton icon={<X size={18} />} label="Close" size="small" onClick={onClose} /></div>

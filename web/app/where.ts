@@ -9,7 +9,14 @@ const inHash = (): [path: string, search: string] => {
   const [path, ...search] = location.hash.replace(/^#?\/?/, '').split('?');
   return [`/${path}`, search.join('?')];
 };
-const watchHash = (fn: () => void) => { addEventListener('hashchange', fn); return () => removeEventListener('hashchange', fn); };
+// Everything that shows the address hears of a move together. A browser that tells them one at a time lets the first redraw before the rest know.
+const watching = new Set<() => void>();
+const hashMoved = (): void => { for (const fn of watching) fn(); };
+const watchHash = (fn: () => void) => {
+  if (!watching.size) addEventListener('hashchange', hashMoved);
+  watching.add(fn);
+  return () => { watching.delete(fn); };
+};
 const goInHash = (to: string, { replace = false, state = null }: { replace?: boolean; state?: unknown } = {}): void => {
   const oldURL = location.href;
   history[replace ? 'replaceState' : 'pushState'](state, '', `#${to.startsWith('/') ? to : `/${to}`}`);

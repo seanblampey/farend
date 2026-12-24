@@ -63,7 +63,7 @@ export function NewSite({ taken, onMade, onClose }: { taken: string[]; onMade: (
     try { onMade(await backend.addSite({ name: typed.name.trim(), code: typed.code.trim(), address: typed.address.trim(), starter })); } catch (e) { setRefused(asBackendError(e).message); setBusy(false); }
   };
   return (
-    <Dialog title="Add a site" width={860} keepOpen={!!typed.name.trim()} onClose={onClose} onSubmit={() => void add()}
+    <Dialog title="Add a site" width={860} inAddress keepOpen={!!typed.name.trim()} onClose={onClose} onSubmit={() => void add()}
       foot={<>{refused && <p role="alert" className={s.refused}>{refused}</p>}<Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Add the site</Button></>}>
       <AboutSite typed={typed} onType={(t) => { setTyped(t); if (slip && t.name.trim()) setSlip(null); }} taken={taken} own={own} onOwn={() => setOwn(true)} slip={slip} />
       <fieldset className={s.starters}>

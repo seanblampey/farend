@@ -1,7 +1,7 @@
 // Which page shows at which address.
 import { Component, Suspense, lazy, useEffect, useMemo, type ComponentType, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
-import { Button, ButtonLink, Empty, Toasts, Waiting } from '../ui/index.ts';
+import { Button, ButtonLink, Empty, Toasts, Waiting, moveOn } from '../ui/index.ts';
 import type { Backend } from './backend.ts';
 import { createHttpBackend, createSharedBackend } from './http-backend.ts';
 import { SessionProvider, useSession } from './session.tsx';
@@ -33,7 +33,7 @@ let http: Backend | undefined;
 
 export function App() {
   return (
-    <Router hook={useWhere}>
+    <Router hook={useWhere} aroundNav={moveOn}>
       <Fence>
         <Suspense fallback={<Waiting>Opening</Waiting>}>
           <Switch>

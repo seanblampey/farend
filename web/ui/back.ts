@@ -1,0 +1,84 @@
+// Going back while a window is open closes the window and leaves the page alone, as an Android phone does by itself. The same goes for a card
+// that covers the page on a phone. For that, each of them has a place of its own in the browser's history, with the address of the page under it.
+// Nothing else has to know about those places: moving to another page with `go` works as if they weren't there.
+type Past = Pick<History, 'state' | 'pushState' | 'replaceState' | 'go'>;
+type Move = (to: string, o?: { replace?: boolean; state?: unknown }) => void;
+type Means = { past: Past; address: () => string; later: (fn: () => void, ms?: number) => void };
+
+/** Longer than any browser takes to go back one step. */
+const PATIENCE = 1000;
+
+export function createBack({ past, address, later }: Means) {
+  /** How to close what is open, the top one last. Cards are always under windows. */
+  let open: { close: () => void; isCard: boolean }[] = [];
+  /** Between asking the browser to go back and hearing that it has. Anything that moves to another page waits for that. */
+  let isReturning = false;
+  let waiting: (() => void)[] = [];
+  /** The address of the page under the windows, and what it has become while they were open. */
+  let under = '';
+  let moved: ((n: number) => void) | null = null;
+  const places = (): number => (past.state as { window?: number } | null)?.window ?? 0;
+  if (places()) past.replaceState(null, ''); // the page was loaded again, and its windows are gone
+
+  const arrive = (): void => {
+    isReturning = false;
+    const n = places();
+    if (n || address() === under) moved?.(n);
+    if (!n) moved = null;
+    for (const move of waiting.splice(0)) move();
+  };
+  const goBack = (by: number): void => {
+    isReturning = true;
+    past.go(-by);
+    later(() => { if (isReturning) arrive(); }, PATIENCE);
+  };
+  /** Makes the browser's history match what is open. */
+  const settle = (): void => {
+    if (isReturning) return;
+    const n = places();
+    if (open.length > n) {
+      if (!n) under = address();
+      // A browser that has had enough of this just goes back in its own way.
+      try { for (let i = n + 1; i <= open.length; i++) past.pushState({ window: i }, ''); } catch { /* nothing else depends on it */ }
+    } else if (open.length < n) goBack(n - open.length);
+  };
+  return {
+    settle,
+    /** Something has opened. `close` is called when somebody goes back. Gives back what to call once it has closed, however that came about. */
+    opens(close: () => void, isCard = false): () => void {
+      const it = { close, isCard };
+      open = [...open, it].sort((a, b) => Number(b.isCard) - Number(a.isCard));
+      later(settle); // by then, one that opens in place of another counts as the same
+      return () => { open = open.filter((x) => x !== it); later(settle); };
+    },
+    /** The browser has gone back, or forward. */
+    popped(): void {
+      const wasAsked = isReturning;
+      const gone = open.slice(places());
+      arrive();
+      if (!wasAsked) for (const { close } of gone.reverse()) close();
+      later(settle);
+    },
+    /** Moves to another page. `move` is what does it. */
+    go(move: Move, to: string, o: { replace?: boolean; state?: unknown } = {}): void {
+      const n = isReturning ? 0 : places();
+      if (isReturning || (moved && !o.replace)) waiting = [...waiting, () => move(to, o)];
+      if (isReturning) return;
+      if (!n) move(to, o);
+      else if (o.replace) { moved = (places) => move(to, places ? { replace: true, state: { window: places } } : o); moved(n); }
+      else if (moved) goBack(n); // the page under the windows gets its new address first
+      else move(to, { ...o, replace: true }); // it takes the window's place
+    },
+  };
+}
+
+/** The one for this page. In a frame on somebody else's page there is none, because going back there is that page's business. */
+const back = typeof window !== 'undefined' && self === top
+  ? createBack({ past: history, address: () => location.href, later: (fn, ms) => { setTimeout(fn, ms); } })
+  : null;
+if (back) addEventListener('popstate', back.popped, { capture: true }); // before the router hears of it
+
+/** Tells that a window or a card has opened over the page, and how to close it when somebody goes back. Call what it gives back once that has closed. */
+export const opensOver = (close: () => void, what: 'window' | 'card' = 'window'): (() => void) => back?.opens(close, what === 'card') ?? (() => {});
+/** For the router's `aroundNav`. */
+export const moveOn = (move: Move, to: string, o?: { replace?: boolean; state?: unknown }): void => { if (back) back.go(move, to, o); else move(to, o); };

@@ -2,7 +2,7 @@
 import { Boxes, ChevronsUpDown, CircleHelp, EllipsisVertical, FlaskConical, History, List, LogOut, Map as MapIcon, Moon, Pencil, Plus, QrCode, Radar, RotateCcw, Search, Server, Settings, Sun, SunMoon, UserRound } from 'lucide-react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { openEditor, useEditor } from '../views/edit/open.ts';
+import { closeEditor, openEditor, useEditor } from '../views/edit/open.ts';
 import type { SiteCard } from '../../shared/schema.ts';
 import { Button, CableIcon, Dialog, IconButton, Key, Logo, Mark, Menu, MenuItem, MenuRule, MenuTitle, RackIcon, State, Tip, startHere } from '../ui/index.ts';
 import { keyText, useKeys } from './keys.ts';
@@ -50,6 +50,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const [helping, setHelping] = useState(false);
   const toCheck = useSuggestions().length;
   const editing = useEditor() !== null;
+  useEffect(() => closeEditor, []); // a window belongs to the site it was opened on
   useScanNews(section);
   useKeys({
     'mod+k': () => setSearching(true), '/': () => setSearching(true), 'shift+?': () => setHelping(true), '?': () => setHelping(true),

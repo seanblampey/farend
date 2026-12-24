@@ -1,10 +1,12 @@
 // Shows whatever is selected, on any page of a site. With nothing selected it says how the site is doing.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Target } from '../../../shared/live.ts';
 import { lookup, portName } from '../../../shared/lookup.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
 import { useSelectionInAddress, useSite } from '../../app/site.tsx';
 import { sameTarget, type Section } from '../../app/where.ts';
+import { useWide } from '../../app/wide.ts';
+import { opensOver } from '../../ui/index.ts';
 import { CableCard } from './CableCard.tsx';
 import { FrameContext } from './Card.tsx';
 import { DeviceCard } from './DeviceCard.tsx';
@@ -56,6 +58,14 @@ export function Inspector({ section, size, onSize, zoomTo }: InspectorProps) {
     back: last ? { label: targetName(site, live, last), go: () => { returning.current = true; select(last); } } : null,
     close: selected ? () => select(null) : null,
   };
+  // On a phone a card covers the page, so going back closes it, or goes back to the card it was opened from.
+  const goBack = useRef<(() => void) | null>(null);
+  goBack.current = frame.back?.go ?? frame.close;
+  const covers = useWide() || !selected ? 0 : trail.length + 1;
+  useLayoutEffect(() => {
+    const closed = Array.from({ length: covers }, () => opensOver(() => goBack.current?.(), 'card'));
+    return () => { for (const c of closed) c(); };
+  }, [covers]);
   const t = selected;
   return (
     <FrameContext value={frame}>

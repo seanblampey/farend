@@ -1,14 +1,20 @@
 // Windows that cover the page. The browser switches off everything outside the top one, so anything that has to work
 // while one is open, such as a message with an Undo button, has to be shown inside it.
 import { useLayoutEffect, useSyncExternalStore, type RefObject } from 'react';
+import { opensOver } from './back.ts';
 
 let open: HTMLDialogElement[] = [];
 const watchers = new Set<() => void>();
 const set = (list: HTMLDialogElement[]): void => { open = list; for (const w of watchers) w(); };
 const watch = (fn: () => void) => { watchers.add(fn); return () => { watchers.delete(fn); }; };
 
-/** Opens a `<dialog>` over the page for as long as it is on screen. */
-export function useModal(ref: RefObject<HTMLDialogElement | null>, before?: (el: HTMLDialogElement) => void): void {
+type HowModal = {
+  before?: (el: HTMLDialogElement) => void;
+  /** The address already says that it is open, so going back closes it anyway. */
+  inAddress?: boolean;
+};
+/** Opens a `<dialog>` over the page for as long as it is on screen. Going back closes it the way Escape does. */
+export function useModal(ref: RefObject<HTMLDialogElement | null>, { before, inAddress }: HowModal = {}): void {
   // Before React takes the window off the page: only a window that is still there gives the keyboard back when it closes.
   useLayoutEffect(() => {
     const el = ref.current;
@@ -17,8 +23,9 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, before?: (el:
     // As when somebody gets to a box with the Tab key: what they type takes the place of what is there.
     if (document.activeElement instanceof HTMLInputElement && el.contains(document.activeElement)) document.activeElement.select();
     set([...open, el]);
-    return () => { set(open.filter((x) => x !== el)); el.close(); };
-  }, [ref]); // `before` only matters on the way in
+    const closed = inAddress ? undefined : opensOver(() => { el.dispatchEvent(new Event('cancel', { cancelable: true })); });
+    return () => { set(open.filter((x) => x !== el)); el.close(); closed?.(); };
+  }, [ref]); // the rest only matters on the way in
 }
 
 /** With a finger, going to a box brings up a keyboard that covers half the window, so there the box waits to be touched. */

@@ -16,7 +16,7 @@ import { Inspector } from './Inspector.tsx';
 
 const NOW = Date.parse('2026-12-01T09:30:00.000Z');
 const open = vi.hoisted(() => ({ site: null as unknown, live: null as unknown, selected: null as unknown, role: 'editor' as string, mode: 'server' as string }));
-vi.mock('../../app/wide.ts', () => ({ useWide: () => true, useNarrow: () => false }));
+vi.mock('../../app/wide.ts', () => ({ useWide: () => true, useBeside: () => true, useNarrow: () => false }));
 vi.mock('../../app/time.ts', async (original) => ({ ...(await original<object>()), useNow: () => NOW }));
 vi.mock('../../app/session.tsx', () => ({ useSession: () => ({ backend: { photoUrl: () => 'photo.jpg', mode: open.mode }, can: () => open.role !== 'viewer' }), asBackendError: (e: unknown) => e }));
 vi.mock('../../app/site.tsx', () => ({

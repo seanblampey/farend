@@ -1,4 +1,5 @@
-.page { position: relative; height: calc(100dvh - var(--bar-h) - var(--below)); min-height: 320px; overflow: hidden; isolation: isolate; }
+/* The map goes all the way to the edges of a phone on its side. What is over it doesn't. */
+.page { margin: 0 calc(-1 * var(--notch-r)) 0 calc(-1 * var(--notch-l)); position: relative; height: calc(100dvh - var(--bar-h) - var(--below)); min-height: 320px; overflow: hidden; isolation: isolate; }
 .map { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
 .map[data-over] { cursor: pointer; }
 .map[data-holding] { cursor: grabbing; }
@@ -6,7 +7,7 @@
 .taste { width: 264px; margin-left: -3px; fill: none; stroke: var(--line-2); stroke-width: 2; stroke-linecap: round; }
 
 /* controls under the map */
-.controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); display: grid; justify-items: start; gap: var(--s2); max-width: calc(100% - 392px - 3 * var(--s4)); }
+.controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); display: grid; justify-items: start; gap: var(--s2); max-width: calc(100% - var(--aside) - 2 * var(--s4)); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 7px 8px 7px 12px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); }
 .lights { display: flex; align-items: center; gap: 9px; margin-right: var(--s2); }
 .lightsWord { min-width: 4.6em; font-weight: 560; font-size: var(--t-small); }
@@ -47,7 +48,7 @@
 .noteActions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 10px; }
 
 /* the same thing as a list */
-.list { position: absolute; inset: 0; overflow: auto; padding: var(--s5) var(--s5) 110px; background: var(--wall); }
+.list { position: absolute; inset: 0; overflow: auto; padding: var(--s5) var(--s5) 110px; scroll-padding: var(--s5) 0 84px; background: var(--wall); }
 .list > * { max-width: 860px; margin-inline: auto; }
 .list h2 { margin-top: var(--s6); margin-bottom: var(--s2); padding-top: var(--s5); border-top: 1px solid var(--line); font-size: var(--t-lead); }
 .list ul ul { margin-left: 15px; padding-left: 14px; border-left: 1px solid var(--line); }
@@ -63,9 +64,20 @@
 @media (max-width: 1179px) { .bar { gap: 4px; } .lights { margin-right: 4px; } }
 @media (max-width: 1000px) { .zoom { display: none; } }
 @media (max-width: 940px) {
-  .controls { left: var(--s3); right: var(--s3); bottom: calc(var(--low) + 10px); max-width: none; transition: opacity var(--quick) ease; }
+  .page { min-height: 0; }
+  .controls { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); bottom: calc(var(--low) + 10px); max-width: none; transition: opacity var(--quick) ease; }
   .bar { flex-wrap: nowrap; padding: 4px 6px 4px 9px; gap: 4px; }
-  .find { left: var(--s3); top: var(--s3); width: calc(100% - 2 * var(--s3)); }
-  .note { left: var(--s3); right: var(--s3); top: var(--s3); max-width: none; }
-  .list { padding: var(--s4) var(--s3) calc(var(--low) + 90px); }
+  .find { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); top: var(--s3); width: auto; }
+  .note { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); top: var(--s3); max-width: none; }
+  .list { padding: var(--s4) max(var(--s3), var(--notch-r)) calc(var(--low) + 90px) max(var(--s3), var(--notch-l)); scroll-padding: var(--s4) 0 calc(var(--low) + 76px); }
 }
+/* One row on the narrowest phones too. */
+@media (max-width: 374px), (min-width: 640px) and (max-width: 700px) and (max-height: 480px) {
+  .bar { flex-wrap: wrap; gap: 2px; padding: 4px 5px; }
+  .bar [role='radiogroup'] label { padding-inline: var(--s2); }
+}
+@media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
+  .find { right: auto; width: 340px; }
+  .page:has(aside) .controls { right: calc(var(--aside) + var(--s3)); }
+}
+@media (min-width: 941px), (min-width: 640px) and (max-height: 480px) { .page:has(aside) .list { padding-right: calc(var(--aside) + var(--s4)); } }

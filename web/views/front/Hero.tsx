@@ -16,6 +16,8 @@ import { between, smooth, useOnScroll } from './scroll.ts';
 const PORT = { deviceId: 'core', portId: 'lan-17' };
 const HOME: View3D = { type: 'home' };
 const CLOSE: View3D = { type: 'lead', ...PORT };
+/** The words are beside the rack, and not above it as on a phone held upright. The style sheet says the same. */
+const sideBySide = matchMedia('(min-width: 861px), (min-width: 640px) and (max-height: 480px)');
 
 /** 0 the whole rack, 1 one lead, 2 lights off, 3 scrolled past. */
 type Step = 0 | 1 | 2 | 3;
@@ -66,9 +68,9 @@ export function Hero({ site, live, buttons }: { site: Site; live: SiteLive; /** 
     where.current = t;
     const next: Step = box.bottom < viewport * 0.4 ? 3 : t < 0.18 ? 0 : t < 0.58 ? 1 : 2;
     if (next !== step) { setStep(next); setFlipped(false); }
-    // On a phone the rack stands below the words, so it starts where the longest of them ends.
+    // Beside the words, or below them on a phone, so either way it starts where the longest of them ends.
     const words = opening.current;
-    const p = innerWidth > 860 || !words ? { top: 76, right: innerWidth * 0.05, bottom: 28, left: innerWidth * 0.47 }
+    const p = sideBySide.matches || !words ? { top: 76, right: innerWidth * 0.05, bottom: 28, left: Math.max(innerWidth * 0.47, words ? words.offsetLeft + words.offsetWidth : 0) }
       : { top: words.offsetTop + words.offsetHeight + 20, right: 14, bottom: 24, left: 14 };
     if (p.left !== padding?.left || p.top !== padding.top) setPadding(p);
     place(t);

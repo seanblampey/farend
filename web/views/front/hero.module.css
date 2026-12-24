@@ -7,10 +7,10 @@
 .leader[data-on] { opacity: 1; }
 .leader path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 
-.top { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s4) max(var(--s5), calc((100vw - 1320px) / 2)); }
+.top { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s4) max(var(--s5), var(--notch-l), var(--notch-r), calc((100vw - 1320px) / 2)); }
 
 .words {
-  position: absolute; z-index: 2; left: max(var(--s7), calc((100vw - 1320px) / 2)); top: 50%; width: min(40vw, 580px); display: grid; gap: var(--s5);
+  position: absolute; z-index: 2; left: max(var(--s7), var(--notch-l), calc((100vw - 1320px) / 2)); top: 50%; width: min(40vw, 580px); display: grid; gap: var(--s5);
   opacity: 0; visibility: hidden; transform: translateY(calc(-50% + 14px)); transition: opacity var(--steady) ease, transform var(--steady) var(--in), visibility 0s var(--steady);
 }
 .words[data-on] { opacity: 1; visibility: visible; transform: translateY(-50%); transition-delay: 90ms, 90ms, 0s; }
@@ -25,13 +25,26 @@
 .callout .light { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 560; font-size: 1.0625rem; }
 .switchRow { display: flex; align-items: center; gap: var(--s5); }
 
-@media (max-width: 860px) {
+/* A phone held upright, where the rack stands below the words. `sideBySide` in Hero.tsx is every other screen. */
+@media (max-width: 639px), (max-width: 860px) and (min-height: 481px) {
   .track { height: 400vh; }
-  .top { padding: var(--s3) var(--s4); }
-  .words { left: var(--s4); right: var(--s4); width: auto; top: 76px; transform: translateY(14px); gap: var(--s4); }
+  .top { padding: var(--s3) max(var(--s4), var(--notch-r)) var(--s3) max(var(--s4), var(--notch-l)); }
+  .words { left: max(var(--s4), var(--notch-l)); right: max(var(--s4), var(--notch-r)); width: auto; top: 76px; transform: translateY(14px); gap: var(--s4); }
   .words[data-on] { transform: none; }
   .words h1 { font-size: clamp(2.5rem, 12.4vw, 4rem); }
   .flat { inset: var(--below-words) 6vw auto; }
   .callout { padding: var(--s4); }
 }
 @media (max-height: 640px) and (min-width: 861px) { .words h1 { font-size: clamp(2.5rem, 4.6vw, 3.75rem); } .words { gap: var(--s4); } }
+/* A phone on its side has little height for any of it. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .words { left: max(var(--s5), var(--notch-l)); width: 46vw; gap: var(--s3); }
+  .words h1 { font-size: 2.125rem; line-height: 1; }
+  .words h2 { font-size: 1.75rem; }
+  .words p { max-width: 36ch; font-size: 1rem; line-height: 1.4; }
+  .callout { padding: var(--s4); gap: var(--s2); }
+  .callout .port, .callout .light { font-size: 1rem; }
+  .switchRow { gap: var(--s4); }
+  .buttons { gap: var(--s2); }
+  .buttons > * { min-height: 44px; padding-inline: var(--s4); font-size: 1rem; }
+}

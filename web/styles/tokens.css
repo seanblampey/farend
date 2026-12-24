@@ -89,6 +89,18 @@
   --z-toast: 40;
 
   --touch: 34px;
+
+  /* how far the camera and the round corners of a phone on its side come into the page */
+  --notch-l: env(safe-area-inset-left, 0px);
+  --notch-r: env(safe-area-inset-right, 0px);
+
+  /* the card that stands beside a page: how wide it is, and how much of the right side it takes up */
+  --card: 392px;
+  --aside: calc(var(--card) + var(--s4));
+}
+/* A phone on its side has width to spare but no height, so the card stands beside the page there as well. `useBeside` in app/wide.ts says the same. */
+@media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
+  :root { --card: clamp(320px, 42vw, 340px); --aside: calc(var(--card) + var(--notch-r)); }
 }
 
 :root[data-theme='dark'] {

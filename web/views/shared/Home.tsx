@@ -8,7 +8,7 @@ import type { Device, SearchHit } from '../../../shared/schema.ts';
 import { DEVICE_KINDS, capital, count, isRackBit } from '../../../shared/words.ts';
 import { useSite } from '../../app/site.tsx';
 import { siteLink } from '../../app/where.ts';
-import { useWide } from '../../app/wide.ts';
+import { useBeside } from '../../app/wide.ts';
 import { CableIcon, DeviceIcon, JackIcon, RackIcon, SearchInput } from '../../ui/index.ts';
 import { Row } from '../inspect/parts.tsx';
 import { SidePanel, type SheetSize } from '../inspect/SidePanel.tsx';
@@ -24,7 +24,7 @@ export function Home({ rackId, lost, touch, q, onQ, size, onSize, field }: HomeP
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
   const select = useSite((x) => x.select);
-  const wide = useWide();
+  const beside = useBeside();
   const rack = lookup(site).rack.get(rackId ?? '');
   const hint = useMemo(() => searchHint(site), [site]);
   const text = useDeferredValue(q.trim());
@@ -50,7 +50,7 @@ export function Home({ rackId, lost, touch, q, onQ, size, onSize, field }: HomeP
       <form role="search" className={s.finder} onSubmit={(e) => { e.preventDefault(); open(hits[0]); }} onKeyDown={step}>
         <SearchInput ref={field} label="Search this site" placeholder={hint} value={q} enterKeyHint="search"
           onFocus={rise} onClick={rise} onChange={(e) => { onQ(e.target.value); rise(); }} onKeyDown={(e) => { if (e.key === 'Escape' && !q) { e.preventDefault(); e.currentTarget.blur(); onSize('peek'); } }} />
-        {!wide && size !== 'full' && <p className={s.or}>{rack ? 'or tap a port on the rack' : 'or pick something from the list'}</p>}
+        {!beside && size !== 'full' && <p className={s.or}>{rack ? 'or tap a port on the rack' : 'or pick something from the list'}</p>}
       </form>
     )}>
       <div ref={body} className={s.home} onKeyDown={step}>

@@ -10,12 +10,12 @@ import { followedCables } from '../../app/site-store.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff } from '../../app/theme.ts';
 import { targetToText } from '../../app/where.ts';
-import { useWide } from '../../app/wide.ts';
+import { notch, useBeside, useWide } from '../../app/wide.ts';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
 import type { Hover3D, View3D } from '../../three/types.ts';
 import { Button, Empty, IconButton, Menu, MenuItem, RackIcon, Segments, State, useTitle } from '../../ui/index.ts';
-import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
+import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from '../rack/HoverCard.tsx';
 import { jackFor, viewOf } from '../rack/views.ts';
 import { Bar, Lights, ViewOnly } from './Bar.tsx';
@@ -30,7 +30,7 @@ import { useFocusAlong } from './useFocusAlong.ts';
 const canHover = matchMedia('(hover: hover)');
 const fingers = matchMedia('(pointer: coarse)');
 type Angle = 'home' | 'front' | 'back';
-/** A phone on its side. There the rack gets the full height, and what sits over it moves to the sides. */
+/** One of the smallest phones on its side. There the rack gets the full height, and what sits over it moves to the sides. */
 const SHORT = 420;
 
 /** `stale` says since when there has been no news, or nothing while all is well. */
@@ -43,6 +43,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const shownRack = useSite((x) => x.rackId);
   const { select, setLights, showRack } = store.getState();
   const wide = useWide();
+  const beside = useBeside();
   const touch = fingers.matches;
   const l = lookup(site);
   const racks = useMemo(() => racksInOrder(site), [site]);
@@ -119,9 +120,9 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   // The sheet can only be measured once it is on the page, and it is another height when the phone is turned.
   const [, measure] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => { measure(); addEventListener('resize', measure); return () => removeEventListener('resize', measure); }, []);
-  const low = wide ? 0 : size === 'full' ? sheetHeights().peek : sheetHeights()[size];
+  const low = beside ? 0 : size === 'full' ? sheetHeights().peek : sheetHeights()[size];
   const top = clear ? clear + (wide ? 32 : 24) : 16;
-  const padding: Padding = wide ? { top, right: PANEL_WIDTH + 40, bottom: 76, left: 24 } : innerHeight <= SHORT ? { top: 10, right: 14, bottom: low + 10, left: 14 } : { top, right: 14, bottom: low + 64, left: 14 };
+  const padding: Padding = wide ? { top, right: asideWidth() + 24, bottom: 76, left: 24 } : beside ? { top: 12, right: asideWidth() + 12, bottom: 76, left: 12 + notch() } : innerHeight <= SHORT ? { top: 10, right: 14, bottom: low + 10, left: 14 } : { top, right: 14, bottom: low + 64, left: 14 };
   const zoomed = view.type === 'port' || view.type === 'device';
   const near = zoomed && (!wide || touch);
   const standing: Angle | null = (flat ? near : zoomed) ? null : !flat ? angle : side === 'rear' ? 'back' : 'front';
@@ -140,7 +141,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
               label={`${rack.name} in 3D. The list beside it says the same.`} onPick={(p) => pick(pickToTarget(p))} onHover={(h) => setHover(canHover.matches ? h : null)}
               onFlat={() => { setFlat(true); setAngle((a) => (a === 'home' ? 'front' : a)); }}
               flat={<FlatRack rackId={rack.id} side={side} selected={near && spot ? spot : marked} followed={followed} near={near} padding={padding} onPick={pick} />} /></div>
-            {hover && !flat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={false} />}
+            {hover && !flat && room && <HoverCard hover={hover} width={room.width - (beside ? asideWidth() : 0)} height={room.height} connecting={false} />}
             <div ref={strip} className={s.top}>
               {racks.length > 1 && <Racks racks={racks} current={rack.id} sign={sign?.id} onPick={goTo} />}
               {sign && sign.id !== rack.id && <div className={s.away}><p>Not the rack you scanned</p>{wide && <Button size="small" icon={<Undo2 size={15} />} onClick={() => goTo(sign.id)}>Back to {sign.name}</Button>}</div>}

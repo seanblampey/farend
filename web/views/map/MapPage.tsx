@@ -3,10 +3,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useKeys } from '../../app/keys.ts';
 import { useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff, useReducedMotion } from '../../app/theme.ts';
-import { useWide } from '../../app/wide.ts';
+import { notch, useBeside, useWide } from '../../app/wide.ts';
 import { messagesAbove, useTitle } from '../../ui/index.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
-import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
+import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { boxesFor } from './aim.ts';
 import { Answer, Controls, type By } from './Controls.tsx';
 import { Drawing, type Scene } from './drawing/Drawing.tsx';
@@ -20,7 +20,7 @@ import s from './map.module.css';
 import { usePanZoom } from './move/usePanZoom.ts';
 import { bringIn, centred, clearOf, firstView, fitView, NEAR, type Pad, type Size, type View } from './move/view.ts';
 import { Note, Nothing } from './Note.tsx';
-import { Outline, reach, wayOf } from './Outline.tsx';
+import { bringUp, Outline, reach, wayOf } from './Outline.tsx';
 import { usePrintout } from './paper/usePrintout.tsx';
 import type { Box } from './plan/flat.ts';
 import { wiringOf } from './plan/wiring.ts';
@@ -50,6 +50,7 @@ function Workspace() {
   const lights = useSite((x) => x.lights);
   const { select, setLights } = store.getState();
   const wide = useWide();
+  const beside = useBeside();
   const still = useReducedMotion();
   const type = useTypeface();
   useLightsOff(!lights);
@@ -67,7 +68,7 @@ function Workspace() {
   const [current, setCurrent] = useState<string | null>(null);
 
   const w = wiringOf(site);
-  const drawn = usePlan(site, by, wide ? 'wide' : 'tall');
+  const drawn = usePlan(site, by, beside ? 'wide' : 'tall');
   const plan = drawn ?? NO_PLAN;
   const asList = listed || !drawn;
   const light = useMemo(() => { const all = new Map([...w.things.values()].map((t) => [t.id, lightOf(site, live, w, t).light])); return (id: string) => all.get(id) ?? 'off'; }, [site, live, w]);
@@ -75,11 +76,11 @@ function Workspace() {
 
   const chosen = useMemo(() => followTarget(site, w, selected), [site, w, selected]);
   const open = selected !== null && selected.type !== 'site';
-  const low = wide || !open ? 0 : size === 'full' ? 86 : sheetHeights()[size];
+  const low = beside || !open ? 0 : size === 'full' ? 86 : sheetHeights()[size];
   const bar = useRef<HTMLDivElement | null>(null);
   const onBar = useCallback((el: HTMLDivElement | null) => { bar.current = el; return messagesAbove(el); }, []);
   /** What the panel, the sheet and the controls cover. The controls grow when there is an answer over them, so they are measured each time. */
-  const pad = (): Pad => { const under = bar.current?.offsetHeight ?? 50; return wide ? { top: 24, right: open ? PANEL_WIDTH + 24 : 24, bottom: under + 34, left: 24 } : { top: 18, right: 14, bottom: low + under + 22, left: 14 }; };
+  const pad = (): Pad => { const under = bar.current?.offsetHeight ?? 50; return wide ? { top: 24, right: open ? asideWidth() + 8 : 24, bottom: under + 34, left: 24 } : { top: 18, right: beside && open ? asideWidth() + 6 : 14, bottom: low + under + 22, left: 14 + notch() }; };
 
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -90,7 +91,7 @@ function Workspace() {
     return n ? clearOf({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }, [...plan.things.values(), ...plan.headings.map((h) => ({ ...h, h: 30 }))], pad(), see) : see(pad());
   };
   const start = (room: Size): View => clear((p) => bringIn(firstView(plan, room, p, !wide), boxesFor(plan, w, chosen.hit, chosen), room, p));
-  const hover = useHover((at) => { const v = pz.mover()?.view(); return v ? spotAt(scene, v, at.x, at.y, false) : null; }, wide && open ? PANEL_WIDTH : 0);
+  const hover = useHover((at) => { const v = pz.mover()?.view(); return v ? spotAt(scene, v, at.x, at.y, false) : null; }, beside && open ? asideWidth() : 0);
   const pz = usePanZoom(box, {
     map: plan, pad, still, first: start,
     onHover: (at) => { box.current?.toggleAttribute('data-over', hover.onHover(at) !== null); },
@@ -133,13 +134,16 @@ function Workspace() {
   }, [selected, low, asking]);
   useEffect(() => { const id = aimed ?? reached; if (id) goTo(boxesFor(plan, w, thing(id), { things: [], leads: [] }), true); }, [aimed, reached]);
 
+  const inList = asList && chosen.hit?.type === 'thing' ? chosen.hit.id : null;
+  useEffect(() => { if (inList) bringUp(list.current, inList); }, [inList, low]);
+
   // A new drawing starts from its own beginning. A small change to this one leaves the map where it is.
-  const lastDrawn = useRef({ by, wide });
+  const lastDrawn = useRef({ by, beside });
   useLayoutEffect(() => {
     const m = pz.mover();
     if (!m || !pz.size) return;
-    const turned = lastDrawn.current.by !== by || lastDrawn.current.wide !== wide;
-    lastDrawn.current = { by, wide };
+    const turned = lastDrawn.current.by !== by || lastDrawn.current.beside !== beside;
+    lastDrawn.current = { by, beside };
     if (turned) m.put(start(pz.size), true); else startAgain();
   }, [plan]);
 
@@ -165,7 +169,7 @@ function Workspace() {
     l: () => setLights(!lights), 0: whole, '+': () => zoom(1.35), '=': () => zoom(1.35), '-': () => zoom(1 / 1.35), f: () => setFinding(true), s: () => ask(!asking),
     escape: () => { if (finding) closeFind(); else if (selected) select(null); else setAsking(false); },
   });
-  const printout = usePrintout(drawn && scene, by, wide);
+  const printout = usePrintout(drawn && scene, by, beside);
   const turn = (to: By): void => { setBy(to); hover.forget(); try { localStorage.setItem(KEPT, to); } catch { /* it just starts by cable next time */ } };
 
   return (
@@ -173,8 +177,8 @@ function Workspace() {
       <h1 className="only-read-aloud">How everything at {site.name} connects</h1>
       <div ref={box} className={s.map} data-holding={pz.holding || undefined}>
         {pz.sight && pz.size && !asList && (
-          <Drawing key={`${by}${wide}`} scene={scene} sight={pz.sight} lights={lights} world={pz.world} follow={follow} soft={!about && !found} hit={about} chosen={chosen.hit} ring={reached} stops={stops}
-            running={!lights && <RunningLight plan={plan} w={w} light={light} corner={wide ? 6 : 4} size={pz.size} mover={pz.mover} only={only} dead={stops?.leads ?? null} still={still} onMove={pz.onMove} />} />
+          <Drawing key={`${by}${beside}`} scene={scene} sight={pz.sight} lights={lights} world={pz.world} follow={follow} soft={!about && !found} hit={about} chosen={chosen.hit} ring={reached} stops={stops}
+            running={!lights && <RunningLight plan={plan} w={w} light={light} corner={beside ? 6 : 4} size={pz.size} mover={pz.mover} only={only} dead={stops?.leads ?? null} still={still} onMove={pz.onMove} />} />
         )}
         {spot && !sameSpot(spot, chosen.hit) && <HoverCard scene={scene} spot={spot} card={hover.card} />}
       </div>

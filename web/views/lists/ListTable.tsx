@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { useWide } from '../../app/wide.ts';
+import { useBeside } from '../../app/wide.ts';
 import s from './list.module.css';
 import { between, rowsInView, type Sort } from './lists.ts';
 
@@ -67,7 +67,7 @@ export function ListTable<T extends { id: string }>({ ref, label, rows, cols, na
   const [width, setWidth] = useState(0);
   /** The row the Tab key stops at. The arrow keys go on from there, so a long list is one stop and not thousands. */
   const [stop, setStop] = useState<{ id: string; i: number } | null>(null);
-  const wide = useWide();
+  const beside = useBeside();
   const stacked = width > 0 && width < STACK;
   const { view, reveal } = useWindow(body, rows.length, width ? `${stacked}` : '');
 
@@ -98,10 +98,10 @@ export function ListTable<T extends { id: string }>({ ref, label, rows, cols, na
       const row = body.current?.querySelector(`[data-i="${i}"]`);
       if (row && held.current?.id === open) scrollBy({ top: row.getBoundingClientRect().top - held.current.top, behavior: 'instant' });
       held.current = null;
-      reveal(i, wide ? 1 : 0.42);
+      reveal(i, beside ? 1 : 0.42);
     });
     return () => cancelAnimationFrame(soon);
-  }, [open, rows, width, wide, reveal]);
+  }, [open, rows, width, beside, reveal]);
 
   // The handlers stay the same between draws, so rows that haven't changed aren't drawn again.
   const now = useRef({ rows, picked, onPick, onOpen, onTop, choosing, stacked });
@@ -135,7 +135,7 @@ export function ListTable<T extends { id: string }>({ ref, label, rows, cols, na
     if (to < 0 && i === 0) { onTop?.(); return; }
     const next = Math.max(0, Math.min(rows.length - 1, to));
     if (e.shiftKey && onPick) onPick(new Set([...picked, ...between(rows, rows[i].id, rows[next].id)]));
-    else if (open && wide) { opened.current = rows[next].id; onOpen(rows[next].id, 'along'); }
+    else if (open && beside) { opened.current = rows[next].id; onOpen(rows[next].id, 'along'); }
     reveal(next)?.querySelector<HTMLElement>((e.target as HTMLElement).matches('input') ? 'input' : 'button')?.focus({ preventScroll: true });
   };
 

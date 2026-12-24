@@ -1,5 +1,5 @@
 // The heart of Farend: the racks, what is selected in them, and what is on the far end of every cable.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { whyNot } from '../../../shared/ops.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import type { Target } from '../../../shared/live.ts';
@@ -10,7 +10,7 @@ import { followedCables } from '../../app/site-store.ts';
 import { useCanEdit, useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff } from '../../app/theme.ts';
 import { siteLink } from '../../app/where.ts';
-import { useWide } from '../../app/wide.ts';
+import { notch, useBeside, useWide } from '../../app/wide.ts';
 import { RackDrawing } from '../../draw/RackDrawing.tsx';
 import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
@@ -18,7 +18,7 @@ import type { Events3D, Hover3D, Pick3D, RackScene, View3D } from '../../three/t
 import { Button, ButtonLink, Empty, Menu, MenuItem, RackIcon, Segments, messagesAbove, saveFile, say, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
-import { PANEL_WIDTH, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
+import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from './HoverCard.tsx';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
@@ -53,6 +53,9 @@ function Workspace() {
   const { select, setLights, setMode, showRack, change } = store.getState();
   const canEdit = useCanEdit();
   const wide = useWide();
+  const beside = useBeside();
+  /** A phone on its side puts the card away while gear is moved or plugged in, because that takes the whole width. The style sheet does it. */
+  const away = beside && !wide && mode !== 'look';
   const box = useRef<HTMLDivElement>(null);
   const scene = useRef<RackScene | null>(null);
   const [can3d, setCan3d] = useState(true);
@@ -145,7 +148,16 @@ function Workspace() {
   }, []);
   const bar = useRef(barHeight);
   if (!moving && !joining.pulled) bar.current = barHeight;
-  const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: PANEL_WIDTH + 40, bottom: bar.current + 34, left: 24 } : { top: 60, right: 14, bottom: (size === 'full' ? 86 : sheetHeights()[size]) + bar.current + 20, left: 14 };
+  /** Where the button that says which rack ends. */
+  const [corner, setCorner] = useState(0);
+  // The card can only be measured once it is on the page.
+  const [, measure] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => measure(), [beside, away]);
+  const low = beside ? 0 : size === 'full' ? 86 : sheetHeights()[size];
+  const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: asideWidth() + 24, bottom: bar.current + 34, left: 24 }
+    // On its side a phone has no height to spare, so whole racks stand next to that button. Close up, the edges are all that is under it.
+    : beside ? { top: 12, right: away ? 12 + notch() : asideWidth() + 12, bottom: bar.current + 22, left: Math.max(12 + notch(), view.type === 'port' || view.type === 'device' ? 0 : corner + 10) }
+    : { top: 60, right: 14, bottom: low + bar.current + 20, left: 14 };
   const drawing = (
     <div className={s.drawings}>
       {racks.filter((r) => !rackId || r.id === rackId).map((r) => <figure key={r.id}><figcaption>{r.name}</figcaption><RackDrawing site={site} rackId={r.id} live={live} side={side} selected={selected} followed={followed} onPick={pickHere} names /></figure>)}
@@ -153,16 +165,16 @@ function Workspace() {
   );
   const room = box.current?.getBoundingClientRect();
   return (
-    <div ref={box} className={s.room} data-mode={mode} style={{ '--low': `${wide ? 0 : size === 'full' ? 86 : sheetHeights()[size]}px` } as React.CSSProperties}>
+    <div ref={box} className={s.room} data-mode={mode} style={{ '--low': `${low}px` } as React.CSSProperties}>
       <h1 className="only-read-aloud">The racks at {site.name}</h1>
-      {racks.length > 1 && <RackPicker racks={racks} current={rackId} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
+      {racks.length > 1 && <RackPicker racks={racks} current={rackId} onCorner={setCorner} onPick={(id) => { showRack(id); setView({ type: angle }); }} />}
       {wantFlat ? <div className={s.canvas}>{drawing}</div> : (
         <RackView className={s.canvas} site={site} live={live} rackIds={rackId ? [rackId] : undefined} selected={mode === 'connect' && joining.from ? { type: 'port', deviceId: joining.from.deviceId, portId: joining.from.portId } : selected}
           followed={followed} lights={lights} mode={mode} view={view} padding={padding} label={`The racks at ${site.name} in 3D. The panel beside it lists everything in them.`}
           onPick={onPick} onHover={(h) => setHover(canHover.matches ? h : null)} onMove={onMove} onConnect={joining.pull} leadColor={joining.color}
           onScene={(x) => { scene.current = x; }} onFlat={() => { setCan3d(false); setAngle((a) => (a === 'home' ? 'front' : a)); }} flat={drawing} />
       )}
-      {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (wide ? PANEL_WIDTH : 0)} height={room.height} connecting={mode === 'connect'} />}
+      {hover && !moving && !wantFlat && room && <HoverCard hover={hover} width={room.width - (beside && !away ? asideWidth() : 0)} height={room.height} connecting={mode === 'connect'} />}
       <div ref={onBar} className={s.controls}>
         {mode === 'edit' ? <EditBar words={movingWords} bad={movingBad} /> : mode === 'connect' ? <ConnectBar {...joining} />
           : <LookBar angle={flat ? (side === 'rear' ? 'back' : 'front') : view.type === angle ? angle : null} onAngle={stand} onWhole={whole} flat={flat} onFlat={can3d ? (f) => { setWantFlat(f); if (f) setAngle('front'); else stand('home'); } : null} onPicture={flat ? null : () => void picture()} />}
@@ -172,13 +184,19 @@ function Workspace() {
   );
 }
 
-function RackPicker({ racks, current, onPick }: { racks: Rack[]; current: string | null; onPick: (id: string | null) => void }) {
+function RackPicker({ racks, current, onCorner, onPick }: { racks: Rack[]; current: string | null; /** Where it ends, each time that changes. */ onCorner: (x: number) => void; onPick: (id: string | null) => void }) {
   const wide = useWide();
+  const box = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const sized = new ResizeObserver(() => onCorner(el.offsetLeft + el.offsetWidth));
+    sized.observe(el);
+    return () => { sized.disconnect(); onCorner(0); };
+  }, [onCorner]);
   if (wide && racks.length <= 4) {
-    return <div className={s.racks}><Segments label="Which rack" value={current ?? 'all'} onChange={(v) => onPick(v === 'all' ? null : v)} options={[{ value: 'all', label: 'All racks' }, ...racks.map((r) => ({ value: r.id, label: r.name }))]} /></div>;
+    return <div ref={box} className={s.racks}><Segments label="Which rack" value={current ?? 'all'} onChange={(v) => onPick(v === 'all' ? null : v)} options={[{ value: 'all', label: 'All racks' }, ...racks.map((r) => ({ value: r.id, label: r.name }))]} /></div>;
   }
   return (
-    <div className={s.racks}>
+    <div ref={box} className={s.racks}>
       <Menu label="Which rack" button={<Button icon={<RackIcon size={17} />}>{racks.find((r) => r.id === current)?.name ?? 'All racks'}</Button>}>
         <MenuItem checked={current === null} onSelect={() => onPick(null)}>All racks</MenuItem>
         {racks.map((r) => <MenuItem key={r.id} checked={r.id === current} onSelect={() => onPick(r.id)}>{r.name}</MenuItem>)}

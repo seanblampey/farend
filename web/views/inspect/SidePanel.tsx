@@ -1,10 +1,9 @@
-// The frame around whatever is selected: a panel on the right, or on a phone a sheet that slides up from the bottom.
+// The frame around whatever is selected: a panel on the right, or on a phone held upright a sheet that slides up from the bottom.
 import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
-import { useWide } from '../../app/wide.ts';
+import { useBeside } from '../../app/wide.ts';
 import s from './panel.module.css';
 
 export type SheetSize = 'peek' | 'half' | 'full';
-export const PANEL_WIDTH = 392;
 const PEEK = 86;
 
 /** The one on the page now. */
@@ -13,6 +12,10 @@ let sheet: HTMLElement | null = null;
 export function sheetHeights(): Record<SheetSize, number> {
   const full = sheet?.offsetHeight || innerHeight - 120; // near enough until it is there to be measured
   return { peek: PEEK, half: Math.round(full * 0.54), full };
+}
+/** How much of the right side of the page the panel takes up, in pixels, where it stands beside it. */
+export function asideWidth(): number {
+  return sheet?.offsetWidth ? document.documentElement.clientWidth - sheet.offsetLeft : Math.min(408, Math.round(innerWidth * 0.47)); // near enough as well
 }
 
 type SidePanelProps = {
@@ -28,7 +31,7 @@ type SidePanelProps = {
 };
 
 export function SidePanel({ label, size, onSize, head: title, children, subject }: SidePanelProps) {
-  const wide = useWide();
+  const beside = useBeside();
   const panel = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -42,14 +45,14 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
   // Without this a phone treats a flick of the sheet as the start of a scroll, and the next tap only stops it.
   useEffect(() => {
     const el = head.current;
-    if (wide || !el) return;
+    if (beside || !el) return;
     const still = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
     el.addEventListener('touchmove', still, { passive: false });
     return () => el.removeEventListener('touchmove', still);
-  }, [wide]);
+  }, [beside]);
 
   const down = (e: PointerEvent<HTMLElement>) => {
-    if (wide || e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([data-handle]), input')) return;
+    if (beside || e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([data-handle]), input')) return;
     drag.current = { startY: e.clientY, open: sheetHeights()[size], y: e.clientY, at: e.timeStamp, speed: 0, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -85,7 +88,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
           onClick={(e) => { if (e.detail === 0) onSize(size === 'peek' ? 'half' : size === 'half' ? 'full' : 'half'); }} />
         {title}
       </div>
-      <div ref={body} className={s.body} inert={!wide && size === 'peek'}>{children}</div>
+      <div ref={body} className={s.body} inert={!beside && size === 'peek'}>{children}</div>
     </aside>
   );
 }

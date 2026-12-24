@@ -128,6 +128,12 @@ z-index numbers outside a component that isolates itself (`--z-*` tokens for tru
 with a visible focus ring. Text meets WCAG AA. 3D views always have a list or table that says the same thing. Every
 screen has designed loading, empty, error and no-permission states.
 
+**Where the card goes.** What is selected shows in a card. On a big screen it stands beside the page. On a phone held
+upright it is a sheet that slides up over the page. On a phone on its side, which has width to spare but no height, it
+stands beside the page again. `useBeside` in `web/app/wide.ts` and the media queries in the stylesheets say this in the
+same words, so change them together. `--aside` is how much of the right side the card takes up, and `--notch-l` and
+`--notch-r` are how far a phone's camera and round corners come into the page: pictures run under them, words never do.
+
 ## How it is built
 
 One TypeScript package. Node 22.18 or newer runs the server's `.ts` files directly, so: relative imports with the

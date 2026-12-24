@@ -50,7 +50,7 @@ th { font-weight: 600; text-align: left; }
 /* Anything a link can land on stops below the bar that stays at the top. */
 :where(main [id]) { scroll-margin-top: calc(var(--stick, 0px) + var(--s4)); }
 .skip {
-  position: absolute; left: var(--s3); top: var(--s3); z-index: var(--z-toast); padding: var(--s2) var(--s4);
+  position: absolute; left: max(var(--s3), var(--notch-l)); top: var(--s3); z-index: var(--z-toast); padding: var(--s2) var(--s4);
   background: var(--jacket); color: var(--on-jacket); border-radius: var(--r-control); transform: translateY(-200%);
 }
 .skip:focus { transform: none; }

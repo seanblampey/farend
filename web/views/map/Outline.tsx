@@ -49,11 +49,13 @@ export const Outline = memo(function Outline({ scene, current, chosen, shown, on
   );
 });
 
+const rowOf = (list: HTMLElement | null, id: string) => list?.querySelector<HTMLElement>(`[data-thing="${CSS.escape(id)}"]`);
 /** Puts the keyboard on a thing. */
 export function reach(list: HTMLElement | null, id: string): void {
-  const el = list?.querySelector<HTMLElement>(`[data-thing="${CSS.escape(id)}"]`);
-  el?.focus({ preventScroll: list?.classList.contains('only-read-aloud') });
+  rowOf(list, id)?.focus({ preventScroll: list?.classList.contains('only-read-aloud') });
 }
+/** Scrolls the list until a thing can be seen, clear of whatever lies over the end of it. */
+export const bringUp = (list: HTMLElement | null, id: string): void => rowOf(list, id)?.scrollIntoView({ block: 'nearest' });
 
 type BranchProps = Pick<OutlineProps, 'scene' | 'current' | 'chosen' | 'onChoose'> & { ids: string[]; deep: number };
 

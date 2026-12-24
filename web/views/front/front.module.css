@@ -62,7 +62,7 @@
 
 /* the sign on the door */
 .door { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--s8); align-items: center; }
-.door p + p { margin-top: var(--s4); color: var(--ink-2); max-width: 48ch; }
+.door > div > p + p { margin-top: var(--s4); color: var(--ink-2); max-width: 48ch; }
 .steel {
   display: grid; place-items: center; padding: 11% 0; border-radius: var(--r-panel); background-color: #2b3234;
   background-image: radial-gradient(circle at 50% 50%, #171c1d 0 2.8px, transparent 3.2px), radial-gradient(circle at 50% 50%, #171c1d 0 2.8px, transparent 3.2px); background-size: 14px 24px; background-position: 0 0, 7px 12px;

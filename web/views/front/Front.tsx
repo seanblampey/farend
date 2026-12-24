@@ -83,7 +83,7 @@ export function Front({ door = 'none' }: { door?: Door }) {
 
         <section className={`${s.part} ${s.door}`}>
           <i data-cable="" className={s.left} style={{ top: 0 }} /><i data-cable="" className={s.left} style={{ bottom: 0 }} />
-          <div className={s.steel}><DoorSign site={site.name} rack="Main rack" url={sample} className={s.sign} /></div>
+          <div className={s.steel}><div className={s.sign}><DoorSign site={site.name} rack="Main rack" url={sample} /></div></div>
           <div>
             <h2>Stick it on the rack door</h2>
             <p className={s.lead}>Print a sign with a QR code. The next person to open the door sees every port and every far end on their phone. No sign-in, and no way to change a thing.</p>

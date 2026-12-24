@@ -2,7 +2,7 @@
    Firefox doesn't know that width yet when it lays out a page to print, so whoever prints one says how many millimetres that is. */
 .sheet {
   --unit: var(--one, 1cqw); forced-color-adjust: none; /* a code only works dark on light */
-  container-type: inline-size; position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; aspect-ratio: 148 / 210; padding: 8% 8% 0; overflow: hidden;
+  container-type: inline-size; display: grid; grid-template-rows: auto auto auto 1fr auto; justify-items: center; aspect-ratio: 148 / 210; padding: 8% 8% 0; overflow: hidden;
   background: #fdfefd; color: #15191a; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 .name { justify-self: stretch; display: grid; gap: var(--unit); font-weight: 780; font-stretch: var(--wide); font-size: calc(11 * var(--unit)); line-height: 1; letter-spacing: -0.03em; text-align: left; overflow-wrap: anywhere; }
@@ -14,6 +14,7 @@
 .blank span { display: grid; place-items: center; width: 100%; height: 100%; border: calc(0.6 * var(--unit)) dashed #7d8886; color: #4a5557; font-size: calc(4.4 * var(--unit)); }
 .how { font-size: calc(5.7 * var(--unit)); font-weight: 620; line-height: 1.24; max-width: 24ch; }
 .small { margin-top: calc(3 * var(--unit)); font-size: calc(3.7 * var(--unit)); color: #46524f; }
-.wires { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(8, 1fr); height: calc(3.4 * var(--unit)); }
+/* Clear of the edge of the paper, because most office printers can't print the last five millimetres. */
+.wires { justify-self: stretch; margin-bottom: calc(6 * var(--unit)); display: grid; grid-template-columns: repeat(8, 1fr); height: calc(2.6 * var(--unit)); }
 .wires i { background: var(--wire); }
 .wires i[data-striped] { background: repeating-linear-gradient(118deg, #e4eae8 0 calc(2.4 * var(--unit)), var(--wire) calc(2.4 * var(--unit)) calc(4.2 * var(--unit))); }

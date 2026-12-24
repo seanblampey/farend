@@ -127,7 +127,8 @@ but it is called by the everyday word (`shadeWord` in `shared/shades.ts`), so ev
 
 **On paper no word is cut short.** Nobody can hover over a sheet to read the rest, so it goes on to another line
 (`web/views/share/print/lines.ts`). Which words go on which line comes from how wide the letters are, before anything is drawn, so
-the pages are the same on screen, on paper and in a test.
+the pages are the same on screen, on paper and in a test. Nothing but a line to cut along comes closer than 7 mm to the edge,
+because office printers leave the last few millimetres white.
 
 **Label tape** (`<Tape>`) is for text that is really printed on a label: cable labels and port names. White tape by
 default, yellow tape when it needs a look. Not a general badge.

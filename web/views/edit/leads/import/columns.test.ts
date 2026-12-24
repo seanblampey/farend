@@ -27,11 +27,17 @@ describe('the menu over a column', () => {
 });
 
 describe('saying what a column is', () => {
-  const columns: { i: number; as: Column | null }[] = [{ i: 0, as: 'from.device' }, { i: 1, as: 'from.port' }, { i: 3, as: 'notes' }, { i: 4, as: null }];
-  it('leaves the other columns as they were', () => expect(nowHold(columns, 4, 'to.device')).toEqual(['from.device', 'from.port', null, 'notes', 'to.device']));
-  it('moves a choice over when another column had it', () => expect(nowHold(columns, 4, 'from.port')).toEqual(['from.device', null, null, 'notes', 'from.port']));
-  it('lets notes be spread over several', () => expect(nowHold(columns, 4, 'notes')).toEqual(['from.device', 'from.port', null, 'notes', 'notes']));
-  it('stops using one', () => expect(nowHold(columns, 0, null)).toEqual([null, 'from.port', null, 'notes', null]));
+  const none = undefined;
+  it('says nothing about the columns nobody has touched', () => {
+    expect(nowHold([], 2, 'to.device')).toEqual([none, none, 'to.device']);
+    expect(nowHold(['from.device'], 2, 'to.device')).toEqual(['from.device', none, 'to.device']);
+  });
+  it('moves a choice over when somebody gave it to another column before', () => expect(nowHold(['from.port', 'notes'], 3, 'from.port')).toEqual([none, 'notes', none, 'from.port']));
+  it('lets notes be spread over several', () => expect(nowHold(['notes'], 1, 'notes')).toEqual(['notes', 'notes']));
+  it('stops using one, and only that one', () => {
+    expect(nowHold(['from.device', null], 0, null)).toEqual([null, null]);
+    expect(nowHold(['from.device', null], 2, null)).toEqual(['from.device', null, null]);
+  });
 });
 
 describe('what a row says', () => {

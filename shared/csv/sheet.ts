@@ -1,6 +1,6 @@
 // Opening a sheet: what separates the cells, which row holds the headings, what each row is about and what each column is for.
 import { readIp, readMac } from './addresses.ts';
-import { hasBothEnds, hasNames, put, type About, type Column, type Columns } from './columns.ts';
+import { hasBothEnds, hasNames, put, startWith, type About, type Column, type Columns, type Said } from './columns.ts';
 import { readDeviceHeadings } from './device-headings.ts';
 import { isGiver, readCableHeadings } from './headings.ts';
 import { isFoot, isTotal } from './marks.ts';
@@ -12,8 +12,8 @@ import { isBlank, letterOf, split, tidy, type Grid, type Line } from './table.ts
 export type SheetOptions = {
   /** What there is one of on each row. */
   about?: About;
-  /** What each column holds, from left to right, with null for one that isn't used. */
-  columns?: (Column | null)[];
+  /** What each column holds, from left to right. The ones nobody has said anything about are worked out around the others. */
+  columns?: Said;
   /** False when the row that looks like headings is already a cable or a device. */
   headings?: boolean;
 };
@@ -75,10 +75,10 @@ export function gridOf(input: string): Grid {
 }
 
 /** With no headings to go by, only addresses are plain enough to be sure of. */
-function plainColumns(width: number, valuesOf: (i: number) => string[]): Columns {
-  const found: Columns = new Map();
+function plainColumns(width: number, valuesOf: (i: number) => string[], said: Said): Columns {
+  const found = startWith(said);
   for (const [column, read] of [['device.mac', readMac], ['device.ip', readIp]] as const) {
-    const all = Array.from({ length: width }, (_, i) => i).filter((i) => { const values = valuesOf(i); return values.length > 0 && values.every(read); });
+    const all = Array.from({ length: width }, (_, i) => i).filter((i) => { const values = said[i] === undefined ? valuesOf(i) : []; return values.length > 0 && values.every(read); });
     if (all.length === 1) put(found, column, all[0]);
   }
   return found;
@@ -87,7 +87,7 @@ function plainColumns(width: number, valuesOf: (i: number) => string[]): Columns
 /** Cables when both ends of one can be found, unless the rest is what only a list of devices would have. */
 function aboutWhat(cables: Columns, devices: Columns, heads: string[]): About {
   const isInventory = hasNames(devices) && (['maker', 'model', 'serial', 'asset', 'firmware'] as const).some((fact) => devices.has(`device.${fact}`));
-  const hasPort = cables.has('from.port') || cables.has('to.port');
+  const hasPort = (['from', 'via', 'to'] as const).some((end) => cables.has(`${end}.port`));
   // What feeds each device is often only one more thing to know about it.
   if (isGiver(heads[cables.get('to.device')?.[0] ?? -1] ?? '') && hasNames(devices) && (isInventory || devices.has('device.u') || (!hasPort && devices.size > 1))) return 'devices';
   if (hasBothEnds(cables)) return isInventory && !(cables.has('to.device') && hasPort) ? 'devices' : 'cables';
@@ -123,11 +123,14 @@ export function openSheet(input: string | Grid, options: SheetOptions = {}): Ope
     return known.get(i) as string[];
   };
 
-  const chosen: Columns | null = options.columns ? new Map() : null;
-  options.columns?.forEach((column, i) => { if (column) put(chosen as Columns, column, i); });
-  const [cables, devices] = hasHeadings ? [readCableHeadings(heads), readDeviceHeadings(heads, valuesOf)] : [new Map() as Columns, plainColumns(width, valuesOf)];
-  const about = options.about ?? (chosen?.size ? ([...chosen.keys()][0].startsWith('device.') ? 'devices' : 'cables') : aboutWhat(cables, devices, heads));
-  return { about, top: hasHeadings ? top.row.n : 0, heads, columns: chosen ?? (about === 'cables' ? cables : devices), under, ours: !!ours, isOurs, examples, grid };
+  const said = options.columns ?? [];
+  const read = (said: Said): [cables: Columns, devices: Columns] => (hasHeadings ? [readCableHeadings(heads, said), readDeviceHeadings(heads, valuesOf, said)] : [startWith(said), plainColumns(width, valuesOf, said)]);
+  const first = said.find((column) => column);
+  const about = options.about ?? (first ? (first.startsWith('device.') ? 'devices' : 'cables') : aboutWhat(...read([]), heads));
+  const columns = read(said)[about === 'cables' ? 0 : 1];
+  // Whatever is spread over several columns reads from left to right, whoever said so.
+  if (first) for (const at of columns.values()) at.sort((a, b) => a - b);
+  return { about, top: hasHeadings ? top.row.n : 0, heads, columns, under, ours: !!ours, isOurs, examples, grid };
 }
 
 export type Layout = {

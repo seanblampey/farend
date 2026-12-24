@@ -20,6 +20,15 @@ export function put(columns: Columns, column: Column, i: number): void {
   if (!at) columns.set(column, [i]); else if (canSpread(column)) at.push(i);
 }
 
+/** What somebody has said about each column, from left to right: null for one that isn't used, and undefined where nobody has said anything. */
+export type Said = (Column | null | undefined)[];
+/** What somebody has said goes in first, so that nothing that is worked out can take its place. */
+export function startWith(said: Said): Columns {
+  const columns: Columns = new Map();
+  said.forEach((column, i) => { if (column) put(columns, column, i); });
+  return columns;
+}
+
 const ENDS: EndOf[] = ['from', 'via', 'to'];
 export const CABLE_COLUMNS: CableColumn[] = [
   ...ENDS.flatMap((end) => (['device', 'port', 'place', 'ip', 'mac'] as const).map((thing): CableColumn => `${end}.${thing}`)),

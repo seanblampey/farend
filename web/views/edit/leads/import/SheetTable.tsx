@@ -1,13 +1,13 @@
 // The top of the sheet the way it looks in a spreadsheet, with a menu over each column that says what it holds.
 import { useMemo } from 'react';
-import type { About, Column, PlanOptions } from '../../../../../shared/csv.ts';
+import type { About, Column, PlanOptions, Said } from '../../../../../shared/csv.ts';
 import { count } from '../../../../../shared/words.ts';
 import { Check, Segments, Select } from '../../../../ui/index.ts';
 import { CHOICES, COLUMN_WORDS, nowHold } from './columns.ts';
 import s from './import.module.css';
 import type { Reading } from './reading.ts';
 
-export function SheetTable({ reading: r, onChange }: { reading: Reading; onChange: (x: PlanOptions) => void }) {
+export function SheetTable({ reading: r, said = [], onChange }: { reading: Reading; /** What somebody has said about the columns so far. */ said?: Said; onChange: (x: PlanOptions) => void }) {
   const unused = r.columns.filter((c) => !c.as).length;
   const top = r.top || (r.first[0]?.n ?? 1);
   const choices = useMemo(() => (
@@ -32,7 +32,7 @@ export function SheetTable({ reading: r, onChange }: { reading: Reading; onChang
               <td className={s.corner} />
               {r.columns.map((c) => (
                 <th key={c.i} scope="col" data-off={!c.as || undefined}>
-                  <Select aria-label={`Column ${c.letter}${c.heading && `, ${c.heading}`}`} value={c.as ?? ''} onChange={(e) => onChange({ about: r.about, columns: nowHold(r.columns, c.i, (e.target.value || null) as Column | null) })}>{choices}</Select>
+                  <Select aria-label={`Column ${c.letter}${c.heading && `, ${c.heading}`}`} value={c.as ?? ''} onChange={(e) => onChange({ about: r.about, columns: nowHold(said, c.i, (e.target.value || null) as Column | null) })}>{choices}</Select>
                 </th>
               ))}
             </tr>

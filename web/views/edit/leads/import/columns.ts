@@ -1,5 +1,5 @@
 // Words for the import window about a spreadsheet's columns and rows. Which column is which is up to shared/csv.ts.
-import { canSpread, type About, type Column, type DeviceFact } from '../../../../../shared/csv.ts';
+import { canSpread, type About, type Column, type DeviceFact, type Said } from '../../../../../shared/csv.ts';
 
 /** What a column was read as, in the words Farend uses for its own headings. */
 export const COLUMN_WORDS: Record<Column, string> = {
@@ -28,12 +28,12 @@ export const CHOICES: Record<About, { name: string; columns: Column[] }[]> = {
   ],
 };
 
-/** What every column holds once somebody has said what one of them is. Only places and notes can be in several columns, so anything else moves over. */
-export function nowHold(columns: { i: number; as: Column | null }[], i: number, as: Column | null): (Column | null)[] {
-  const out: (Column | null)[] = [];
-  for (const c of columns) out[c.i] = c.i === i ? as : c.as === as && as && !canSpread(as) ? null : c.as;
-  return Array.from(out, (x) => x ?? null);
-}
+/**
+ * What somebody has said about the columns, once they have said what one more of them holds. Nothing goes in about the others, so that those are worked out again around it.
+ * Only places and notes can be in several columns, so anything else moves over.
+ */
+export const nowHold = (said: Said, i: number, as: Column | null): Said =>
+  Array.from({ length: Math.max(said.length, i + 1) }, (_, at) => (at === i ? as : as && said[at] === as && !canSpread(as) ? undefined : said[at]));
 
 const FACT_WORDS: Partial<Record<DeviceFact, string>> = { ip: 'IP address', mac: 'MAC', hostname: 'network name', link: 'web page', serial: 'serial number', asset: 'asset tag', flag: 'reason for the flag' };
 /** A fact in the middle of a sentence. */

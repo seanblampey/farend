@@ -1,6 +1,6 @@
 // Opening a sheet: headings, what each column is for, and people saying so themselves.
 import { describe, expect, it } from 'vitest';
-import { gridOf, planCsv, sheetLayout, type Column } from '../csv.ts';
+import { gridOf, planCsv, sheetLayout, type Column, type Said } from '../csv.ts';
 import { demoSite } from '../demo/site.ts';
 import { applyOps } from '../ops.ts';
 import type { Site } from '../schema.ts';
@@ -8,6 +8,9 @@ import { cablesToCsv } from './write.ts';
 import { empty, lines, load, named, wired } from './test-kit.ts';
 
 const site = demoSite();
+/** What each column of a sheet is taken for. */
+const readAs = (heads: string, said: Said = [], ...rows: string[]): (Column | null)[] =>
+  sheetLayout(lines(heads, ...(rows.length ? rows : [heads.split(',').map((_, i) => `x${i}`).join(',')])), { columns: said }).headings.map((h) => h.as);
 
 describe('what a sheet is about', () => {
   it.each([
@@ -63,6 +66,86 @@ describe('columns that somebody has chosen', () => {
     expect(sheetLayout(text).top).toBe(1);
     expect(load(empty, text, { about: 'devices', headings: false, columns: ['device.name', null] }).site.devices.map((d) => d.name)).toEqual(['Core switch', 'Office switch']);
     expect(sheetLayout(lines('Name,IP', 'Till 9,10.20.0.5'), { headings: false }).top).toBe(0);
+  });
+});
+
+describe('columns that somebody has said something about, and the ones that are left', () => {
+  it('knows which end a plain “Port” is about as soon as somebody has said what is beside it', () => {
+    const heads = 'Von,Port,Nach,Port';
+    expect(readAs(heads, ['from.device'])).toEqual(['from.device', 'from.port', null, 'to.port']);
+    expect(readAs(heads, ['from.device', undefined, 'to.device'])).toEqual(['from.device', 'from.port', 'to.device', 'to.port']);
+    // Either way round, and whichever was said first.
+    expect(readAs(heads, ['to.device', undefined, 'from.device'])).toEqual(['to.device', 'to.port', 'from.device', 'from.port']);
+    const { site: done, plan } = load(empty, lines(heads, 'Core switch,5,Office switch,3'), { columns: ['from.device', undefined, 'to.device'] });
+    expect(plan.problems).toEqual([]);
+    expect(wired(done)).toEqual(['Core switch port 5 to Office switch port 3']);
+  });
+  it('gives a thing to the column somebody said, and to no other', () => {
+    expect(readAs('From device,From port,To device,To port,Spare', [undefined, undefined, undefined, undefined, 'from.port'])).toEqual(['from.device', null, 'to.device', 'to.port', 'from.port']);
+    expect(readAs('Switch,Port,Device,Label', [undefined, 'label'])).toEqual(['from.device', 'label', 'to.device', null]);
+    // A heading that says which end it is about goes along with its device.
+    expect(readAs('From device,From port,To device,To port', ['to.device', undefined, 'from.device'])).toEqual(['to.device', 'to.port', 'from.device', 'from.port']);
+  });
+  it('leaves a column out when somebody says that it isn’t used', () => {
+    expect(readAs('Switch,Port,Port,Device', [undefined, null])).toEqual(['from.device', null, 'from.port', 'to.device']);
+    expect(readAs('Switch,Port,Client,Device', [undefined, undefined, null])).toEqual(['from.device', 'from.port', null, 'to.device']);
+    expect(readAs('Name,IP,MAC', [undefined, null])).toEqual(['device.name', null, 'device.mac']);
+    // The sheet is still about the same things.
+    expect(sheetLayout('Name,Serial\nTill 9,S-1', { columns: [null, null] }).about).toBe('devices');
+  });
+  it('reads a patch schedule around a panel that somebody pointed out', () => {
+    expect(readAs('Switch,Port,Feld,Jack,Device,Room', [undefined, undefined, 'via.device'])).toEqual(['from.device', 'from.port', 'via.device', 'via.port', 'to.device', 'to.place']);
+    expect(readAs('Feld,Panel port,Raum,Switch,Port', ['via.device', undefined, 'to.place'])).toEqual(['via.device', 'via.port', 'to.place', 'from.device', 'from.port']);
+    // And nothing else is the panel then.
+    expect(readAs('Switch,Port,Patch panel,Port', [undefined, undefined, 'to.device'])).toEqual(['from.device', 'from.port', 'to.device', 'to.port']);
+  });
+  it('picks another name for each device when somebody says what the first one is', () => {
+    const rows = ['Till 9,TX-200,10.20.0.5', 'Kiosk,TX-210,10.20.0.6'];
+    expect(readAs('Label,Name,IP', [undefined, 'device.model'], ...rows)).toEqual(['device.name', 'device.model', 'device.ip']);
+    expect(readAs('Gerät,Device,IP', ['device.name'], 'Till 9,Till,10.20.0.5', 'Upstairs,Printer,10.20.0.6')).toEqual(['device.name', 'device.kind', 'device.ip']);
+    // A unit is a place in a rack once there is a rack.
+    expect(readAs('Name,Schrank,Unit', [undefined, 'device.rack'], 'Core switch,Main,22', 'Office switch,Main,19')).toEqual(['device.name', 'device.rack', 'device.u']);
+  });
+  it('reads places and notes from left to right, whoever said so', () => {
+    const text = lines('Switch,Port,Raum,Device,Desk', 'Core switch,25,Taproom,Till 9,Front bar');
+    expect(sheetLayout(text, { columns: [undefined, undefined, 'to.place'] }).headings.map((h) => h.as)).toEqual(['from.device', 'from.port', 'to.place', 'to.device', 'to.place']);
+    expect(named(load(empty, text, { columns: [undefined, undefined, 'to.place'] }).site, 'Till 9').place).toMatchObject({ spot: 'Taproom, Front bar' });
+  });
+  it('still sees the addresses in a sheet without headings', () => {
+    const text = lines('Till 9,10.20.0.5,00:00:5e:00:53:05', 'Kiosk,10.20.0.6,00:00:5e:00:53:06');
+    const { site: done, plan } = load(empty, text, { about: 'devices', headings: false, columns: ['device.name'] });
+    expect(plan.problems).toEqual([]);
+    expect(done.devices.map((d) => [d.name, d.ip, d.mac])).toEqual([['Till 9', '10.20.0.5', '00:00:5e:00:53:05'], ['Kiosk', '10.20.0.6', '00:00:5e:00:53:06']]);
+    expect(sheetLayout(text, { about: 'devices', headings: false, columns: ['device.name', 'device.notes'] }).headings.map((h) => h.as)).toEqual(['device.name', 'device.notes', 'device.mac']);
+  });
+  it('takes a column beyond the headings', () => {
+    expect(sheetLayout(lines('Switch,Port', 'Core switch,25,Till 9'), { columns: [undefined, undefined, 'to.device'] }).headings.map((h) => h.as)).toEqual(['from.device', 'from.port', 'to.device']);
+  });
+});
+
+describe('the only port in a sheet', () => {
+  it.each([
+    ['Port,User,Switch', 'to.port | from.device | to.device'], ['Port,Connected to,Switch', 'from.port | to.device | from.device'], ['Outlet,Device,PDU', 'to.port | from.device | to.device'],
+    ['Device,Port,Switch', 'from.device | to.port | to.device'], ['Port,Switch,Device', 'from.port | from.device | to.device'], ['Port,Name,Room,Switch', 'to.port | from.device | from.place | to.device'],
+    ['Panel,Port,Device', 'from.device | from.port | to.device'], ['Hostname,Port,Patch panel', 'from.device | to.port | to.device'],
+  ])('is on the switch, the panel or the power strip: %s', (heads, as) => expect(readAs(heads).join(' | ')).toBe(as));
+  it.each([
+    // With a port for each of the two, they go by where they are.
+    ['Port,Device,Port,Switch', 'from.port | from.device | to.port | to.device'], ['Device,Port,Switch,Port', 'from.device | from.port | to.device | to.port'],
+    // Two switches, or none.
+    ['Switch,Port,Panel', 'from.device | from.port | to.device'], ['Device,Port,Far end', 'from.device | from.port | to.device'],
+    // A power supply is never the power strip's.
+    ['Device,PSU,PDU', 'from.device | from.port | to.device'], ['UPS,Device,Inlet', 'from.device | to.device | to.port'],
+    // And a heading that names a switch isn't about a power strip.
+    ['PDU,Device,Switch port', 'from.device | to.device | to.port'],
+  ])('otherwise goes by where it is: %s', (heads, as) => expect(readAs(heads).join(' | ')).toBe(as));
+  it('on the panel between two others says just as well that the sheet is about cables', () => {
+    expect(readAs('Device,Model,Serial,Port,Patch panel,Connected to')).toEqual(['from.device', null, null, 'via.port', 'via.device', 'to.device']);
+  });
+  it('makes the cable it is about', () => {
+    const { site: done, plan } = load(site, lines('Port,User,Switch', '25,Reception PC,Core switch'));
+    expect(plan.problems).toEqual([]);
+    expect(wired(done).filter((w) => /Reception PC/.test(w))).toEqual([expect.stringMatching(/^Reception PC.* to Core switch port 25$/)]);
   });
 });
 

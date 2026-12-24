@@ -44,7 +44,7 @@ export function Preview({ name, state, onOther }: { name: string; state: SheetSt
         </div>
       )}
 
-      {r && r.stuck !== 'empty' && <SheetTable reading={r} onChange={change} />}
+      {r && r.stuck !== 'empty' && <SheetTable reading={r} said={options.columns} onChange={change} />}
       {show && show.racks.length > 0 && <NewRacks id={`${id}racks`} racks={show.racks} onChange={(units) => change({ racks: units })} />}
       {show && show.differs.length > 0 && <Differences id={`${id}differs`} reading={show} flip={options.flip} onChange={change} />}
       {show && show.problems.length > 0 && (

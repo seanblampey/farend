@@ -1,6 +1,6 @@
 // What each column of a list of devices holds, going by its heading, and by what is in it where a heading could mean two things.
 import { readIp, readMac } from './addresses.ts';
-import { put, type Columns, type DeviceFact } from './columns.ts';
+import { put, startWith, type Columns, type DeviceFact, type Said } from './columns.ts';
 import { plainHeading } from './headings.ts';
 import { kindNamed, readKind } from './kinds.ts';
 
@@ -40,17 +40,17 @@ export function readUnit(s: string): number {
   return one ? Math.min(Number(one), Number(two ?? one)) : 0;
 }
 
-/** `valuesOf` gives what a column holds, without its blanks. */
-export function readDeviceHeadings(cells: string[], valuesOf: (i: number) => string[]): Columns {
-  const found: Columns = new Map();
+/** Works them out around whatever somebody has said. `valuesOf` gives what a column holds, without its blanks. */
+export function readDeviceHeadings(cells: string[], valuesOf: (i: number) => string[], said: Said = []): Columns {
+  const found = startWith(said);
   const put1 = (fact: DeviceFact, i: number): void => put(found, `device.${fact}`, i);
-  const heads = cells.map((raw, i) => ({ i, is: /^[\s\d.]*$/.test(raw) ? undefined : HEADINGS.find(([re]) => re.test(plainHeading(raw)))?.[1] }));
+  const heads = cells.map((raw, i) => ({ i, is: said[i] !== undefined || /^[\s\d.]*$/.test(raw) ? undefined : HEADINGS.find(([re]) => re.test(plainHeading(raw)))?.[1] }));
   const later: (() => void)[] = [];
   /** Whatever names each device best: a proper name, then 'Device' or 'Asset', then an alias. */
   const names = [...heads.filter((h) => h.is === 'name'), ...heads.filter((h) => h.is === '?thing' || h.is === '?asset'), ...heads.filter((h) => h.is === '?name')];
   // The same few words on most rows are kinds of things, not names.
   const isVaried = (i: number): boolean => { const all = valuesOf(i); return all.length < 4 || new Set(all).size > all.length / 2; };
-  const name = names.find((h) => h.is === 'name') ?? names.find((h) => isVaried(h.i) && share(valuesOf(h.i), kindNamed) < 0.5) ?? names[0];
+  const name = found.has('device.name') ? undefined : names.find((h) => h.is === 'name') ?? names.find((h) => isVaried(h.i) && share(valuesOf(h.i), kindNamed) < 0.5) ?? names[0];
   if (name) put1('name', name.i);
 
   for (const { i, is } of heads) {

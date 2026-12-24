@@ -20,7 +20,7 @@ import { arrive, focusSlip } from './focus.ts';
 import s from './gear.module.css';
 import { suggestName } from './names.ts';
 import { resettle, startPlace, toPlace, withRoom } from './place.ts';
-import { toAdd, without, type Form } from './record.ts';
+import { sayAdded, toAdd, without, type Form } from './record.ts';
 import { fitsAround, spotAfter, spotsIn } from './spots.ts';
 
 type NewDevice = Extract<GearEdit, { type: 'device-new' }>;
@@ -78,7 +78,7 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
     if (!shown || busy) return;
     const ready = toAdd(others, shown, id);
     if (ready.slips) { setForm({ ...shown, slips: ready.slips }); setNamed(true); focusSlip(() => frame.current); return; }
-    const words = `${ready.name} added to the record`;
+    const words = sayAdded(ready);
     setBusy(true);
     // With another to come the message is shown in here, where its Undo can be reached.
     const ok = await store.getState().change(ready.ops, again ? undefined : words);

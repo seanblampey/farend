@@ -3,6 +3,7 @@ import { lookup, templateOf } from '../../../shared/lookup.ts';
 import { FIRST_RACK } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Device, DeviceKind, Op, Rack, Site } from '../../../shared/schema.ts';
+import { count } from '../../../shared/words.ts';
 import { shelfOps } from '../edit/gear/groundwork.ts';
 import { USUAL_SIZE } from '../edit/gear/rack.ts';
 import { bestSpot, inRackPlace, spotsIn } from '../edit/gear/spots.ts';
@@ -56,6 +57,13 @@ export function fillRack(site: Site, rackId: string, gear: Device[]): Fill {
     if (left.length < best.left.length) best = { ops: [grow, ...ops], left, units };
   }
   return best;
+}
+
+/** 'Router and a shelf put in Main rack', '8 devices and 2 shelves put in Main rack, which is now 12 units tall. 1 didn’t fit'. */
+export function sayFilled(rack: string, gear: Device[], { ops, left, units }: Fill): string {
+  const went = gear.filter((d) => !left.includes(d));
+  const shelves = ops.filter((o) => o.op === 'device.add').length;
+  return `${went.length === 1 ? went[0].name : count(went.length, 'device')}${shelves ? ` and ${shelves === 1 ? 'a shelf' : count(shelves, 'shelf', 'shelves')}` : ''} put in ${rack}${units ? `, which is now ${units} units tall` : ''}${left.length ? `. ${left.length} didn’t fit` : ''}`;
 }
 
 /** Whether none of these can go in any of the racks as they are. */

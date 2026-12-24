@@ -40,6 +40,9 @@ export function toAdd(site: Site, form: Form, id: string, cable: Cable | null = 
   return no ? { slips: { place: no.message } } : { ops, name: values.name };
 }
 
+/** The shelf is a device of its own in every list, so whoever wonders where it came from has been told. */
+export const sayAdded = ({ ops, name }: { ops: Op[]; name: string }): string => `${name} added to the record${ops.filter((o) => o.op === 'device.add').length > 1 ? ', on a new shelf' : ''}`;
+
 /** Only what is different, so two people editing one device don't undo each other. No ops when nothing is. */
 export function toEdit(site: Site, form: Form, before: Device): Ready {
   const { values, slips, place } = read(site, form);
@@ -59,11 +62,11 @@ export function toEdit(site: Site, form: Form, before: Device): Ready {
   return { slips: { [no.problem === 'ports-in-use' ? (patch.templateId ? 'equipment' : 'kind') : 'place']: no.message } };
 }
 
-/** What the message says: what happened to the device, without the shelf it stands on or the cables that came along. */
+/** What the message says: what happened to the device, without the cables that came along. */
 export function sayEdit(site: Site, ops: Op[]): string {
   const after = applyOps(site, ops).site;
   const main = ops.filter((o) => o.op === 'device.update');
   const [{ id, patch }] = main;
   const t = patch.templateId && !patch.name && !patch.place ? after.templates[patch.templateId] : null;
-  return t ? `Changed ${lookup(after).device.get(id)?.name} to ${fullName(t)}` : describeOps(site, after, main);
+  return (t ? `Changed ${lookup(after).device.get(id)?.name} to ${fullName(t)}` : describeOps(site, after, main)) + (ops.some((o) => o.op === 'device.add') ? ', on a new shelf' : '');
 }

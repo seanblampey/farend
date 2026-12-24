@@ -6,7 +6,7 @@ import { count } from '../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { Button, Check, DeviceIcon, Menu, MenuItem, RackIcon, say } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
-import { fillRack, nowhereToGo } from '../rack/fill.ts';
+import { fillRack, nowhereToGo, sayFilled } from '../rack/fill.ts';
 import { useFrame } from './Card.tsx';
 import s from './inspect.module.css';
 import { Section } from './parts.tsx';
@@ -29,11 +29,10 @@ export function Unracked({ gear }: { gear: Device[] }) {
   const words = putWords(chosen.length, gear.length);
 
   const put = async (rack: Rack) => {
-    const { ops, left, units } = fillRack(site, rack.id, chosen);
-    const went = chosen.filter((d) => !left.includes(d));
-    if (!went.length) { say(`There is no room left in ${rack.name}. Try another rack`, { tone: 'bad' }); return; }
+    const fill = fillRack(site, rack.id, chosen);
+    if (fill.left.length === chosen.length) { say(`There is no room left in ${rack.name}. Try another rack`, { tone: 'bad' }); return; }
     setBusy(true);
-    const done = await store.getState().change(ops, `${went.length === 1 ? went[0].name : count(went.length, 'device')} put in ${rack.name}${units ? `, which is now ${units} units tall` : ''}${left.length ? `. ${left.length} didn’t fit` : ''}`);
+    const done = await store.getState().change(fill.ops, sayFilled(rack.name, chosen, fill));
     setBusy(false);
     // Straight on to dragging them where they really are, where the picture allows it.
     if (done && zoomTo) store.getState().setMode('edit');

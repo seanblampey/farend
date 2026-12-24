@@ -5,7 +5,7 @@ import { FIRST_RACK, makeDevice, makeRack, makeSite } from '../../../shared/make
 import { applyOps } from '../../../shared/ops.ts';
 import { GENERIC } from '../../../shared/library/generic.ts';
 import type { Device, Site } from '../../../shared/schema.ts';
-import { fillRack, nowhereToGo, unracked } from './fill.ts';
+import { fillRack, nowhereToGo, sayFilled, unracked } from './fill.ts';
 
 const NOWHERE = { type: 'room', roomId: null, spot: '' } as const;
 const gear = (name: string, templateId: string): Device => {
@@ -109,6 +109,15 @@ describe('filling a rack', () => {
     for (const d of loose.devices) if (d.place.type === 'rack') expect(lookup(after).device.get(d.id)!.place).toEqual(d.place);
     for (const id of ['core', 'ups']) expect(lookup(after).device.get(id)!.place.type).toBe('rack');
     expect(templateOf(after, lookup(after).device.get('core')!).form).toBe('rack');
+  });
+  it('says what went in, with the shelves it added for small gear', () => {
+    const says = (devices: Device[], units?: number): string => { const s = site(devices, units); const gear = unracked(s); return sayFilled('Main rack', gear, fillRack(s, 'main', gear)); };
+    expect(says([gear('Core switch', 'gen-switch-24-poe')])).toBe('Core switch put in Main rack');
+    expect(says([gear('Internet box', 'gen-modem-fiber')])).toBe('Internet box and a shelf put in Main rack');
+    expect(says([gear('Internet box', 'gen-modem-fiber'), gear('Router', 'gen-router'), gear('Core switch', 'gen-switch-24-poe')])).toBe('3 devices and a shelf put in Main rack');
+    expect(says([gear('Core switch', 'gen-switch-24-poe'), gear('Second switch', 'gen-switch-24-poe')], 1)).toBe('Core switch put in Main rack. 1 didn’t fit');
+    const guess = { ...site(Array.from({ length: 13 }, (_, i) => gear(`Switch ${i + 1}`, 'gen-switch-24-poe'))), racks: [makeRack({ id: 'main', ...FIRST_RACK })] };
+    expect(sayFilled('Main rack', unracked(guess), fillRack(guess, 'main', unracked(guess)))).toBe('13 devices put in Main rack, which is now 15 units tall');
   });
   it('goes back in one step', () => {
     const s = site([gear('Internet box', 'gen-modem-fiber'), gear('Switch', 'gen-switch-24-poe')]);

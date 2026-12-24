@@ -13,7 +13,7 @@ import { provenCable, type Found } from './found.ts';
 import s from './gear.module.css';
 import { suggestName } from './names.ts';
 import { resettle, startPlace, toPlace, withRoom } from './place.ts';
-import { toAdd, without, type Form } from './record.ts';
+import { sayAdded, toAdd, without, type Form } from './record.ts';
 
 export function FoundEquipment({ found, onClose }: { found: Found; onClose: () => void }) {
   const store = useSiteStore();
@@ -49,7 +49,7 @@ export function FoundEquipment({ found, onClose }: { found: Found; onClose: () =
     const ready = toAdd(others, shown, id, connect ? cable : null);
     if (ready.slips) { setForm({ ...shown, slips: ready.slips }); setNamed(true); focusSlip(() => frame.current); return; }
     setBusy(true);
-    const ok = await store.getState().change(ready.ops, `${ready.name} added to the record`);
+    const ok = await store.getState().change(ready.ops, sayAdded(ready));
     setBusy(false);
     if (!ok) return;
     onClose();

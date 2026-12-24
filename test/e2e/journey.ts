@@ -46,7 +46,7 @@ await step('What was found goes into the rack, comes out with one Undo, and goes
   await sam.sees('8 devices to put in a rack');
   await sam.presses('Put all 8 in Main rack');
   // Nobody has said how tall the rack is, so it grows until all eight are in.
-  await sam.sees(/^8 devices put in Main rack, which is now \d+ units tall$/);
+  await sam.sees(/^8 devices and (a shelf|\d+ shelves) put in Main rack, which is now \d+ units tall$/);
   await sam.seesNo('Not in a rack yet');
   // The message about adding everything has gone by now, so there is only one Undo, and it is this one's.
   await sam.presses('Undo', sam.page.getByRole('status'));

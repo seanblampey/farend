@@ -7,7 +7,8 @@ import { makeCable, makeRoom, portEnd } from '../../../../shared/make.ts';
 import type { Template } from '../../../../shared/schema.ts';
 import { draftOf, newDraft, readDraft, readField, watchFrom } from './draft.ts';
 import { placeNow, startPlace } from './place.ts';
-import { toAdd, toEdit, without, type Form } from './record.ts';
+import { sayAdded, sayEdit, toAdd, toEdit, without, type Form } from './record.ts';
+import { spotsIn } from './spots.ts';
 
 const site = demoSite();
 const type = (id: string): Template => GENERIC.find((t) => t.id === id)!;
@@ -33,6 +34,27 @@ test('a type the site has never used goes in first', () => {
   const t = GENERIC.find((x) => !site.templates[x.id] && x.form === 'rack')!;
   const ops = opsOf(toAdd(site, adding(t.id, 'Something new'), 'd_new'));
   expect(ops.map((o) => o.op)).toEqual(['template.put', 'device.add']);
+});
+
+test('the message says so when a shelf went in as well', () => {
+  const says = (form: Form): string => { const r = toAdd(site, form, 'd_new'); if (r.slips) throw new Error(JSON.stringify(r.slips)); return sayAdded(r); };
+  expect(says(adding('gen-switch-24-poe', 'Bar switch'))).toBe('Bar switch added to the record');
+  const small = adding('gen-modem-fiber', 'Internet box');
+  const bare = spotsIn(site, 'rack-main', small.t, 'front').find((x) => x.bare)!;
+  small.choice = { ...small.choice, where: 'rack', rackId: 'rack-main', at: { u: bare.u, offset: bare.offset }, shelf: true };
+  expect(says(small)).toBe('Internet box added to the record, on a new shelf');
+  expect(says({ ...small, choice: { ...small.choice, shelf: false } })).toBe('Internet box added to the record');
+  expect(says(adding('gen-shelf-1u', 'Shelf for the till'))).toBe('Shelf for the till added to the record');
+});
+
+test('and when something small moves into a rack', () => {
+  const says = (form: Form, id: string): string => { const r = toEdit(site, form, device(id)); if (r.slips) throw new Error(JSON.stringify(r.slips)); return sayEdit(site, r.ops); };
+  const player = editing('music');
+  const bare = spotsIn(site, 'rack-main', player.t, 'front').find((x) => x.bare)!;
+  player.choice = { ...player.choice, where: 'rack', rackId: 'rack-main', at: { u: bare.u, offset: bare.offset }, shelf: true };
+  expect(says(player, 'music')).toBe(`Moved Music player to unit ${bare.u} of Main rack, on a new shelf`);
+  expect(says({ ...player, choice: { ...player.choice, shelf: false } }, 'music')).toBe(`Moved Music player to unit ${bare.u} of Main rack`);
+  expect(says(editing('music', { ip: '10.20.0.99' }), 'music')).toBe('Set the address of Music player to 10.20.0.99');
 });
 
 test('a room named on the spot is added with the device', () => {

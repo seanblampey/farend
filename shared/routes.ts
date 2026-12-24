@@ -84,8 +84,8 @@ export const routes = {
   credentials: route('GET', '/api/credentials', 'editor', { reply: z.array(Credential) }),
   addCredential: route('POST', '/api/credentials', 'admin', { body: NewCredential, reply: Credential }),
   removeCredential: route('DELETE', '/api/credentials/:id', 'admin', { reply: Ok }),
-  /** Tries a saved login. SNMP logins need an address to try it on. */
-  testCredential: route('POST', '/api/credentials/:id/test', 'admin', { body: z.object({ address: z.string().max(200) }), reply: z.object({ ok: z.boolean(), message: z.string() }) }),
+  /** Tries a saved login. SNMP logins need an address to try it on. `changed` when a console has another certificate than before, and `afresh` to accept the one it has now. */
+  testCredential: route('POST', '/api/credentials/:id/test', 'admin', { body: z.object({ address: z.string().max(200), afresh: z.boolean().optional() }), reply: z.object({ ok: z.boolean(), message: z.string(), changed: z.boolean().optional() }) }),
 
   probes: route('GET', '/api/sites/:id/probes', 'editor', { reply: z.array(Probe) }),
   /** The token is shown once and never again. */

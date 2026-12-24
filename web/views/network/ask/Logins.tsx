@@ -27,7 +27,7 @@ type LoginsProps = {
   /** Fetches the list again after a test, for the time it was last used. */
   onTried: () => void;
 };
-type Open = { what: 'unifi' | 'snmp' } | { what: 'try' | 'remove'; login: Credential };
+type Open = { what: 'unifi' | 'snmp' } | { what: 'try' | 'accept' | 'remove'; login: Credential };
 
 export function Logins({ heading, logins, problem, mayChange, onChange, onKept, onTried }: LoginsProps) {
   const { backend } = useSession();
@@ -41,11 +41,11 @@ export function Logins({ heading, logins, problem, mayChange, onChange, onKept, 
     if (message) remember(login.id, { tone: outcome === 'works' ? 'good' : outcome === 'untried' ? 'plain' : 'bad', message });
     onKept(login);
   };
-  const tryOn = async (login: Credential, address: string): Promise<Tried> => {
+  const tryOn = async (login: Credential, address: string, afresh = false): Promise<Tried> => {
     let t: Tried;
     try {
-      const { ok, message } = await backend.testCredential(login.id, address);
-      t = { tone: ok ? 'good' : backend.mode === 'sample' ? 'plain' : 'bad', message };
+      const { ok, message, changed } = await backend.testCredential(login.id, address, afresh);
+      t = { tone: ok ? 'good' : backend.mode === 'sample' ? 'plain' : 'bad', message, changed };
     } catch (e) {
       const { kind, message } = asBackendError(e);
       t = { tone: 'bad', message };
@@ -75,7 +75,7 @@ export function Logins({ heading, logins, problem, mayChange, onChange, onKept, 
       {logins.length > 0 && (
         <ul className={s.list} aria-label="Saved logins">
           {logins.map((l) => (
-            <LoginRow key={l.id} login={l} mayChange={mayChange} tried={tried[l.id]} onRemove={() => setOpen({ what: 'remove', login: l })}
+            <LoginRow key={l.id} login={l} mayChange={mayChange} tried={tried[l.id]} onRemove={() => setOpen({ what: 'remove', login: l })} onAccept={() => setOpen({ what: 'accept', login: l })}
               onTest={() => { if (l.type === 'unifi') return tryOn(l, ''); setOpen({ what: 'try', login: l }); }} />
           ))}
         </ul>
@@ -89,6 +89,11 @@ export function Logins({ heading, logins, problem, mayChange, onChange, onKept, 
       {open?.what === 'unifi' && <UniFiWindow {...adding} />}
       {open?.what === 'snmp' && <SnmpWindow {...adding} />}
       {open?.what === 'try' && <TryWindow login={open.login} tryOn={(address) => tryOn(open.login, address)} onClose={close} />}
+      {open?.what === 'accept' && (
+        <Confirm title="Accept the new certificate?" action="Accept it and try again" onYes={() => tryOn(open.login, '', true)} onClose={close}>
+          The key for “{open.login.name}” then goes to whatever answers at {open.login.hint} now. Only do this if you know why the console has a new certificate, for example because it was reset or replaced.
+        </Confirm>
+      )}
       {open?.what === 'remove' && (
         <Confirm title={`Remove “${open.login.name}”?`} action="Remove the login" onYes={() => remove(open.login)} onClose={close}>
           {open.login.type === 'unifi'

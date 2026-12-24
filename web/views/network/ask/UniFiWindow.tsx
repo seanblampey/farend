@@ -64,7 +64,7 @@ export function UniFiWindow(p: AddingProps) {
           </li>
         </ol>
         <Check checked={homeMade} disabled={busy} onChange={(e) => setHomeMade(e.target.checked)} label="It has its own home-made certificate"
-          hint="Nearly every console does. Nobody else can vouch for a certificate like that, so Farend takes the console’s word for it. Untick this only if you have given it a proper one." />
+          hint="Nearly every console does. Nobody else can vouch for a certificate like that, so Farend remembers it, and never sends the key to anything that shows another one. Untick this only if you have given the console a proper certificate." />
         <Field label="What to call it" error={wrong.name}><TextInput name="name" value={name} disabled={busy} maxLength={120} onChange={(e) => { setName(e.target.value); setWrong((x) => ({ ...x, name: '' })); }} /></Field>
         <EverySite checked={everywhere} disabled={busy} onChange={setEverywhere} />
         <AttemptNews attempt={attempt} busy={busy} asking={`Asking the console at ${at.value}. This can take up to half a minute.`} />

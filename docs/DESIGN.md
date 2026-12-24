@@ -193,3 +193,7 @@ own, so strangers can't lock its owner out; every route's access level enforced 
 validated; strict Content-Security-Policy; share codes of 128 random bits that show only what a passer-by should see. It
 listens on this machine only until told otherwise (`FAREND_HOST`); setting up from another machine needs the code printed
 in the terminal.
+
+A UniFi console has a home-made certificate that nobody else vouches for. Farend remembers which one it had when its login
+first worked, and checks that before it sends a single byte, so nothing else that answers at that address ever gets the key.
+An admin can accept a new certificate after a reset or a replacement.

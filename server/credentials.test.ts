@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScanError } from '../discovery/index.ts';
+import type { UnifiLogin } from '../discovery/unifi/index.ts';
 import { special } from '../shared/routes.ts';
 import type { Credential, NewCredential, Site } from '../shared/schema.ts';
 import { ASK, addSite, host, listen, report, stages, startKit, until, type Answer, type Kit } from './testkit.ts';
@@ -36,7 +37,7 @@ describe('saved logins', () => {
     await kit.restart();
     const site = await addSite(kit);
     await kit.editor.call('startScan', { id: site.id }, { body: { ...ASK, credentialIds: ids } });
-    expect(kit.scanner.runs[0].options.credentials).toEqual(LOGINS);
+    expect(kit.scanner.runs[0].options.credentials).toMatchObject(LOGINS);
     expect((await kit.editor.call('credentials')).body.every((c: { lastUsedAt: string | null }) => c.lastUsedAt)).toBe(true);
   });
 
@@ -148,6 +149,47 @@ describe('trying a saved login', () => {
     while (!kit.scanner.tried.length) await new Promise((r) => setImmediate(r));
     vi.advanceTimersByTime(30_000);
     expect((await asked).body).toEqual({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' });
+  });
+});
+
+describe('the certificate of a console', () => {
+  const A = '443 aaaa', B = '443 bbbb';
+  let id = '';
+  let site: Site;
+  beforeEach(async () => { ({ id } = await add(LOGINS[2])); site = await addSite(kit); });
+  /** What the scanner was told the certificate is, by the newest scan or test. */
+  const asked = async (by: 'scan' | 'test', afresh?: boolean): Promise<UnifiLogin> => {
+    if (by === 'test') { await kit.admin.call('testCredential', { id }, { body: { address: '', afresh } }); return kit.scanner.tried.at(-1)!.credential as UnifiLogin; }
+    await until(async () => (await kit.editor.call('startScan', { id: site.id }, { body: { ...ASK, credentialIds: [id] } })).status === 200);
+    const run = kit.scanner.runs.at(-1)!;
+    run.finish({ hosts: [host(1)] });
+    return run.options.credentials[0] as UnifiLogin;
+  };
+
+  it('is remembered from the first time its login works, whoever tried it, and after a restart', async () => {
+    const first = await asked('scan');
+    expect(first.certificate).toBe('');
+    first.onCertificate?.(A);
+    expect((await asked('test')).certificate).toBe(A);
+    await kit.restart();
+    expect((await asked('scan')).certificate).toBe(A);
+  });
+
+  it('can be replaced by an admin, once the login works with the new one', async () => {
+    (await asked('test')).onCertificate?.(A);
+    kit.scanner.test = async () => ({ ok: false, changed: true, message: 'Another certificate.' });
+    expect((await kit.admin.call('testCredential', { id }, { body: { address: '' } })).body).toEqual({ ok: false, changed: true, message: 'Another certificate.' });
+    const again = await asked('test', true);
+    expect(again.certificate).toBe('');
+    expect((await asked('test')).certificate).toBe(A); // accepting it changes nothing until it has worked
+    again.onCertificate?.(B);
+    expect((await asked('scan')).certificate).toBe(B);
+    expect((await kit.editor.call('testCredential', { id }, { body: { address: '', afresh: true } })).status).toBe(403);
+  });
+
+  it('is never told to anybody', async () => {
+    (await asked('test')).onCertificate?.(A);
+    expect((await kit.admin.call('credentials')).text).not.toContain('aaaa');
   });
 });
 

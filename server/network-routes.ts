@@ -1,5 +1,6 @@
 // Everything to do with looking at the network: scans, watching, what to ignore, and saved logins.
 import { isIP } from 'node:net';
+import type { Tested } from '../discovery/unifi/index.ts';
 import type { NewCredential, SiteLive } from '../shared/schema.ts';
 import type { Credentials } from './credentials.ts';
 import type { Handlers } from './http.ts';
@@ -67,7 +68,7 @@ export function networkHandlers(o: {
       return { ok: true };
     },
     testCredential: async ({ params, body }) => {
-      const login = credentials.toTry(params.id);
+      const login = credentials.toTry(params.id, body.afresh);
       const address = (login.type === 'unifi' ? login.address : body.address).trim();
       if (!address) throw badRequest('Type the address of a switch to try this login on.');
       if (!o.allowPublic && isPublicAddress(hostIn(address))) throw badRequest('That address is out on the internet. Farend only talks to private networks unless it is started with FAREND_ALLOW_PUBLIC=1.');
@@ -82,14 +83,14 @@ function hostIn(address: string): string {
   return URL.parse(`http://${isIP(rest) === 6 ? `[${rest}]` : rest}`)?.hostname.replace(/^\[|\]$/g, '') ?? address;
 }
 
-async function tryLogin(scanner: Scanner, login: NewCredential, address: string, log: (line: string) => void): Promise<{ ok: boolean; message: string }> {
+async function tryLogin(scanner: Scanner, login: NewCredential, address: string, log: (line: string) => void): Promise<Tested> {
   const secrets = secretsIn(login);
-  const tooSlow = new Promise<{ ok: boolean; message: string }>((resolve) => {
+  const tooSlow = new Promise<Tested>((resolve) => {
     setTimeout(() => resolve({ ok: false, message: 'Nothing answered in time. Check the address, and that this login is turned on there.' }), 30_000).unref();
   });
   try {
-    const { ok, message } = await Promise.race([scanner.testCredential(login, address), tooSlow]);
-    return { ok, message: hideSecrets(message, secrets) };
+    const { message, ...rest } = await Promise.race([scanner.testCredential(login, address), tooSlow]);
+    return { ...rest, message: hideSecrets(message, secrets) };
   } catch (e) {
     log(`Trying a saved login failed: ${hideSecrets(e instanceof Error ? e.stack ?? e.message : String(e), secrets)}`);
     return { ok: false, message: 'Something went wrong while trying that login. Check the address, then try again.' };

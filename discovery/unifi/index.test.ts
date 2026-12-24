@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Host } from '../../shared/schema.ts';
 import { exampleMac } from '../../test/sim/snmp-switch.ts';
-import { brewery, type SimSite, startUnifi, type UnifiOptions, type UnifiSim } from '../../test/sim/unifi-console.ts';
+import { brewery, homeMadeCertificate, type SimSite, startUnifi, type UnifiOptions, type UnifiSim } from '../../test/sim/unifi-console.ts';
 import { makeHost } from '../hosts.ts';
 import type { SwitchView } from '../../shared/schema.ts';
 import { askUnifi, testUnifi, type UnifiAnswers, type UnifiLogin } from './index.ts';
@@ -167,5 +167,77 @@ describe('trying a UniFi login', () => {
     const began = performance.now();
     expect(await testUnifi(login(await start({ mode: 'slow', delay: 60_000 })))).toEqual({ ok: false, message: 'The UniFi console at 127.0.0.1 took too long to answer. Wait a minute, then try again.' });
     expect(performance.now() - began).toBeLessThan(8000);
+  });
+});
+
+describe('making sure that it is still the same console', () => {
+  /** A login that remembers, the way the server keeps one. */
+  const kept = (sim: UnifiSim): UnifiLogin & { certificate: string } => {
+    const l = { ...login(sim), certificate: '', onCertificate: (c: string) => { l.certificate = c; } };
+    return l;
+  };
+  const scan = (l: UnifiLogin): Promise<UnifiAnswers> => askUnifi({ hosts: [], credentials: [l], speed: 'normal' });
+  /** Somebody else answers at the same address. */
+  const replace = async (sim: UnifiSim, o: UnifiOptions = {}): Promise<UnifiSim> => {
+    await sim.stop();
+    running.splice(running.indexOf(sim), 1);
+    return start({ port: sim.port, ...o });
+  };
+
+  it('remembers its certificate the first time the login works, in a test or in a scan', async () => {
+    const sim = await start();
+    const [tested, scanned] = [kept(sim), kept(sim)];
+    expect(await testUnifi(tested)).toMatchObject({ ok: true });
+    expect(tested.certificate).toMatch(new RegExp(`^${sim.port} [0-9a-f]{64}$`));
+    expect((await scan(scanned)).problems).toEqual([]);
+    expect(scanned.certificate).toBe(tested.certificate);
+    expect((await scan(scanned)).found).toHaveLength(5);
+  });
+
+  it('learns nothing from an answer that wasn’t right', async () => {
+    const [refusing, other] = [kept(await start({ key: 'another-key' })), kept(await start({ mode: 'not-unifi' }))];
+    refusing.apiKey = 'sample-unifi-key';
+    for (const l of [refusing, other]) { expect((await testUnifi(l)).ok).toBe(false); await scan(l); expect(l.certificate).toBe(''); }
+  });
+
+  it('never sends the key to anything else that answers there', async () => {
+    const l = kept(await start());
+    await testUnifi(l);
+    const before = l.certificate;
+    const other = await replace(running[0]);
+    expect((await scan(l)).problems).toEqual(['The UniFi console at 127.0.0.1 has a different certificate from the one it had when its login was saved, so Farend didn’t send it the key. If someone has reset or replaced the console, an admin can test that login under “Switches and consoles” and accept the new certificate. If not, find out what is answering there.']);
+    expect(await testUnifi(l)).toEqual({ ok: false, changed: true, message: 'The console at 127.0.0.1 has a different certificate from the one it had before, so Farend didn’t send it the key. That is normal once a console has been reset or replaced. If it hasn’t been, something else may be answering in its place.' });
+    expect(other.met()).toBeGreaterThan(0);
+    expect(other.asked).toEqual([]); // not even a question without the key
+    expect(l.certificate).toBe(before);
+    expect(await testUnifi({ ...l, certificate: '' })).toMatchObject({ ok: true }); // once somebody has said that it is all right
+    expect(l.certificate).not.toBe(before);
+    expect((await scan(l)).problems).toEqual([]);
+  });
+
+  it('knows it again after it has renewed its certificate', async () => {
+    const sim = await start();
+    const l = kept(sim);
+    await testUnifi(l);
+    const renewed = homeMadeCertificate(30, sim.papers.key);
+    expect(renewed.cert).not.toBe(sim.papers.cert);
+    await replace(sim, { papers: renewed });
+    expect(await testUnifi(l)).toMatchObject({ ok: true });
+  });
+
+  it('asks nowhere else on that computer once it knows where the console is', async () => {
+    const l = kept(await start());
+    await testUnifi(l);
+    const [port, print] = l.certificate.split(' ');
+    const bare = { ...l, address: '127.0.0.1' }; // so that the usual places would be tried
+    expect((await testUnifi(bare)).ok).toBe(true);
+    expect(await testUnifi({ ...bare, certificate: `${Number(port) + 1} ${print}` })).toMatchObject({ ok: false, message: expect.stringMatching(/^Nothing answered at/) });
+  });
+
+  it('leaves a proper certificate to the usual checks', async () => {
+    const sim = await start();
+    const l = { ...kept(sim), allowSelfSigned: false };
+    expect((await testUnifi(l)).message).toMatch(/has a home-made certificate/);
+    expect(sim.asked).toEqual([]);
   });
 });

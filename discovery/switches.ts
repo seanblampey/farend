@@ -4,7 +4,7 @@ import { isGroupMac, sharedBy } from './net/mac.ts';
 import { checkStopped } from './net/timing.ts';
 import { askSnmp, testSnmp } from './snmp/index.ts';
 import { shortName } from './snmp/neighbours.ts';
-import { askUnifi, testUnifi } from './unifi/index.ts';
+import { askUnifi, testUnifi, type Tested } from './unifi/index.ts';
 
 /** Something a switch, router or console told us about a device. Merged into the hosts we found ourselves. */
 export type HostHint = {
@@ -68,7 +68,7 @@ export async function askSwitches(input: {
 }
 
 /** Checks one saved login. `address` is required for SNMP and ignored for UniFi, which carries its own. */
-export async function testCredential(credential: NewCredential, address: string): Promise<{ ok: boolean; message: string }> {
+export async function testCredential(credential: NewCredential, address: string): Promise<Tested> {
   return credential.type === 'unifi' ? testUnifi(credential) : testSnmp(credential, address);
 }
 

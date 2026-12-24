@@ -5,7 +5,7 @@ import { count } from '../../shared/words.ts';
 import { checkStopped, eachLimit } from '../net/timing.ts';
 import { TOO_FAR } from '../snmp/allowed.ts';
 import type { HostHint, Told } from '../switches.ts';
-import { readPlace } from './address.ts';
+import { type Place, readPlace } from './address.ts';
 import { classicSites, readClassic } from './classic.ts';
 import { Client, UnifiProblem, type Why } from './client.ts';
 import { type Door, findDoor } from './door.ts';
@@ -14,7 +14,12 @@ import type { SiteAnswer } from './model.ts';
 import { officialSites, readOfficial, type Site } from './official.ts';
 import { viewsOf } from './views.ts';
 
-export type UnifiLogin = Extract<NewCredential, { type: 'unifi' }>;
+export type UnifiLogin = Extract<NewCredential, { type: 'unifi' }> & {
+  /** The certificate the console had when this login first worked, as a `Door` tells it. '' or nothing while it hasn't yet. */
+  certificate?: string;
+  /** Remembers it for next time. */
+  onCertificate?: (certificate: string) => void;
+};
 export type UnifiAnswers = { found: Told[]; hints: HostHint[]; problems: string[] };
 
 const PACE = { normal: { finding: 5000, answer: 20_000, atOnce: 4 }, gentle: { finding: 10_000, answer: 40_000, atOnce: 2 } };
@@ -35,7 +40,7 @@ export async function askUnifi(input: {
       if ('message' in place) { out.problems.push(`The address on the saved login “${login.name}” can’t be used. ${place.message}`); continue; }
       const client = open(login, place, pace.answer, signal);
       try {
-        const door = await findDoor(client, place, pace.finding);
+        const door = await enter(client, login, place, pace.finding);
         const sites = await sitesOn(door);
         const here = await onThisNetwork(door, sites, hosts, pace, signal);
         if (!here.length) out.problems.push(`The UniFi console at ${at} looks after ${count(sites.length, 'site')}, and none of them match what this scan found.`);
@@ -58,9 +63,19 @@ export async function askUnifi(input: {
   return out;
 }
 
-function open(login: UnifiLogin, place: Exclude<ReturnType<typeof readPlace>, { message: string }>, timeout: number, signal?: AbortSignal): Client {
+/** Where the console was the last time, and what it showed there. */
+const known = ({ certificate = '' }: UnifiLogin): { port: number | null; print: string } => { const [port, print = ''] = certificate.split(' '); return { port: Number(port) || null, print }; };
+
+function open(login: UnifiLogin, place: Place, timeout: number, signal?: AbortSignal): Client {
   if (!/^[\x21-\x7e]+$/.test(login.apiKey)) throw new UnifiProblem('refused'); // no real key has these, and they can't be sent
-  return new Client(place, { apiKey: login.apiKey, allowSelfSigned: login.allowSelfSigned, timeout, signal });
+  return new Client(place, { apiKey: login.apiKey, allowSelfSigned: login.allowSelfSigned, print: known(login).print, timeout, signal });
+}
+
+/** Goes back to the same door once it is known. Other things on that computer have certificates of their own, and no business with the key. */
+async function enter(client: Client, login: UnifiLogin, { host, port }: Place, patience: number): Promise<Door> {
+  const door = await findDoor(client, { host, port: port ?? known(login).port }, patience);
+  if (door.certificate && !login.certificate) login.onCertificate?.(door.certificate);
+  return door;
 }
 
 async function sitesOn({ official, get }: Door): Promise<Site[]> {
@@ -95,6 +110,7 @@ async function attempt(work: Promise<SiteAnswer>): Promise<{ answer: SiteAnswer 
   }
 }
 
+const OTHER_CERTIFICATE = 'has a different certificate from the one it had';
 const HELP_WITH_PORTS = 'To fill that in, turn on SNMP for the switches and add an SNMP login.';
 
 /** `scanning` when it will be read after a scan, rather than next to the login that was just typed. */
@@ -106,6 +122,9 @@ function inWords(why: Why, at: string, scanning: boolean): string {
     case 'certificate': return scanning
       ? `The UniFi console at ${at} has a home-made certificate, and its saved login doesn’t allow that. Add the login again with “It has its own home-made certificate” ticked.`
       : `The console at ${at} has a home-made certificate. Tick “It has its own home-made certificate”, then try again.`;
+    case 'changed': return scanning
+      ? `The UniFi console at ${at} ${OTHER_CERTIFICATE} when its login was saved, so Farend didn’t send it the key. If someone has reset or replaced the console, an admin can test that login under “Switches and consoles” and accept the new certificate. If not, find out what is answering there.`
+      : `The console at ${at} ${OTHER_CERTIFICATE} before, so Farend didn’t send it the key. That is normal once a console has been reset or replaced. If it hasn’t been, something else may be answering in its place.`;
     case 'not-unifi': return `Something answered at ${at}, but it isn’t a UniFi console. Check the address, ${again}.`;
     case 'slow': return `The UniFi console at ${at} took too long to answer. Wait a minute, ${again}.`;
     case 'busy': return `The UniFi console at ${at} is starting up or too busy to answer. Wait a minute, ${again}.`;
@@ -120,14 +139,17 @@ function inWords(why: Why, at: string, scanning: boolean): string {
 const TEST_PATIENCE = 20_000;
 const MOST_TO_COUNT = 10;
 
-export async function testUnifi(login: UnifiLogin): Promise<{ ok: boolean; message: string }> {
+/** `changed` when the only thing wrong is that the console has another certificate now. */
+export type Tested = { ok: boolean; message: string; changed?: boolean };
+
+export async function testUnifi(login: UnifiLogin): Promise<Tested> {
   const place = readPlace(login.address);
   if ('message' in place) return { ok: false, message: place.message };
   const enough = AbortSignal.timeout(TEST_PATIENCE);
   let client: Client | undefined;
   try {
     client = open(login, place, PACE.normal.answer, enough);
-    const door = await findDoor(client, place, PACE.normal.finding);
+    const door = await enter(client, login, place, PACE.normal.finding);
     const sites = await sitesOn(door);
     if (sites.length > MOST_TO_COUNT) return { ok: true, message: `Connected to UniFi Network, which looks after ${count(sites.length, 'site')}. Farend will use the ones that match what a scan finds.` };
     const all: SiteAnswer = { gear: [], clients: [] };
@@ -144,7 +166,7 @@ export async function testUnifi(login: UnifiLogin): Promise<{ ok: boolean; messa
     return { ok: true, message: `Connected to ${what}, ${count(all.gear.length, 'UniFi device')}, ${count(all.clients.length, 'client')}. ${ports}` };
   } catch (e) {
     if (enough.aborted) return { ok: false, message: inWords('slow', place.host, false) };
-    if (e instanceof UnifiProblem) return { ok: false, message: inWords(e.why, place.host, false) };
+    if (e instanceof UnifiProblem) return { ok: false, message: inWords(e.why, place.host, false), ...(e.why === 'changed' && { changed: true }) };
     throw e;
   } finally { client?.close(); }
 }

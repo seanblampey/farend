@@ -4,12 +4,18 @@ import { type Client, type Reply, UnifiProblem, type Why } from './client.ts';
 import type { Get } from './official.ts';
 import { Envelope, Info } from './shapes.ts';
 
-export type Door = { get: Get; /** Older consoles only have the older half. */ official: boolean };
+export type Door = {
+  get: Get;
+  /** Older consoles only have the older half. */
+  official: boolean;
+  /** Where the console was and what its home-made certificate showed, to know it by next time: '443 5f1c…'. '' when others vouch for its certificate. */
+  certificate: string;
+};
 
 /** UniFi consoles, UniFi OS on a computer of your own, and UniFi Network on its own. */
 const USUAL = [[443, '/proxy/network'], [11_443, '/proxy/network'], [8443, '']] as const;
 /** When each door had a different problem, the first of these is the one worth telling people about. */
-const WORTH_SAYING: Why[] = ['certificate', 'busy', 'not-unifi', 'slow', 'unreachable'];
+const WORTH_SAYING: Why[] = ['changed', 'certificate', 'busy', 'not-unifi', 'slow', 'unreachable'];
 
 export async function findDoor(client: Client, { port }: Place, patience: number): Promise<Door> {
   const problems = new Map<number, Why>();
@@ -17,7 +23,8 @@ export async function findDoor(client: Client, { port }: Place, patience: number
     if (problems.has(at) && problems.get(at) !== 'not-unifi') continue;
     try {
       const official = await opens(client, at, base, patience);
-      if (official !== null) return { official, get: reader(client, at, base) };
+      const print = client.printAt(at);
+      if (official !== null) return { official, get: reader(client, at, base), certificate: print && `${at} ${print}` };
       problems.set(at, 'not-unifi');
     } catch (e) {
       if (!(e instanceof UnifiProblem) || !WORTH_SAYING.includes(e.why)) throw e; // a refused key isn't tried on the other doors

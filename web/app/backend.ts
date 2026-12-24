@@ -73,7 +73,7 @@ export interface Backend {
   credentials(): Promise<Credential[]>;
   addCredential(c: NewCredential): Promise<Credential>;
   removeCredential(id: string): Promise<void>;
-  testCredential(id: string, address: string): Promise<{ ok: boolean; message: string }>;
+  testCredential(id: string, address: string, afresh?: boolean): Promise<{ ok: boolean; message: string; changed?: boolean }>;
 
   probes(siteId: string): Promise<Probe[]>;
   addProbe(siteId: string, name: string): Promise<{ probe: Probe; token: string }>;

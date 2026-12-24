@@ -32,7 +32,7 @@
 .rowWhen { grid-row: 2; font-size: var(--t-small); color: var(--ink-3); }
 /* The last one has no edge of its own, so its word lines up with the end of the line above. */
 .rowButtons { display: flex; gap: var(--s1); margin-right: calc(-1 * var(--s3)); }
-.rowSaid { grid-column: 1 / -1; margin-top: var(--s2); }
+.rowSaid { grid-column: 1 / -1; margin-top: var(--s2); display: grid; justify-items: start; gap: var(--s3); }
 
 /* what came of asking */
 .outcome { display: flex; gap: var(--s3); align-items: baseline; font-size: 0.875rem; }

@@ -61,6 +61,8 @@ export const STEPS: string[] = [
   `,
   // A login without a site is for every site.
   'ALTER TABLE credentials ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE CASCADE',
+  // Where a UniFi console was when its login first worked, and what its certificate showed. '' while it hasn't yet.
+  "ALTER TABLE credentials ADD COLUMN certificate TEXT NOT NULL DEFAULT ''",
 ];
 
 /** SQLite's own numbers for what went wrong. */

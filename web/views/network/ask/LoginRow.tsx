@@ -9,12 +9,12 @@ import { Outcome } from './pieces.tsx';
 import { whose } from './whose.ts';
 
 /** What it said the last time someone tried it from this page. */
-export type Tried = { tone: 'good' | 'bad' | 'plain'; message: string };
+export type Tried = { tone: 'good' | 'bad' | 'plain'; message: string; /** The console has another certificate than before, and an admin has to say whether that is right. */ changed?: boolean };
 
 const about = ({ type, hint }: Credential): string => (type === 'unifi' ? `UniFi key for ${hint}` : type === 'snmp-v3' ? `SNMP version 3, ${hint}` : 'SNMP, read-only name');
 
-export function LoginRow({ login, mayChange, tried, onTest, onRemove }: {
-  login: Credential; mayChange: boolean; tried?: Tried; /** Gives back something to wait for, unless it opens a window. */ onTest: () => Promise<unknown> | void; onRemove: () => void;
+export function LoginRow({ login, mayChange, tried, onTest, onAccept, onRemove }: {
+  login: Credential; mayChange: boolean; tried?: Tried; /** Gives back something to wait for, unless it opens a window. */ onTest: () => Promise<unknown> | void; onAccept: () => void; onRemove: () => void;
 }) {
   const now = useNow();
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,12 @@ export function LoginRow({ login, mayChange, tried, onTest, onRemove }: {
           <Button size="small" look="plain" onClick={onRemove} aria-label={`Remove “${login.name}”`}>Remove</Button>
         </div>
       )}
-      {tried && !busy && <div className={s.rowSaid}><Outcome tone={tried.tone}>{tried.message}</Outcome></div>}
+      {tried && !busy && (
+        <div className={s.rowSaid}>
+          <Outcome tone={tried.tone}>{tried.message}</Outcome>
+          {tried.changed && mayChange && <Button size="small" onClick={onAccept}>Accept the new certificate</Button>}
+        </div>
+      )}
     </li>
   );
 }

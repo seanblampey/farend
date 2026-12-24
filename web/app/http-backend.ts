@@ -164,7 +164,7 @@ export function createHttpBackend(base = ''): Backend {
     credentials: () => ask('credentials'),
     addCredential: (body) => ask('addCredential', { body }),
     removeCredential: (id) => done(ask('removeCredential', { params: { id } })),
-    testCredential: (id, address) => ask('testCredential', { params: { id }, body: { address } }),
+    testCredential: (id, address, afresh = false) => ask('testCredential', { params: { id }, body: { address, afresh } }),
 
     probes: (id) => ask('probes', { params: { id } }),
     addProbe: (id, name) => ask('addProbe', { params: { id }, body: { name } }),

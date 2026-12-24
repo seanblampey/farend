@@ -12,9 +12,12 @@
 // (developer.ui.com) for the official half, and samples published by the aiounifi and unpoller projects for the older half.
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { exampleMac } from './snmp-switch.ts';
@@ -151,23 +154,34 @@ export type UnifiOptions = {
   key?: string; port?: number; address?: string; sites?: SimSite[]; version?: string;
   /** Milliseconds before each answer in 'slow' mode. */
   delay?: number;
+  /** Its own when left out. */
+  papers?: Papers;
 };
+export type Papers = { key: string; cert: string };
 export type UnifiSim = {
   /** What a person would type, such as '127.0.0.1:40123'. */
   address: string; key: string; port: number;
+  /** Its certificate, for another one that has to pass for the same console. */
+  papers: Papers;
   asked: { method: string; path: string; key: string }[];
+  /** How many have connected to it, whether or not they asked anything. */
+  met: () => number;
   stop: () => Promise<void>;
 };
 
 /** node:crypto can't sign certificates, so the openssl command makes one that lasts two days. */
-function homeMadeCertificate(): { key: string; cert: string } {
-  const pem = execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=unifi.sample', '-keyout', '-', '-out', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+export function homeMadeCertificate(days = 2, oldKey?: string): Papers {
+  const room = oldKey ? mkdtempSync(join(tmpdir(), 'farend-key-')) : '';
+  if (oldKey) writeFileSync(join(room, 'key.pem'), oldKey, { mode: 0o600 });
+  const withKey = oldKey ? ['-key', join(room, 'key.pem')] : ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', '-'];
+  const pem = execFileSync('openssl', ['req', '-x509', ...withKey, '-days', String(days), '-subj', '/CN=unifi.sample', '-out', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  if (room) rmSync(room, { recursive: true });
   const part = (name: string): string => new RegExp(`-----BEGIN [A-Z ]*${name}-----[\\s\\S]+?-----END [A-Z ]*${name}-----`).exec(pem)![0];
-  return { key: part('PRIVATE KEY'), cert: part('CERTIFICATE') };
+  return { key: oldKey ?? part('PRIVATE KEY'), cert: part('CERTIFICATE') };
 }
 
 export async function startUnifi(o: UnifiOptions = {}): Promise<UnifiSim> {
-  const { mode = 'full', style = 'unifi-os', key = 'sample-unifi-key', address = '127.0.0.1', sites = brewery(), version = '11.1.65', delay = 5000 } = o;
+  const { mode = 'full', style = 'unifi-os', key = 'sample-unifi-key', address = '127.0.0.1', sites = brewery(), version = '11.1.65', delay = 5000, papers = homeMadeCertificate() } = o;
   if (!/^127\.\d+\.\d+\.\d+$/.test(address)) throw new Error('This pretend console only listens on this computer. Use 127.0.0.1 or another 127 address.');
   const asked: UnifiSim['asked'] = [];
   const base = style === 'unifi-os' ? '/proxy/network' : '';
@@ -214,17 +228,19 @@ export async function startUnifi(o: UnifiOptions = {}): Promise<UnifiSim> {
   };
 
   const waiting = new Set<NodeJS.Timeout>();
-  const server = createServer(homeMadeCertificate(), (req, res) => {
+  let met = 0;
+  const server = createServer(papers, (req, res) => {
     if (mode !== 'slow') { answer(req, res); return; }
     const timer = setTimeout(() => { waiting.delete(timer); answer(req, res); }, delay);
     waiting.add(timer);
   });
+  server.on('connection', () => { met++; });
   server.on('tlsClientError', () => { /* someone who won't accept home-made certificates */ });
   server.listen(o.port ?? 0, address);
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;
   return {
-    address: `${address}:${port}`, key, port, asked,
+    address: `${address}:${port}`, key, port, papers, asked, met: () => met,
     stop: async () => { for (const t of waiting) clearTimeout(t); const closed = once(server, 'close'); server.close(); server.closeAllConnections(); await closed; },
   };
 }

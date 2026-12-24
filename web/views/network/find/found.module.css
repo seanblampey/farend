@@ -11,8 +11,8 @@
 /* The filters stand side by side where one row holds them all, and 'Show all' with them once something is left out. Elsewhere they go in one menu. */
 .apart { display: contents; }
 .folded { display: none; }
-@container network (max-width: 1189px) { .apart[data-many] { display: none; } .folded[data-many] { display: contents; } }
-@container network (max-width: 1079px) { .apart { display: none; } .folded { display: contents; } }
+@container network (max-width: 74.3125rem) { .apart[data-many] { display: none; } .folded[data-many] { display: contents; } }
+@container network (max-width: 67.4375rem) { .apart { display: none; } .folded { display: contents; } }
 
 /* one of them on a phone */
 .lines { display: grid; gap: 1px; min-width: 0; color: var(--ink-2); font-size: var(--t-small); }

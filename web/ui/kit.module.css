@@ -254,7 +254,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .sort[data-on] { color: var(--ink); }
 .sort[data-on] svg { opacity: 1; }
 .rowButton { padding: 2px 0; border: 0; background: none; font-weight: inherit; text-align: left; border-radius: 3px; }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .table, .table tbody { display: block; }
   .table thead { display: none; } /* every value carries its own title here */
   .table tbody :is(a, button, input, select) { scroll-margin-top: var(--s2); }

@@ -162,6 +162,13 @@ bar and says how much it has to go without, and the bar says what goes first: wo
 then buttons into the menu. A button that is only a picture is an `IconButton`, which has a tip and a name to read aloud. Hiding
 the words of a `Button` in a stylesheet leaves it without either.
 
+**Larger letters.** Every size of letter is in `rem`, so it follows what somebody has set in their own browser, which can be half
+as large again. Whatever makes room for words goes by the letters as well: `em` in a media query, `rem` in a container query and
+for a column or a box that words have to fit in, and `forLetters()` in `web/app/wide.ts` for a width that is measured. What is
+about a picture or a drawing stays in pixels, and so does the width at which the page changes its whole layout (940 px). Where
+two things no longer fit beside each other, one goes under the other before any word is cut short. The story `journey` goes
+through every page this way.
+
 **A window with little height**, such as on a phone on its side or a laptop with everything enlarged, gives its room to what it
 was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be
 seen above the keyboard, at once and not smoothly, because the browser stops a smooth move at the next letter.

@@ -101,7 +101,7 @@
 .commandFoot span { font-size: var(--t-small); color: var(--ink-2); }
 
 /* room for the two choices beside each other */
-@container ask (min-width: 520px) {
+@container ask (min-width: 32.5rem) {
   .shelf { display: grid; column-gap: var(--s6); }
   .shelf, .choices { grid-template-columns: 1fr 1fr; }
   .shelf > .gateway { width: 29.67%; }
@@ -114,7 +114,7 @@
   .watchSwitch select { margin-left: 0; }
 }
 /* and for what it is on the left, with what you can do on the right */
-@container ask (min-width: 820px) {
+@container ask (min-width: 51.25rem) {
   .part { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--s7); padding: var(--s6) 0; }
   .part:first-child { padding-top: var(--s6); border-top: 1px solid var(--line-2); }
   .about p { max-width: 46ch; }

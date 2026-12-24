@@ -19,7 +19,8 @@
 .about h2 > span { font-size: 0.8125rem; }
 .about p { overflow-wrap: anywhere; color: var(--ink-2); }
 .about .size, .now p { font-size: var(--t-small); }
-.now { display: grid; gap: 5px; justify-items: start; min-width: 0; }
+.now { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; justify-items: start; min-width: 0; }
+.now span { white-space: normal; }
 .now a { position: relative; z-index: 1; text-decoration: none; }
 .now a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
 /* On a touch screen each one is as tall as a fingertip. */

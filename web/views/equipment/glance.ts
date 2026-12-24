@@ -75,8 +75,6 @@ export function sizeLine(t: Template): string {
   if (t.form === 'rack') return `${count(t.units, 'unit')}${t.width < 300 ? ', 10-inch' : ''}, ${whole(t.depth)} mm deep`;
   return `${whole(t.height)} mm high, ${whole(t.depth)} mm deep`;
 }
-/** Hard spaces inside each fact, so a line that has to break does it between two of them. One too long for the narrowest card may still break anywhere. */
-export const inFacts = (line: string): string => line.split(', ').map((fact) => (fact.length > 24 ? fact : fact.replaceAll(' ', '\u00a0'))).join(', ');
 /** With hard spaces, so a number never parts from its unit at the end of a line. */
 export const sizeWords = (t: Template): string => `${mm(t.width)}\u00a0mm\u00a0wide, ${mm(t.height)}\u00a0mm\u00a0high, ${mm(t.depth)}\u00a0mm\u00a0deep`;
 /** 'Bolts into a rack, 2 units high' */

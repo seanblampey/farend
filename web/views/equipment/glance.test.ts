@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../../../shared/library/index.ts';
 import { makeGroup, makeTemplate } from '../../../shared/make.ts';
 import type { Template } from '../../../shared/schema.ts';
-import { fastest, fullName, groupAbout, groupWords, inFacts, mm, namesOf, portCount, portLines, sizeLine } from './glance.ts';
+import { fastest, fullName, groupAbout, groupWords, mm, namesOf, portCount, portLines, sizeLine } from './glance.ts';
 
 const lib = (id: string): Template => LIBRARY.find((t) => t.id === id)!;
 
@@ -47,13 +47,6 @@ describe('what a type says at a glance', () => {
     expect(sizeLine(lib('gen-panel-12'))).toBe('1 unit, 10-inch, 80 mm deep');
     expect(sizeLine(lib('ubnt-usw-flex-mini'))).toBe('21 mm high, 70 mm deep');
     expect([mm(43.650000000000006), mm(482.6), mm(1110)]).toEqual(['43.7', '482.6', '1,110']);
-  });
-
-  it('breaks a line between facts, not inside one, unless a fact is too long to stand alone', () => {
-    const lines = (text: string) => text.split(/(?<=,) /);
-    expect(lines(inFacts('9 ports at 1 Gb, 8 with PoE+'))).toEqual(['9\u00a0ports\u00a0at\u00a01\u00a0Gb,', '8\u00a0with\u00a0PoE+']);
-    expect(inFacts('1 port at 2.5 Gb with PoE++')).toContain(' ');
-    expect(inFacts('34 mm high, 118 mm deep').replaceAll('\u00a0', ' ')).toBe('34 mm high, 118 mm deep');
   });
 });
 

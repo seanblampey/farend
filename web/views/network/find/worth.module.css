@@ -43,13 +43,13 @@
 .saidNo li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px solid var(--line); }
 .saidNo li span { min-width: 0; color: var(--ink-2); }
 
-@container network (min-width: 760px) {
+@container network (min-width: 47.5rem) {
   /* The same two columns as the panels at the foot of the page. */
   .group { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s7); padding-top: var(--s5); }
   .head { position: sticky; top: calc(var(--stick) + var(--s4)); }
   .kinds { margin-top: -10px; } /* so the first row is level with the heading beside it */
 }
-@container network (min-width: 1100px) {
+@container network (min-width: 68.75rem) {
   .items:not(:has(> :only-child)) { grid-template-columns: 1fr 1fr; column-gap: var(--s6); }
   .items > li:nth-child(2) { border-top: 0; padding-top: 0; }
 }

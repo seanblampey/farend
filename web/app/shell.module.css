@@ -8,7 +8,7 @@
 }
 .home { display: grid; place-items: center; flex: none; width: clamp(36px, var(--touch), 40px); height: 40px; margin-left: -5px; border-radius: var(--r-control); color: var(--ink); }
 .site {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 240px; min-height: max(36px, var(--touch)); padding: 0 var(--s2); border: 0; border-radius: var(--r-control);
+  display: inline-flex; align-items: center; gap: 6px; max-width: 15rem; min-height: max(36px, var(--touch)); padding: 0 var(--s2); border: 0; border-radius: var(--r-control);
   background: none; font-weight: 640; font-size: 1rem; min-width: 0;
 }
 .site:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
@@ -24,7 +24,7 @@
 .tab[aria-current] { color: var(--ink); font-weight: 640; }
 .tab[aria-current]::after { content: ''; position: absolute; inset: auto 11px -1px; height: 3px; background: var(--ink); border-radius: 2px 2px 0 0; }
 .count {
-  display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--slow-wash); color: var(--slow);
+  display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.125rem; padding: 0 5px; border-radius: 1rem; background: var(--slow-wash); color: var(--slow);
   font-size: 0.75rem; font-weight: 660; font-variant-numeric: tabular-nums;
 }
 /* Nothing but tidying up can wait. */
@@ -59,16 +59,22 @@
 .doorway { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: var(--s6); padding: var(--s6) var(--s4); }
 .doorwayBody { width: min(420px, 100%); align-self: start; margin-top: max(0px, 8vh); }
 
-@media (max-width: 1180px) {
+/* How much of the bar there is room for goes by the size of the letters, so these are in em: 1180 and 1100 pixels for letters of the usual size. */
+@media (max-width: 73.75em) {
   .find span { display: none; }
   .find kbd { margin-left: 0; }
   .tab { padding: 0 9px; }
   .tab[aria-current]::after { inset: auto 9px -1px; }
 }
-@media (max-width: 1100px) {
+@media (max-width: 68.75em) {
   .sample span { display: none; }
   .find { display: none; }
   .findSmall { display: block; }
+}
+/* Only ever with larger letters. The names of the pages get narrower, and if that isn't enough their row can be slid along. What is after it never leaves the window. */
+@media (min-width: 941px) and (max-width: 52em) {
+  .site { flex-shrink: 99; min-width: 4.5rem; }
+  .tabs { flex: 0 1 auto; min-width: 0; margin-left: 0; font-stretch: var(--narrow); overflow: auto hidden; scrollbar-width: none; }
 }
 @media (max-width: 940px) {
   .tabs { display: none; }

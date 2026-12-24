@@ -5,6 +5,7 @@ import type { Advice, Credential, ScanRequest } from '../../../../shared/schema.
 import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { useReducedMotion } from '../../../app/theme.ts';
 import { ago, useNow } from '../../../app/time.ts';
+import { forLetters } from '../../../app/wide.ts';
 import { WireMap } from '../../../draw/WireMap.tsx';
 import { Button, say } from '../../../ui/index.ts';
 import { AdviceNote } from './AdviceNote.tsx';
@@ -14,7 +15,7 @@ import { useScanning } from './scanning.ts';
 import { headline, wasStopped } from './story.ts';
 import s from './tester.module.css';
 
-const SIDE_BY_SIDE = 760; // as in the styles
+const SIDE_BY_SIDE = 760; // as in the styles, where it is 47.5rem
 
 type TesterProps = {
   answered: number;
@@ -70,7 +71,7 @@ export function Tester({ answered, first, isSilent, advice, logins, news, lines,
   const start = (r: ScanRequest) => {
     void scan.start(r);
     // On a phone the form pushes the wires off the screen, and watching them is the point.
-    if (box.current && box.current.clientWidth < SIDE_BY_SIDE) toTop();
+    if (box.current && forLetters(box.current.clientWidth) < SIDE_BY_SIDE) toTop();
   };
 
   const targets = isBusy ? scan.targets : last?.vantage.targets ?? form.plan.targets;

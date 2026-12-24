@@ -51,7 +51,7 @@
 .shelf { display: grid; grid-template-columns: repeat(var(--halves), minmax(0, 1fr)); column-gap: var(--gap); }
 .piece { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; }
 .piece[data-wide] { grid-column: span 2; }
-.pick { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; color: inherit; text-decoration: none; border-radius: 2px; }
+.pick { display: grid; grid-row: span 2; grid-template: subgrid / minmax(0, 1fr); min-width: 0; color: inherit; text-decoration: none; border-radius: 2px; }
 .pick:focus-visible { outline-offset: 6px; }
 /* Clear of the row of boxes that stays put, so what the keyboard is on can always be seen. */
 .pick { scroll-margin-block: calc(64px + var(--s4)) var(--s4); }
@@ -59,9 +59,10 @@
 .picture { position: relative; align-self: end; display: block; width: calc(var(--w) * var(--mm)); height: calc(var(--h) * var(--mm)); max-width: 100%; border-radius: 1px; }
 .picture svg { position: absolute; left: calc(-1 * var(--mm)); top: calc(-1 * var(--mm)); width: calc((var(--w) + 2) * var(--mm)); height: calc((var(--h) + 2) * var(--mm)); max-width: none; }
 .torn { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-linejoin: round; }
-.ticket { display: grid; gap: 1px; align-content: start; margin-top: 0; padding: 9px 0 var(--s6); border-top: 1px solid var(--line-2); font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); transition: border-color var(--quick) ease; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: start; margin-top: 0; padding: 9px 0 var(--s6); border-top: 1px solid var(--line-2); font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); transition: border-color var(--quick) ease; }
 .name { font-size: var(--t-body); font-weight: 620; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
 .size { color: var(--ink-3); }
+.fact { display: inline-block; } /* so a line breaks between two facts, and inside one only on a card too narrow for it */
 .pick:hover .ticket { border-color: var(--ink); }
 .pick:hover .name { text-decoration: underline; text-decoration-color: var(--jacket); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
@@ -85,7 +86,7 @@
 @media (max-width: 940px) {
   .tools { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
 }
-@media (max-width: 720px) { .order { display: block; } .key:has(.order) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); align-items: center; } } /* the width at which the table drops its headings */
+@media (max-width: 45em) { .order { display: block; } .key:has(.order) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); align-items: center; } } /* the width at which the table drops its headings */
 @media (max-width: 640px) {
   .tools { margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4); }
   .left li { grid-template-columns: minmax(0, 1fr); padding: var(--s3) var(--s4) var(--s4); }

@@ -26,12 +26,28 @@ export type Person = {
   /** Waits until the keyboard is on the title of the page they moved to, or in the card they opened, so that a screen reader says where they are. */
   lands(title: string): Promise<void>;
   picture(file: string): Promise<void>;
-  /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it. */
+  /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it, or if there is anything to press beside the screen. */
   checksFit(): Promise<void>;
+  /** Sets how large letters are in their browser, as somebody does who can't read small ones. Browsers come with 16. */
+  readsAt(letters: number): Promise<void>;
   /** Says so if there is anything to use that a screen reader couldn't name, such as a button that is only a picture. */
   checksNames(): Promise<void>;
   leaves(): Promise<void>;
 };
+
+/** Runs in the page. What sticks out of the screen to the left or the right, unless it is in a box that slides sideways. */
+function outside(): string[] {
+  const { clientWidth, scrollWidth } = document.documentElement;
+  const slides = (e: Element | null): boolean => !!e && ((/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth) || slides(e.parentElement));
+  const stuck = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex="0"]')].filter((e) => {
+    const { left, right, width } = e.getBoundingClientRect();
+    return width > 2 && (left < -1 || right > clientWidth + 1) && e.checkVisibility({ visibilityProperty: true }) && !slides(e.parentElement);
+  });
+  return [
+    ...(scrollWidth > clientWidth ? [`The page is ${scrollWidth - clientWidth}px wider than the screen`] : []),
+    ...stuck.slice(0, 5).map((e) => `“${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}” is outside the screen, from ${Math.round(e.getBoundingClientRect().left)} to ${Math.round(e.getBoundingClientRect().right)} of ${clientWidth}`),
+  ];
+}
 
 export type Where = { browser: Browser; home: string; pictures: string };
 
@@ -65,8 +81,16 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
     async lands(title) { await page.locator('h1:focus', { hasText: title }).or(page.locator(`aside:focus[aria-label="${title}"]`)).waitFor({ state: 'attached' }); },
     async picture(file) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${file}.png`) }); },
     async checksFit() {
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (over > 0) troubles.push(`The page is ${over}px wider than the screen: ${new URL(page.url()).pathname}`);
+      let wrong = await page.evaluate(outside);
+      // A card on its way in gets a moment to arrive.
+      if (wrong.length) { await page.waitForTimeout(600); wrong = await page.evaluate(outside); }
+      const { pathname, search } = new URL(page.url());
+      troubles.push(...wrong.map((what) => `${what}: ${pathname}${search}`));
+    },
+    async readsAt(letters) {
+      // For as long as this stays open.
+      const browser = await context.newCDPSession(page);
+      await browser.send('Page.setFontSizes', { fontSizes: { standard: letters, fixed: Math.round((letters * 13) / 16) } });
     },
     async checksNames() {
       const browser = await context.newCDPSession(page);

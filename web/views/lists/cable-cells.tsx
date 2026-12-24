@@ -32,14 +32,14 @@ const givesWhy = (want: CableFilter['todo']): boolean => want === 'any' || want 
 
 export function cableCols(want: CableFilter['todo']): Col<CableRow>[] {
   const col = {
-    label: { key: 'label', title: 'Label', width: 'minmax(108px, 1.25fr)', text: (r) => r.c.label || 'No label', cell: (r) => <><Label r={r} />{!r.c.label && <span className="only-read-aloud">, from {r.from} to {r.to}</span>}</>, sort: (r) => r.c.label },
+    label: { key: 'label', title: 'Label', width: 'minmax(6.75rem, 1.25fr)', text: (r) => r.c.label || 'No label', cell: (r) => <><Label r={r} />{!r.c.label && <span className="only-read-aloud">, from {r.from} to {r.to}</span>}</>, sort: (r) => r.c.label },
     from: { key: 'from', title: 'From', width: 'minmax(0, 2.5fr)', text: (r) => r.from, cell: (r) => <EndText text={r.from} /> },
     to: { key: 'to', title: 'To', width: 'minmax(0, 2.5fr)', text: (r) => r.to, cell: (r) => <EndText text={r.to} /> },
     why: { key: 'why', title: 'Why', width: 'minmax(0, 3.4fr)', from: 640, text: (r) => reason(r.todo, want)?.text ?? '', cell: (r) => <WhyCell r={r} want={want} />, sort: (r) => REASONS.indexOf(reason(r.todo, want)?.why ?? '') },
     type: { key: 'type', title: 'Type', width: 'minmax(0, 2.3fr)', from: 760, text: typeText, cell: (r) => <><Swatch color={r.c.color} /><span className={`clip ${s.beside}`}>{typeText(r) || <span className="quiet">{CABLE_KINDS.unknown}</span>}</span></>, sort: (r) => (r.c.kind === 'unknown' ? '' : `${CABLE_KINDS[r.c.kind]} ${r.colour}`) },
-    length: { key: 'length', title: 'Length', width: '96px', from: 900, number: true, text: lengthText, sort: (r) => r.c.meters },
-    speed: { key: 'speed', title: 'Speed', width: '108px', from: 560, text: speedWords, cell: (r) => <Speed r={r} />, sort: (r) => r.now?.mbps ?? (r.now ? 0 : r.c.speed) },
-    record: { key: 'record', title: 'Record', width: '118px', from: 880, text: (r) => STATUS_WORDS[r.c.status], cell: (r) => <RecordCell r={r} />, sort: (r) => PRESSING[r.c.status] },
+    length: { key: 'length', title: 'Length', width: '6rem', from: 900, number: true, text: lengthText, sort: (r) => r.c.meters },
+    speed: { key: 'speed', title: 'Speed', width: '6.75rem', from: 560, text: speedWords, cell: (r) => <Speed r={r} />, sort: (r) => r.now?.mbps ?? (r.now ? 0 : r.c.speed) },
+    record: { key: 'record', title: 'Record', width: '7.375rem', from: 880, text: (r) => STATUS_WORDS[r.c.status], cell: (r) => <RecordCell r={r} />, sort: (r) => PRESSING[r.c.status] },
   } satisfies Record<string, Col<CableRow>>;
   return givesWhy(want) ? [col.label, col.why, col.from, col.to, col.type] : [col.label, col.from, col.to, col.type, col.length, col.speed, col.record];
 }

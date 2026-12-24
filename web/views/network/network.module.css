@@ -3,7 +3,7 @@
 .network > * { min-width: 0; }
 .took { white-space: nowrap; }
 .fill { display: flex; align-items: center; gap: var(--s2); scroll-margin-block: var(--s4) calc(150px + env(safe-area-inset-bottom) - var(--below)); } /* clear of a message below */
-@container readout (max-width: 420px) {
+@container readout (max-width: 26.25rem) {
   /* One above the other, with their words and edges in line. */
   .fill { flex-direction: column; align-items: flex-start; gap: 0; }
   .fill > :nth-child(2) { margin-left: calc(-1px - var(--s4)); }
@@ -19,6 +19,6 @@
 .notice { display: grid; gap: var(--s2); padding-bottom: var(--s5); margin-bottom: var(--s5); border-bottom: 1px solid var(--line-2); }
 .notice p { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; color: var(--ink-2); }
 .notice p > :first-child { margin-top: 0.5em; }
-@container network (min-width: 820px) {
+@container network (min-width: 51.25rem) {
   .notice { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--s7); align-items: baseline; margin: 0; padding: var(--s6) 0; border-top: 1px solid var(--line-2); border-bottom: 0; }
 }

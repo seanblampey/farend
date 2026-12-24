@@ -85,7 +85,7 @@
   .name { font-size: var(--t-lead); }
 }
 /* On a phone each person becomes two lines: who they are with their menu, then what they can do and when they were last here. */
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .people.people tbody tr { align-items: center; gap: 6px var(--s3); padding: 10px var(--s2) 14px var(--s4); }
   .people tbody tr:last-child { border-bottom: 0; }
   .people.people tbody tr > th { flex: 1 1 calc(100% - 64px); padding: 0; }
@@ -96,7 +96,7 @@
   .people select { width: 132px; }
   .short { display: none; }
 }
-@media (min-width: 721px) { .long { display: none; } }
+@media (min-width: 45.0625em) { .long { display: none; } }
 @media (max-width: 560px) {
   /* The box gets the whole width, so that an address can be read back in full. */
   .other { grid-template-columns: minmax(0, 1fr); padding-left: 0; }

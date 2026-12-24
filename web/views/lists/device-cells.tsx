@@ -50,15 +50,15 @@ const givesWhy = (want: DeviceFilter['todo']): boolean => want !== null && want 
 export function deviceCols({ scanned, want, now }: Shown): Col<DeviceRow>[] {
   const why = givesWhy(want);
   const col = {
-    name: { key: 'name', title: 'Name', width: 'minmax(min(220px, 37cqi), 2.55fr)', text: (r) => r.d.name, cell: (r) => <><DeviceIcon kind={r.d.kind} size={18} /><span className="clip">{r.d.name}</span>{!why && <Mark r={r} />}</> },
-    now: { key: 'now', title: 'Right now', width: '138px', text: nowText, cell: (r) => <NowCell r={r} />, sort: (r) => (r.now ? { quiet: 0, unknown: 1, up: 2 }[r.now] : null) },
+    name: { key: 'name', title: 'Name', width: 'minmax(min(13.75rem, 37cqi), 2.55fr)', text: (r) => r.d.name, cell: (r) => <><DeviceIcon kind={r.d.kind} size={18} /><span className="clip">{r.d.name}</span>{!why && <Mark r={r} />}</> },
+    now: { key: 'now', title: 'Right now', width: '8.625rem', text: nowText, cell: (r) => <NowCell r={r} />, sort: (r) => (r.now ? { quiet: 0, unknown: 1, up: 2 }[r.now] : null) },
     why: { key: 'why', title: 'Why', width: 'minmax(0, 4.6fr)', text: (r) => whyText(reason(r.todo, want), now), cell: (r) => <WhyCell todo={reason(r.todo, want)} now={now} />, sort: (r) => pressing(reason(r.todo, want)) },
     kind: { key: 'kind', title: 'Kind', width: 'minmax(0, 1.6fr)', from: 1080, text: (r) => DEVICE_KINDS[r.d.kind].one },
     where: { key: 'where', title: 'Where', width: 'minmax(0, 2.7fr)', text: (r) => r.where },
-    ip: { key: 'ip', title: 'Address', width: '134px', from: 700, text: (r) => r.ip, cell: (r) => <Address r={r} /> },
+    ip: { key: 'ip', title: 'Address', width: '8.375rem', from: 700, text: (r) => r.ip, cell: (r) => <Address r={r} /> },
     // The patch panel on the way is in the tip, on paper and in the side panel. Here it would only be cut off in every row.
     into: { key: 'into', title: 'Plugged into', width: 'minmax(0, 2.05fr)', from: 940, text: intoText, cell: (r) => <EndText text={r.into.main} /> },
-    record: { key: 'record', title: 'Record', width: '124px', from: 1040, text: recordText, cell: (r) => <RecordCell r={r} />, sort: (r) => pressing(r.todo[0] ?? null) },
+    record: { key: 'record', title: 'Record', width: '7.75rem', from: 1040, text: recordText, cell: (r) => <RecordCell r={r} />, sort: (r) => pressing(r.todo[0] ?? null) },
   } satisfies Record<string, Col<DeviceRow>>;
   return why ? [col.name, col.why, { ...col.where, from: 620 }, col.ip] : [col.name, ...(scanned ? [col.now] : []), col.kind, col.where, col.ip, col.into, col.record];
 }

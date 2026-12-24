@@ -5,7 +5,7 @@
 .head h2:focus { outline: none; }
 .head p { color: var(--ink-2); max-width: 46ch; }
 .head p:empty { display: none; }
-.rest { grid-area: rest; container: readout / inline-size; display: grid; gap: var(--s4); align-content: start; }
+.rest { grid-area: rest; container: readout / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-content: start; }
 .wires { grid-area: wires; }
 
 .count { display: grid; font-size: var(--t-lead); font-weight: 560; line-height: 1.35; letter-spacing: 0; }
@@ -42,7 +42,7 @@
 .ends > :last-child { margin-left: auto; text-align: right; }
 .ends b { font-weight: 580; color: var(--ink-2); }
 
-@container network (min-width: 760px) {
+@container network (min-width: 47.5rem) {
   .tester, .tester[data-busy] { grid-template: 'wires head' auto 'wires rest' 1fr / minmax(0, 1.32fr) minmax(300px, 1fr); gap: var(--s4) var(--s7); }
 }
-@container network (min-width: 760px) and (max-width: 940px) { .tester, .tester[data-busy] { column-gap: var(--s5); } }
+@container network (min-width: 47.5rem) and (max-width: 58.75rem) { .tester, .tester[data-busy] { column-gap: var(--s5); } }

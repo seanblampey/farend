@@ -29,16 +29,21 @@
 .row[data-state='failed'] .note { color: var(--bad); }
 .row[data-state='skipped'] .groove::before { background: none; border-top: 1px dashed var(--line-2); }
 /* A note too long for its wire takes a second line. The wire stays where it is. */
-@container wires (max-width: 620px) {
+@container wires (max-width: 38.75rem) {
   .lane { align-content: end; gap: 4px; padding: 0 0 7px; }
   .words { line-height: 1.2; }
   .note { white-space: normal; text-wrap: balance; }
 }
 /* All eight fit on a phone's screen. */
-@container wires (max-width: 460px) {
+@container wires (max-width: 28.75rem) {
   .row { grid-template-columns: 46px minmax(0, 1fr) 46px; min-height: 44px; }
   .near, .far { padding: 0 8px; font-size: var(--t-small); }
   .lane { padding: 3px 0 6px; }
   .words { padding: 0 10px; gap: var(--s2); }
   .note { font-size: 0.75rem; }
+}
+/* With hardly any room between the two halves, what came of a step goes under its name. */
+@container wires (max-width: 16rem) {
+  .words { display: grid; gap: 0; }
+  .note { text-align: left; }
 }

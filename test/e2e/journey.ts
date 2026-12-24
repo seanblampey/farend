@@ -203,6 +203,23 @@ await step('They add someone who can only look, who signs in on a phone', async 
   jo.expects();
 });
 
+await step('With letters half as large again, nothing is out of reach on a small laptop or a small phone', async () => {
+  const site = new URL(jo.page.url()).pathname.replace('/devices', '');
+  for (const [who, width, height] of [[sam, 1280, 800], [jo, 360, 740]] as const) {
+    const [before, at] = [who.page.viewportSize()!, who.page.url()];
+    await who.page.setViewportSize({ width, height });
+    await who.readsAt(24);
+    for (const to of [site, `${site}/map`, `${site}/devices`, `${site}/cables`, `${site}/network`, `${site}/history`, `${site}/share`, '/sites', '/equipment', '/equipment?as=list', '/settings', '/welcome']) {
+      await who.page.goto(to);
+      await who.page.locator('h1').first().waitFor({ state: 'attached' });
+      await who.checksFit();
+    }
+    await who.readsAt(16);
+    await who.page.setViewportSize(before);
+    await who.page.goto(at);
+  }
+});
+
 await step('Farend is stopped and started again, and nothing is lost', async () => {
   await sam.page.goto('/sites');
   await sam.follows('Saltbush Brewing');

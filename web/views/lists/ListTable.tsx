@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { useBeside } from '../../app/wide.ts';
+import { forLetters, useBeside } from '../../app/wide.ts';
 import s from './list.module.css';
 import { between, rowsInView, type Sort } from './lists.ts';
 
@@ -14,9 +14,9 @@ export type Col<T> = {
   text: (row: T) => string;
   cell?: (row: T) => ReactNode;
   sort?: (row: T) => string | number | null;
-  /** A grid track, e.g. 'minmax(0, 2fr)'. */
+  /** A grid track, e.g. 'minmax(0, 2fr)'. One that is always the same is in rem, so that it grows along with the letters. */
   width: string;
-  /** Left out when the list is narrower than this many pixels. */
+  /** Left out when the list is narrower than this many pixels, or than as much more as the letters are larger. */
   from?: number;
   /** Lines up on the right. */
   number?: boolean;
@@ -64,6 +64,7 @@ export function ListTable<T extends { id: string }>({ ref, label, rows, cols, na
   const opened = useRef<string | null>(null);
   /** Where a row was on the screen when it was clicked. */
   const held = useRef<{ id: string; top: number } | null>(null);
+  /** For letters of the usual size. */
   const [width, setWidth] = useState(0);
   /** The row the Tab key stops at. The arrow keys go on from there, so a long list is one stop and not thousands. */
   const [stop, setStop] = useState<{ id: string; i: number } | null>(null);
@@ -74,7 +75,7 @@ export function ListTable<T extends { id: string }>({ ref, label, rows, cols, na
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
+    const measure = () => setWidth(forLetters(el.clientWidth));
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);

@@ -251,9 +251,9 @@ function useWindow(body: { current: HTMLElement | null }, total: number, shape: 
     const row = find();
     if (!row) return null;
     const r = row.getBoundingClientRect();
-    const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(row); // keeps clear of the bars that stay on screen
-    const top = parseFloat(scrollMarginTop);
-    const bottom = part < 1 ? innerHeight * part : innerHeight - parseFloat(scrollMarginBottom);
+    const [{ scrollMarginTop, scrollMarginBottom }, { scrollPaddingTop, scrollPaddingBottom }] = [getComputedStyle(row), getComputedStyle(document.documentElement)]; // keeps clear of what stays on screen
+    const top = parseFloat(scrollPaddingTop) + parseFloat(scrollMarginTop);
+    const bottom = part < 1 ? innerHeight * part : innerHeight - parseFloat(scrollPaddingBottom) - parseFloat(scrollMarginBottom);
     if (r.top < top) scrollBy({ top: r.top - top, behavior: 'instant' });
     else if (r.bottom > bottom) scrollBy({ top: r.bottom - bottom, behavior: 'instant' });
     return row;

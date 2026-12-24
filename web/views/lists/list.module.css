@@ -21,7 +21,8 @@ header:has(+ .intro) { align-items: center; }
 /* Room to lift the last rows above the sheet that covers the lower half of a phone. */
 @media (max-width: 639px), (max-width: 940px) and (min-height: 481px) { .whole[data-open] { padding-bottom: 50dvh; } }
 /* Rows reach a little past the page's edges, so their words line up with the title and a chosen row still has room around it. */
-.list { container: list / inline-size; margin: 0 calc(-1 * var(--s3)); font-size: 0.875rem; line-height: 1.4; overflow-anchor: none; }
+/* How far a row stays from the edges of what can be seen: clear of the headings at the top, and of the bar at the bottom that goes with what is ticked. */
+.list { --clear: 38px 0 max(84px, calc(var(--dock, 0px) + 8px - var(--below))); container: list / inline-size; margin: 0 calc(-1 * var(--s3)); font-size: 0.875rem; line-height: 1.4; overflow-anchor: none; }
 .table, .table thead, .table tbody { display: block; }
 .table tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; }
 .table tr > * { display: flex; align-items: center; min-width: 0; padding: 0 var(--s3); }
@@ -36,7 +37,8 @@ header:has(+ .intro) { align-items: center; }
 .sort[data-on] { color: var(--ink); }
 .sort[data-on] svg { opacity: 1; }
 
-.row { height: max(40px, var(--touch)); border-bottom: 1px solid var(--line); cursor: pointer; scroll-margin: calc(var(--stick, 0px) + 38px) 0 max(calc(var(--below, 0px) + 84px), calc(var(--dock, 0px) + 8px)); }
+.row { height: max(40px, var(--touch)); border-bottom: 1px solid var(--line); cursor: pointer; }
+.row, .row :is(button, input) { scroll-margin: var(--clear); }
 .row > * { white-space: nowrap; }
 .row > td > :not(.tick):only-child, .row > th > button { overflow: hidden; text-overflow: ellipsis; }
 .row > th { font-weight: 600; }
@@ -53,7 +55,8 @@ header:has(+ .intro) { align-items: center; }
 
 /* Where there is no room for columns */
 .blocks { border-top: 1px solid var(--line); }
-.block { display: flex; align-items: stretch; height: 5.375rem; border-bottom: 1px solid var(--line); scroll-margin: calc(var(--stick, 0px) + 8px) 0 max(calc(var(--below, 0px) + 84px), calc(var(--dock, 0px) + 8px)); }
+.block { display: flex; align-items: stretch; height: 5.375rem; border-bottom: 1px solid var(--line); }
+.block, .block :is(button, input) { scroll-margin: var(--clear); scroll-margin-top: 8px; }
 .block > button { flex: 1; min-width: 0; padding: 0 var(--s3); border: 0; background: none; text-align: left; }
 .block > button:focus-visible { outline-offset: -3px; border-radius: 6px; }
 .block .tick { width: 48px; margin-right: -12px; }

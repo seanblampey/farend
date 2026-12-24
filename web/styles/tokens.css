@@ -94,10 +94,18 @@
   --notch-l: env(safe-area-inset-left, 0px);
   --notch-r: env(safe-area-inset-right, 0px);
 
+  /* what stays put while a page moves under it: the bar along the top, and the tabs along the bottom of a phone. `--stick` is where something else that stays put goes */
+  --bar-h: 0px;
+  --below: 0px;
+  --stick: 0px;
+
   /* the card that stands beside a page: how wide it is, and how much of the right side it takes up */
   --card: 392px;
   --aside: calc(var(--card) + var(--s4));
 }
+/* The frame round a page (app/Shell.tsx) says that it has them. */
+:root[data-frame] { --bar-h: 54px; --stick: var(--bar-h); }
+@media (max-width: 940px) { :root[data-frame] { --below: calc(58px + env(safe-area-inset-bottom, 0px)); } }
 /* A phone on its side has width to spare but no height, so the card stands beside the page there as well. `useBeside` in app/wide.ts says the same. */
 @media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
   :root { --card: clamp(320px, 42vw, 340px); --aside: calc(var(--card) + var(--notch-r)); }

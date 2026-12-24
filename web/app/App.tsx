@@ -2,6 +2,7 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
 import { Button, ButtonLink, Empty, Toasts, Waiting, moveOn } from '../ui/index.ts';
+import { useArrivals } from './arrive.ts';
 import type { Backend } from './backend.ts';
 import { createHttpBackend, createSharedBackend } from './http-backend.ts';
 import { fetchAhead, isMissingPart, mayOpenAfresh, waitForFarend } from './parts.ts';
@@ -51,10 +52,12 @@ export function App() {
           </Switch>
         </Suspense>
       </Fence>
+      <Arrivals />
       <Toasts />
     </Router>
   );
 }
+const Arrivals = () => { useArrivals(); return null; };
 
 /** Fetched when someone first looks around the sample. It keeps their changes while they wander off to the front page and back. */
 const Sample = lazy(async () => {

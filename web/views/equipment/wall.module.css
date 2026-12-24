@@ -53,8 +53,9 @@
 .piece[data-wide] { grid-column: span 2; }
 .pick { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; color: inherit; text-decoration: none; border-radius: 2px; }
 .pick:focus-visible { outline-offset: 6px; }
-/* Clear of the bars that stay put, so what the keyboard is on can always be seen. */
-.pick, .list tbody button { scroll-margin-block: calc(var(--bar-h) + 64px + var(--s4)) calc(var(--below, 0px) + var(--s4)); }
+/* Clear of the row of boxes that stays put, so what the keyboard is on can always be seen. */
+.pick { scroll-margin-block: calc(64px + var(--s4)) var(--s4); }
+.filters select, .key select, .trouble button { scroll-margin-top: calc(64px + var(--s2)); }
 .picture { position: relative; align-self: end; display: block; width: calc(var(--w) * var(--mm)); height: calc(var(--h) * var(--mm)); max-width: 100%; border-radius: 1px; }
 .picture svg { position: absolute; left: calc(-1 * var(--mm)); top: calc(-1 * var(--mm)); width: calc((var(--w) + 2) * var(--mm)); height: calc((var(--h) + 2) * var(--mm)); max-width: none; }
 .torn { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-linejoin: round; }
@@ -68,6 +69,7 @@
 /* Straight on the page. Rows reach a little past its edges, so their words line up with everything above. */
 .list { --stick: calc(var(--bar-h) + 64px); margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; }
 .list table thead th { background: var(--wall); }
+.list table tbody button { scroll-margin-top: calc(64px + 1.125rem + 18px + var(--s2)); }
 .list table thead th[data-number] button { flex-direction: row-reverse; }
 .under { display: block; color: var(--ink-3); font-size: var(--t-small); font-weight: 420; }
 .none > * { padding: var(--s3) 0; }

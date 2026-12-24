@@ -47,8 +47,11 @@ th { font-weight: 600; text-align: left; }
 .only-read-aloud {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-/* Anything a link can land on stops below the bar that stays at the top. */
-:where(main [id]) { scroll-margin-top: calc(var(--stick, 0px) + var(--s4)); }
+/* Whatever the page moves to, for a link or for the Tab key, stops clear of the bars that stay put, with room for the ring round it. This works
+   only as long as the bars themselves are `fixed`: the browser would try to bring a button on a `sticky` one into the clear as well. */
+html { scroll-padding-block: var(--bar-h) var(--below); }
+:where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: var(--s2); }
+:where(main [id]) { scroll-margin-top: var(--s4); }
 .skip {
   position: absolute; left: max(var(--s3), var(--notch-l)); top: var(--s3); z-index: var(--z-toast); padding: var(--s2) var(--s4);
   background: var(--jacket); color: var(--on-jacket); border-radius: var(--r-control); transform: translateY(-200%);

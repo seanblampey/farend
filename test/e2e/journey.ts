@@ -63,6 +63,7 @@ await step('They search for the access point in the taproom, and follow its cabl
   await sam.page.getByRole('combobox', { name: 'Find anything' }).fill('taproom');
   await sam.sees('Sbc-core port 17 to Taproom access point');
   await sam.page.keyboard.press('Enter');
+  await sam.lands('Taproom access point');
   const panel = sam.page.getByRole('complementary');
   await sam.sees('Wi-Fi access point, Ubiquiti U7-Pro', panel);
   await sam.presses(/^sbc-core\s*17/, panel);
@@ -151,6 +152,19 @@ await step('They look for the tills in the list of devices', async () => {
   await sam.sees('3 of 37 devices');
 });
 
+await step('They walk the map with the keys alone, into a card and back out of it', async () => {
+  const { keyboard } = sam.page;
+  await sam.page.getByRole('link', { name: 'Map', exact: true }).first().press('Enter');
+  await sam.lands('How everything at Saltbush Brewing connects');
+  await keyboard.press('ArrowDown');
+  const place = sam.page.locator('main li button:focus');
+  const name = (await place.textContent())!.split(',')[0]!;
+  await keyboard.press('Enter');
+  await sam.lands(name);
+  await keyboard.press('Escape');
+  await place.filter({ hasText: name }).waitFor({ state: 'attached' });
+});
+
 await step('They add someone who can only look, who signs in on a phone', async () => {
   await sam.page.goto('/settings');
   await sam.presses('Add someone');
@@ -172,8 +186,10 @@ await step('They add someone who can only look, who signs in on a phone', async 
   await jo.sees(/don’t match|not right|didn’t work|wrong/i);
   await jo.types('Password', password);
   await jo.presses('Sign in');
+  await jo.lands('Sites');
   await jo.follows('Saltbush Brewing');
   await jo.page.waitForURL('**/sites/*');
+  await jo.lands('The racks at Saltbush Brewing');
   await jo.follows('Devices');
   await jo.sees('35 devices');
   const add = jo.page.getByRole('button', { name: /add equipment/i });
@@ -280,6 +296,7 @@ await step('They sign out, and the door is shut', async () => {
   await sam.types('Password', 'a lead from every port');
   await sam.presses('Sign in');
   await sam.page.waitForURL(inside);
+  await sam.lands('The racks at Saltbush Brewing');
 });
 
 await theEnd();

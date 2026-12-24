@@ -136,14 +136,13 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   .dialogFoot { padding-block: var(--s2) max(var(--s2), env(safe-area-inset-bottom)); }
 }
 
+/* Above the tabs along the bottom of a phone, so a message never sits on the way to another page. */
 .toasts {
-  position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s3))) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);
+  position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom), calc(max(var(--below), var(--dock, 0px)) + var(--s3))) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);
   pointer-events: none; padding: 0 max(var(--s4), var(--notch-r)) 0 max(var(--s4), var(--notch-l)); border: 0; background: none; margin: 0; width: auto; overflow: visible;
 }
 /* In the middle of what is left beside an open card. */
 @media (min-width: 941px), (min-width: 640px) and (max-height: 480px) { :global(:root:has(aside[data-beside])) .toasts:not(dialog > *) { padding-right: calc(var(--aside) + var(--s4)); } }
-/* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
-@media (max-width: 940px) { :global(:root[data-below]) .toasts { bottom: calc(max(58px + env(safe-area-inset-bottom), var(--dock, 0px)) + var(--s3)); } }
 /* Inside a window they stay above its buttons. On a phone there is no room for that, so they go to the top. */
 dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s2))); }
 @media (max-width: 560px) { dialog > .toasts.toasts.toasts { inset: max(var(--s2), env(safe-area-inset-top)) 0 auto; } }
@@ -237,6 +236,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .table td:last-child, .table th:last-child { padding-right: var(--s4); }
 .table thead th { position: sticky; top: var(--stick, 0px); z-index: 1; background: var(--panel); color: var(--ink-3); font-size: var(--t-small); font-weight: 560; white-space: nowrap; box-shadow: inset 0 -1px var(--line-2); border-bottom: 0; }
 .table tbody th { font-weight: 600; }
+.table tbody :is(a, button, input, select) { scroll-margin-top: calc(1.125rem + 18px + var(--s2)); } /* clear of its own headings */
 .table [data-number] { text-align: right; }
 .table tr[data-click] { cursor: pointer; }
 .table tr[data-click]:hover > * { background: color-mix(in srgb, var(--ink) 5%, transparent); }
@@ -252,6 +252,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 @media (max-width: 720px) {
   .table, .table tbody { display: block; }
   .table thead { display: none; } /* every value carries its own title here */
+  .table tbody :is(a, button, input, select) { scroll-margin-top: var(--s2); }
   .table tbody tr { display: flex; flex-wrap: wrap; gap: 2px var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
   .table tbody tr[data-click]:hover > * { background: none; }
   .table tbody tr[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }

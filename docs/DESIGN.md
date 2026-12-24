@@ -159,6 +159,16 @@ the words of a `Button` in a stylesheet leaves it without either.
 was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be
 seen above the keyboard, at once and not smoothly, because the browser stops a smooth move at the next letter.
 
+**What stays put over a page.** The bar along the top and a phone's tabs along the bottom are fixed over the page, and the page
+keeps clear of both by itself (`--bar-h` and `--below` in `web/styles/tokens.css`, `scroll-padding` in `base.css`), so nothing
+the keyboard or a link goes to ends up underneath them. Something else that stays put, such as headings above a list, goes at
+`--stick`, and what scrolls under it gets a `scroll-margin` as high as it is.
+
+**Where the keyboard goes.** Moving to another page puts it on the page's title, or on the card or the part of the page that the
+address asks for, which is what a screen reader then reads out (`web/app/arrive.ts`). Choosing something in a list, on the map or
+in a search with the keyboard goes on into its card (`intoCard()`), and closing the card goes back to where that was chosen. With a
+mouse or a finger it stays where it is.
+
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
 equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any

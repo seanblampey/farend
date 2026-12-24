@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Target } from '../../../shared/live.ts';
 import { searchSite } from '../../../shared/search.ts';
+import { intoCard } from '../../app/arrive.ts';
 import { useKeys } from '../../app/keys.ts';
 import { useSite, useSiteStore } from '../../app/site.tsx';
 import { useWide } from '../../app/wide.ts';
@@ -57,7 +58,7 @@ export function useListing<F extends { q: string }>({ key, every, first, target,
     /** Enter on a row, or in the search box, goes on into the panel; Escape there comes back. */
     onOpen: (id: string, how: 'click' | 'key' | 'along') => {
       select(target(id));
-      if (how === 'key') intoPanel();
+      if (how === 'key') intoCard();
     },
     onInto: (enter: boolean) => {
       const best = rows.current[0];
@@ -68,14 +69,4 @@ export function useListing<F extends { q: string }>({ key, every, first, target,
     },
     onTop: () => search.current?.focus(),
   };
-}
-
-/** The panel is drawn a moment after something is selected. */
-function intoPanel(): void {
-  requestAnimationFrame(() => {
-    const panel = document.querySelector<HTMLElement>('main aside');
-    if (!panel) return;
-    panel.tabIndex = -1;
-    panel.focus({ preventScroll: true });
-  });
 }

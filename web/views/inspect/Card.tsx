@@ -64,8 +64,7 @@ export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, prints = 
   const { section } = useFrame();
   const visiting = useSession().backend.mode === 'shared';
   const copy = async () => {
-    await writeClipboard(passOn(location.href, { siteId: id, section, at: of }, visiting));
-    say('Link copied');
+    if (await writeClipboard(passOn(location.href, { siteId: id, section, at: of }, visiting), 'The address of this page is the link, so copy that instead.')) say('Link copied');
   };
   return (
     <Menu label="More to do" align="end" button={<IconButton icon={<Ellipsis size={19} />} label="More" />}>

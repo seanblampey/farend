@@ -45,4 +45,5 @@ export function markStart(el: HTMLDialogElement, heading: HTMLElement | null): v
 }
 
 /** The window that has the page covered right now, if any. */
-export const useTopModal = (): HTMLDialogElement | null => useSyncExternalStore(watch, () => open.at(-1) ?? null, () => null);
+export const topModal = (): HTMLDialogElement | null => open.at(-1) ?? null;
+export const useTopModal = (): HTMLDialogElement | null => useSyncExternalStore(watch, topModal, () => null);

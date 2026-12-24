@@ -5,6 +5,7 @@ import { useLocation } from 'wouter';
 import type { Target } from '../../shared/live.ts';
 import type { SearchHit } from '../../shared/schema.ts';
 import { Busy, CableIcon, JackIcon, RackIcon, useModal } from '../ui/index.ts';
+import { intoCard } from './arrive.ts';
 import s from './search.module.css';
 import { useSession } from './session.tsx';
 import { siteLink, type Section } from './where.ts';
@@ -13,7 +14,7 @@ const ICON: Record<SearchHit['type'], ReactNode> = {
   site: <MapPin size={17} aria-hidden="true" />, rack: <RackIcon size={17} />, device: <Box size={17} aria-hidden="true" />, port: <JackIcon size={17} />, cable: <CableIcon size={17} />, host: <Box size={17} aria-hidden="true" />,
 };
 
-type Row = { key: string; icon: ReactNode; title: string; detail: string; to: string };
+type Row = { key: string; icon: ReactNode; title: string; detail: string; to: string; /** Something with a card of its own, and not a page or a whole site. */ hasCard?: boolean };
 
 const targetOf = (h: SearchHit): Target | null => (h.type === 'port' ? { type: 'port', deviceId: h.id, portId: h.portId } : h.type === 'host' ? { type: 'host', key: h.id } : h.type === 'site' ? null : { type: h.type, id: h.id });
 
@@ -52,12 +53,12 @@ export function SearchDialog({ siteId, section, onClose }: { siteId?: string; /*
     // Things on this site first, then the same search across every other site.
     const found = [...hits.list].sort((a, b) => Number(b.siteId === siteId) - Number(a.siteId === siteId)).map((h) => ({
       key: `${h.siteId}/${h.type}/${h.id}/${h.portId}`, icon: ICON[h.type], title: h.title, detail: h.siteId === siteId || h.type === 'site' ? h.detail : [h.siteName, h.detail].filter(Boolean).join(', '),
-      to: siteLink(h.siteId, h.type === 'host' ? 'network' : section === 'map' && h.type !== 'rack' ? 'map' : 'rack', targetOf(h)),
+      to: siteLink(h.siteId, h.type === 'host' ? 'network' : section === 'map' && h.type !== 'rack' ? 'map' : 'rack', targetOf(h)), hasCard: h.type !== 'site',
     }));
     return [...found, ...pages];
   }, [hits, text, siteId, section]);
 
-  const open = (r: Row | undefined) => { if (r) { onClose(); go(r.to); } };
+  const open = (r: Row | undefined) => { if (r) { onClose(); go(r.to); if (r.hasCard) intoCard(); } };
   const onKeyDown = (e: KeyboardEvent) => {
     const move = (n: number) => { e.preventDefault(); if (rows.length) { const next = (n + rows.length) % rows.length; setAt(next); document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: 'nearest' }); } };
     if (e.key === 'ArrowDown') move(at + 1);

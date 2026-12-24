@@ -1,5 +1,5 @@
 /* The instrument: what it says, and the eight wires it says it about. */
-.tester { display: grid; grid-template-areas: 'head' 'rest' 'wires'; gap: var(--s4); min-width: 0; scroll-margin-top: calc(var(--bar-h) + var(--s4)); }
+.tester { display: grid; grid-template-areas: 'head' 'rest' 'wires'; gap: var(--s4); min-width: 0; scroll-margin-top: var(--s4); }
 .tester > * { min-width: 0; }
 .head { grid-area: head; display: grid; gap: var(--s2); }
 .head h2:focus { outline: none; }

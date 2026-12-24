@@ -23,7 +23,7 @@ type OutlineProps = {
   /** On screen, or only there to be read aloud and walked through. */
   shown: boolean;
   onReach: (id: string | null) => void;
-  onChoose: (id: string) => void;
+  onChoose: (id: string, byKey: boolean) => void;
   box: Ref<HTMLElement>;
 };
 /** With a thousand things in it, it is only drawn again when something in it changes, and never because the map moved. */
@@ -77,12 +77,12 @@ function Branches({ scene, ids, deep, current, chosen, onChoose }: BranchProps) 
   );
 }
 
-const Leaf = memo(function Leaf({ scene, t, current, chosen, onChoose }: { scene: Scene; t: Thing; current: boolean; chosen: boolean; onChoose: (id: string) => void }) {
+const Leaf = memo(function Leaf({ scene, t, current, chosen, onChoose }: { scene: Scene; t: Thing; current: boolean; chosen: boolean; onChoose: OutlineProps['onChoose'] }) {
   const { site, live, w } = scene;
   // A number stays on the same line as what it counts.
   const more = sayThing(site, live, w, t).replace(/(\d) (?=(Gb|Mb|W|free)\b)|\b(port) (?=\S)/g, '$1$3\u00a0');
   return (
-    <button type="button" data-thing={t.id} tabIndex={current ? 0 : -1} aria-current={chosen || undefined} className={s.leaf} onClick={() => onChoose(t.id)}>
+    <button type="button" data-thing={t.id} tabIndex={current ? 0 : -1} aria-current={chosen || undefined} className={s.leaf} onClick={(e) => onChoose(t.id, e.detail === 0)}>
       <PortLight state={lightOf(site, live, w, t).light} /><KindIcon kind={t.kind} size={16} /><span>{t.name}<span className={s.leafMore}>, {more}</span></span>
     </button>
   );

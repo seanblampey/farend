@@ -1,5 +1,6 @@
 import { Check, Copy as CopyIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { writeClipboard } from './clipboard.ts';
 import s from './kit.module.css';
 import { Tip } from './Tip.tsx';
 
@@ -48,7 +49,7 @@ export function Copy({ text, what }: { text: string; what: string }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    await writeClipboard(text);
+    if (!await writeClipboard(text)) return;
     setDone(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setDone(false), 1600);
@@ -60,15 +61,4 @@ export function Copy({ text, what }: { text: string; what: string }) {
       </button>
     </Tip>
   );
-}
-
-/** Browsers only offer the clipboard on secure pages, and Farend is often opened by plain address on a home network. */
-export async function writeClipboard(text: string): Promise<void> {
-  try { await navigator.clipboard.writeText(text); return; } catch { /* use the old way */ }
-  const box = Object.assign(document.createElement('textarea'), { value: text });
-  box.style.cssText = 'position:fixed;opacity:0';
-  (document.querySelector('dialog[open]') ?? document.body).append(box);
-  box.select();
-  document.execCommand('copy');
-  box.remove();
 }

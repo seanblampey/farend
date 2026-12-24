@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------- what it is */
-.identity > * { scroll-margin-top: calc(var(--stick) + var(--s4)); }
+.identity > * { scroll-margin-top: var(--s4); }
 .identity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px) 340px; gap: var(--s4); align-items: start; }
 .identity [data-field='model'] input { font-size: var(--t-lead); font-weight: 620; }
 .identity [data-field='model'] input::placeholder { font-size: var(--t-body); font-weight: 420; }
@@ -8,12 +8,12 @@
 .identity :is(input, select), .columns :is(input, select) { line-height: 1.3; }
 
 /* ---------------------------------------------------------------- the bench, and everything under it */
-.work { --under: calc(var(--stick) + var(--bench, 240px) + 14px); display: grid; min-width: 0; }
+.work { --under: calc(var(--bench, 240px) + 14px); display: grid; min-width: 0; }
 .work > * { min-width: 0; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s6) var(--s7); align-items: start; padding-top: var(--s6); }
 .columns > * { min-width: 0; }
 .columns h2 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 680; letter-spacing: -0.012em; }
-.columns :is(input, select, button, label), .row { scroll-margin-block: var(--under) calc(var(--below, 0px) + var(--s4)); }
+.columns :is(input, select, button, label), .row { scroll-margin-block: var(--under) var(--s4); }
 
 /* ---------------------------------------------------------------- one row for each group of ports */
 /* One set of columns for both sides, so the words start in the same place all the way down. */
@@ -104,7 +104,7 @@
   .case > h2 { grid-column: 1 / -1; }
 }
 @media (max-width: 940px) {
-  .work { --under: calc(var(--stick) + 56px + 84px); }
+  .work { --under: calc(56px + 84px); }
   .identity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .identity > :first-child { grid-column: 1 / -1; }
 }

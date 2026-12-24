@@ -4,7 +4,8 @@ export { Check, Field, SearchInput, Segments, Select, TextArea, TextInput } from
 export { Confirm, Dialog } from './Dialog.tsx';
 export { Menu, MenuItem, MenuRule, MenuTitle } from './Menu.tsx';
 export { Empty, Key, PortLight, RecordStatus, State, Swatch, Tape } from './Bits.tsx';
-export { Copy, Fact, Facts, Page, Panel, useTitle, writeClipboard } from './Page.tsx';
+export { Copy, Fact, Facts, Page, Panel, useTitle } from './Page.tsx';
+export { writeClipboard } from './clipboard.ts';
 export { Table, type Column } from './Table.tsx';
 export { LightSwitch } from './LightSwitch.tsx';
 export { Logo, Mark } from './Logo.tsx';

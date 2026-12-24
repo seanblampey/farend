@@ -73,7 +73,7 @@ await step('The key is for this house only, so no other site can use it', async 
   const adding = sam.page.getByRole('dialog', { name: 'Add a site' });
   await sam.types('Name', 'Holiday house', adding);
   await sam.presses('Add the site', adding);
-  await sam.sees('Holiday house');
+  await sam.lands('The racks at Holiday house');
   await sam.follows('Network');
   await sam.sees('Add a UniFi console');
   if (await sam.page.getByRole('list', { name: 'Saved logins' }).count()) throw new Error('The other site was offered the key to this house');

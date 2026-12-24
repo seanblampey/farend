@@ -41,6 +41,7 @@
   .bar, .surface { margin: 0 calc(-1 * var(--s5)); background: var(--sunk); }
   .bar { position: sticky; z-index: 3; top: var(--stick); border-top: 1px solid var(--line-2); }
   .surface { border-bottom: 1px solid var(--line-2); }
+  .surface :is(button, [tabindex]) { scroll-margin-top: calc(56px + var(--s3)); } /* clear of the bar */
   .besideIt { display: none; }
   .underIt { display: block; padding: 0 var(--s5) var(--s3); }
   .underIt button { margin-left: 24px; }

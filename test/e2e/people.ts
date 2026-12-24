@@ -23,6 +23,8 @@ export type Person = {
   presses(name: string | RegExp, within?: Locator): Promise<void>;
   follows(link: string | RegExp, within?: Locator): Promise<void>;
   types(box: string | RegExp, text: string, within?: Locator): Promise<void>;
+  /** Waits until the keyboard is on the title of the page they moved to, or in the card they opened, so that a screen reader says where they are. */
+  lands(title: string): Promise<void>;
   picture(file: string): Promise<void>;
   /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it. */
   checksFit(): Promise<void>;
@@ -60,6 +62,7 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
     async presses(label, within) { await from(within).getByRole('button', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
     async follows(label, within) { await from(within).getByRole('link', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
     async types(box, text, within) { await from(within).getByLabel(box, { exact: typeof box === 'string' }).filter({ visible: true }).first().fill(text); },
+    async lands(title) { await page.locator('h1:focus', { hasText: title }).or(page.locator(`aside:focus[aria-label="${title}"]`)).waitFor({ state: 'attached' }); },
     async picture(file) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${file}.png`) }); },
     async checksFit() {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

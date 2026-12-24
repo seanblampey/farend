@@ -2,13 +2,13 @@
 .network { container: network / inline-size; display: grid; gap: var(--s7); min-width: 0; }
 .network > * { min-width: 0; }
 .took { white-space: nowrap; }
-.fill { display: flex; align-items: center; gap: var(--s2); scroll-margin-block: calc(var(--bar-h) + var(--s4)) calc(150px + env(safe-area-inset-bottom)); } /* clear of the bar above, and of a message below */
+.fill { display: flex; align-items: center; gap: var(--s2); scroll-margin-block: var(--s4) calc(150px + env(safe-area-inset-bottom) - var(--below)); } /* clear of a message below */
 @container readout (max-width: 420px) {
   /* One above the other, with their words and edges in line. */
   .fill { flex-direction: column; align-items: flex-start; gap: 0; }
   .fill > :nth-child(2) { margin-left: calc(-1px - var(--s4)); }
 }
-.ask { min-width: 0; scroll-margin-top: calc(var(--bar-h) + var(--s4)); }
+.ask { min-width: 0; scroll-margin-top: var(--s4); }
 /* Fingers need more room than the words take up. This adds it without moving anything. */
 @media (pointer: coarse) {
   .network [data-roomy] :is(button, summary, li a) { position: relative; }

@@ -20,7 +20,7 @@ export function useCopy(text: string): { done: boolean; copy: () => Promise<void
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    await writeClipboard(text);
+    if (!await writeClipboard(text)) return;
     setDone(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setDone(false), 1800);

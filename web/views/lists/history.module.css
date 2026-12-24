@@ -14,6 +14,7 @@
 .days[data-can-edit] li { grid-template-columns: 76px minmax(0, 1fr) max(36px, var(--touch)); }
 .days li button { align-self: start; margin: calc((22px - max(36px, var(--touch))) / 2) 0; color: var(--ink-3); }
 @media (pointer: coarse) { .days[data-can-edit] li { padding: 11px 0; } }
+.days :is(a, button) { scroll-margin-top: calc(1.125rem + 2 * var(--s2) + var(--s2)); } /* clear of the day, which stays put above its rows */
 .days li button:hover, .days li button:focus-visible { color: var(--ink); }
 .days li[data-new] { animation: arrive var(--steady) var(--in); }
 @keyframes arrive { from { opacity: 0; transform: translateY(-6px); } }

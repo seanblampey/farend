@@ -36,7 +36,7 @@ export function HelperCommand({ probe, token, onClose }: NewHelper & { onClose: 
   const choices = { server: at.value, token, every: every === ONCE ? null : Number(every) };
   const command = commandFor(system, choices);
   const isSafe = copied !== null || heard !== null;
-  const copy = async () => { await writeClipboard(command); setCopied('now'); setAsked(false); };
+  const copy = async () => { if (await writeClipboard(command)) { setCopied('now'); setAsked(false); } };
   // The token can't be shown again, so closing without it is worth one question.
   const close = () => { if (isSafe || isSample || asked) onClose(); else setAsked(true); };
   const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setCopied(null); };

@@ -1,5 +1,6 @@
 // How everything connects: the internet on one side, the real cables in their real colours, and whatever is on the far end of each.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { intoCard } from '../../app/arrive.ts';
 import { useKeys } from '../../app/keys.ts';
 import { useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff, useReducedMotion } from '../../app/theme.ts';
@@ -120,7 +121,8 @@ function Workspace() {
   const pick = (hit: Hit | null): void => { select(hit && targetOf(w, hit)); if (hit) setSize((x) => (asking ? 'peek' : x === 'peek' ? 'half' : x)); };
   const picks = useRef(pick);
   picks.current = pick;
-  const choose = useCallback((id: string): void => picks.current(thing(id)), []);
+  /** With the keyboard it goes on into the card, as it does from a list. */
+  const choose = useCallback((id: string, byKey: boolean): void => { picks.current(thing(id)); if (byKey) intoCard(); }, []);
   const ask = (on: boolean): void => { setAsking(on); if (on) setSize('peek'); };
 
   // The map moves for something chosen, but only as far as it takes to see it and its way back past the panel.
@@ -150,12 +152,18 @@ function Workspace() {
   const first = useMemo(() => startsInOrder(w, plan)[0] ?? '', [w, plan]);
   const here = current && w.things.has(current) ? current : first;
   const onReach = useCallback((id: string | null) => { setReached(id); if (id) setCurrent(id); }, []);
+  // Closing the card takes the keyboard back to what it was about.
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open && document.activeElement === document.body) reach(list.current, here);
+    wasOpen.current = open;
+  }, [open]);
   // The arrow keys walk the map from wherever it was left, without having to find the list first.
   useEffect(() => {
     const down = (e: KeyboardEvent): void => {
       const way = wayOf(e.key);
       const at = document.activeElement;
-      if (!way || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || (at && at !== document.body && at.tagName !== 'MAIN') || document.querySelector('dialog[open]')) return;
+      if (!way || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || (at && !at.matches('body, main, h1')) || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       reach(list.current, current ? step(w, plan, here, way) : here);
     };
@@ -183,7 +191,7 @@ function Workspace() {
         {spot && !sameSpot(spot, chosen.hit) && <HoverCard scene={scene} spot={spot} card={hover.card} />}
       </div>
       <Outline scene={scene} current={here} chosen={chosen.hit?.type === 'thing' ? chosen.hit.id : null} shown={asList} onReach={onReach} onChoose={choose} box={list} />
-      {finding && <Find w={w} onFound={setFound} onAim={setAimed} onClose={closeFind} onPick={(id) => { closeFind(); choose(id); }} />}
+      {finding && <Find w={w} onFound={setFound} onAim={setAimed} onClose={closeFind} onPick={(id) => { closeFind(); choose(id, true); }} />}
       <Note w={w} away={finding || open} box={note} onClosed={startAgain} />
       <div ref={onBar} className={s.controls}>
         {asking && <Answer>{stops ? stops.words : 'Choose something to see what stops with it.'}</Answer>}

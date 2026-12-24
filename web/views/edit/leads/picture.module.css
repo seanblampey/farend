@@ -78,3 +78,19 @@
   .end[data-which] .what { flex-direction: row; justify-content: space-between; align-items: center; gap: var(--s3); text-align: left; }
   .end[data-which='b'] .trouble { justify-content: flex-start; }
 }
+
+/* With little height the question needs the room more than the picture does. What is left is the ends that have been chosen, lying on the lead. */
+@media (max-height: 600px) {
+  .picture { --thick: 5px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: 'words-a facts words-b' 'lead lead lead'; column-gap: var(--s4); align-items: center; padding-bottom: 0; border: 0; }
+  .picture:not(:has(.words:not([data-empty]))), .end:has([data-empty]), .socket { display: none; }
+  .end[data-which] { padding: 0; }
+  .end[data-which] .what { align-items: center; }
+  .across { height: 14px; }
+  .facts, .facts > :last-child:not(:first-child) { position: static; max-width: none; }
+  .facts { grid-area: facts; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 8px; height: auto; padding: 0; }
+}
+@media (max-height: 600px) and (max-width: 560px) {
+  .picture { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'words-a' 'words-b' 'lead'; row-gap: var(--s2); }
+  .across { display: block; }
+  .down, .facts { display: none; }
+}

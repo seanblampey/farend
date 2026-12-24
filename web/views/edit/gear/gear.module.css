@@ -56,6 +56,12 @@ div:has(> .steps), div:has(> .fill) { grid-template-rows: minmax(0, 1fr); align-
   .whereNow p { display: grid; font-size: 0.875rem; }
   .whereNow b { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
 }
+/* The name of the equipment comes before what the button would like to say. */
+@media (max-width: 800px) {
+  .strip { gap: var(--s4); }
+  .strip .roomy { display: none; }
+  .strip .tight { display: inline; }
+}
 @media (max-width: 560px) {
   .fill { height: 100dvh; }
   .strip { flex-wrap: wrap; gap: 0 var(--s3); min-height: 0; --mm: calc((100vw - 48px) / 484.6); }

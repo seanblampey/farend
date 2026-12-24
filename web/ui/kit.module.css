@@ -129,6 +129,12 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   .dialogFoot { padding-bottom: max(var(--s4), env(safe-area-inset-bottom)); }
   .dialogFoot > * { flex: 1; }
 }
+/* With little height, as on a phone on its side or a page made much bigger, the room goes to what the window is for. */
+@media (max-height: 520px) {
+  .dialog { max-height: calc(100dvh - 8px); }
+  .dialogHead { padding-block: var(--s3) var(--s2); }
+  .dialogFoot { padding-block: var(--s2) max(var(--s2), env(safe-area-inset-bottom)); }
+}
 
 .toasts {
   position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s3))) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);

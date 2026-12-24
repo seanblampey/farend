@@ -155,6 +155,10 @@ bar and says how much it has to go without, and the bar says what goes first: wo
 then buttons into the menu. A button that is only a picture is an `IconButton`, which has a tip and a name to read aloud. Hiding
 the words of a `Button` in a stylesheet leaves it without either.
 
+**A window with little height**, such as on a phone on its side or a laptop with everything enlarged, gives its room to what it
+was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be
+seen above the keyboard, at once and not smoothly, because the browser stops a smooth move at the next letter.
+
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
 equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any

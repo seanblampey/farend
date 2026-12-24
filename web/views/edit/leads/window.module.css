@@ -3,6 +3,7 @@
 /* The steps in a window are different heights. Its top edge stays where it is, so only the bottom moves. */
 dialog:has(.step) { margin-top: 5dvh; max-height: calc(95dvh - 12px); }
 @media (max-width: 560px) { dialog:has(.step) { margin-top: auto; height: 92dvh; max-height: 92dvh; } }
+@media (max-height: 520px) { dialog:has(.step) { margin-top: auto; max-height: calc(100dvh - 8px); } }
 .details { display: grid; gap: var(--s4); min-width: 0; }
 .again { margin-right: auto; }
 .aside { margin-right: auto; align-self: center; font-size: var(--t-small); color: var(--ink-3); }

@@ -1,15 +1,14 @@
 // Finds what a cable goes to: a device, one of its ports straight away, or a place nobody has recorded.
 import { MapPin } from 'lucide-react';
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { describeEnd, lookup, portsOf, templateOf, whereIs } from '../../../../shared/lookup.ts';
-import { portEnd } from '../../../../shared/make.ts';
 import type { CableEnd, Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { searchSite } from '../../../../shared/search.ts';
 import { Button, DeviceIcon, JackIcon, SearchInput } from '../../../ui/index.ts';
 import { openEditor } from '../open.ts';
-import { endFor, isFull, likely, portLine, roomLine, roomOn, wayTo } from './ends.ts';
+import { endFor, isFull, likely, portLine, portTitle, roomLine, roomOn, wayTo } from './ends.ts';
 import s from './chooser.module.css';
-import { useArrive } from './useArrive.ts';
+import { makeRoomFor, useArrive } from './useArrive.ts';
 
 type Props = {
   site: Site; live: SiteLive;
@@ -58,10 +57,13 @@ export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd,
       }
       if (h.type !== 'port') return [];
       const end = endFor(site, d, h.portId, other, mine);
-      return [...(end ? [] : wayRows(d, [h.portId])), { key: `${d.id}/${h.portId}`, icon: <JackIcon size={18} />, title: describeEnd(site, portEnd(d.id, h.portId)), detail: whereIs(site, d), end: portLine(site, live, d, h.portId, other, mine), full: !end, pick: () => onPort(d, h.portId) }];
+      return [...(end ? [] : wayRows(d, [h.portId])), { key: `${d.id}/${h.portId}`, icon: <JackIcon size={18} />, title: portTitle(site, h), detail: whereIs(site, d), end: portLine(site, live, d, h.portId, other, mine), full: !end, pick: () => onPort(d, h.portId) }];
     }).slice(0, MOST);
     return { rows: [...found, { key: 'words', icon: <MapPin size={18} aria-hidden="true" />, title: `“${q}”`, detail: 'Use these words, for somewhere that isn’t in the record', end: '', full: false, pick: () => onWords(q) }], more: 0 };
   }, [site, live, q, other, mine, onDevice, onPort, onEnd, onWords]);
+
+  // Typing is asking for the matches, so those are on show.
+  useEffect(() => { if (q && box.current) makeRoomFor(box.current); }, [q, box]);
 
   const nothing = !!q && rows.length === 1;
   const active = Math.min(at, rows.length - 1);
@@ -83,7 +85,7 @@ export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd,
     );
   }
   return (
-    <div ref={box} className={s.search}>
+    <div ref={box} className={s.search} data-asked={!!q || undefined}>
       <SearchInput label="Find a device or a port" placeholder="A device, or a port like core 19" value={text} onChange={(e) => { setText(e.target.value); setAt(0); }} onKeyDown={onKeyDown} data-arrive
         role="combobox" aria-expanded={rows.length > 0} aria-controls={`${id}-list`} aria-activedescendant={rows[active] ? `${id}-${active}` : undefined} />
       {nothing && <p className={s.none} role="status">Nothing in the record matches “{q}”. You can still use the words as they are.</p>}

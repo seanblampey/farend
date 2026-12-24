@@ -6,7 +6,8 @@ import { spareOn, spareWords } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { emptyLive, internetEnd, placeEnd, portEnd } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
-import { easyOnes, endFor, hasOther, isFull, isOpen, jacksOf, likely, misfit, nextJack, onlyJack, portLine, roomLine, roomOn, roomWords, sortOut, suits, troubleAt, usualSide, wayTo, type Room } from './ends.ts';
+import { searchSite } from '../../../../shared/search.ts';
+import { easyOnes, endFor, hasOther, isFull, isOpen, jacksOf, likely, misfit, nextJack, onlyJack, portLine, portTitle, roomLine, roomOn, roomWords, sortOut, suits, troubleAt, usualSide, wayTo, type Room } from './ends.ts';
 
 const site = demoSite();
 const live = demoLive('2026-12-23T06:00:00.000Z');
@@ -106,6 +107,19 @@ describe('how much room there is', () => {
     expect([line('panel-a', spare), line('panel-a', portEnd('till-1', 'dc-1')), line('till-1', portEnd('nbn', 'fiber-1'))]).toEqual(['No power socket', 'No power outlets', 'Nothing fits']);
     expect(line('ups', portEnd('till-1', 'dc-1'))).toBe('4 free outlets');
   });
+  it('counts the outlets on something that gives power, as long as nobody has said what the lead is', () => {
+    // Its only network port is in use, but that isn’t what a battery is there for.
+    expect(isFull(roomOn(site, live, device('ups'), null))).toBe(false);
+    expect(line('ups', null)).toBe('4 free outlets');
+    expect(line('ups', core19)).toBe('Already plugged in');
+    const quiet = applyOps(site, site.cables.filter((c) => [c.a, c.b].some((e) => e.type === 'port' && e.deviceId === 'ups' && !e.portId.startsWith('out-') && !e.portId.startsWith('in-'))).map((c) => ({ op: 'cable.remove' as const, id: c.id }))).site;
+    const ups = lookup(quiet).device.get('ups')!;
+    expect(roomLine(quiet, ups, roomOn(quiet, emptyLive(site.id), ups, null))).toBe('4 free outlets');
+    expect(roomLine(quiet, ups, roomOn(quiet, emptyLive(site.id), ups, core19), core19)).toBe('Free');
+    // The inlet that a switch runs on still doesn’t count as room.
+    const names = likely(site, live, null).map((d) => d.id);
+    expect(names.indexOf('ups')).toBeLessThan(names.indexOf('till-1'));
+  });
   it('keeps ports that are off, or in use without being in the record, out of the count', () => {
     expect(ids(all('core').off)).toEqual(['lan-48']);
     expect(ids(all('office-switch').seen)).toEqual(['lan-7']);
@@ -120,6 +134,19 @@ describe('how much room there is', () => {
     expect([say('office-switch', 'lan-12'), say('office-switch', 'lan-7'), say('core', 'lan-48')]).toEqual(['Free', 'In use, not in the record', 'Turned off']);
     expect([say('panel-b', 'p-11'), say('panel-a', 'p-17'), say('pdu', 'out-3')]).toEqual(['Free', 'Already used', 'Doesn’t fit']);
     expect(say('panel-a', 'p-17', 'lead-core-17')).toBe('Where it was');
+  });
+  it('says where the other end of the lead is, and doesn’t call that plugged in already', () => {
+    const loose = applyOps(site, [{ op: 'cable.remove', id: 'run-a-17' }]).site;
+    const [ap, quiet] = [lookup(loose).device.get('ap-taproom')!, emptyLive(site.id)];
+    const at = onlyJack(loose, ap, null)!;
+    expect(roomLine(loose, ap, roomOn(loose, quiet, ap, null), null)).toBe('Free');
+    expect(roomLine(loose, ap, roomOn(loose, quiet, ap, at), at)).toBe('The other end is here');
+    expect(portLine(loose, quiet, ap, at.portId, at)).toBe('The other end is here');
+    // An outlet doesn’t fit an outlet, which isn’t the reason here.
+    expect(portLine(site, live, device('pdu'), 'out-8', portEnd('pdu', 'out-8'))).toBe('The other end is here');
+    // Its own inlet is another matter: that one really has a cable in it.
+    expect(line('pdu', portEnd('pdu', 'out-8'))).toBe('Already plugged in');
+    expect(line('core', core19)).toBe('24 free ports');
   });
   it('knows where the cable being moved is now', () => {
     const r = all('core', site, 'lead-core-17');
@@ -139,6 +166,19 @@ describe('how much room there is', () => {
     expect(labels(room(used).shared)).toEqual(['25F']);
     expect(easyOnes(room(used)).map((j) => j.name)).not.toContain('25F');
     expect(isFull({ ...none, shared: room(used).shared })).toBe(true);
+  });
+});
+
+describe('a port that was asked for by name', () => {
+  const found = (words: string) => searchSite(site, live, words, 40).filter((h) => h.type === 'port').map((h) => portTitle(site, h));
+  it('says it is the power socket, where the name of the device alone would do elsewhere', () => {
+    expect(found('core power')).toEqual(['Core switch power inlet']);
+    expect(found('taproom camera power').concat(found('till 1 power'))).toContain('Till 1 plug pack socket');
+    expect(found('server power')).toEqual(['Brew server Power 1', 'Brew server Power 2']);
+  });
+  it('goes by the label somebody gave it, like everywhere else', () => {
+    expect(found('core 33')).toEqual(['Core switch port 33']);
+    expect(found('ups outlet 3')).toContain('Battery backup outlet 3');
   });
 });
 

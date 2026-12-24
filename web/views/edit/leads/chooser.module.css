@@ -6,7 +6,7 @@
 .head h3:focus-visible, .device:focus-visible { outline: none; }
 
 /* finding a device */
-.search { display: grid; gap: var(--s2); }
+.search { display: grid; gap: var(--s2); align-content: start; }
 .results { display: grid; margin-inline: -10px; }
 .result { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: max(44px, var(--touch)); padding: 5px 10px; border-radius: var(--r-control); cursor: pointer; }
 .result[aria-selected='true'] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
@@ -68,6 +68,7 @@
 @media (pointer: coarse) { .drawing { min-width: var(--least-touch, 0); max-width: max(var(--least-touch, 0px), min(calc(var(--mm) * 3.1px), calc(var(--mm) / var(--high) * 132px))); } }
 @media (max-width: 560px) {
   .chooser { min-height: 0; }
+  .search[data-asked] { min-height: calc(92dvh - 170px); } /* as high as the window's inside, so the box can always move up to the top of it */
   .say { grid-template-columns: minmax(0, 1fr); }
   .say > button { margin-top: 0; justify-self: start; }
   .resultWords, .deviceWords { display: grid; }

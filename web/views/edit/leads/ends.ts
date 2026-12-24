@@ -1,10 +1,10 @@
 // What can be plugged in where: the facts behind choosing each end of a cable.
 import { kindAt, whyNotJoin } from '../../../../shared/joins.ts';
 import { portLive, spareOn, spareWords } from '../../../../shared/live.ts';
-import { endKey, isPanel, lookup, networkPorts, portInfo, portName, portsOf, templateOf, type Side } from '../../../../shared/lookup.ts';
+import { describeEnd, endKey, isPanel, lookup, networkPorts, portInfo, portName, portsOf, templateOf, whichPort, type Side } from '../../../../shared/lookup.ts';
 import { portEnd } from '../../../../shared/make.ts';
 import { isOutThere } from '../../../../shared/out-there.ts';
-import type { Cable, CableEnd, CableKind, Device, PortKind, Site, SiteLive } from '../../../../shared/schema.ts';
+import type { Cable, CableEnd, CableKind, Device, PortKind, SearchHit, Site, SiteLive } from '../../../../shared/schema.ts';
 import { followFrom } from '../../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../../shared/words.ts';
 
@@ -62,11 +62,15 @@ export function endFor(site: Site, d: Device, portId: string, other: CableEnd | 
   return side ? (portEnd(d.id, portId, side) as JackEnd) : null;
 }
 
+/** A port that was asked for by name. The only one of its sort goes by the name of its device elsewhere, but here that would hide that it is, say, the power socket. */
+export const portTitle = (site: Site, h: SearchHit): string => (whichPort(site, h.id, h.portId) ? describeEnd(site, portEnd(h.id, h.portId)) : h.title);
+
+const HERE = 'The other end is here';
 /** What to say beside a port that was found by name. */
 export function portLine(site: Site, live: SiteLive, d: Device, portId: string, other: CableEnd | null, mine = ''): string {
   const end = endFor(site, d, portId, other, mine);
   const jacks = jacksOf(site, d, end?.side ?? 'front', other, mine).filter((j) => j.id === portId);
-  if (!end) return jacks.some((j) => !j.misfit) ? 'Already used' : 'Doesn’t fit';
+  if (!end) return jacks.some((j) => j.other) ? HERE : jacks.some((j) => !j.misfit) ? 'Already used' : 'Doesn’t fit';
   const r = sortOut(site, live, d, jacks);
   return easyOnes(r).length ? 'Free' : inWords(r);
 }
@@ -135,16 +139,16 @@ const inWords = (r: Room): string => (r.own.length ? 'Where it was' : r.seen.len
 /** '25 free ports, all with PoE, and 2 free SFP slots', as the side panel says it. '' when there are none. */
 export function roomWords(site: Site, d: Device, r: Room): string {
   const ports = (list: Jack[]) => list.flatMap((j) => portInfo(site, d.id, j.id) ?? []);
-  const outlets = r.power.filter((j) => j.kind === 'outlet').length;
   return spareWords({ ports: ports(r.free), slots: ports(r.slots) })
     || (r.rest.length ? count(r.rest.length, 'unused port') : '')
-    || (outlets ? count(outlets, 'free outlet') : r.power.length ? count(r.power.length, 'free power inlet') : '');
+    || outletWords(r) || (r.power.length ? count(r.power.length, 'free power inlet') : '');
 }
+const outletWords = (r: Room): string => { const n = r.power.filter((j) => j.kind === 'outlet').length; return n ? count(n, 'free outlet') : ''; };
 
 /** The jacks left for this lead. The power inlet on a switch doesn't count unless it is power that is being plugged in. */
 export function roomOn(site: Site, live: SiteLive, d: Device, other: CableEnd | null, mine = ''): Room {
   const all = jacksOf(site, d, isPanel(d) ? usualSide(site, d, other, mine) : 'front', other, mine);
-  const data = all.filter((j) => !isPowerPort(j.kind) && !j.misfit);
+  const data = all.filter((j) => !takesPower(j.kind) && !j.misfit);
   return sortOut(site, live, d, data.length ? data : all);
 }
 export const isFull = (r: Room): boolean => !easyOnes(r).length && !r.own.length && !r.off.length && !r.seen.length;
@@ -157,12 +161,14 @@ export function hasOther(site: Site, live: SiteLive, at: JackEnd, other: CableEn
 /** What to say about the room on a device, beside its name. `other` is what the lead is already plugged into. */
 export function roomLine(site: Site, d: Device, r: Room, other: CableEnd | null = null): string {
   const [t, far] = [templateOf(site, d), kindAt(site, other)];
-  const fits = far ? [...portsOf(t).values()].filter((p) => !whyNotJoin(p.kind, far)) : networkPorts(t);
+  const all = [...portsOf(t).values()];
+  const fits = far ? all.filter((p) => !whyNotJoin(p.kind, far)) : [...networkPorts(t), ...all.filter((p) => p.kind === 'outlet')];
   if (far && !fits.length) return far === 'outlet' ? 'No power socket' : takesPower(far) ? 'No power outlets' : 'Nothing fits';
   const only = fits.length === 1;
-  if (isFull(r)) return only ? 'Already plugged in' : 'Nothing free';
+  if (isFull(r)) return !only ? 'Nothing free' : sameJack(other, d.id, fits[0].id, 'front') ? HERE : 'Already plugged in';
   if (only && easyOnes(r).length) return 'Free';
-  return (r.free.length ? count(r.free.length, 'free port') : roomWords(site, d, r)) || inWords(r);
+  // A battery or a power strip is there for its outlets, whatever else it has.
+  return outletWords(r) || (r.free.length ? count(r.free.length, 'free port') : roomWords(site, d, r)) || inWords(r);
 }
 
 /** Everything with a jack in it, the likeliest first: the same rack for a patch lead, the building for the back of a panel. */

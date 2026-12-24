@@ -13,7 +13,8 @@ export type Need = { tone: 'bad' | 'slow' | 'plain'; words: string };
 export function needsOf(c: SiteCard): Need[] {
   const out: Need[] = [];
   if (c.quiet) out.push({ tone: 'bad', words: `${count(c.quiet, 'device')} ${c.quiet === 1 ? 'has' : 'have'} gone quiet` });
-  if (c.toCheck) out.push({ tone: 'slow', words: `${count(c.toCheck, 'thing')} worth a look` });
+  // What has gone quiet is worth a look as well, and is among the things the site itself counts.
+  if (c.toCheck) out.push({ tone: 'slow', words: `${count(c.toCheck, c.quiet ? 'other thing' : 'thing')} worth a look` });
   return out.length ? out : [{ tone: 'plain', words: c.lastScanAt ? 'Nothing needs a look' : 'Not scanned yet' }];
 }
 

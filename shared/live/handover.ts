@@ -2,7 +2,7 @@
 import { describeEnd, lookup } from '../lookup.ts';
 import type { Device, Host, Site, SiteLive } from '../schema.ts';
 import { wholeRun } from '../trace.ts';
-import { capital, count, listOf } from '../words.ts';
+import { capital, count } from '../words.ts';
 import { SILENT } from './match.ts';
 import { hostTitle } from './names.ts';
 import { networkOf } from './network.ts';
@@ -18,7 +18,7 @@ import { comesAndGoes } from './visitors.ts';
 import { daysAgo, timeOrDay, whenItWas } from './when.ts';
 
 type Link = { text: string; to: Target };
-type Part = string | Link;
+type Part = Sentence['parts'][number];
 const MOST = 6;
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -267,9 +267,9 @@ function roomLeft(f: Facts): Sentence[] {
 
 function theRecord(site: Site): Sentence {
   const { devices, cables } = site;
-  const unsure = <T extends { status: string }>(list: T[]): T[] => list.filter((x) => x.status === 'to-confirm');
-  const [d, c] = [unsure(devices), unsure(cables)];
-  if (d.length + c.length) return line('plain', `Some of the record still needs confirming: ${listOf([d.length ? count(d.length, 'device') : '', c.length ? count(c.length, 'cable') : ''].filter(Boolean))}.`);
+  const unsure = (list: { status: string }[]): number => list.filter((x) => x.status === 'to-confirm').length;
+  const left = ([['devices', unsure(devices), 'device'], ['cables', unsure(cables), 'cable']] as const).filter(([, n]) => n > 0);
+  if (left.length) return line('plain', 'Some of the record still needs confirming: ', ...left.flatMap(([list, n, one], i): Part[] => [i ? ' and ' : '', { text: count(n, one), list }]), '.');
   if (!cables.length) return line('plain', `The record has ${count(devices.length, 'device')} but no cables yet, so there is nothing to follow.`);
   const isAllSure = [...devices, ...cables].every((x) => x.status === 'confirmed');
   return line('plain', `The record has ${count(devices.length, 'device')} and ${count(cables.length, 'cable')}${isAllSure ? ', all confirmed' : ''}.`);

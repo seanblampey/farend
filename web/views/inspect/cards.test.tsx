@@ -46,7 +46,7 @@ describe('the panel, for every single thing in the sample', () => {
   it('reads well for someone who can only look', () => expect(read({ role: 'viewer' })).toEqual([]));
   it('reads well before the first scan', () => expect(read({ live: emptyLive(site.id) })).toEqual([]));
   it('offers a viewer nothing that would be refused', () => {
-    const offers = /Edit|Unplug|Connect a cable|Remove|It’s right|Sorted|Add to the record|Add equipment|Scan/;
+    const offers = /Edit|Unplug|Connect a cable|Remove|Confirm it|Sorted|Add to the record|Add equipment|Scan/;
     expect(everything.filter((t) => offers.test(draw(t, { role: 'viewer' }).match(/<button[\s\S]*?<\/button>|<a [\s\S]*?<\/a>/g)?.map(words).join('\n') ?? ''))).toEqual([]);
   });
 });

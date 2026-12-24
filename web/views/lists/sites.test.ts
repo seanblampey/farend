@@ -11,7 +11,7 @@ describe('which one needs me today', () => {
     expect(list[0].name).toBe('Depot'); // the list it was given is left as it was
   });
   it('says why', () => {
-    expect(needsOf(list[3])).toEqual([{ tone: 'bad', words: '2 devices have gone quiet' }, { tone: 'slow', words: '1 thing worth a look' }]);
+    expect(needsOf(list[3])).toEqual([{ tone: 'bad', words: '2 devices have gone quiet' }, { tone: 'slow', words: '1 other thing worth a look' }]);
     expect(needsOf(card('x', { quiet: 1 }))[0].words).toBe('1 device has gone quiet');
     expect(needsOf(list[0])).toEqual([{ tone: 'plain', words: 'Nothing needs a look' }]);
     expect(needsOf(card('x', { lastScanAt: null }))).toEqual([{ tone: 'plain', words: 'Not scanned yet' }]);

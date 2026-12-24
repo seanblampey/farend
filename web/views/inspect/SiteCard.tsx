@@ -1,12 +1,14 @@
 // What the panel says when nothing is selected: how the site is doing, like a note left by whoever was here last.
 import { ScanLine } from 'lucide-react';
 import { useMemo } from 'react';
-import { handover } from '../../../shared/live.ts';
+import { Link } from 'wouter';
+import { handover, type Sentence } from '../../../shared/live.ts';
 import { freeSpace, lookup } from '../../../shared/lookup.ts';
 import { count } from '../../../shared/words.ts';
+import { useSession } from '../../app/session.tsx';
 import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
-import { siteLink } from '../../app/where.ts';
+import { siteLink, todoLink } from '../../app/where.ts';
 import { Button, ButtonLink, PortLight, RackIcon } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { unracked } from '../rack/fill.ts';
@@ -16,6 +18,15 @@ import { Jump, Row, Section } from './parts.tsx';
 import { Unracked } from './Unracked.tsx';
 
 const goThrough = (n: number): string => (n === 1 ? 'Take a look at it' : n === 2 ? 'Go through both' : `Go through all ${n}`);
+
+/** A piece of the note: plain words, a thing to go to, or how many of something nobody has confirmed. A visitor with the code has no list of those. */
+function Piece({ part }: { part: Sentence['parts'][number] }) {
+  const id = useSite((x) => x.site.id);
+  const visiting = useSession().backend.mode === 'shared';
+  if (typeof part === 'string') return part;
+  if ('to' in part) return <Jump to={part.to}>{part.text}</Jump>;
+  return visiting ? part.text : <Link className={s.jump} to={todoLink(id, part.list, 'confirm')}>{part.text}</Link>;
+}
 
 export function SiteCard() {
   const site = useSite((x) => x.site);
@@ -33,7 +44,7 @@ export function SiteCard() {
       {lines.length > 0 && (
         <Section>
           <ul className={s.handover}>
-            {lines.map((line, i) => <li key={i}><PortLight state={line.tone === 'good' ? 'good' : line.tone === 'look' ? 'slow' : line.tone === 'fault' ? 'bad' : 'off'} /><p>{line.parts.map((p, j) => (typeof p === 'string' ? p : <Jump key={j} to={p.to}>{p.text}</Jump>))}</p></li>)}
+            {lines.map((line, i) => <li key={i}><PortLight state={line.tone === 'good' ? 'good' : line.tone === 'look' ? 'slow' : line.tone === 'fault' ? 'bad' : 'off'} /><p>{line.parts.map((part, j) => <Piece key={j} part={part} />)}</p></li>)}
           </ul>
           {worth.length > 0 && <div className={s.buttons}><ButtonLink look="solid" size="small" to={siteLink(site.id, 'network', null, 'worth')}>{goThrough(worth.length)}</ButtonLink></div>}
         </Section>

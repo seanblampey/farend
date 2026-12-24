@@ -14,7 +14,7 @@ import { plugOf } from '../../draw/lead.ts';
 import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State, say } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { hasPortList } from '../share/ports/which.ts';
-import { Card, Checked, Find, MoreMenu, useFrame } from './Card.tsx';
+import { Card, Find, MoreMenu, Settle, useFrame } from './Card.tsx';
 import s from './inspect.module.css';
 import { Losses } from './Losses.tsx';
 import { Fold, Jump, Section } from './parts.tsx';
@@ -70,7 +70,7 @@ export function DeviceCard({ id }: { id: string }) {
           {firstFree && <MenuItem icon={<Cable size={16} />} onSelect={() => openEditor({ type: 'cable-new', from: { type: 'port', deviceId: id, portId: firstFree.id, side: 'front' } })}>Connect a cable</MenuItem>}
         </MoreMenu>
       )}>
-      <Checked status={d.status} flag={d.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'device.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
+      <Settle status={d.status} flag={d.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch, said) => void change([{ op: 'device.update', id, patch }], said)} />
       <WorthOn targets={[of]} run={only ? followFrom(site, { deviceId: id, portId: only.id }) : undefined} />
       <Section>
         <Facts>

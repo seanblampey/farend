@@ -65,5 +65,5 @@ export type Suggestion = {
   about: Target;
 };
 
-/** A handover note in plain sentences, for the top of a site. Pieces with `to` are links. */
-export type Sentence = { tone: 'good' | 'plain' | 'look' | 'fault'; parts: (string | { text: string; to: Target })[] };
+/** A handover note in plain sentences, for the top of a site. Pieces with `to` are links, and those with `list` open the devices or cables that nobody has confirmed. */
+export type Sentence = { tone: 'good' | 'plain' | 'look' | 'fault'; parts: (string | { text: string; to: Target } | { text: string; list: 'devices' | 'cables' })[] };

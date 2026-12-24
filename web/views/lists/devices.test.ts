@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { demoLive } from '../../../shared/demo/live.ts';
 import { demoSite } from '../../../shared/demo/site.ts';
-import type { Suggestion } from '../../../shared/live.ts';
+import { suggestions, type Suggestion } from '../../../shared/live.ts';
 import { findModel } from '../../../shared/library/index.ts';
 import { cord, device, siteOf } from '../../../shared/live/test-kit.ts';
 import { emptyLive, makeCable, makeDevice, portEnd } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Site } from '../../../shared/schema.ts';
-import { EVERY_DEVICE, NOWHERE, checkDevices, deviceRows, matchDevices, moveDevices, pluggedInto, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
+import { EVERY_DEVICE, NOWHERE, confirmDevices, deviceRows, matchDevices, moveDevices, pluggedInto, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
 
 const site = demoSite();
 const live = emptyLive(site.id);
@@ -43,21 +44,30 @@ describe('what a device is plugged into', () => {
   });
 });
 
-describe('what needs a look', () => {
+describe('what there is to do', () => {
   it('starts with what people have said', () => {
-    expect(row('cam-carpark').look).toEqual({ why: 'flagged', text: 'Drops out when it rains. Check the pole joint.' });
-    expect(row('lte').look).toEqual({ why: 'unchecked' });
-    expect(row('core').look).toBeNull();
+    expect(row('cam-carpark').todo).toEqual([{ why: 'flagged', text: 'Drops out when it rains. Check the pole joint.' }]);
+    expect(row('lte').todo).toEqual([{ why: 'confirm' }]);
+    expect(row('core').todo).toEqual([]);
   });
-  it('takes in what the network disagrees with, and keeps the most important', () => {
-    const say = (title: string, about: Suggestion['about'], tone: Suggestion['tone']): Suggestion => ({ id: title, kind: 'moved', title, detail: '', because: [], confidence: 'certain', tone, ops: [], action: '', about });
+  const say = (title: string, about: Suggestion['about'], tone: Suggestion['tone'], kind: Suggestion['kind'] = 'moved'): Suggestion => ({ id: title, kind, title, detail: '', because: [], confidence: 'certain', tone, ops: [], action: '', about });
+  it('takes in what the network disagrees with, and gives every reason, the most pressing first', () => {
     const found = deviceRows(site, live, [
       say('Till 1 has moved', { type: 'device', id: 'till-1' }, 'look'), say('Till 1 is slow', { type: 'device', id: 'till-1' }, 'tidy'),
       say('Port 9 is slow', { type: 'port', deviceId: 'core', portId: 'lan-9' }, 'fault'), say('Car park camera has moved', { type: 'device', id: 'cam-carpark' }, 'look'),
+      say('4G backup modem has moved', { type: 'device', id: 'lte' }, 'look'),
     ]);
-    expect(row('till-1', found).look).toEqual({ why: 'finding', text: 'Till 1 has moved', fault: false });
-    expect(row('core', found).look).toEqual({ why: 'finding', text: 'Port 9 is slow', fault: true });
-    expect(row('cam-carpark', found).look?.why).toBe('flagged');
+    expect(row('till-1', found).todo).toEqual([{ why: 'finding', text: 'Till 1 has moved', fault: false }]);
+    expect(row('core', found).todo).toEqual([{ why: 'finding', text: 'Port 9 is slow', fault: true }]);
+    expect(row('cam-carpark', found).todo.map((t) => t.why)).toEqual(['flagged', 'finding']);
+    expect(row('lte', found).todo.map((t) => t.why)).toEqual(['finding', 'confirm']);
+  });
+  it('says once that something has gone quiet, though the network says it too', () => {
+    const now = demoLive(new Date().toISOString());
+    const till = row('till-3', deviceRows(site, now, suggestions(site, now)));
+    expect(till.todo.map((t) => t.why)).toEqual(['quiet']);
+    const moved = say('Till 3 has moved', { type: 'device', id: 'till-3' }, 'look');
+    expect(row('till-3', deviceRows(site, now, [say('Till 3 has stopped answering', { type: 'device', id: 'till-3' }, 'fault', 'quiet'), moved])).todo.map((t) => t.why)).toEqual(['quiet', 'finding']);
   });
 });
 
@@ -85,11 +95,23 @@ describe('filters', () => {
     expect(all.rows).toHaveLength(47);
     expect(all.kinds.find((k) => k.value === 'camera')).toEqual({ value: 'camera', label: 'Cameras', count: 6 });
     expect(all.rooms.find((r) => r.label === 'Comms cupboard')?.count).toBe(16); // what is in its rack counts too
-    expect(all.look).toBe(3);
+    expect(all.todo).toEqual([{ value: 'any', label: 'Everything to do', count: 3 }, { value: 'flagged', label: 'Flagged', count: 1 }, { value: 'confirm', label: 'To confirm', count: 2 }]);
     const cameras = siftDevices(site, rows, { ...EVERY_DEVICE, kind: 'camera' }, null);
     expect(cameras.rooms.find((r) => r.label === 'Comms cupboard')?.count).toBe(0);
     expect(cameras.kinds.find((k) => k.value === 'till')?.count).toBe(3); // still there to switch to
-    expect(names(siftDevices(site, rows, { ...EVERY_DEVICE, kind: 'camera', look: true }, null).rows)).toEqual(['Car park camera']);
+    expect(names(siftDevices(site, rows, { ...EVERY_DEVICE, kind: 'camera', todo: 'any' }, null).rows)).toEqual(['Car park camera']);
+  });
+  it('finds what there is to do for one reason, though something else is more pressing', () => {
+    const { site: s } = applyOps(site, [{ op: 'device.update', id: 'till-1', patch: { status: 'to-confirm' } }]);
+    const found = deviceRows(s, live, [{ id: 'x', kind: 'moved', title: 'Till 1 has moved', detail: '', because: [], confidence: 'certain', tone: 'look', ops: [], action: '', about: { type: 'device', id: 'till-1' } }]);
+    const left = siftDevices(s, found, { ...EVERY_DEVICE, todo: 'confirm' }, null);
+    expect(names(left.rows).sort()).toEqual(['4G backup modem', 'Packaging battery backup', 'Till 1']);
+    expect(left.todo.map((o) => [o.value, o.count])).toEqual([['any', 4], ['flagged', 1], ['finding', 1], ['confirm', 3]]);
+  });
+  it('has nothing to offer when there is nothing to do, but never takes away what is chosen', () => {
+    const done = rows.map((r) => ({ ...r, todo: [] }));
+    expect(siftDevices(site, done, EVERY_DEVICE, null).todo).toEqual([]);
+    expect(siftDevices(site, done, { ...EVERY_DEVICE, todo: 'confirm' }, null).todo).toEqual([{ value: 'any', label: 'Everything to do', count: 0 }, { value: 'confirm', label: 'To confirm', count: 0 }]);
   });
   it('offers a way to find things with no room', () => {
     const { site: s } = applyOps(site, [{ op: 'device.update', id: 'printer', patch: { place: { type: 'room', roomId: null, spot: '' } } }]);
@@ -103,8 +125,8 @@ describe('filters', () => {
 describe('changing several at once', () => {
   const some = (...ids: string[]) => ids.map((id) => row(id));
   it('leaves alone what is already right', () => {
-    expect(checkDevices(some('core', 'lte', 'cam-carpark'))).toMatchObject({ said: '2 devices marked as checked', ops: [{ id: 'lte' }, { id: 'cam-carpark', patch: { status: 'confirmed', flag: '' } }] });
-    expect(checkDevices(some('core')).ops).toEqual([]);
+    expect(confirmDevices(some('core', 'lte', 'cam-carpark'))).toMatchObject({ said: '2 devices confirmed', ops: [{ id: 'lte' }, { id: 'cam-carpark', patch: { status: 'confirmed', flag: '' } }] });
+    expect(confirmDevices(some('core')).ops).toEqual([]);
     expect(moveDevices(some('till-1', 'printer'), { id: 'room-taproom', name: 'Taproom' })).toMatchObject({ said: '1 device moved to Taproom', ops: [{ id: 'printer' }] });
   });
   it('only watches what can go quiet', () => {

@@ -130,7 +130,7 @@ describe('over hundreds of muddled-up copies of the sample', () => {
       for (const { parts } of lines) {
         const text = parts.map((p) => (typeof p === 'string' ? p : p.text)).join('');
         if (NONSENSE.test(text) || !/^[“A-Z0-9]|^\p{L}/u.test(text) || !/[.”]$/.test(text)) throw new Error(text);
-        for (const p of parts) if (typeof p !== 'string' && (!p.text || !exists(site, live, p.to))) throw new Error(`${p.text} goes nowhere`);
+        for (const p of parts) if (typeof p !== 'string' && (!p.text || !('to' in p ? exists(site, live, p.to) : site[p.list].some((x) => x.status === 'to-confirm')))) throw new Error(`${p.text} goes nowhere`);
       }
     });
   });

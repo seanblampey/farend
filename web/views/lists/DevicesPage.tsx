@@ -12,8 +12,8 @@ import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, Menu
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { deviceBlock, deviceCols } from './device-cells.tsx';
-import { EVERY_DEVICE, checkDevices, deviceRows, matchDevices, moveDevices, removeDevices, siftDevices, watchDevices, type DeviceRow } from './devices.ts';
-import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
+import { DEVICE_TODO, EVERY_DEVICE, confirmDevices, deviceRows, matchDevices, moveDevices, removeDevices, siftDevices, watchDevices, type DeviceFilter, type DeviceRow } from './devices.ts';
+import { Finding, NothingFits, Pick } from './Finding.tsx';
 import s from './list.module.css';
 import { byWords, sortBy } from './lists.ts';
 import { ListTable } from './ListTable.tsx';
@@ -21,7 +21,9 @@ import { noDevices } from './nothing.ts';
 import { Paper, printPage } from './Paper.tsx';
 import { Picked, useBulk } from './Picked.tsx';
 import { SortMenu } from './SortMenu.tsx';
+import { wantIn } from './todo.ts';
 import { useListing } from './useListing.ts';
+import { markFor } from './Why.tsx';
 
 const nameOf = (r: DeviceRow): string => r.d.name;
 
@@ -40,16 +42,17 @@ function Devices() {
   const { f, order, picked } = l;
   const bulk = useBulk(l.pickNone);
   useTitle(`Devices, ${site.name}`);
-  // The list of sites links to '?look=1' when something here has gone quiet.
-  const asked = new URLSearchParams(useSearch()).has('look');
-  useLayoutEffect(() => { if (asked) { l.set({ ...EVERY_DEVICE, look: true }); l.keepSort({ key: 'why' }); } }, [asked]); // only when the address asks, not each time the list changes
+  const show = (todo: DeviceFilter['todo'], rest: Partial<DeviceFilter> = {}) => { l.set({ ...rest, todo }); l.keepSort({ key: todo === 'any' ? 'why' : 'name' }); };
+  // The list of sites links to '?todo=quiet' when something here has gone quiet, and the note on how things are to '?todo=confirm'.
+  const asked = wantIn(useSearch(), DEVICE_TODO);
+  useLayoutEffect(() => { if (asked) show(asked, EVERY_DEVICE); }, [asked]); // only when the address asks, not each time the list changes
 
   const all = useMemo(() => deviceRows(site, live, findings), [site, live, findings]);
   const q = useDeferredValue(f.q);
   const found = useMemo(() => matchDevices(site, live, q), [site, live, q]);
-  const { rows: left, kinds, rooms, look } = useMemo(() => siftDevices(site, all, f, found), [site, all, f, found]);
-  const cols = useMemo(() => deviceCols({ scanned, why: f.look, now }), [scanned, f.look, now]);
-  const block = useMemo(() => deviceBlock({ scanned, why: f.look, now }), [scanned, f.look, now]);
+  const { rows: left, kinds, rooms, todo } = useMemo(() => siftDevices(site, all, f, found), [site, all, f, found]);
+  const cols = useMemo(() => deviceCols({ scanned, want: f.todo, now }), [scanned, f.todo, now]);
+  const block = useMemo(() => deviceBlock({ scanned, want: f.todo, now }), [scanned, f.todo, now]);
   const rows = useMemo(() => {
     const by = order && (cols.find((c) => c.key === order.key) ?? cols[0]);
     return by ? sortBy(sortBy(left, nameOf), by.sort ?? by.text, order.down) : left;
@@ -60,7 +63,7 @@ function Devices() {
   const answer = chosen.filter((r) => r.now);
   const watchOn = answer.some((r) => !r.d.watch);
   const showing = rows.length === all.length ? count(all.length, 'device') : `${rows.length.toLocaleString('en-AU')} of ${count(all.length, 'device')}`;
-  const less = rows.length < all.length || !!f.q || !!f.kind || !!f.room || f.look;
+  const less = rows.length < all.length || !!f.q || !!f.kind || !!f.room || !!f.todo;
   const save = () => saveFile(fileName(site.name, '-devices.csv'), devicesToCsv({ ...site, devices: rows.map((r) => r.d) }), 'text/csv');
 
   return (
@@ -88,7 +91,7 @@ function Devices() {
             end={l.stacked && <SortMenu cols={cols} sort={order} onSort={l.onSort} onBest={l.onBest} />}>
             <Pick name="Kind" any="Every kind" options={kinds.map((k) => ({ ...k, icon: <DeviceIcon kind={k.value} size={17} /> }))} value={f.kind} onChange={(kind) => l.set({ kind })} />
             <Pick name="Room" any="Every room" options={rooms} value={f.room} onChange={(room) => l.set({ room })} />
-            <Only on={f.look} count={look} onChange={(on) => { l.set({ look: on }); l.keepSort({ key: on ? 'why' : 'name' }); }}>Needs a look</Only>
+            <Pick name="To do" count={todo[0]?.count ?? 0} any="Every device" options={todo.map((o) => ({ ...o, icon: markFor(o.value) }))} value={f.todo} onChange={show} />
           </Finding>
           {rows.length > 0
             ? <ListTable ref={l.list} label="Devices" rows={rows} cols={cols} nameOf={nameOf} block={block} open={open} onOpen={l.onOpen} picked={picked} onPick={canEdit ? l.pick : undefined} choosing={l.choosing} sort={order} onSort={l.onSort} onTop={l.onTop} onStacked={l.setStacked} />
@@ -96,7 +99,7 @@ function Devices() {
           {found && found.strangers.length > 0 && <Strangers list={found.strangers} />}
           {canEdit && (chosen.length > 0 || (l.choosing && l.stacked)) && (
             <Picked many={chosen.length} total={rows.length} one="device" onAll={() => l.pick(new Set(rows.map((r) => r.id)))} onNone={l.pickNone}>
-              <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(checkDevices(chosen), 'They were all checked already')}>Mark as checked</Button>
+              <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(confirmDevices(chosen), 'They were all confirmed already')}>Confirm</Button>
               <Button size="small" icon={watchOn || !answer.length ? <Bell size={16} /> : <BellOff size={16} />} disabled={!answer.length} onClick={() => bulk(watchDevices(chosen, watchOn), 'Nothing to change')}>{watchOn || !answer.length ? 'Watch' : 'Stop watching'}</Button>
               <Menu label="Move to a room" button={<Button size="small" icon={<DoorOpen size={16} />} disabled={!chosen.length}>Move to a room<ChevronDown size={14} aria-hidden="true" /></Button>}>
                 {[...site.rooms].sort((a, b) => byWords(a.name, b.name)).map((r) => <MenuItem key={r.id} onSelect={() => bulk(moveDevices(chosen, r), `They are all in ${r.name} already`)}>{r.name}</MenuItem>)}

@@ -46,6 +46,9 @@ const asking = (path: string, asks: Record<string, string>): string => {
 export const siteLink = (siteId: string, section: Section = 'rack', at?: Target | null, see = ''): string =>
   asking(`/sites/${encodeURIComponent(siteId)}${section === 'rack' ? '' : `/${section}`}`, { at: at ? targetToText(at) : '', see });
 
+/** A list with only what there is to do for one reason: 'confirm' for what nobody has confirmed. */
+export const todoLink = (siteId: string, list: 'devices' | 'cables', why: string): string => asking(siteLink(siteId, list), { todo: why });
+
 /** The same for something to print, set up for one rack or device. */
 export const printLink = (siteId: string, sheet: Sheet, at?: Target | null): string =>
   asking(siteLink(siteId, 'share'), { print: sheet === 'sign' ? '' : sheet, at: at ? targetToText(at) : '' });

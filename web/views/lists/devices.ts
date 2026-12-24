@@ -1,4 +1,4 @@
-// What the devices page knows about each device: what is worth a look and why, how the filters count, and what choosing several can do.
+// What the devices page knows about each device: what there is to do about it and why, how the filters count, and what choosing several can do.
 import { deviceLive, mainIp, type Suggestion } from '../../../shared/live.ts';
 import { canAnswer, describeEnd, endKey, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import type { Device, DeviceKind, Op, Site, SiteLive } from '../../../shared/schema.ts';
@@ -6,13 +6,16 @@ import { searchSite } from '../../../shared/search.ts';
 import { farEnd, networkMap } from '../../../shared/trace.ts';
 import { DEVICE_KINDS, count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { byWords, sift, tally } from './lists.ts';
+import { isWanted, todoOptions, type Want } from './todo.ts';
 
-/** Why something needs a look, most pressing first. */
-export type Look =
+/** Why there is something to do about a device. */
+export type DeviceTodo =
   | { why: 'flagged'; text: string }
   | { why: 'quiet'; since: string }
   | { why: 'finding'; text: string; fault: boolean }
-  | { why: 'unchecked' };
+  | { why: 'confirm' };
+/** The reasons in words, most pressing first. */
+export const DEVICE_TODO: Record<DeviceTodo['why'], string> = { flagged: 'Flagged', quiet: 'Gone quiet', finding: 'Worth a look', confirm: 'To confirm' };
 
 export type DeviceRow = {
   id: string;
@@ -27,7 +30,8 @@ export type DeviceRow = {
   into: { main: string; more: string };
   /** null for things that never answer, such as a shelf: there is nothing to say about them right now and nothing to watch. */
   now: 'up' | 'quiet' | 'unknown' | null;
-  look: Look | null;
+  /** Every reason there is, most pressing first. */
+  todo: DeviceTodo[];
 };
 
 /** What a device is plugged into: its way to the internet if it has one, otherwise the only port it has, otherwise where its power comes from. */
@@ -53,21 +57,24 @@ export function pluggedInto(site: Site, d: Device): { main: string; more: string
 
 export function deviceRows(site: Site, live: SiteLive, findings: Suggestion[]): DeviceRow[] {
   const l = lookup(site);
-  const found = new Map<string, Suggestion>();
+  const found = new Map<string, Suggestion[]>();
   for (const f of findings) {
     const id = f.about.type === 'device' ? f.about.id : f.about.type === 'port' ? f.about.deviceId : null;
-    if (id && !found.has(id)) found.set(id, f); // they come most important first
+    if (id) found.set(id, [...(found.get(id) ?? []), f]);
   }
   return site.devices.map((d) => {
     const { state, host } = deviceLive(site, live, d.id);
-    const finding = found.get(d.id);
-    const look: Look | null = d.status === 'flagged' ? { why: 'flagged', text: d.flag }
-      : state === 'quiet' && d.watch && host ? { why: 'quiet', since: host.lastSeen }
-        : finding ? { why: 'finding', text: finding.title, fault: finding.tone === 'fault' }
-          : d.status === 'to-confirm' ? { why: 'unchecked' } : null;
+    const isMissed = state === 'quiet' && d.watch;
+    const finding = found.get(d.id)?.find((f) => !(isMissed && f.kind === 'quiet')); // they come most important first
+    const todo: DeviceTodo[] = [
+      ...(d.status === 'flagged' ? [{ why: 'flagged', text: d.flag } as const] : []),
+      ...(isMissed && host ? [{ why: 'quiet', since: host.lastSeen } as const] : []),
+      ...(finding ? [{ why: 'finding', text: finding.title, fault: finding.tone === 'fault' } as const] : []),
+      ...(d.status === 'to-confirm' ? [{ why: 'confirm' } as const] : []),
+    ];
     return {
       id: d.id, d, where: whereIs(site, d), roomId: d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId ?? null,
-      ip: d.ip || (host ? mainIp(host) : ''), ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(d, templateOf(site, d)) ? state : null, look,
+      ip: d.ip || (host ? mainIp(host) : ''), ipSeen: !d.ip && !!host?.ips.length, into: pluggedInto(site, d), now: canAnswer(d, templateOf(site, d)) ? state : null, todo,
     };
   });
 }
@@ -93,15 +100,15 @@ export function matchDevices(site: Site, live: SiteLive, q: string): Matches | n
 
 /** Stands for 'no room yet' where a room's id would be. */
 export const NOWHERE = '-';
-export type DeviceFilter = { q: string; kind: DeviceKind | null; room: string | null; look: boolean };
-export const EVERY_DEVICE: DeviceFilter = { q: '', kind: null, room: null, look: false };
+export type DeviceFilter = { q: string; kind: DeviceKind | null; room: string | null; todo: Want<DeviceTodo['why']> };
+export const EVERY_DEVICE: DeviceFilter = { q: '', kind: null, room: null, todo: null };
 
 /** The rows that are left, best match first while something is typed, and what each filter would leave if it were chosen. */
 export function siftDevices(site: Site, rows: DeviceRow[], f: DeviceFilter, found: Matches | null) {
   const { rows: left, but } = sift(found ? rows.filter((r) => found.rank.has(r.id)) : rows, {
     kind: (r) => !f.kind || r.d.kind === f.kind,
     room: (r) => !f.room || (r.roomId ?? NOWHERE) === f.room,
-    look: (r) => !f.look || r.look !== null,
+    todo: (r) => isWanted(r, f.todo),
   });
   if (found) left.sort((a, b) => (found.rank.get(a.id) as number) - (found.rank.get(b.id) as number));
   const kinds = tally(but.kind, (r) => r.d.kind);
@@ -116,7 +123,7 @@ export function siftDevices(site: Site, rows: DeviceRow[], f: DeviceFilter, foun
       ...site.rooms.filter((r) => placed.has(r.id)).map((r) => ({ value: r.id, label: r.name, count: rooms.get(r.id) ?? 0 })).sort((a, b) => byWords(a.label, b.label)),
       ...(placed.has(NOWHERE) ? [{ value: NOWHERE, label: 'No room yet', count: rooms.get(NOWHERE) ?? 0 }] : []),
     ],
-    look: but.look.filter((r) => r.look).length,
+    todo: todoOptions(rows, but.todo, DEVICE_TODO, f.todo),
   };
 }
 
@@ -126,9 +133,9 @@ export function siftDevices(site: Site, rows: DeviceRow[], f: DeviceFilter, foun
 export type Bulk = { ops: Op[]; said: string };
 const devices = (n: number): string => count(n, 'device');
 
-export function checkDevices(rows: DeviceRow[]): Bulk {
+export function confirmDevices(rows: DeviceRow[]): Bulk {
   const ops = rows.filter(({ d }) => d.status !== 'confirmed' || d.flag).map(({ id }): Op => ({ op: 'device.update', id, patch: { status: 'confirmed', flag: '' } }));
-  return { ops, said: `${devices(ops.length)} marked as checked` };
+  return { ops, said: `${devices(ops.length)} confirmed` };
 }
 
 export function watchDevices(rows: DeviceRow[], on: boolean): Bulk {

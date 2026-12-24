@@ -77,13 +77,13 @@ export function MoreMenu({ of, flagged, onFlag, onRemove, removeWords, prints = 
   );
 }
 
-/** Says when a record is flagged or has never been checked, and lets an editor settle it. */
-export function Checked({ status, flag, onSet, flagging, onDone }: { status: Status; flag: string; onSet: (p: { status: Status; flag: string }) => void; flagging: boolean; onDone: () => void }) {
+/** Says when a record is flagged or nobody has confirmed it yet, and lets an editor settle it. `onSet` gets the words for the message as well. */
+export function Settle({ status, flag, onSet, flagging, onDone }: { status: Status; flag: string; onSet: (p: { status: Status; flag: string }, said: string) => void; flagging: boolean; onDone: () => void }) {
   const canEdit = useCanEdit();
   const [why, setWhy] = useState('');
   if (flagging) {
     return (
-      <form className={s.flagForm} onSubmit={(e) => { e.preventDefault(); onSet({ status: 'flagged', flag: why.trim() }); setWhy(''); onDone(); }}>
+      <form className={s.flagForm} onSubmit={(e) => { e.preventDefault(); onSet({ status: 'flagged', flag: why.trim() }, 'Flagged'); setWhy(''); onDone(); }}>
         <label htmlFor="flag-why">What needs a look?</label>
         <TextInput id="flag-why" value={why} maxLength={160} autoFocus onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }} />
         <div className={s.buttons}><Button type="submit" size="small" look="solid">Flag it</Button><Button size="small" look="plain" onClick={onDone}>Cancel</Button></div>
@@ -91,10 +91,10 @@ export function Checked({ status, flag, onSet, flagging, onDone }: { status: Sta
     );
   }
   if (status === 'flagged') {
-    return <div className={s.flagged}><Flag size={15} aria-hidden="true" /><p>{flag || 'Flagged for a look'}</p>{canEdit && <Button size="small" look="solid" onClick={() => onSet({ status: 'confirmed', flag: '' })}>Sorted</Button>}</div>;
+    return <div className={s.flagged}><Flag size={15} aria-hidden="true" /><p>{flag || 'Flagged for a look'}</p>{canEdit && <Button size="small" look="solid" onClick={() => onSet({ status: 'confirmed', flag: '' }, 'Marked as sorted')}>Sorted</Button>}</div>;
   }
   if (status === 'to-confirm') {
-    return <div className={s.unsure}><p>Nobody has checked this one yet.</p>{canEdit && <Button size="small" onClick={() => onSet({ status: 'confirmed', flag: '' })}>It’s right</Button>}</div>;
+    return <div className={s.unsure}><p>Nobody has confirmed that this is right.</p>{canEdit && <Button size="small" onClick={() => onSet({ status: 'confirmed', flag: '' }, 'Confirmed')}>Confirm it</Button>}</div>;
   }
   return null;
 }

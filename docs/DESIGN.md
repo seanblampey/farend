@@ -70,12 +70,17 @@ Write the way you would explain it to a mate at the rack. Sentence case everywhe
 | Internet box, Battery backup, Power strip | CPE, UPS (fine in brackets), PDU |
 | Lights off | X-ray |
 | Not written down | Unknown, None, N/A, or a likely guess |
+| confirm, to confirm | verify, check off, mark as right |
+| to do | issues, alerts, needs attention |
 
 - Buttons say what happens: *Add to the record*, then the message says *Added to the record*.
 - Errors say what went wrong and what to do. They don't apologise and never show a code on its own.
 - Empty screens say what will be here and give the button that fills it.
 - Numbers get words around them: "9 free ports, 4 with PoE", not "9 / 4".
 - Names for kinds of device, cable, speed and colour come from `shared/words.ts`. Don't invent others.
+- Two counts of different things have different names. *To do* is everything there is to do about devices or cables, whatever the
+  reason: flagged, gone quiet, no link, to confirm. *Worth a look* is only what a scan found that the record doesn't say.
+- A number that can be pressed leads to a list with exactly that many in it (`todoLink` in `web/app/where.ts`).
 - Australian and British spelling: colour, grey, fibre, metre. Code identifiers may use American spelling.
 
 Never use: tracked-out capitals above headings, middle dots between facts, "Word — fragment" labels, arrows on the end
@@ -172,7 +177,7 @@ line inside a dark one (`--ring-gear`), and on a surface that isn't the colour o
 
 **Windows' contrast themes** swap the page's colours for a few of their own and take its shadows away. So what is chosen always
 says so with `aria-current`, `aria-selected`, `aria-pressed` or a ticked radio button: `web/styles/contrast.css` goes by those,
-and a class of its own would show nothing there. Whatever floats has `outline: var(--rim)` for an edge. Whatever shows the
+and a class of its own would show nothing there. A button whose menu has something chosen in it has `data-on`. Whatever floats has `outline: var(--rim)` for an edge. Whatever shows the
 colour of a real thing, such as a cable, a light or a sheet of paper, keeps it with `forced-color-adjust: none`.
 
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a

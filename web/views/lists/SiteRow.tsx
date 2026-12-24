@@ -5,7 +5,7 @@ import { Link } from 'wouter';
 import type { SiteCard } from '../../../shared/schema.ts';
 import { useSession } from '../../app/session.tsx';
 import { ago } from '../../app/time.ts';
-import { siteLink } from '../../app/where.ts';
+import { siteLink, todoLink } from '../../app/where.ts';
 import { IconButton, Menu, MenuItem, MenuRule, State, Tape } from '../../ui/index.ts';
 import { RackPicture } from './RackPicture.tsx';
 import s from './sites.module.css';
@@ -13,7 +13,7 @@ import { needsOf, sizeOf, type Need } from './sites.ts';
 
 export type SiteDeed = 'rename' | 'save' | 'remove';
 /** Each need leads to the page where it can be dealt with. null when there is nothing to do. */
-const goesTo = (c: SiteCard, n: Need): string | null => (n.tone === 'bad' ? `${siteLink(c.id, 'devices')}?look=1` : n.tone === 'slow' ? siteLink(c.id, 'network', null, 'worth') : c.lastScanAt ? null : siteLink(c.id, 'network'));
+const goesTo = (c: SiteCard, n: Need): string | null => (n.tone === 'bad' ? todoLink(c.id, 'devices', 'quiet') : n.tone === 'slow' ? siteLink(c.id, 'network', null, 'worth') : c.lastScanAt ? null : siteLink(c.id, 'network'));
 
 export const SiteRow = memo(function SiteRow({ card: c, now, onDo }: { card: SiteCard; now: number; onDo: (what: SiteDeed, c: SiteCard) => void }) {
   const { can } = useSession();

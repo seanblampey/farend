@@ -208,9 +208,12 @@ describe('what somebody wrote down', () => {
     const cables = [cord('panel/p-1/back', 'till-1/lan-1')];
     const panel = device('panel', 'patch-panel');
     expect(last(siteOf([till(1), panel], { cables }))).toBe('The record has 2 devices and 1 cable, all confirmed.');
-    expect(last(siteOf([till(1, { status: 'to-confirm' }), panel], { cables }))).toBe('Some of the record still needs confirming: 1 device.');
-    expect(last(siteOf([till(1, { status: 'to-confirm' }), panel], { cables: cables.map((c) => ({ ...c, status: 'to-confirm' as const })) }))).toBe('Some of the record still needs confirming: 1 device and 1 cable.');
+    expect(last(siteOf([till(1, { status: 'to-confirm' }), panel], { cables }))).toBe('Some of the record still needs confirming: [1 device].');
+    expect(last(siteOf([till(1, { status: 'to-confirm' }), panel], { cables: cables.map((c) => ({ ...c, status: 'to-confirm' as const })) }))).toBe('Some of the record still needs confirming: [1 device] and [1 cable].');
     expect(last(siteOf([till(1, { status: 'flagged' }), panel], { cables }))).toBe('The record has 2 devices and 1 cable.');
+    // Each number leads to the list it counts.
+    const unsure = siteOf([till(1, { status: 'to-confirm' }), panel], { cables: cables.map((c) => ({ ...c, status: 'to-confirm' as const })) });
+    expect(handover(unsure, live({ lastScan: today, hosts: tills(unsure) }), now).at(-1)?.parts).toEqual(['Some of the record still needs confirming: ', { text: '1 device', list: 'devices' }, ' and ', { text: '1 cable', list: 'cables' }, '.']);
   });
 });
 

@@ -40,11 +40,13 @@ export type Option<T extends string> = { value: T; label: string; /** How many c
 
 const digits = (n: number): string => n.toLocaleString('en-AU');
 
-/** One of a kind: 'Room', which becomes 'Taproom 7' once chosen. */
-export function Pick<T extends string>({ name, any, options, value, onChange }: { name: string; any: string; options: Option<T>[]; value: T | null; onChange: (v: T | null) => void }) {
+/** One of a kind: 'Room', which becomes 'Taproom 7' once chosen. `count` stands beside the name before that. */
+export function Pick<T extends string>({ name, count, any, options, value, onChange }: { name: string; count?: number; any: string; options: Option<T>[]; value: T | null; onChange: (v: T | null) => void }) {
   const chosen = options.find((o) => o.value === value);
+  const many = chosen ? chosen.count : count;
+  const said = chosen ? `${name}: ${[chosen.label, many].filter((x) => x !== undefined).join(', ')}` : `${name}${many === undefined ? '' : ` ${digits(many)}`}: ${any.toLowerCase()}`;
   return (
-    <Menu label={name} button={<Button className={s.pick} data-on={!!chosen || undefined} aria-label={`${name}: ${chosen ? [chosen.label, chosen.count].filter((x) => x !== undefined).join(', ') : any.toLowerCase()}`}><span className="clip">{chosen?.label ?? name}</span>{chosen?.count !== undefined && <span className={s.many}>{digits(chosen.count)}</span>}<ChevronDown size={15} aria-hidden="true" /></Button>}>
+    <Menu label={name} button={<Button className={s.pick} data-on={!!chosen || undefined} disabled={!options.length} aria-label={said}><span className="clip">{chosen?.label ?? name}</span>{many !== undefined && <span className={s.many}>{digits(many)}</span>}<ChevronDown size={15} aria-hidden="true" /></Button>}>
       <MenuItem checked={!chosen} onSelect={() => onChange(null)}>{any}</MenuItem>
       <MenuRule />
       {options.map((o) => <MenuItem key={o.value} icon={o.icon} checked={o === chosen} disabled={o.count === 0 && o !== chosen} end={o.count !== undefined && <span className="num">{digits(o.count)}</span>} onSelect={() => onChange(o.value)}>{o.label}</MenuItem>)}
@@ -52,7 +54,7 @@ export function Pick<T extends string>({ name, any, options, value, onChange }: 
   );
 }
 
-/** On or off: 'Needs a look 3'. */
+/** On or off: 'Not in the record 3'. */
 export function Only({ on, count, onChange, children }: { on: boolean; count: number; onChange: (on: boolean) => void; children: ReactNode }) {
   return <Button aria-pressed={on} disabled={!count && !on} onClick={() => onChange(!on)}>{children}<span className={s.many}>{digits(count)}</span></Button>;
 }

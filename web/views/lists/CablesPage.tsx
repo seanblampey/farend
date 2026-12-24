@@ -1,7 +1,7 @@
 // Every cable at a site: what is on each end, how fast it is going, and which ones nobody has labelled or finished tracing.
 import { Cable, ChevronDown, CircleCheck, Ellipsis, FileDown, FileUp, ListChecks, Palette, Printer, Trash2 } from 'lucide-react';
-import { useDeferredValue, useMemo } from 'react';
-import { Link } from 'wouter';
+import { useDeferredValue, useLayoutEffect, useMemo } from 'react';
+import { Link, useSearch } from 'wouter';
 import { cablesToCsv } from '../../../shared/csv.ts';
 import { endKey, lookup } from '../../../shared/lookup.ts';
 import type { CableKind } from '../../../shared/schema.ts';
@@ -14,8 +14,8 @@ import { Button, CableIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, S
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { cableBlock, cableCols, cableName } from './cable-cells.tsx';
-import { EVERY_CABLE, UNSAID, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables, type CableRow } from './cables.ts';
-import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
+import { CABLE_TODO, EVERY_CABLE, UNSAID, cableRows, colourCables, confirmCables, matchCables, removeCables, retypeCables, siftCables, type CableFilter, type CableRow } from './cables.ts';
+import { Finding, NothingFits, Pick } from './Finding.tsx';
 import s from './list.module.css';
 import { sortBy } from './lists.ts';
 import { ListTable } from './ListTable.tsx';
@@ -23,7 +23,9 @@ import { noCables } from './nothing.ts';
 import { Paper, printPage } from './Paper.tsx';
 import { Picked, useBulk } from './Picked.tsx';
 import { SortMenu } from './SortMenu.tsx';
+import { wantIn } from './todo.ts';
 import { useListing } from './useListing.ts';
+import { markFor } from './Why.tsx';
 
 const byLabel = (r: CableRow): string => r.c.label;
 
@@ -39,13 +41,17 @@ function Cables() {
   const { f, order, picked } = l;
   const bulk = useBulk(l.pickNone);
   useTitle(`Cables, ${site.name}`);
+  const show = (todo: CableFilter['todo'], rest: Partial<CableFilter> = {}) => { l.set({ ...rest, todo }); l.keepSort({ key: todo === 'any' ? 'why' : 'label' }); };
+  // The note on how things are links to '?todo=confirm'.
+  const asked = wantIn(useSearch(), CABLE_TODO);
+  useLayoutEffect(() => { if (asked) show(asked, EVERY_CABLE); }, [asked]); // only when the address asks, not each time the list changes
 
   const all = useMemo(() => cableRows(site, live), [site, live]);
   const q = useDeferredValue(f.q);
   const found = useMemo(() => matchCables(site, live, q), [site, live, q]);
-  const { rows: left, colours, kinds, flagged, stops, bare } = useMemo(() => siftCables(all, f, found), [all, f, found]);
-  const cols = useMemo(() => cableCols(f.flagged), [f.flagged]);
-  const block = useMemo(() => cableBlock(f.flagged), [f.flagged]);
+  const { rows: left, colours, kinds, todo } = useMemo(() => siftCables(all, f, found), [all, f, found]);
+  const cols = useMemo(() => cableCols(f.todo), [f.todo]);
+  const block = useMemo(() => cableBlock(f.todo), [f.todo]);
   const rows = useMemo(() => {
     const by = order && (cols.find((c) => c.key === order.key) ?? cols[0]);
     return by ? sortBy(sortBy(left, byLabel), by.sort ?? by.text, order.down) : left;
@@ -54,7 +60,7 @@ function Cables() {
 
   const chosen = picked.size ? rows.filter((r) => picked.has(r.id)) : [];
   const showing = rows.length === all.length ? count(all.length, 'cable') : `${rows.length.toLocaleString('en-AU')} of ${count(all.length, 'cable')}`;
-  const less = rows.length < all.length || !!f.q || !!f.colour || !!f.kind || f.flagged || f.stops || f.bare;
+  const less = rows.length < all.length || !!f.q || !!f.colour || !!f.kind || !!f.todo;
   const save = () => saveFile(fileName(site.name, '-cables.csv'), cablesToCsv({ ...site, cables: rows.map((r) => r.c) }), 'text/csv');
 
   return (
@@ -80,16 +86,14 @@ function Cables() {
             end={l.stacked && <SortMenu cols={cols} sort={order} onSort={l.onSort} onBest={l.onBest} />}>
             <Pick name="Colour" any="Every colour" options={colours.map((c) => ({ ...c, icon: <Swatch color={c.value === UNSAID ? null : c.value} /> }))} value={f.colour} onChange={(colour) => l.set({ colour })} />
             <Pick name="Type" any="Every type" options={kinds} value={f.kind} onChange={(kind) => l.set({ kind })} />
-            <Only on={f.flagged} count={flagged} onChange={(on) => l.set({ flagged: on })}>Flagged</Only>
-            <Only on={f.stops} count={stops} onChange={(on) => l.set({ stops: on })}>Stops at a panel</Only>
-            <Only on={f.bare} count={bare} onChange={(on) => l.set({ bare: on })}>No label</Only>
+            <Pick name="To do" count={todo[0]?.count ?? 0} any="Every cable" options={todo.map((o) => ({ ...o, icon: markFor(o.value) }))} value={f.todo} onChange={show} />
           </Finding>
           {rows.length > 0
             ? <ListTable ref={l.list} label="Cables" rows={rows} cols={cols} nameOf={cableName} block={block} open={open} onOpen={l.onOpen} picked={picked} onPick={canEdit ? l.pick : undefined} choosing={l.choosing} sort={order} onSort={l.onSort} onTop={l.onTop} onStacked={l.setStacked} />
             : <NothingFits say={noCables(f, found?.size ?? 0)} onAll={l.clear} onLoosen={() => l.set({ ...EVERY_CABLE, q: f.q })} />}
           {canEdit && (chosen.length > 0 || (l.choosing && l.stacked)) && (
             <Picked many={chosen.length} total={rows.length} one="cable" onAll={() => l.pick(new Set(rows.map((r) => r.id)))} onNone={l.pickNone}>
-              <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(checkCables(chosen), 'They were all checked already')}>Mark as checked</Button>
+              <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(confirmCables(chosen), 'They were all confirmed already')}>Confirm</Button>
               <Menu label="Change the colour" button={<Button size="small" icon={<Palette size={16} />} disabled={!chosen.length}>Colour<ChevronDown size={14} aria-hidden="true" /></Button>}>
                 {JACKETS.map((j) => <MenuItem key={j.hex} icon={<Swatch color={j.hex} />} onSelect={() => bulk(colourCables(chosen, j.hex), `They are all ${j.name.toLowerCase()} already`)}>{j.name}</MenuItem>)}
                 <MenuItem icon={<Swatch color={null} />} onSelect={() => bulk(colourCables(chosen, null), 'None of them has a colour written down')}>{jacketName(null)}</MenuItem>

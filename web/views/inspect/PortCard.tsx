@@ -12,7 +12,7 @@ import { plugOf } from '../../draw/lead.ts';
 import { Socket } from '../../draw/Socket.tsx';
 import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
-import { Card, Checked, Find, MoreMenu } from './Card.tsx';
+import { Card, Find, MoreMenu, Settle } from './Card.tsx';
 import s from './inspect.module.css';
 import { Losses } from './Losses.tsx';
 import { Jump, Section } from './parts.tsx';
@@ -60,7 +60,7 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
           {cable ? <MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'cable', id: cable.id })}>Edit the cable</MenuItem> : <MenuItem icon={<Cable size={16} />} onSelect={connect}>Connect a cable</MenuItem>}
         </MoreMenu>
       )}>
-      {cable && <Checked status={cable.status} flag={cable.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id: cable.id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />}
+      {cable && <Settle status={cable.status} flag={cable.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch, said) => void change([{ op: 'cable.update', id: cable.id, patch }], said)} />}
       <WorthOn targets={[of, ...(bare?.on ?? [])]} run={run} />
       {!panel && !power && light.words !== title && <p className={s.light}><PortLight state={light.light} />{light.words}</p>}
       {run.cables.length > 0

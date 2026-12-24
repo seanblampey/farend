@@ -8,9 +8,14 @@ import { wholeRun, type Run } from '../../../shared/trace.ts';
 import { CABLE_KINDS, JACKETS, count, jacketName, jacketOf, speedText } from '../../../shared/words.ts';
 import type { Bulk } from './devices.ts';
 import { byWords, sift, tally } from './lists.ts';
+import { isWanted, todoOptions, type Want } from './todo.ts';
 
 /** What the network says about a cable: '1 Gb', and all of it in words for a screen reader. */
 export type Now = { light: Light; short: string; words: string; mbps: number | null };
+/** Why there is something to do about a cable, and that reason in a few words. */
+export type CableTodo = { why: 'flagged' | 'dead' | 'slow' | 'stops' | 'confirm' | 'bare'; text: string };
+/** The reasons in a word or two, most pressing first. */
+export const CABLE_TODO: Record<CableTodo['why'], string> = { flagged: 'Flagged', dead: 'No link', slow: 'Slow link', stops: 'Stops at a panel', confirm: 'To confirm', bare: 'No label' };
 export type CableRow = {
   id: string;
   c: Cable;
@@ -18,8 +23,8 @@ export type CableRow = {
   to: string;
   colour: string;
   now: Now | null;
-  /** The run it is part of ends at a patch panel with nothing past it. */
-  stops: boolean;
+  /** Every reason there is, most pressing first. */
+  todo: CableTodo[];
 };
 
 /** A run has two ends, and either can be a panel jack that nobody has written anything past. */
@@ -42,6 +47,14 @@ function nowOn(site: Site, live: SiteLive, run: Run): Now | null {
   return { light, words, mbps, short: best.p.state === 'up' ? speedText(mbps) || 'Linked' : best.p.state === 'off' ? 'Turned off' : 'No link' };
 }
 
+function toDo(c: Cable, now: Now | null, stops: boolean): CableTodo[] {
+  const is: Record<CableTodo['why'], string> = {
+    flagged: c.status === 'flagged' ? c.flag || 'Flagged for a look' : '', dead: now?.light === 'bad' ? now.words : '', slow: now?.light === 'slow' ? `Linked at only ${now.short}` : '',
+    stops: stops ? 'Nothing known past the panel' : '', confirm: c.status === 'to-confirm' ? 'Not confirmed yet' : '', bare: c.label ? '' : 'It has no label',
+  };
+  return (Object.keys(CABLE_TODO) as CableTodo['why'][]).flatMap((why) => (is[why] ? [{ why, text: is[why] }] : []));
+}
+
 export function cableRows(site: Site, live: SiteLive): CableRow[] {
   // Every cable on a run shares the answer, so each run is only followed once.
   const runs = new Map<string, { now: Now | null; stops: boolean }>();
@@ -52,7 +65,7 @@ export function cableRows(site: Site, live: SiteLive): CableRow[] {
       about = { now: nowOn(site, live, run), stops: stopsAtPanel(site, run) };
       for (const id of run.cables) runs.set(id, about);
     }
-    return { id: c.id, c, from: describeEnd(site, c.a), to: describeEnd(site, c.b), colour: jacketName(c.color), ...about };
+    return { id: c.id, c, from: describeEnd(site, c.a), to: describeEnd(site, c.b), colour: jacketName(c.color), now: about.now, todo: toDo(c, about.now, about.stops) };
   });
 }
 
@@ -77,8 +90,8 @@ export function matchCables(site: Site, live: SiteLive, q: string): Map<string, 
 
 /** Stands for 'nobody has written the colour down' among the colours to choose from. */
 export const UNSAID = 'unsaid';
-export type CableFilter = { q: string; colour: string | null; kind: CableKind | null; flagged: boolean; stops: boolean; bare: boolean };
-export const EVERY_CABLE: CableFilter = { q: '', colour: null, kind: null, flagged: false, stops: false, bare: false };
+export type CableFilter = { q: string; colour: string | null; kind: CableKind | null; todo: Want<CableTodo['why']> };
+export const EVERY_CABLE: CableFilter = { q: '', colour: null, kind: null, todo: null };
 
 /** Every green is found under green, whatever shade another system has for it. */
 const colourOf = (r: CableRow): string => (r.c.color === null ? UNSAID : jacketOf(r.c.color).hex);
@@ -87,9 +100,7 @@ export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, 
   const { rows: left, but } = sift(found ? rows.filter((r) => found.has(r.id)) : rows, {
     colour: (r) => !f.colour || colourOf(r) === f.colour,
     kind: (r) => !f.kind || r.c.kind === f.kind,
-    flagged: (r) => !f.flagged || r.c.status === 'flagged',
-    stops: (r) => !f.stops || r.stops,
-    bare: (r) => !f.bare || !r.c.label,
+    todo: (r) => isWanted(r, f.todo),
   });
   if (found) left.sort((a, b) => (found.get(a.id) as number) - (found.get(b.id) as number));
   const colours = tally(but.colour, colourOf);
@@ -100,9 +111,7 @@ export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, 
     rows: left,
     colours: [...new Set([...rows.map(colourOf), ...(f.colour ? [f.colour] : [])])].map((hex) => ({ value: hex, label: jacketName(hex === UNSAID ? null : hex), count: colours.get(hex) ?? 0 })).sort((a, b) => place(a.value) - place(b.value)),
     kinds: [...new Set([...rows.map((r) => r.c.kind), ...(f.kind ? [f.kind] : [])])].map((k) => ({ value: k, label: CABLE_KINDS[k], count: kinds.get(k) ?? 0 })).sort((a, b) => Number(a.value === 'unknown') - Number(b.value === 'unknown') || byWords(a.label, b.label)),
-    flagged: but.flagged.filter((r) => r.c.status === 'flagged').length,
-    stops: but.stops.filter((r) => r.stops).length,
-    bare: but.bare.filter((r) => !r.c.label).length,
+    todo: todoOptions(rows, but.todo, CABLE_TODO, f.todo),
   };
 }
 
@@ -111,9 +120,9 @@ export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, 
 const cables = (n: number): string => count(n, 'cable');
 const update = (id: string, patch: Extract<Op, { op: 'cable.update' }>['patch']): Op => ({ op: 'cable.update', id, patch });
 
-export function checkCables(rows: CableRow[]): Bulk {
+export function confirmCables(rows: CableRow[]): Bulk {
   const ops = rows.filter(({ c }) => c.status !== 'confirmed' || c.flag).map(({ id }) => update(id, { status: 'confirmed', flag: '' }));
-  return { ops, said: `${cables(ops.length)} marked as checked` };
+  return { ops, said: `${cables(ops.length)} confirmed` };
 }
 /** null takes the colour out of the record again. */
 export function colourCables(rows: CableRow[], hex: string | null): Bulk {

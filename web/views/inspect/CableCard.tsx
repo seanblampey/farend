@@ -8,7 +8,7 @@ import { CABLE_KINDS, leadWords, speedText, wattsText } from '../../../shared/wo
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Fact, Facts, MenuItem, Swatch } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
-import { Card, Checked, Find, MoreMenu } from './Card.tsx';
+import { Card, Find, MoreMenu, Settle } from './Card.tsx';
 import s from './inspect.module.css';
 import { Losses } from './Losses.tsx';
 import { Section } from './parts.tsx';
@@ -35,7 +35,7 @@ export function CableCard({ id }: { id: string }) {
   return (
     <Card subject={id} icon={<Swatch color={c.color} />} title={c.label ? `Cable ${c.label}` : leadWords(c.kind, c.color)} sub={`${describeEnd(site, c.a)} to ${describeEnd(site, c.b)}`}
       menu={<MoreMenu of={of} flagged={c.status === 'flagged'} onFlag={() => setFlagging(true)} onRemove={remove} removeWords="Remove this cable"><MenuItem icon={<Pencil size={16} />} onSelect={() => openEditor({ type: 'cable', id })}>Edit the cable</MenuItem></MoreMenu>}>
-      <Checked status={c.status} flag={c.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch) => void change([{ op: 'cable.update', id, patch }], patch.status === 'flagged' ? 'Flagged' : 'Marked as checked')} />
+      <Settle status={c.status} flag={c.flag} flagging={flagging} onDone={() => setFlagging(false)} onSet={(patch, said) => void change([{ op: 'cable.update', id, patch }], said)} />
       <WorthOn targets={[of]} run={run} />
       <Section title="The whole run"><RunView run={run} /></Section>
       <Section>

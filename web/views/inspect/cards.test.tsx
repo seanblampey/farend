@@ -25,8 +25,9 @@ vi.mock('../../app/site.tsx', () => ({
   useSiteStore: () => ({ getState: () => open }),
   useCanEdit: () => open.role !== 'viewer',
   useSuggestions: () => suggestions(open.site as Site, open.live as SiteLive),
-  useSelectionInAddress: () => {},
 }));
+
+vi.stubGlobal('history', { state: null }); // where a card looks for the one before it
 
 function draw(selected: Target | null, o: { site?: Site; live?: SiteLive; role?: Role; mode?: string } = {}): string {
   Object.assign(open, { site: o.site ?? site, live: o.live ?? live, role: o.role ?? 'editor', mode: o.mode ?? 'server', selected });

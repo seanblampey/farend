@@ -57,7 +57,7 @@ export function useListing<F extends { q: string }>({ key, every, first, target,
     onReady: () => { setTimeout(() => { const { site, live } = store.getState(); searchSite(site, live, '0', 1); }, 60); },
     /** Enter on a row, or in the search box, goes on into the panel; Escape there comes back. */
     onOpen: (id: string, how: 'click' | 'key' | 'along') => {
-      select(target(id));
+      select(target(id), how === 'along');
       if (how === 'key') intoCard();
     },
     onInto: (enter: boolean) => {

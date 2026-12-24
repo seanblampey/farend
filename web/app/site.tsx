@@ -1,5 +1,5 @@
 // Opens a site and hands it to everything inside.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { suggestions, type Suggestion } from '../../shared/live.ts';
 import type { Site, SiteLive } from '../../shared/schema.ts';
@@ -7,7 +7,7 @@ import { Button, ButtonLink, Empty, Waiting, say } from '../ui/index.ts';
 import type { BackendError } from './backend.ts';
 import { asBackendError, useSession } from './session.tsx';
 import { createSiteStore, stillThere, type SiteState, type SiteStore } from './site-store.ts';
-import { siteLink, textToTarget, type Section } from './where.ts';
+import { markNow, sameTarget, targetToText, textToTarget } from './where.ts';
 
 const Context = createContext<SiteStore | null>(null);
 
@@ -41,11 +41,12 @@ export function SiteProvider({ id, around = (x) => x, children }: { id: string; 
     if (!store || !t) return;
     const found = stillThere(store.getState().site, t);
     store.getState().select(found);
-    if (found) return;
-    say('That link is about something that is no longer in the record.', { tone: 'bad' });
+    if (sameTarget(found, t)) return;
+    const mark = markNow();
+    if (!found && !mark) say('That link is about something that is no longer in the record.', { tone: 'bad' }); // not a word when somebody only went back
     const rest = new URLSearchParams(search);
-    rest.delete('at');
-    go(rest.size ? `${path}?${rest}` : path, { replace: true });
+    if (found) rest.set('at', targetToText(found)); else rest.delete('at');
+    go(rest.size ? `${path}?${rest}` : path, { replace: true, state: mark });
   }, [store, at]);
 
   if (gone) return around(<Empty alone title={`${gone} has been removed`} actions={<ButtonLink look="main" to="/sites">See all sites</ButtonLink>}>Somebody removed this site while you had it open. An admin can bring it back from a saved file or a backup.</Empty>);
@@ -78,19 +79,6 @@ export function useSuggestions(): Suggestion[] {
   const live = useSite((s) => s.live);
   if (last?.site !== site || last.live !== live) last = { site, live, list: suggestions(site, live) };
   return last.list;
-}
-
-/** Keeps the address in step with what is selected, so it can be copied, bookmarked or reloaded. */
-export function useSelectionInAddress(section: Section): void {
-  const id = useSite((s) => s.site.id);
-  const selected = useSite((s) => s.selected);
-  const [, go] = useLocation();
-  const before = useRef(selected);
-  useEffect(() => {
-    if (before.current === selected) return; // when first opened, the address says what to select and not the other way round
-    before.current = selected;
-    go(siteLink(id, section, selected), { replace: true });
-  }, [selected, id, section, go]);
 }
 
 /** Can this person change the open site? */

@@ -10,7 +10,7 @@ import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, CableIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, Swatch, saveFile, useTitle } from '../../ui/index.ts';
+import { Button, CableIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, Swatch, saveFile } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { cableBlock, cableCols, cableName } from './cable-cells.tsx';
@@ -40,7 +40,6 @@ function Cables() {
   const l = useListing({ key: `${site.id}/cables`, every: EVERY_CABLE, first: { key: 'label' }, target: (id) => ({ type: 'cable', id }), open });
   const { f, order, picked } = l;
   const bulk = useBulk(l.pickNone);
-  useTitle(`Cables, ${site.name}`);
   const show = (todo: CableFilter['todo'], rest: Partial<CableFilter> = {}) => { l.set({ ...rest, todo }); l.keepSort({ key: todo === 'any' ? 'why' : 'label' }); };
   // The note on how things are links to '?todo=confirm'.
   const asked = wantIn(useSearch(), CABLE_TODO);

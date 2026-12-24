@@ -6,11 +6,13 @@ function browser(first = '/a') {
   const entries: { url: string; state: unknown }[] = [{ url: first, state: null }];
   let at = 0;
   const tasks: (() => void)[] = [];
+  /** Where somebody was found to have gone back or forward to. */
+  const cameTo: string[] = [];
   const past = {
     get state() { return entries[at].state; },
     pushState(state: unknown, _: string, url?: string | null) { entries.splice(at + 1); entries.push({ url: url ?? entries[at].url, state }); at++; },
     replaceState(state: unknown, _: string, url?: string | null) { entries[at] = { url: url ?? entries[at].url, state }; },
-    go(by = 0) { tasks.push(() => { const to = at + by; if (to >= 0 && to < entries.length && by) { at = to; back.popped(); } }); },
+    go(by = 0) { tasks.push(() => { const to = at + by; if (to >= 0 && to < entries.length && by) { at = to; if (back.popped()) cameTo.push(entries[at].url); } }); },
   };
   const back = createBack({ past, address: () => entries[at].url, later: (fn, ms) => { if (!ms) tasks.push(fn); } });
   const flush = () => { while (tasks.length) tasks.shift()?.(); };
@@ -22,7 +24,7 @@ function browser(first = '/a') {
     shut.push(close);
   };
   const closeWindow = () => shut.pop()?.();
-  return { back, past, go, openWindow, closeWindow, flush, press: (by = -1) => { past.go(by); flush(); }, /** Before the page has caught up with what was pressed just before. */ quick: (by = -1) => { past.go(by); tasks.unshift(tasks.pop()!); flush(); }, open: () => shut.length, address: () => entries[at].url, entries: () => entries.map((e) => e.url), at: () => at };
+  return { back, past, go, openWindow, closeWindow, flush, press: (by = -1) => { past.go(by); flush(); }, /** Before the page has caught up with what was pressed just before. */ quick: (by = -1) => { past.go(by); tasks.unshift(tasks.pop()!); flush(); }, open: () => shut.length, address: () => entries[at].url, entries: () => entries.map((e) => e.url), at: () => at, cameTo };
 }
 
 describe('going back while a window is open', () => {
@@ -41,6 +43,18 @@ describe('going back while a window is open', () => {
     expect([b.open(), b.address()]).toEqual([1, '/b']);
     b.press();
     expect([b.open(), b.address()]).toEqual([0, '/b']);
+  });
+  it('tells of another page, and not of a window that closes on the way', () => {
+    const b = browser();
+    b.go('/b'); b.openWindow(); b.flush();
+    b.press();
+    expect(b.cameTo).toEqual([]);
+    b.press(); b.press(1);
+    expect(b.cameTo).toEqual(['/a', '/b']);
+    b.press(1); // where the window was, which Farend goes back from by itself
+    expect([b.cameTo, b.address(), b.at()]).toEqual([['/a', '/b', '/b'], '/b', 1]);
+    b.openWindow(); b.flush(); b.closeWindow(); b.flush();
+    expect(b.cameTo).toHaveLength(3);
   });
   it('asks again the next time when the window would rather stay', () => {
     const b = browser();
@@ -172,9 +186,11 @@ it('is never noticed, whatever people do in whatever order', () => {
       if (what === 'close and replace') { b.closeWindow(); b.go(`${pages.at(-1)}"`, true); pages.push(`${pages.pop()}"`); }
       if (what === 'back') {
         b.flush();
-        const was = b.open();
-        if (was || pages.length > 1) b.press();
-        if (was) expect(b.open(), told.join(', ')).toBe(was - 1); else if (pages.length > 1) pages.pop();
+        const [was, heard] = [b.open(), b.cameTo.length];
+        if (!was && pages.length < 2) continue;
+        b.press();
+        if (was) expect(b.open(), told.join(', ')).toBe(was - 1); else pages.pop();
+        expect(b.cameTo.slice(heard), told.join(', ')).toEqual(was ? [] : [pages.at(-1)]);
       }
       if (what === 'open and back at once') {
         b.flush();
@@ -189,6 +205,9 @@ it('is never noticed, whatever people do in whatever order', () => {
     b.flush();
     expect(b.address(), told.join(', ')).toBe(pages.at(-1));
     while (b.open()) b.press();
-    for (let left = pages.length - 1; left > 0; left--) { b.press(); expect(b.address(), `${told.join(', ')}, then back`).toBe(pages[left - 1]); }
+    for (let left = pages.length - 1; left > 0; left--) {
+      b.press();
+      expect([b.address(), b.cameTo.at(-1)], `${told.join(', ')}, then back`).toEqual([pages[left - 1], pages[left - 1]]);
+    }
   }
 });

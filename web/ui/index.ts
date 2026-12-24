@@ -10,7 +10,7 @@ export { Table, type Column } from './Table.tsx';
 export { LightSwitch } from './LightSwitch.tsx';
 export { Logo, Mark } from './Logo.tsx';
 export { Tip } from './Tip.tsx';
-export { moveOn, opensOver } from './back.ts';
+export { hasPast, moveOn, onReturn, opensOver } from './back.ts';
 export { canTypeAtOnce, startHere, useModal } from './modal.ts';
 export { StepsBack, useChanged, useSteps } from './steps.tsx';
 export { Toasts, messagesAbove, say, unsay } from './Toast.tsx';

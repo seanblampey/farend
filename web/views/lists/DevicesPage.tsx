@@ -8,7 +8,7 @@ import { useCanEdit, useSite, useSuggestions } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
 import { useWide } from '../../app/wide.ts';
-import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, RackIcon, saveFile, useTitle } from '../../ui/index.ts';
+import { Button, ButtonLink, DeviceIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, RackIcon, saveFile } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { deviceBlock, deviceCols } from './device-cells.tsx';
@@ -41,7 +41,6 @@ function Devices() {
   const l = useListing({ key: `${site.id}/devices`, every: EVERY_DEVICE, first: { key: 'name' }, target: (id) => ({ type: 'device', id }), open });
   const { f, order, picked } = l;
   const bulk = useBulk(l.pickNone);
-  useTitle(`Devices, ${site.name}`);
   const show = (todo: DeviceFilter['todo'], rest: Partial<DeviceFilter> = {}) => { l.set({ ...rest, todo }); l.keepSort({ key: todo === 'any' ? 'why' : 'name' }); };
   // The list of sites links to '?todo=quiet' when something here has gone quiet, and the note on how things are to '?todo=confirm'.
   const asked = wantIn(useSearch(), DEVICE_TODO);

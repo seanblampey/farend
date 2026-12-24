@@ -21,6 +21,8 @@ export function createBack({ past, address, later }: Means) {
   if (places()) past.replaceState(null, ''); // the page was loaded again, and its windows are gone
   /** How many places there were before the browser moved. Something that opened a moment ago may not have its own yet. */
   let had = 0;
+  /** Somebody has left the page, and may still have places of windows to get past that are gone by now. */
+  let hasLeft = false;
 
   const arrive = (): void => {
     isReturning = false;
@@ -55,15 +57,19 @@ export function createBack({ past, address, later }: Means) {
       later(settle); // by then, one that opens in place of another counts as the same
       return () => { open = open.filter((x) => x !== it); later(settle); };
     },
-    /** The browser has gone back, or forward. */
-    popped(): void {
+    /** The browser has gone back, or forward. Gives back whether somebody has arrived at a page or card that way, and not only closed a window. */
+    popped(): boolean {
       const wasAsked = isReturning;
       const n = places();
       const isElsewhere = !had || (!n && address() !== under);
       const gone = open.slice(isElsewhere ? 0 : Math.max(n, open.length - (had - n)));
+      hasLeft ||= isElsewhere;
       arrive();
       if (!wasAsked) for (const { close } of gone.reverse()) close();
       later(settle);
+      const isThere = hasLeft && !n;
+      if (isThere) hasLeft = false;
+      return isThere;
     },
     /** Moves to another page. `move` is what does it. */
     go(move: Move, to: string, o: { replace?: boolean; state?: unknown } = {}): void {
@@ -83,7 +89,13 @@ export function createBack({ past, address, later }: Means) {
 const back = typeof window !== 'undefined' && self === top
   ? createBack({ past: history, address: () => location.href, later: (fn, ms) => { setTimeout(fn, ms); } })
   : null;
-if (back) addEventListener('popstate', back.popped, { capture: true }); // before the router hears of it
+/** Whether going back in this browser is about this page. */
+export const hasPast = back !== null;
+const returns = new Set<() => void>();
+/** Calls `fn` when somebody has gone back or forward to a page or card, before the router hears of it and draws what is there. */
+export const onReturn = (fn: () => void): (() => void) => { returns.add(fn); return () => { returns.delete(fn); }; };
+// Browsers don't agree on who hears of this first. Whoever listened first always does, and this runs before anything is drawn.
+if (typeof window !== 'undefined') addEventListener('popstate', () => { if (back?.popped() ?? true) for (const fn of returns) fn(); }, { capture: true });
 
 /** Tells that a window or a card has opened over the page, and how to close it when somebody goes back. Call what it gives back once that has closed. */
 export const opensOver = (close: () => void, what: 'window' | 'card' = 'window'): (() => void) => back?.opens(close, what === 'card') ?? (() => {});

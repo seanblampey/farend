@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { internetEnd } from '../../../shared/make.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { siteLink } from '../../app/where.ts';
-import { Button, ButtonLink, CableIcon, Empty, IconButton } from '../../ui/index.ts';
+import { Button, ButtonLink, CableIcon, Empty, IconButton, useTitle } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import s from './map.module.css';
 import type { Wiring } from './plan/wiring.ts';
@@ -12,6 +12,7 @@ import type { Wiring } from './plan/wiring.ts';
 export function Nothing() {
   const site = useSite((x) => x.site);
   const canEdit = useCanEdit();
+  useTitle(`Map, ${site.name}`);
   return (
     <div className={s.none}>
       <div>

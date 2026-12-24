@@ -2,10 +2,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { intoCard } from '../../app/arrive.ts';
 import { useKeys } from '../../app/keys.ts';
-import { useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
+import { useSelectionInAddress } from '../../app/selection.ts';
+import { useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff, useReducedMotion } from '../../app/theme.ts';
 import { notch, useBeside, useWide } from '../../app/wide.ts';
-import { messagesAbove, useTitle } from '../../ui/index.ts';
+import { messagesAbove } from '../../ui/index.ts';
 import { Inspector } from '../inspect/Inspector.tsx';
 import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { boxesFor } from './aim.ts';
@@ -33,7 +34,6 @@ import { startsInOrder, step } from './walk.ts';
 
 export function MapPage() {
   const site = useSite((x) => x.site);
-  useTitle(`Map, ${site.name}`);
   return <><h1 className="only-read-aloud">How everything at {site.name} connects</h1>{wiringOf(site).things.size ? <Workspace /> : <Nothing />}</>;
 }
 

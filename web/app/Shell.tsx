@@ -11,6 +11,7 @@ import { useKeepKeyboard } from './lost-keyboard.ts';
 import { useScanNews } from './scan-news.ts';
 import { SearchDialog } from './Search.tsx';
 import { SECTIONS } from './sections.ts';
+import { useClosedOnReturn } from './selection.ts';
 import { useSession } from './session.tsx';
 import s from './shell.module.css';
 import { useCanEdit, useSite, useSiteStore, useSuggestions } from './site.tsx';
@@ -45,6 +46,7 @@ export function SiteShell({ section, children }: { section: Section; children: R
   const isSmall = groupWorth(worth).every((g) => g.id === 'tidy');
   const editing = useEditor() !== null;
   useEffect(() => closeEditor, []); // a window belongs to the site it was opened on
+  useClosedOnReturn();
   useScanNews(section);
   useKeys({
     'mod+k': () => setSearching(true), '/': () => setSearching(true), 'shift+?': () => setHelping(true), '?': () => setHelping(true),

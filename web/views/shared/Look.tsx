@@ -15,6 +15,7 @@ import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
 import type { Hover3D, View3D } from '../../three/types.ts';
 import { Button, Empty, IconButton, Menu, MenuItem, RackIcon, Segments, State, useTitle } from '../../ui/index.ts';
+import { cardName } from '../inspect/names.ts';
 import { asideWidth, sheetHeights, type ListPlace, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from '../rack/HoverCard.tsx';
 import { jackFor, viewOf } from '../rack/views.ts';
@@ -53,7 +54,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const rackId = [selected?.type === 'rack' ? selected.id : null, shownRack, start.rackId, racks[0]?.id].find((id) => id && l.rack.has(id)) ?? null;
   const rack = l.rack.get(rackId ?? '');
   const sign = l.rack.get(start.signId ?? '');
-  useTitle([rack?.name, site.name].filter(Boolean).join(', '));
+  useTitle([open ? cardName(site, live, open) : rack?.name, site.name].filter(Boolean).join(', '));
 
   const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);

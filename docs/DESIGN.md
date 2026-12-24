@@ -184,6 +184,13 @@ own *Cancel* button doesn't, because that is an answer already. A form that was 
 (`useChanged`). In a window with steps, Escape and going back lead to the step before, with everything as it was left there, and
 the cross closes it (`useSteps` and `<StepsBack>` in `web/ui/steps.tsx`).
 
+**Going back.** On a big screen, where a card stands beside the page, each card somebody opens has a place of its own in the
+browser's history, so going back returns to the one before, with the racks looked at the way they were then (`web/app/selection.ts`,
+`web/views/rack/looks.ts`). Going along a list with the arrow keys leaves only one place. On a phone a card covers the page, and
+going back takes it away. Either way, a window that is open closes first and the page under it stays (`web/ui/back.ts`). The tab is
+named after the card, because that name is all the browser has to show for a place. Whatever has to know that somebody went back
+asks `onReturn`: a `popstate` listener of its own may hear of it only once the next page has been drawn.
+
 **Nothing goes in twice by accident.** Whoever looks for equipment to add sees what is in the record already under the same words,
 with a button that puts it in the unit they picked or shows it (`web/views/edit/gear/Known.tsx`). A name or an address that
 something else has is pointed out beside its box, and never refused, because both can be right.

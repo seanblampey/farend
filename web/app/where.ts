@@ -29,6 +29,9 @@ const useHash: BaseLocationHook = Object.assign(
 
 export const useWhere: BaseLocationHook = __DEMO_ONLY__ ? useHash : useBrowserLocation;
 
+/** What the address asks for at this very moment. Pages hear of a move a little after it was made. */
+export const asksNow = (): URLSearchParams => new URLSearchParams(__DEMO_ONLY__ ? inHash()[1] : location.search);
+
 export type Section = 'rack' | 'map' | 'devices' | 'cables' | 'network' | 'history' | 'share';
 
 /** What can be printed or saved under 'Share and print'. */
@@ -78,3 +81,20 @@ export function textToTarget(text: string | null): Target | null {
   return null;
 }
 export const sameTarget = (a: Target | null, b: Target | null): boolean => (a && b ? targetToText(a) === targetToText(b) : a === b);
+
+/** Left in the browser's history with an address that Farend wrote itself, so that isn't taken for a link. `from` is the card in the place just before it. */
+type Mark = { from: string };
+export const markNow = (): Mark | null => { const state = history.state as Partial<Mark> | null; return typeof state?.from === 'string' ? { from: state.from } : null; };
+export const cameFrom = (): Target | null => textToTarget(markNow()?.from ?? null);
+/**
+ * What the address does when something else is selected: `was` is what the page showed until now, and `said` what the address names. With `steps`,
+ * the next card gets a place of its own in the browser's history, right after the one somebody came from. Otherwise it takes over the place they
+ * are at, with whatever that is known to come `from`.
+ */
+export function inAddress({ said, was, now, steps, from = '' }: { said: Target | null; was: Target | null; now: Target | null; steps: boolean; from?: string }): { to: Target | null; replace: boolean; state: Mark }[] {
+  if (sameTarget(said, now)) return [];
+  const here = { replace: true, state: { from } };
+  if (!steps || !was || !now) return [{ to: now, ...here }];
+  // The place that is left has to name its card, or going back there would find nothing to open.
+  return [...(sameTarget(said, was) ? [] : [{ to: was, ...here }]), { to: now, replace: false, state: { from: targetToText(was) } }];
+}

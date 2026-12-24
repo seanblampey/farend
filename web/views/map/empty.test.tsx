@@ -10,7 +10,7 @@ import { MapPage } from './MapPage.tsx';
 const page = vi.hoisted(() => ({ site: null as unknown, canEdit: true }));
 vi.mock('../../app/wide.ts', () => ({ useWide: () => true, useBeside: () => true, useNarrow: () => false, notch: () => 0, forLetters: (px: number) => px }));
 vi.mock('../../app/theme.ts', () => ({ useLightsOff: () => {}, useReducedMotion: () => true }));
-vi.mock('../../app/site.tsx', () => ({ useSite: (pick: (s: unknown) => unknown) => pick({ site: page.site }), useSiteStore: () => ({}), useCanEdit: () => page.canEdit, useSelectionInAddress: () => {} }));
+vi.mock('../../app/site.tsx', () => ({ useSite: (pick: (s: unknown) => unknown) => pick({ site: page.site }), useSiteStore: () => ({}), useCanEdit: () => page.canEdit }));
 
 const draw = (site: Site, canEdit = true): string => { Object.assign(page, { site, canEdit }); return renderToStaticMarkup(<Router ssrPath="/sites/x/map"><MapPage /></Router>); };
 const toPress = (drawn: string): string[] => [...drawn.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]).trim());

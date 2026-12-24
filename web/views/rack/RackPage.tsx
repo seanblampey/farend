@@ -7,7 +7,8 @@ import type { Rack } from '../../../shared/schema.ts';
 import { fileName } from '../../../shared/words.ts';
 import { useKeys } from '../../app/keys.ts';
 import { followedCables } from '../../app/site-store.ts';
-import { useCanEdit, useSelectionInAddress, useSite, useSiteStore } from '../../app/site.tsx';
+import { useSelectionInAddress } from '../../app/selection.ts';
+import { useCanEdit, useSite, useSiteStore } from '../../app/site.tsx';
 import { useLightsOff } from '../../app/theme.ts';
 import { siteLink } from '../../app/where.ts';
 import { notch, useBeside, useWide } from '../../app/wide.ts';
@@ -21,12 +22,15 @@ import { Inspector } from '../inspect/Inspector.tsx';
 import { PickPort } from '../inspect/pick-port.ts';
 import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from './HoverCard.tsx';
+import { looks, type Look } from './looks.ts';
 import s from './rack.module.css';
 import { ConnectBar, EditBar, LookBar, type Angle } from './Toolbar.tsx';
 import { joinPick, useJoin } from './useJoin.ts';
 import { gearView, jackFor, jackView, viewOf, type Going } from './views.ts';
 
 const canHover = matchMedia('(hover: hover)');
+/** Where somebody stands to see whole racks, if that is what this view does. */
+const angleOf = ({ type }: View3D): Angle | null => (type === 'home' || type === 'front' || type === 'back' ? type : null);
 
 export function RackPage() {
   return useSite((x) => x.site.racks.length > 0) ? <Workspace /> : <NoRacks />;
@@ -62,11 +66,10 @@ function Workspace() {
   const [can3d, setCan3d] = useState(true);
   const [wantFlat, setWantFlat] = useState(false);
   const [size, setSize] = useState<SheetSize>('peek');
-  const [angle, setAngle] = useState<Angle>('home');
-  const [view, setView] = useState<View3D>({ type: 'home' });
+  const [view, setView] = useState<View3D>(() => looks.first(site.id)?.view ?? { type: 'home' });
+  const [angle, setAngle] = useState<Angle>(angleOf(view) ?? 'home');
   const [hover, setHover] = useState<Hover3D>(null);
   const [moving, setMoving] = useState<Events3D['move'] | null>(null);
-  useTitle(`Racks, ${site.name}`);
   useLightsOff(!lights);
   useSelectionInAddress('rack');
   const flat = wantFlat || !can3d;
@@ -90,9 +93,17 @@ function Workspace() {
     setView(to.view);
   }, [store]);
   const zoomTo = useCallback((t: Target) => goTo(viewOf(store.getState().site, t, true)), [goTo, store]);
+  const now = useRef<Look>({ view, rackId: shownRack });
+  now.current = { view, rackId: shownRack };
   useEffect(() => {
-    if (!fromPicture.current && selected) goTo(mode === 'connect' ? gearView(site, selected) : viewOf(site, selected));
+    const before = looks.again(site.id, selected);
+    if (before) {
+      showRack(before.rackId);
+      setAngle((a) => angleOf(before.view) ?? a);
+      setView(before.view);
+    } else if (!fromPicture.current && selected) goTo(mode === 'connect' ? gearView(site, selected) : viewOf(site, selected));
     fromPicture.current = false;
+    return () => looks.left(site.id, selected, now.current);
   }, [selected, goTo]);
 
   /** The flat drawing turns over for a jack that only shows on the other side. */

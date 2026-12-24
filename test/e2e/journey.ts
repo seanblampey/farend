@@ -167,10 +167,17 @@ await step('They print labels for the cables, and only the ones that came out co
   await unprinted(33);
 });
 
-await step('They look for the tills in the list of devices', async () => {
+await step('They look for the tills in the list of devices, and going back returns to the one they opened before', async () => {
   await sam.follows('Devices');
   await sam.sees('35 devices on the network');
   await sam.types('Find a device', 'till');
+  await sam.sees('3 of 37 devices');
+  const card = (name: RegExp): Promise<void> => sam.page.getByRole('complementary', { name }).waitFor();
+  for (const till of [/^till-1/i, /^till-2/i]) { await sam.presses(till); await card(till); }
+  await sam.page.goBack();
+  await card(/^till-1/i);
+  await sam.page.goForward();
+  await card(/^till-2/i);
   await sam.sees('3 of 37 devices');
 });
 

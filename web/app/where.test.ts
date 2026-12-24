@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Target } from '../../shared/live.ts';
-import { passOn, printLink, siteLink, targetToText, textToTarget } from './where.ts';
+import { inAddress, passOn, printLink, siteLink, targetToText, textToTarget } from './where.ts';
 
 const core: Target = { type: 'device', id: 'core' };
 
@@ -21,6 +21,30 @@ describe('addresses inside a site', () => {
     const all: Target[] = [core, { type: 'rack', id: 'main' }, { type: 'cable', id: 'c1' }, { type: 'port', deviceId: 'core', portId: 'lan-17' }, { type: 'host', key: '10-20-0-9' }];
     for (const t of all) expect(textToTarget(targetToText(t))).toEqual(t);
     for (const bad of [null, '', 'device', 'port.core', 'nonsense.core']) expect(textToTarget(bad)).toBeNull();
+  });
+});
+
+describe('what the address does when something else is chosen', () => {
+  const server: Target = { type: 'device', id: 'server' };
+  it('takes a step from one card to the next, so going back returns to the one before', () => {
+    expect(inAddress({ said: core, was: core, now: server, steps: true })).toEqual([{ to: server, replace: false, state: { from: 'device.core' } }]);
+  });
+  it('is only put right when a card opens or closes, so going back leaves the page', () => {
+    expect(inAddress({ said: null, was: null, now: core, steps: true })).toEqual([{ to: core, replace: true, state: { from: '' } }]);
+    expect(inAddress({ said: core, was: core, now: null, steps: true })).toEqual([{ to: null, replace: true, state: { from: '' } }]);
+  });
+  it('keeps what is known about the place before, for as long as the place stays the same', () => {
+    expect(inAddress({ said: core, was: core, now: server, steps: false, from: 'rack.main' })).toEqual([{ to: server, replace: true, state: { from: 'rack.main' } }]);
+  });
+  it('takes no steps on a phone, where every card has a place already, nor while somebody moves along a list', () => {
+    expect(inAddress({ said: core, was: core, now: server, steps: false })).toEqual([{ to: server, replace: true, state: { from: '' } }]);
+  });
+  it('stays as it is when it was the address that chose it', () => {
+    expect(inAddress({ said: server, was: core, now: server, steps: true })).toEqual([]);
+    expect(inAddress({ said: null, was: core, now: null, steps: true })).toEqual([]);
+  });
+  it('names the card that is left first, where the address didn’t, as on a list opened for what there is to do', () => {
+    expect(inAddress({ said: null, was: core, now: server, steps: true })).toEqual([{ to: core, replace: true, state: { from: '' } }, { to: server, replace: false, state: { from: 'device.core' } }]);
   });
 });
 

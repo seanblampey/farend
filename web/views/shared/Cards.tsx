@@ -6,7 +6,7 @@ import { sameTarget } from '../../app/where.ts';
 import { FrameContext } from '../inspect/Card.tsx';
 import { DeviceCard } from '../inspect/DeviceCard.tsx';
 import { HostCard } from '../inspect/HostCard.tsx';
-import { targetName } from '../inspect/Inspector.tsx';
+import { targetName } from '../inspect/names.ts';
 import type { SheetSize } from '../inspect/SidePanel.tsx';
 import { answerOf } from './answer.ts';
 import { AnswerCard } from './AnswerCard.tsx';

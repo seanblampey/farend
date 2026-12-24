@@ -32,6 +32,8 @@ export type SiteState = ScanState & {
   stuck: boolean;
 
   selected: Target | null;
+  /** Somebody got to it with the arrow keys, moving along a list, and may only be passing by. */
+  along: boolean;
   /** Lights on shows the gear; lights off shows the traffic. */
   lights: boolean;
   mode: Mode;
@@ -42,7 +44,7 @@ export type SiteState = ScanState & {
   undos: Step[];
   redos: Step[];
 
-  select: (t: Target | null) => void;
+  select: (t: Target | null, along?: boolean) => void;
   setLights: (on: boolean) => void;
   setMode: (m: Mode) => void;
   showRack: (id: string | null) => void;
@@ -181,8 +183,8 @@ export function createSiteStore(backend: Backend, first: { site: Site; live: Sit
 
     return {
       ...first, linked: true, saving: 0, stuck: false, scan: null, scanAsked: [], scanEnded: null,
-      selected: null, lights: true, mode: 'look', rackId: null, undos: [], redos: [],
-      select: (t) => { if (!sameTarget(t, get().selected)) set({ selected: t }); },
+      selected: null, along: false, lights: true, mode: 'look', rackId: null, undos: [], redos: [],
+      select: (t, along = false) => { if (!sameTarget(t, get().selected)) set({ selected: t, along }); },
       setLights: (lights) => set({ lights, ...(lights ? {} : { mode: 'look' as const }) }),
       setMode: (mode) => set({ mode, ...(mode === 'look' ? {} : { lights: true }) }),
       showRack: (rackId) => set({ rackId }),

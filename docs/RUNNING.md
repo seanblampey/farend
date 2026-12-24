@@ -33,7 +33,8 @@ This is the same on Windows, Mac and Linux.
    npm start
    ```
 
-3. Open http://localhost:4870 in a browser on the same computer. The first visit makes your admin account.
+3. Open http://localhost:4870 in a browser on the same computer. The first visit makes your admin account. Any browser from
+   2024 or later will do: Safari 17, Chrome or Edge 120, Firefox 125, or newer.
 
 Press Ctrl and C to stop it. From then on `npm start` is all it takes.
 

@@ -25,6 +25,9 @@ h3 { font-size: var(--t-lead); }
 h4 { font-size: var(--t-body); }
 p { text-wrap: pretty; max-width: 68ch; }
 ul, ol { padding: 0; list-style: none; }
+/* All that a browser too old for the rest gets to see (web/public/old.js). It asks for nothing new either. */
+.old { max-width: 40rem; margin: 0 auto; padding: 72px 24px; }
+.old > p { margin-top: 16px; }
 a { color: inherit; text-decoration-color: var(--jacket); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 a:hover { text-decoration-color: currentColor; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }

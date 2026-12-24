@@ -134,6 +134,16 @@ await step('Ash, who has never heard of Farend, scans it and sees the rack', asy
   await ash.seesRacks();
 });
 
+await step('Somebody else has a phone that is too old, and is told so instead of seeing half a page', async () => {
+  const lou = await newcomer('Lou', { phone: true });
+  await lou.page.addInitScript(() => { Reflect.deleteProperty(HTMLElement.prototype, 'showPopover'); });
+  await lou.page.goto(sign);
+  await lou.sees('This browser is too old for Farend');
+  await lou.checksFit();
+  await lou.checksNames();
+  await lou.leaves();
+});
+
 await step('They look for the taproom, and are told which port it is in', async () => {
   await finds('taproom', /^Taproom access point/);
   await ash.sees('sbc-core port BAR WIFI');

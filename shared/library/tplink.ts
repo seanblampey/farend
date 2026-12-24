@@ -39,9 +39,9 @@ export const TPLINK: Template[] = [
     jacks('lan', 24, { rows: 2, block: 4, x: 187.6, y: 10.6 }), slots('up', 4, { ...GIG, start: 25, x: 375.5, y: 28.5 }), mains(1, { x: 383.7, y: 9.5 })] }),
 
   // Sockets marked WAN/LAN can be either. They are drawn as they come from the factory: the jacks are LAN and the fibre slot is WAN, says TP-Link's installation guide.
-  make('ER605', gateway('ER605'), { ...box(158, 101, 25), kind: 'firewall', groups: [
+  make('ER605', gateway('ER605'), { ...box(158, 101, 25), kind: 'router', groups: [
     usb(1, { x: 35.6 }), jacks('wan', 1, { role: 'wan', x: 54.1, y: 6 }), jacks('lan', 4, { start: 2, x: 71.3, y: 6 }), plugPack({ x: 132.7, y: 9.5 })] }),
-  make('ER7206', gateway('ER7206'), { ...box(226, 131, 35), kind: 'firewall', finish: 'graphite', groups: [
+  make('ER7206', gateway('ER7206'), { ...box(226, 131, 35), kind: 'router', finish: 'graphite', groups: [
     usb(1, { x: 52.3, y: 17 }), slots('sfp', 1, { ...GIG, labels: ['1 (SFP)'], role: 'wan', x: 89, y: 17.8 }),
     jacks('wan', 1, { start: 2, role: 'wan', x: 116.6, y: 14.8 }), jacks('lan', 4, { start: 3, x: 136, y: 14.8 }), plugPack({ x: 167.1, y: 17.1 })] }),
 ];

@@ -7,7 +7,7 @@ import { consolePort, jacks, mains, plugPack, slots, usb, type Codes } from './p
 
 type Box = Partial<Template> & { groups: PortGroup[] };
 const make = (id: string, model: string, page: string, box: Box): Template =>
-  makeTemplate({ id: `mikrotik-${id}`, maker: 'MikroTik', model, kind: 'firewall', form: 'desktop', source: `https://mikrotik.com/product/${page}`, ...box });
+  makeTemplate({ id: `mikrotik-${id}`, maker: 'MikroTik', model, kind: 'router', form: 'desktop', source: `https://mikrotik.com/product/${page}`, ...box });
 const rack = (id: string, model: string, page: string, depth: number, groups: PortGroup[]): Template =>
   make(id, model, page, { kind: 'switch', form: 'rack', units: 1, width: 482.6, height: 43.65, finish: 'white', depth, groups });
 

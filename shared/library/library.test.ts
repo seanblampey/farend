@@ -140,6 +140,14 @@ describe('ports on a face', () => {
   });
 });
 
+describe('routers and firewalls', () => {
+  it('are called what their makers call them', () => {
+    const kindOf = (id: string) => LIBRARY.find((t) => t.id === id)?.kind;
+    for (const id of ['mikrotik-hex', 'mikrotik-hex-s', 'mikrotik-rb4011', 'mikrotik-rb5009', 'tplink-er605', 'tplink-er7206', 'ubnt-udr', 'ubnt-udm']) expect([id, kindOf(id)]).toEqual([id, 'router']);
+    for (const id of ['ubnt-udm-pro', 'ubnt-ucg-ultra', 'meraki-mx67', 'sonicwall-tz270']) expect([id, kindOf(id)]).toEqual([id, 'firewall']);
+  });
+});
+
 describe('servers', () => {
   const servers = real.filter((t) => t.kind === 'server');
 

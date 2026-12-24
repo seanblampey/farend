@@ -139,6 +139,9 @@ await step('They look for the taproom, and are told which port it is in', async 
   await ash.sees('is plugged into');
   await ash.sees('Linked at 1 Gb');
   await ash.presses('Close');
+  await ash.presses(/^Taproom access point/); // what was found is still there to pick from
+  await ash.sees('is plugged into');
+  await ash.page.goBack();
   await finds('sbc-core', /^sbc-core/);
   await ash.sees('On the network');
   await ash.sees('Flagged for a look'); // but not why

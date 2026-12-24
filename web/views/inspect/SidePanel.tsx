@@ -1,5 +1,5 @@
 // The frame around whatever is selected: a panel on the right, or on a phone held upright a sheet that slides up from the bottom.
-import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useBeside } from '../../app/wide.ts';
 import s from './panel.module.css';
 
@@ -18,6 +18,9 @@ export function asideWidth(): number {
   return sheet?.offsetWidth ? document.documentElement.clientWidth - sheet.offsetLeft : Math.min(408, Math.round(innerWidth * 0.47)); // near enough as well
 }
 
+/** How far down a list was, and which one. Belongs to whoever takes the list away for a while and puts it back. */
+export type ListPlace = { subject: string; top: number };
+
 type SidePanelProps = {
   /** Read aloud, e.g. 'Core switch'. */
   label: string;
@@ -28,15 +31,17 @@ type SidePanelProps = {
   children: ReactNode;
   /** Scrolls back to the top when this changes. */
   subject: string;
+  /** Starts where this says when it is about the same subject, and keeps it up to date. */
+  place?: RefObject<ListPlace>;
 };
 
-export function SidePanel({ label, size, onSize, head: title, children, subject }: SidePanelProps) {
+export function SidePanel({ label, size, onSize, head: title, children, subject, place }: SidePanelProps) {
   const beside = useBeside();
   const panel = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; open: number; y: number; at: number; speed: number; moved: boolean; handle: boolean } | null>(null);
-  useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [subject]);
+  useLayoutEffect(() => { body.current?.scrollTo({ top: place?.current.subject === subject ? place.current.top : 0 }); }, [subject, place]);
   useLayoutEffect(() => {
     const el = panel.current;
     sheet = el;
@@ -91,7 +96,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
           onClick={(e) => { if (e.detail === 0) step(); }} />
         {title}
       </div>
-      <div ref={body} className={s.body} inert={!beside && size === 'peek'}>{children}</div>
+      <div ref={body} className={s.body} inert={!beside && size === 'peek'} onScroll={place && ((e) => { if (e.target === e.currentTarget) place.current = { subject, top: e.currentTarget.scrollTop }; })}>{children}</div>
     </aside>
   );
 }

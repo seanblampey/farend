@@ -11,7 +11,7 @@ import { siteLink } from '../../app/where.ts';
 import { useBeside } from '../../app/wide.ts';
 import { CableIcon, DeviceIcon, JackIcon, RackIcon, SearchInput } from '../../ui/index.ts';
 import { Row } from '../inspect/parts.tsx';
-import { SidePanel, type SheetSize } from '../inspect/SidePanel.tsx';
+import { SidePanel, type ListPlace, type SheetSize } from '../inspect/SidePanel.tsx';
 import { finds, racksInOrder, searchHint } from './door.ts';
 import s from './shared.module.css';
 
@@ -19,8 +19,8 @@ const MOST = 24;
 
 const targetOf = (h: SearchHit): Target => (h.type === 'port' ? { type: 'port', deviceId: h.id, portId: h.portId } : h.type === 'host' ? { type: 'host', key: h.id } : h.type === 'site' ? { type: 'site' } : { type: h.type, id: h.id });
 
-type HomeProps = { rackId: string | null; lost: boolean; touch: boolean; q: string; onQ: (q: string) => void; size: SheetSize; onSize: (s: SheetSize) => void; field: RefObject<HTMLInputElement | null> };
-export function Home({ rackId, lost, touch, q, onQ, size, onSize, field }: HomeProps) {
+type HomeProps = { rackId: string | null; lost: boolean; touch: boolean; q: string; onQ: (q: string) => void; size: SheetSize; onSize: (s: SheetSize) => void; place: RefObject<ListPlace>; field: RefObject<HTMLInputElement | null> };
+export function Home({ rackId, lost, touch, q, onQ, size, onSize, place, field }: HomeProps) {
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
   const select = useSite((x) => x.select);
@@ -46,7 +46,7 @@ export function Home({ rackId, lost, touch, q, onQ, size, onSize, field }: HomeP
     if (e.key === 'ArrowUp' && at <= 0) field.current?.focus(); else rows[at + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
   };
   return (
-    <SidePanel label={rack ? rack.name : site.name} subject={text ? 'search' : `home ${rackId}`} size={size} onSize={onSize} head={(
+    <SidePanel label={rack ? rack.name : site.name} subject={text ? `search ${text}` : `home ${rackId}`} size={size} onSize={onSize} place={place} head={(
       <form role="search" className={s.finder} onSubmit={(e) => { e.preventDefault(); open(hits[0]); }} onKeyDown={step}>
         <SearchInput ref={field} label="Search this site" placeholder={hint} value={q} enterKeyHint="search"
           onFocus={rise} onClick={rise} onChange={(e) => { onQ(e.target.value); rise(); }} onKeyDown={(e) => { if (e.key === 'Escape' && !q) { e.preventDefault(); e.currentTarget.blur(); onSize('peek'); } }} />

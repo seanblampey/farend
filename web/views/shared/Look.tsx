@@ -15,7 +15,7 @@ import { RackView, pickToTarget, type Padding } from '../../draw/RackView.tsx';
 import { useSide } from '../../draw/side.ts';
 import type { Hover3D, View3D } from '../../three/types.ts';
 import { Button, Empty, IconButton, Menu, MenuItem, RackIcon, Segments, State, useTitle } from '../../ui/index.ts';
-import { asideWidth, sheetHeights, type SheetSize } from '../inspect/SidePanel.tsx';
+import { asideWidth, sheetHeights, type ListPlace, type SheetSize } from '../inspect/SidePanel.tsx';
 import { HoverCard } from '../rack/HoverCard.tsx';
 import { jackFor, viewOf } from '../rack/views.ts';
 import { Bar, Lights, ViewOnly } from './Bar.tsx';
@@ -91,16 +91,29 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   const pick = (t: Target | null) => { if (!t) { if (open) close(); return; } still.current = wide && !touch; select(t); };
   const phone = !wide;
   const wasOpen = useRef(false);
+  /** What a card took the place of: how high the sheet stood, and how far down its list was. Going back brings back both. */
+  const stood = useRef(size);
+  const place = useRef<ListPlace>({ subject: '', top: 0 });
   useEffect(() => {
     if (open) {
+      if (!wasOpen.current) stood.current = size;
       if (!still.current) show(open, touch);
       setSize('half');
-    } else if (wasOpen.current && phone) { whole(); setSize('peek'); }
+    } else if (wasOpen.current && phone) { whole(); setSize(stood.current); }
     still.current = false;
     wasOpen.current = !!open;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phone, show, touch]);
-  const goTo = (id: string) => { showRack(id); home(id); whole(); };
+  // Another rack is for looking at: from as far back as it takes, with no sheet over it and no old search beside it.
+  const atRack = useRef(rackId);
+  useEffect(() => {
+    if (atRack.current === rackId) return;
+    atRack.current = rackId;
+    if (open) return;
+    whole();
+    setSize((x) => (x === 'full' ? 'half' : x));
+  }, [rackId, open, whole]);
+  const goTo = (id: string) => { stood.current = 'peek'; setQ(''); showRack(id); home(id); whole(); };
   // At once: on a slow computer the first letter typed would otherwise be gone before the box has the keyboard.
   const find = () => { flushSync(() => { if (open) home(); setSize('full'); }); field.current?.focus(); field.current?.select(); };
   useKeys({ l: () => setLights(!lights), 0: whole, '/': find, 'mod+k': find, escape: () => { if (open) close(); } });
@@ -132,7 +145,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
       <main ref={box} className={s.room} style={{ '--low': `${low}px` } as CSSProperties} onFocus={onFocus}>
         {/* First, though it is drawn on the right: the list says all that the picture does, and works from the keyboard. */}
         {open ? <Cards open={open} close={close} size={size} onSize={setSize} zoomTo={flat || !rack ? undefined : zoomTo} />
-          : <Home rackId={rack?.id ?? null} lost={start.lost && !sign} touch={touch} q={q} onQ={setQ} size={size} onSize={setSize} field={field} />}
+          : <Home rackId={rack?.id ?? null} lost={start.lost && !sign} touch={touch} q={q} onQ={setQ} size={size} onSize={setSize} place={place} field={field} />}
         {rack && (
           <>
             <div className={s.canvas}><RackView className={s.fill} site={site} live={live} rackIds={[rack.id]} selected={marked} followed={followed} lights={lights} view={view} padding={padding}

@@ -123,6 +123,27 @@ await step('They run a new lead to a jack in the wall, and write it down', async
   await sam.sees('Written down by hand', sam.page.getByRole('complementary'));
 });
 
+await step('They print labels for the cables, and only the ones that came out count as printed', async () => {
+  // This browser has no print window. A page hears the same two things from one whether somebody printed or changed their mind.
+  await sam.page.evaluate(() => { window.print = () => { for (const heard of ['beforeprint', 'afterprint']) dispatchEvent(new Event(heard)); }; });
+  await sam.follows('Share and print');
+  await sam.page.getByRole('radio', { name: 'Cable labels' }).check({ force: true });
+  const unprinted = async (n: number): Promise<void> => { await sam.page.getByRole('option', { name: `Only new or changed ones (${n})`, includeHidden: true }).waitFor({ state: 'attached' }); };
+  await unprinted(33);
+  await sam.presses(/^Print \d+ sheets?$/);
+  await sam.sees('Did the labels come out right?');
+  await sam.presses('No');
+  await sam.seesNo('Did the labels come out right?');
+  await unprinted(33);
+  await sam.presses(/^Print \d+ sheets?$/);
+  await sam.presses('Yes, they did');
+  await sam.sees('33 cables marked as labelled');
+  await unprinted(0);
+  // The message about the new lead may still be up, with an Undo of its own.
+  await sam.presses('Undo', sam.page.getByRole('status').locator('> div', { hasText: 'marked as labelled' }));
+  await unprinted(33);
+});
+
 await step('They look for the tills in the list of devices', async () => {
   await sam.follows('Devices');
   await sam.sees('35 devices on the network');

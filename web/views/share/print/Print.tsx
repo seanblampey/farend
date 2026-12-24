@@ -32,7 +32,7 @@ function forgetPaper(): void {
 
 /**
  * Prints `job`, from a button or from the browser's own Print. `print(other)` prints something else once, such as a test page.
- * `after` runs when the print window closes on `job`; browsers don't say whether anything came out.
+ * `after` runs when the print window closes on `job`. Browsers don't say whether anything came out, so it has to ask.
  * `printout` has to be rendered somewhere; it can't be seen until it is on paper.
  */
 export function usePrinter(job: Job | null, after?: () => void): { print: (other?: Job) => void; printout: ReactNode } {

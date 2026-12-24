@@ -8,7 +8,7 @@ import { useSession } from '../../../app/session.tsx';
 import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { ago, useNow } from '../../../app/time.ts';
 import { siteLink } from '../../../app/where.ts';
-import { Button, ButtonLink, Check, Empty, Field, Select, Tape, say } from '../../../ui/index.ts';
+import { Button, ButtonLink, Check, Dialog, Empty, Field, Select, Tape, say, startHere } from '../../../ui/index.ts';
 import { Bench, Choices, Fold, Note, PrintButton } from '../Bench.tsx';
 import { NumberInput } from '../NumberInput.tsx';
 import { PAPER, usualPaper } from '../print/paper.ts';
@@ -30,6 +30,8 @@ const usual = (): LabelHabits => {
   return { wording: 'own', look: 'flag', whatFor: true, stock, own: { ...STOCK.find((x) => x.id === stock)!.grid }, tape: 12, pieceLength: null, startAt: 1, nudge: { x: 0, y: 0 } };
 };
 const LONGEST_PIECE = 150;
+/** What goes on record if the labels came out. */
+type Printed = { cables: number; marks: PrintedLabels['marks']; /** Where the next sheet starts. */ startAt: number };
 
 const whichText = (w: Which): string => ('id' in w ? `${w.type}.${w.id}` : w.type);
 const textWhich = (t: string): Which => { const [type, id] = t.split('.'); return (type === 'rack' || type === 'device') && id ? { type, id } : { type: type === 'new' ? 'new' : 'all' }; };
@@ -67,15 +69,19 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
   }, [texts, grid, problem, piece, habits.tape, habits.look]);
   const hard = labels.filter((x) => !x.design.readable).length;
 
-  const remember = () => {
-    const before = { printed, startAt: habits.startAt };
+  // A print window closes in the same way whether somebody printed or changed their mind, so they are asked.
+  const [asking, setAsking] = useState<Printed | null>(null);
+  const closed = () => {
     const marks = marksOf(site);
-    const next: PrintedLabels = { at: nowIso(), marks: { ...printed.marks, ...Object.fromEntries(cables.map((c) => [c.id, marks.get(c.id) ?? ''])) } };
+    setAsking({ cables: cables.length, marks: Object.fromEntries(cables.map((c) => [c.id, marks.get(c.id) ?? ''])), startAt: grid ? nextStart(labels.length, grid, startAt) : 1 });
+  };
+  const remember = (did: Printed) => {
+    const before = { printed, startAt: habits.startAt };
     const save = (p: PrintedLabels) => { setPrinted(p); keep(store, `farend-printed-${site.id}`, p); };
-    save(next);
-    const start = grid ? nextStart(labels.length, grid, startAt) : 1;
-    change({ startAt: start });
-    say(`${count(cables.length, 'cable')} marked as labelled.${grid && start > 1 ? ` The next sheet starts at label ${start}.` : ''}`, { about: 'labels', action: { label: 'Undo', run: () => { save(before.printed); change({ startAt: before.startAt }); } } });
+    setAsking(null);
+    save({ at: nowIso(), marks: { ...printed.marks, ...did.marks } });
+    change({ startAt: did.startAt });
+    say(`${count(did.cables, 'cable')} marked as labelled.${did.startAt > 1 ? ` The next sheet starts at label ${did.startAt}.` : ''}`, { about: 'labels', action: { label: 'Undo', run: () => { save(before.printed); change({ startAt: before.startAt }); } } });
   };
 
   const name = `Cable labels, ${site.name}`;
@@ -85,7 +91,7 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
     if (!grid || !paper) return { name, size: { width: piece, height: habits.tape }, sheets: labels.map((x) => () => <TapePiece size={{ width: piece, height: habits.tape }} design={x.design} />) };
     return { name, size: { width: paper.width, height: paper.height }, sheets: dealOut(labels, grid, startAt).map((sheet) => () => <LabelSheet grid={grid} paper={paper} labels={sheet} nudge={habits.nudge} />) };
   }, [labels, problem, grid, paper, piece, habits.tape, habits.nudge, startAt, name]);
-  const { print, printout } = usePrinter(job, remember);
+  const { print, printout } = usePrinter(job, closed);
   const test = () => {
     if (!grid || !paper || !job) return;
     print({ name: `Test page, ${name}`, size: job.size, sheets: [() => <LabelSheet grid={grid} paper={paper} labels={dealOut(labels, grid, startAt)[0]} nudge={habits.nudge} edges />] });
@@ -147,6 +153,12 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
         <Empty title="Every label is up to date" actions={<Button onClick={() => setWhich({ type: 'all' })}>Show every cable</Button>}>Nothing has changed since you printed them {ago(printed.at, now)}.</Empty>
       )}
       {printout}
+      {asking && (
+        <Dialog title="Did the labels come out right?" onClose={() => setAsking(null)}
+          foot={<><Button look="plain" onClick={() => setAsking(null)}>No</Button><Button ref={startHere} look="main" onClick={() => remember(asking)}>Yes, they did</Button></>}>
+          <p>If so, {count(asking.cables, 'cable')} will be marked as labelled, and next time you can print only what is new or changed.{asking.startAt > 1 && ` The next sheet will start at label ${asking.startAt}.`}</p>
+        </Dialog>
+      )}
     </Bench>
   );
 }

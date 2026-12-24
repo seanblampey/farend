@@ -1,5 +1,6 @@
 import { create } from 'qrcode';
 import { useMemo } from 'react';
+import { readAloud } from './aloud.ts';
 
 /** A QR code as one crisp shape, black on white whatever the theme, because phones expect it that way. */
 export function QrCode({ text, label, className }: { text: string; label: string; className?: string }) {
@@ -17,7 +18,7 @@ export function QrCode({ text, label, className }: { text: string; label: string
   }, [text]);
   const edge = 4; // the quiet border a scanner needs
   return (
-    <svg viewBox={`${-edge} ${-edge} ${size + edge * 2} ${size + edge * 2}`} role="img" aria-label={label} className={className} shapeRendering="crispEdges">
+    <svg viewBox={`${-edge} ${-edge} ${size + edge * 2} ${size + edge * 2}`} {...readAloud(label)} className={className} shapeRendering="crispEdges">
       <path d={`M${-edge} ${-edge}h${size + edge * 2}v${size + edge * 2}h${-(size + edge * 2)}z`} fill="#ffffff" />
       <path d={d} fill="#0d1112" />
     </svg>

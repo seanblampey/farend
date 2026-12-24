@@ -35,7 +35,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
   const panel = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startY: number; open: number; y: number; at: number; speed: number; moved: boolean } | null>(null);
+  const drag = useRef<{ startY: number; open: number; y: number; at: number; speed: number; moved: boolean; handle: boolean } | null>(null);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [subject]);
   useLayoutEffect(() => {
     const el = panel.current;
@@ -51,9 +51,12 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
     return () => el.removeEventListener('touchmove', still);
   }, [beside]);
 
+  /** What the handle says it does. */
+  const step = () => onSize(size === 'half' ? 'full' : 'half');
   const down = (e: PointerEvent<HTMLElement>) => {
-    if (beside || e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([data-handle]), input')) return;
-    drag.current = { startY: e.clientY, open: sheetHeights()[size], y: e.clientY, at: e.timeStamp, speed: 0, moved: false };
+    const on = e.target as HTMLElement;
+    if (beside || e.button !== 0 || on.closest('a, button:not([data-handle]), input')) return;
+    drag.current = { startY: e.clientY, open: sheetHeights()[size], y: e.clientY, at: e.timeStamp, speed: 0, moved: false, handle: on.closest('[data-handle]') !== null };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent<HTMLElement>) => {
@@ -74,7 +77,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
     if (!d || !panel.current) return;
     delete panel.current.dataset.dragging;
     panel.current.style.removeProperty('--open');
-    if (!d.moved) { if (size === 'peek') onSize('half'); return; }
+    if (!d.moved) { if (d.handle || size === 'peek') step(); return; }
     // A flick carries on the way it was going; a slow drag settles at the nearest stop.
     const h = sheetHeights();
     const aim = d.open + d.startY - d.y + d.speed * 180;
@@ -85,7 +88,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
     <aside ref={panel} className={s.panel} data-beside data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
       <div ref={head} className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <button type="button" data-handle className={s.handle} aria-label={size === 'full' ? 'Make the panel smaller' : 'Make the panel bigger'} aria-expanded={size !== 'peek'}
-          onClick={(e) => { if (e.detail === 0) onSize(size === 'peek' ? 'half' : size === 'half' ? 'full' : 'half'); }} />
+          onClick={(e) => { if (e.detail === 0) step(); }} />
         {title}
       </div>
       <div ref={body} className={s.body} inert={!beside && size === 'peek'}>{children}</div>

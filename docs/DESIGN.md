@@ -136,6 +136,11 @@ stands beside the page again. `useBeside` in `web/app/wide.ts` and the media que
 same words, so change them together. `--aside` is how much of the right side the card takes up, and `--notch-l` and
 `--notch-r` are how far a phone's camera and round corners come into the page: pictures run under them, words never do.
 
+**Bars of buttons.** They stay on one line on every screen and with letters of any size. `useFit` in `web/ui/fit.ts` measures the
+bar and says how much it has to go without, and the bar says what goes first: words nobody would miss, then the words on buttons,
+then buttons into the menu. A button that is only a picture is an `IconButton`, which has a tip and a name to read aloud. Hiding
+the words of a `Button` in a stylesheet leaves it without either.
+
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
 equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any

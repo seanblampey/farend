@@ -3,6 +3,7 @@ import { memo, useMemo } from 'react';
 import { faceplate, type PortBox } from '../../shared/faceplate.ts';
 import type { Light } from '../../shared/light.ts';
 import type { DeviceKind, Template } from '../../shared/schema.ts';
+import { readAloud } from './aloud.ts';
 import s from './draw.module.css';
 import { hasLight, tall, wide, type Face as Laid, type Rect } from './faces.ts';
 import { FINISH } from './finish.ts';
@@ -141,7 +142,7 @@ const JackBox = memo(function JackBox({ b, j, ink, onPort }: { b: PortBox; j: Ja
 });
 
 /** One piece of equipment on its own, as in the library or at the top of the side panel. */
-export function DeviceFace({ label, className, ...face }: FaceProps & { /** Read aloud. */ label: string; className?: string }) {
+export function DeviceFace({ label, className, ...face }: FaceProps & { /** Read aloud. Empty where the words beside it say the same. */ label: string; className?: string }) {
   const { width, height } = face.template;
-  return <svg viewBox={`-1 -1 ${width + 2} ${height + 2}`} className={className} role="img" aria-label={label}><Face {...face} /></svg>;
+  return <svg viewBox={`-1 -1 ${width + 2} ${height + 2}`} className={className} {...readAloud(label)}><Face {...face} /></svg>;
 }

@@ -8,8 +8,9 @@
 .racks > button { background: var(--sheet); border-color: transparent; box-shadow: var(--float); }
 .racks > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, var(--sheet)); }
 
-/* controls under the rack */
-.controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); max-width: calc(100% - var(--aside) - 2 * var(--s4)); }
+/* Controls under the rack. The box is as wide as they may get, so that they can tell what fits, and lets a press beside them through to the picture. */
+.controls { position: absolute; z-index: 1; left: var(--s4); right: calc(var(--aside) + var(--s4)); bottom: var(--s4); display: flex; pointer-events: none; }
+.controls > * { pointer-events: auto; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 7px 8px 7px 12px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); }
 .lights { display: flex; align-items: center; gap: 9px; margin-right: var(--s2); }
 .lightsWord { min-width: 4.6em; font-weight: 560; font-size: var(--t-small); }
@@ -17,7 +18,7 @@
 .words { padding-left: 4px; margin-right: var(--s3); font-weight: 560; }
 .words[data-bad] { color: var(--bad); }
 .colours { display: flex; flex-wrap: wrap; gap: 2px; }
-.colours label { position: relative; display: grid; place-items: center; width: max(24px, calc(var(--touch) - 10px)); height: max(30px, calc(var(--touch) - 8px)); cursor: pointer; }
+.colours label { position: relative; display: grid; place-items: center; width: 24px; height: 30px; cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .jacket { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
 .colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -42,32 +43,27 @@
 .drawings figcaption { font-weight: 640; }
 
 /* What to do next has a row of its own, only as wide as the buttons under it, so they stay put when the words change. */
-@media (max-width: 1620px) { .bar:has(.colours) .words { flex: 1 1 100%; width: 0; min-width: 100%; margin: 0; } }
-@media (max-width: 1240px) { .word { display: none; } .lightsWord { display: none; } .lights { margin-right: 0; } }
+@media (max-width: 1620px) { .bar[data-doing='connect'] .words { flex: 1 1 100%; width: 0; min-width: 100%; margin: 0; } }
+@media (max-width: 1240px) { .bar[data-doing] .words { flex: 1 1 100%; width: 0; min-width: 100%; margin: 0; } }
 @media (max-width: 940px) {
   .room { min-height: 0; }
   .racks { top: var(--s3); left: max(var(--s3), var(--notch-l)); }
-  .controls { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); bottom: calc(var(--low) + 10px); max-width: none; display: flex; transition: opacity var(--quick) ease; }
+  .controls { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); bottom: calc(var(--low) + 10px); transition: opacity var(--quick) ease; }
   .bar { padding: 4px 6px 4px 9px; gap: 4px; }
   .bar[data-doing] { width: 100%; padding: 8px 8px 8px 12px; }
-  .bar[data-doing] .words { flex: 1 1 100%; margin: 0; }
   .drawings { padding: 68px max(var(--s4), var(--notch-r)) calc(var(--low) + 80px) max(var(--s4), var(--notch-l)); }
 }
 @media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
   .room[data-mode='look'] .controls { right: calc(var(--aside) + var(--s3)); }
   .room:not([data-mode='look']) aside { display: none; }
   .bar[data-doing] { padding-block: 5px; }
-  .bar[data-doing] .words { flex: 1 1 0; max-width: none; }
+  .bar[data-doing] .words { flex: 1 1 0; min-width: 0; }
   .drawings { padding-right: calc(var(--aside) + var(--s4)); }
 }
-/* All the buttons in one row on narrow phones, whatever is being done. */
-@media (max-width: 389px) {
-  .bar[data-doing] { gap: 2px; padding-inline: 5px; }
-  .bar[data-doing] .words { padding-inline: 7px; }
-  .bar[data-doing] [role='radiogroup'] label { padding-inline: var(--s2); }
-}
-/* One row on the narrowest phones too, and beside a card on the smallest one lying down. */
-@media (max-width: 374px), (min-width: 640px) and (max-width: 700px) and (max-height: 480px) {
-  .bar:not([data-doing]) { gap: 2px; padding: 4px 5px; }
-  .bar:not([data-doing]) [role='radiogroup'] label { padding-inline: var(--s2); }
-}
+@media (pointer: coarse) { .colours label { width: 40px; height: 40px; } }
+/* It all moves closer together before anything else has to go. */
+.bar[data-close] { gap: 2px; padding-inline: 5px; }
+.bar[data-close] .lights { margin-right: 0; }
+.bar[data-close] .words { padding-inline: 7px; }
+.bar[data-close] > button:not([aria-label]) { padding-inline: 10px; }
+.bar[data-close] [role='radiogroup'] label { padding-inline: var(--s2); }

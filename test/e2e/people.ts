@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { type Browser, type Locator, type Page, devices } from 'playwright-core';
 
 const PATIENCE = 10_000;
+/** Whatever a person can press, pick or type in. */
+const USED = new Set(['button', 'link', 'textbox', 'searchbox', 'checkbox', 'radio', 'switch', 'combobox', 'listbox', 'option', 'menuitem', 'menuitemradio', 'tab', 'slider', 'spinbutton', 'dialog']);
 
 export type Person = {
   name: string;
@@ -24,6 +26,8 @@ export type Person = {
   picture(file: string): Promise<void>;
   /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it. */
   checksFit(): Promise<void>;
+  /** Says so if there is anything to use that a screen reader couldn't name, such as a button that is only a picture. */
+  checksNames(): Promise<void>;
   leaves(): Promise<void>;
 };
 
@@ -60,6 +64,17 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
     async checksFit() {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (over > 0) troubles.push(`The page is ${over}px wider than the screen: ${new URL(page.url()).pathname}`);
+    },
+    async checksNames() {
+      const browser = await context.newCDPSession(page);
+      const { nodes } = await browser.send('Accessibility.getFullAXTree');
+      for (const n of nodes) {
+        if (n.ignored || !USED.has(String(n.role?.value)) || String(n.name?.value ?? '').trim()) continue;
+        const { object } = await browser.send('DOM.resolveNode', { backendNodeId: n.backendDOMNodeId });
+        const { result } = await browser.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function () { return this.outerHTML.slice(0, 200); }', returnByValue: true });
+        troubles.push(`A ${n.role?.value} without a name at ${new URL(page.url()).pathname}: ${String(result.value)}`);
+      }
+      await browser.detach();
     },
     async leaves() { await context.close(); },
   };

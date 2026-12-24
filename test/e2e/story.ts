@@ -61,7 +61,7 @@ export async function step(what: string, how: () => Promise<void>): Promise<void
   const began = performance.now();
   let wrong = '';
   try { await how(); } catch (e) { wrong = e instanceof Error ? e.stack ?? e.message : String(e); }
-  for (const p of everyone) if (!p.page.isClosed()) await p.checksFit().catch(() => {});
+  for (const p of everyone) if (!p.page.isClosed()) await Promise.all([p.checksFit(), p.checksNames()]).catch(() => {});
   const troubles = everyone.flatMap((p) => p.troubles.splice(0).map((t) => `${p.name}: ${t}`));
   steps++;
   const name = `${String(steps).padStart(2, '0')}-${what.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)}`;

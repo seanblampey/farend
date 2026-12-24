@@ -6,13 +6,13 @@
 .none { display: grid; place-items: center; padding: var(--s5) var(--s4) 0; min-height: calc(100dvh - var(--bar-h) - var(--below) - 60px); }
 .taste { width: 264px; margin-left: -3px; fill: none; stroke: var(--line-2); stroke-width: 2; stroke-linecap: round; }
 
-/* controls under the map */
-.controls { position: absolute; z-index: 1; left: var(--s4); bottom: var(--s4); display: grid; justify-items: start; gap: var(--s2); max-width: calc(100% - var(--aside) - 2 * var(--s4)); }
+/* Controls under the map. The box is as wide as they may get, so that they can tell what fits, and lets a press beside them through to the map. */
+.controls { position: absolute; z-index: 1; left: var(--s4); right: calc(var(--aside) + var(--s4)); bottom: var(--s4); display: grid; justify-items: start; gap: var(--s2); pointer-events: none; }
+.controls > * { pointer-events: auto; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 7px 8px 7px 12px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); }
 .lights { display: flex; align-items: center; gap: 9px; margin-right: var(--s2); }
 .lightsWord { min-width: 4.6em; font-weight: 560; font-size: var(--t-small); }
 .gap { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line); }
-.zoom { display: contents; }
 .answer { display: flex; align-items: flex-start; gap: 9px; max-width: 600px; padding: 10px 14px 11px 13px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); font-weight: 560; line-height: 1.4; }
 .answer svg { margin-top: 2px; color: var(--bad); }
 
@@ -60,24 +60,20 @@
 .leaf[aria-current] { background: var(--jacket); color: var(--on-jacket); }
 .leaf[aria-current] :is(svg, .leafMore) { color: inherit; }
 
-@media (max-width: 1240px) { .lightsWord { display: none; } .lights { margin-right: 0; } }
-@media (max-width: 1179px) { .bar { gap: 4px; } .lights { margin-right: 4px; } }
-@media (max-width: 1000px) { .zoom { display: none; } }
 @media (max-width: 940px) {
   .page { min-height: 0; }
-  .controls { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); bottom: calc(var(--low) + 10px); max-width: none; transition: opacity var(--quick) ease; }
-  .bar { flex-wrap: nowrap; padding: 4px 6px 4px 9px; gap: 4px; }
+  .controls { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); bottom: calc(var(--low) + 10px); transition: opacity var(--quick) ease; }
+  .bar { padding: 4px 6px 4px 9px; gap: 4px; }
   .find { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); top: var(--s3); width: auto; }
   .note { left: max(var(--s3), var(--notch-l)); right: max(var(--s3), var(--notch-r)); top: var(--s3); max-width: none; }
   .list { padding: var(--s4) max(var(--s3), var(--notch-r)) calc(var(--low) + 90px) max(var(--s3), var(--notch-l)); scroll-padding: var(--s4) 0 calc(var(--low) + 76px); }
-}
-/* One row on the narrowest phones too. */
-@media (max-width: 374px), (min-width: 640px) and (max-width: 700px) and (max-height: 480px) {
-  .bar { flex-wrap: wrap; gap: 2px; padding: 4px 5px; }
-  .bar [role='radiogroup'] label { padding-inline: var(--s2); }
 }
 @media (min-width: 640px) and (max-width: 940px) and (max-height: 480px) {
   .find { right: auto; width: 340px; }
   .page:has(aside) .controls { right: calc(var(--aside) + var(--s3)); }
 }
 @media (min-width: 941px), (min-width: 640px) and (max-height: 480px) { .page:has(aside) .list { padding-right: calc(var(--aside) + var(--s4)); } }
+/* It all moves closer together when nothing else is left to go. */
+.bar[data-close] { gap: 2px; padding-inline: 5px; }
+.bar[data-close] .lights { margin-right: 0; }
+.bar[data-close] [role='radiogroup'] label { padding-inline: var(--s2); }

@@ -22,7 +22,7 @@
 .usual { display: flex; gap: 4px; padding-bottom: 3px; }
 .usual button { min-width: max(38px, calc(var(--touch) - 4px)); padding: 0 var(--s2); }
 .colours { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px 0; }
-.colours label { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); cursor: pointer; }
+.colours label { forced-color-adjust: none; position: relative; width: 28px; height: 28px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .colours label:has(input:checked) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .colours label:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }

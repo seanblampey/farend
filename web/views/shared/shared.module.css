@@ -23,6 +23,7 @@
 /* over the picture */
 .top { position: absolute; z-index: 1; top: var(--s4); left: var(--s4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); max-width: calc(100% - var(--aside) - 2 * var(--s4)); pointer-events: none; }
 .top > * { pointer-events: auto; box-shadow: var(--float); max-width: 100%; }
+:where(.top > *, .stand) { outline: var(--rim); }
 .top > button { background: var(--sheet); }
 .top > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, var(--sheet)); } /* solid, or its words are lost against a dark rack */
 .rackName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

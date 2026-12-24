@@ -1,0 +1,15 @@
+/* Windows' contrast themes swap the colours of a page for a few of their own, and take its shadows away. What is said in words, lines and
+   pictures stays. This is for what a background alone would say: which one is chosen. It goes by the marks a screen reader goes by, so
+   whatever has those is covered. The edges of things that float come from `--rim`, and whatever shows the colour of a real thing keeps it
+   with `forced-color-adjust: none`, where it is drawn. */
+@media (forced-colors: active) {
+  :where([aria-current], [aria-selected='true'], [aria-pressed='true'], tr:has([aria-current]), label:has(input[type='radio']:checked):not([data-paint])) {
+    --ink: HighlightText; --ink-2: HighlightText; --ink-3: HighlightText; --line: HighlightText; --line-2: HighlightText;
+    --good: HighlightText; --slow: HighlightText; --bad: HighlightText; --sunk: transparent; --good-wash: transparent; --slow-wash: transparent; --bad-wash: transparent;
+    forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
+  }
+  tr:has([aria-current]) :is(th, td, [aria-current]) { background: none !important; }
+  :is(label, tr) input { forced-color-adjust: auto; } /* the browser draws these itself */
+  /* The mark for the keyboard goes round the outside, where it can't be lost against the colour of what is chosen. */
+  :is([aria-current], [aria-pressed='true']):focus-visible, label:has(input[type='radio']:checked:focus-visible) { outline: 2px solid CanvasText !important; outline-offset: 2px !important; }
+}

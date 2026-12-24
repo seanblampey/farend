@@ -1,5 +1,6 @@
 @import '@fontsource-variable/mona-sans/wdth.css';
 @import './tokens.css';
+@import './contrast.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }

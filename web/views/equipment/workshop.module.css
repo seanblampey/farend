@@ -84,7 +84,7 @@
 .paints > div { display: flex; flex-wrap: wrap; gap: 6px; margin-left: -3px; }
 .paints label { position: relative; display: grid; place-items: center; width: max(40px, var(--touch)); height: max(34px, var(--touch)); cursor: pointer; }
 .paints input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.paints label > span { width: 34px; height: 24px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 3px; }
+.paints label > span { forced-color-adjust: none; width: 34px; height: 24px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 3px; }
 .paints input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .paints input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 4px; }
 

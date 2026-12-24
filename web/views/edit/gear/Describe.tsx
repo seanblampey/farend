@@ -59,7 +59,7 @@ export function Describe({ answers: a, onChange, keep, onKeep }: DescribeProps) 
           )}
           <Choice name="Colour">
             <div className={s.colours} role="radiogroup" aria-label="Colour">
-              {(Object.keys(COLOURS) as Template['finish'][]).map((f) => <label key={f} title={COLOURS[f]} style={{ background: FINISH[f].body }}><input type="radio" name="gear-colour" aria-label={COLOURS[f]} checked={a.finish === f} onChange={() => put({ finish: f })} /></label>)}
+              {(Object.keys(COLOURS) as Template['finish'][]).map((f) => <label key={f} title={COLOURS[f]} data-paint style={{ background: FINISH[f].body }}><input type="radio" name="gear-colour" aria-label={COLOURS[f]} checked={a.finish === f} onChange={() => put({ finish: f })} /></label>)}
             </div>
           </Choice>
         </Column>

@@ -4,6 +4,7 @@
 
 .racks { position: absolute; z-index: 1; top: var(--s4); left: var(--s4); }
 .racks > div { box-shadow: var(--float); }
+:where(.racks > *, .bar, .tip) { outline: var(--rim); }
 /* It floats over the picture, so nothing shows through it. */
 .racks > button { background: var(--sheet); border-color: transparent; box-shadow: var(--float); }
 .racks > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, var(--sheet)); }
@@ -20,7 +21,7 @@
 .colours { display: flex; flex-wrap: wrap; gap: 2px; }
 .colours label { position: relative; display: grid; place-items: center; width: 24px; height: 30px; cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.jacket { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
+.jacket { forced-color-adjust: none; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
 .jacket[data-unsaid] { border: 1.5px dashed var(--ink-3); }
 .colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .colours input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 4px; }

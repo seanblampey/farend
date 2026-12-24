@@ -170,6 +170,11 @@ in a search with the keyboard goes on into its card (`intoCard()`), and closing 
 mouse or a finger it stays where it is. Its mark is a line in `--ring`. On drawn gear, which comes in every colour, it is a pale
 line inside a dark one (`--ring-gear`), and on a surface that isn't the colour of the page `--ring` is `currentColor`.
 
+**Windows' contrast themes** swap the page's colours for a few of their own and take its shadows away. So what is chosen always
+says so with `aria-current`, `aria-selected`, `aria-pressed` or a ticked radio button: `web/styles/contrast.css` goes by those,
+and a class of its own would show nothing there. Whatever floats has `outline: var(--rim)` for an edge. Whatever shows the
+colour of a real thing, such as a cable, a light or a sheet of paper, keeps it with `forced-color-adjust: none`.
+
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the
 equipment comes closer until its ports are (`EASY` in `web/three/frame.ts`). Every port can be reached in three presses on any

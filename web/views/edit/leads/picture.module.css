@@ -70,7 +70,7 @@
   .socket[data-which='a'] .turn { transform: rotate(180deg); }
   .socket[data-which='b'] .turn { transform: none; }
   .across { display: none; }
-  .down { display: block; grid-area: lead; justify-self: center; align-self: stretch; width: calc(var(--thick) + 2px); min-height: 58px; background: var(--rings, none) var(--c); border-inline: 1px solid var(--edge); }
+  .down { forced-color-adjust: none; display: block; grid-area: lead; justify-self: center; align-self: stretch; width: calc(var(--thick) + 2px); min-height: 58px; background: var(--rings, none) var(--c); border-inline: 1px solid var(--edge); }
   .facts, .facts > :last-child:not(:first-child) { position: static; max-width: 100%; }
   .facts { grid-area: facts; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; height: auto; padding: var(--s2) 0; text-align: left; }
   .end[data-which='b'] .name { justify-content: flex-start; }

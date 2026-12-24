@@ -2,6 +2,7 @@
   position: fixed; z-index: 2; top: calc(var(--bar-h) + var(--s4)); right: var(--s4); bottom: var(--s4); width: var(--card); display: flex; flex-direction: column; overflow: hidden;
   background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float-high);
 }
+:where(.panel) { outline: var(--rim); }
 .head { flex: none; border-bottom: 1px solid var(--line); }
 .handle { display: none; }
 .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

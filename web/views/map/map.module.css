@@ -9,6 +9,7 @@
 /* Controls under the map. The box is as wide as they may get, so that they can tell what fits, and lets a press beside them through to the map. */
 .controls { position: absolute; z-index: 1; left: var(--s4); right: calc(var(--aside) + var(--s4)); bottom: var(--s4); display: grid; justify-items: start; gap: var(--s2); pointer-events: none; }
 .controls > * { pointer-events: auto; }
+:where(.bar, .answer, .tip, .find, .note) { outline: var(--rim); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 7px 8px 7px 12px; background: var(--sheet); border-radius: var(--r-panel); box-shadow: var(--float); }
 .lights { display: flex; align-items: center; gap: 9px; margin-right: var(--s2); }
 .lightsWord { min-width: 4.6em; font-weight: 560; font-size: var(--t-small); }

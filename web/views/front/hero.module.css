@@ -21,6 +21,7 @@
 
 /* The same card the app shows for a port. */
 .callout { display: grid; gap: var(--s3); width: fit-content; padding: var(--s5); border-radius: var(--r-panel); background: var(--sheet); box-shadow: var(--float-high); }
+:where(.callout) { outline: var(--rim); }
 .port { display: flex; align-items: center; gap: var(--s3); font-weight: 600; font-size: 1.0625rem; }
 .callout .light { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 560; font-size: 1.0625rem; }
 .switchRow { display: flex; align-items: center; gap: var(--s5); }

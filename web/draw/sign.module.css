@@ -1,7 +1,7 @@
 /* Sized by its own width, so it looks the same on screen and on an A5 sheet. --one is a hundredth of the part between its margins.
    Firefox doesn't know that width yet when it lays out a page to print, so whoever prints one says how many millimetres that is. */
 .sheet {
-  --unit: var(--one, 1cqw);
+  --unit: var(--one, 1cqw); forced-color-adjust: none; /* a code only works dark on light */
   container-type: inline-size; position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; aspect-ratio: 148 / 210; padding: 8% 8% 0; overflow: hidden;
   background: #fdfefd; color: #15191a; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }

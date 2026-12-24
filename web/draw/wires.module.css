@@ -2,6 +2,7 @@
 :global([data-theme='dark']) .map { --tester: var(--sunk); } /* its case, still darker than the wall with the lights off */
 .row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; min-height: 54px; }
 /* The two halves of the tester: solid blocks the wires run between. */
+.near, .far, .wire { forced-color-adjust: none; } /* the colours of a real one */
 .near, .far {
   display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: var(--tester, #232b2d); color: #eef3f1; font-weight: 640; font-variant-numeric: tabular-nums;
 }

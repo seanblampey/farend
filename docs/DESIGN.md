@@ -167,7 +167,8 @@ the keyboard or a link goes to ends up underneath them. Something else that stay
 **Where the keyboard goes.** Moving to another page puts it on the page's title, or on the card or the part of the page that the
 address asks for, which is what a screen reader then reads out (`web/app/arrive.ts`). Choosing something in a list, on the map or
 in a search with the keyboard goes on into its card (`intoCard()`), and closing the card goes back to where that was chosen. With a
-mouse or a finger it stays where it is.
+mouse or a finger it stays where it is. Its mark is a line in `--ring`. On drawn gear, which comes in every colour, it is a pale
+line inside a dark one (`--ring-gear`), and on a surface that isn't the colour of the page `--ring` is `currentColor`.
 
 **Picking a port.** A whole rack on a laptop draws a socket five pixels wide, which nobody can hit. So while connecting, a
 port only counts once it is big enough on the screen (`TOO_SMALL_TO_JOIN` in `web/three/pick.ts`). Before that, picking the

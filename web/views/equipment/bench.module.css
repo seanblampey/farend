@@ -33,6 +33,7 @@
 .handle:is(:hover, :focus-visible, [data-on], [data-wrong]) [data-line='dark'] { stroke: rgb(16 21 22 / 0.5); }
 .handle:is(:hover, :focus-visible, [data-on]) [data-line='bright'] { stroke: var(--jacket); }
 .handle[data-wrong] [data-line='bright'] { stroke: var(--led-bad); }
+.handle:focus-visible [data-line='dark'] { stroke: var(--ring-gear-edge); }
 .handle:focus-visible [data-line='bright'] { fill: color-mix(in srgb, var(--jacket) 26%, transparent); }
 
 @media (max-width: 940px) {

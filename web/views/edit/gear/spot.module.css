@@ -11,8 +11,10 @@
 }
 .slider[data-over='open'] { cursor: pointer; }
 .slider[data-over='taken'] { cursor: not-allowed; }
-.slider:focus-visible .chosen .ring { stroke: var(--ring); stroke-width: 9; }
-.ring { fill: none; stroke: var(--jacket); stroke-width: 6; }
+.ring, .ringEdge { fill: none; }
+.ring { stroke: var(--jacket); stroke-width: 6; }
+.slider:focus-visible .chosen :is(.ring, .ringEdge) { vector-effect: non-scaling-stroke; stroke: var(--ring-gear); stroke-width: 3px; }
+.slider:focus-visible .chosen .ringEdge { stroke: var(--ring-gear-edge); stroke-width: 7px; }
 .maybe { opacity: 0.55; pointer-events: none; }
 .maybe .ring { stroke-dasharray: 12 8; }
 .chosen { pointer-events: none; }

@@ -28,11 +28,13 @@
 .gap { stroke: var(--line); stroke-width: 0.6; }
 .device { outline: none; }
 .device[data-click] { cursor: pointer; }
-.frame { fill: none; stroke: transparent; stroke-width: 2.6; pointer-events: none; }
+.frame, .frameEdge { fill: none; stroke: transparent; stroke-width: 2.6; pointer-events: none; }
 @media (hover: hover) { .device[data-click]:hover .frame { stroke: color-mix(in srgb, var(--jacket) 70%, transparent); } }
-.device[data-on] .frame { stroke: var(--jacket); stroke-width: 3.4; }
-.device:focus-visible .frame { stroke: var(--ring); stroke-width: 3.4; }
-.device[data-dim] { opacity: 0.4; }
+.device[data-on] .frame { stroke: var(--jacket); stroke-width: 3; }
+.device[data-on] .frameEdge { stroke: rgb(16 21 22 / 0.55); stroke-width: 4.6; }
+.device:focus-visible .frame { stroke: var(--ring-gear); stroke-width: 3; }
+.device:focus-visible .frameEdge { stroke: var(--ring-gear-edge); stroke-width: 6.4; }
+.device[data-dim]:not(:focus-visible) { opacity: 0.4; }
 .lead { fill: none; stroke-linecap: round; }
 .leadEdge { fill: none; stroke: rgb(16 21 22 / 0.55); stroke-linecap: round; }
 .names { font-size: 12.5px; font-weight: 600; fill: var(--ink); }

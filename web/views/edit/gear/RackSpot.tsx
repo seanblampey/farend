@@ -81,7 +81,7 @@ export function RackSpot({ site, rackId, template: t, side = 'front', value, onC
         {withShelf && <g transform={`translate(${(inside - Math.min(inside, SHELF.width)) / 2} ${(rack.units - x.u) * RACK_UNIT + 0.4})`}><Face template={SHELF.width > inside + 1 ? { ...SHELF, width: inside } : SHELF} /></g>}
         <g transform={`translate(${c.x} ${c.y})`}>
           <Face template={t} name={name || undefined} />
-          <rect x={-2} y={-2} width={t.width + 4} height={t.height + 4} rx={4} className={s.ring} />
+          {[s.ringEdge, s.ring].map((look) => <rect key={look} x={-2} y={-2} width={t.width + 4} height={t.height + 4} rx={4} className={look} />)}
         </g>
       </g>
     );

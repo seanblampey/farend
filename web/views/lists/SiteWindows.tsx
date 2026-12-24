@@ -17,8 +17,7 @@ import { partsOf } from './sites.ts';
 /** The whole site in one file. True when it was handed over. */
 export async function saveSite(backend: Backend, c: { id: string; name: string }): Promise<boolean> {
   try {
-    saveFile(fileName(c.name, '.farend.json'), JSON.stringify(await backend.exportSite(c.id)), 'application/json');
-    return true;
+    return saveFile(fileName(c.name, '.farend.json'), JSON.stringify(await backend.exportSite(c.id)), 'application/json');
   } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); return false; }
 }
 

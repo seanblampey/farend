@@ -1,15 +1,16 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { deviceLive, portsInUse, spareOn, switchFor } from '../../../shared/live.ts';
 import { aboutDevice, canAnswer, endKey, isPanel, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
 import { lossWithout } from '../../../shared/power.ts';
 import { farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../shared/words.ts';
+import { useSession } from '../../app/session.tsx';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
 import { boxesOf, socketSide } from '../../draw/flat.ts';
-import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State } from '../../ui/index.ts';
+import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State, say } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { hasPortList } from '../share/ports/which.ts';
 import { Card, Checked, Find, MoreMenu, useFrame } from './Card.tsx';
@@ -21,7 +22,12 @@ import { PortList } from './PortList.tsx';
 import { PathView, RunView } from './RunView.tsx';
 import { WorthOn } from './Worth.tsx';
 
+/** Where the sample's own gear is. */
+const MADE_UP = /^https?:\/\/10\.20\.0\./;
+const noSuchPage = (e: MouseEvent): void => { e.preventDefault(); say('This address is made up, so there is no page there. For your own gear, this opens its own web page.'); };
+
 export function DeviceCard({ id }: { id: string }) {
+  const isSample = useSession().backend.mode === 'sample';
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
   const change = useSite((x) => x.change);
@@ -74,9 +80,9 @@ export function DeviceCard({ id }: { id: string }) {
                   : <State tone="plain">Not seen on the network</State>}
             </Fact>
           )}
-          <Fact name="Address">{d.ip && <><Copy text={d.ip} what="address" />{d.link && <> <a href={d.link} target="_blank" rel="noreferrer" className={s.out}>Open its page<ExternalLink size={13} aria-hidden="true" /></a></>}</>}</Fact>
+          <Fact name="Address">{d.ip && <span className={s.address}><Copy text={d.ip} what="address" />{d.link && <a href={d.link} target="_blank" rel="noreferrer" className={s.out} onClick={isSample && MADE_UP.test(d.link) ? noSuchPage : undefined}>Open its page<ExternalLink size={13} aria-hidden="true" /></a>}</span>}</Fact>
           <Fact name="Where">{d.place.type === 'rack' ? <Jump to={{ type: 'rack', id: d.place.rackId }}>{whereIs(site, d)}</Jump> : whereIs(site, d)}</Fact>
-          <Fact name="Power from">{fedBy.length > 0 && fedBy.map((f, i) => <span key={i} className={s.supply}>{f.deviceId ? <Jump to={{ type: 'device', id: f.deviceId }}>{f.title}</Jump> : f.title}{f.detail && `, ${f.detail}`}</span>)}</Fact>
+          <Fact name="Power from">{fedBy.length > 0 && fedBy.map((f, i) => <span key={i} className={s.supply}>{f.deviceId ? <Jump to={{ type: 'device', id: f.deviceId }}>{f.title}</Jump> : f.title}{f.detail && `${f.run.end.type === 'port' ? '' : ','} ${f.detail}`}</span>)}</Fact>
         </Facts>
         <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'device', id })}>Edit</Button>}</div>
       </Section>

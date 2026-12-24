@@ -1,6 +1,7 @@
 // The same list on paper: every row, plain columns, and no more ink than it needs.
 import { useEffect, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { openPrint } from '../../ui/index.ts';
 import type { Col } from './ListTable.tsx';
 import s from './list.module.css';
 
@@ -27,4 +28,4 @@ export function Paper<T extends { id: string }>({ title, about, rows, cols }: { 
 }
 
 /** Once the menu has closed, so it isn't in the picture. */
-export const printPage = (): void => { requestAnimationFrame(() => requestAnimationFrame(() => print())); };
+export const printPage = (): void => { requestAnimationFrame(() => requestAnimationFrame(openPrint)); };

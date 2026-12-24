@@ -60,7 +60,8 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 /* words */
 .jump { display: inline; padding: 0; border: 0; background: none; font-weight: inherit; text-align: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .jump:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
-.out { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--s2); font-size: var(--t-small); }
+.address { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s4); }
+.out { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-small); }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .light { display: flex; align-items: center; gap: 9px; padding: 12px 18px 0; font-weight: 560; }
 .light + .section { border-top: 0; padding-top: var(--s2); }

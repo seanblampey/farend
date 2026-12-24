@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { count } from '../../../../shared/words.ts';
-import { Button } from '../../../ui/index.ts';
+import { Button, openPrint } from '../../../ui/index.ts';
 import { Note } from '../Bench.tsx';
 import { PAPER, paperWords, type Size } from './paper.ts';
 import s from './print.module.css';
@@ -67,7 +67,7 @@ export function usePrinter(job: Job | null, after?: () => void): { print: (other
   // Phones carry on preparing the print after saying it is finished, so the sheets stay until something changes.
   useEffect(() => { if (!asked.current) { setPrinting(null); forgetPaper(); } }, [job]);
 
-  const print = useCallback((other?: Job) => { asked.current = other ?? latest.current.job; window.print(); }, []);
+  const print = useCallback((other?: Job) => { asked.current = other ?? latest.current.job; openPrint(); }, []);
   // WebKit counts a page in whole pixels, so a sheet even half a pixel taller runs over and puts a blank page after itself. Every sheet loses
   // its last pixel here, which means that nothing on it may take its size from how tall the sheet is.
   const printout = printing && createPortal(

@@ -19,14 +19,12 @@ export function FilesTab() {
     setBusy(true);
     try {
       const file = await backend.exportSite(site.id);
-      saveFile(fileName(site.name, '.farend.json'), JSON.stringify(file), 'application/json');
-      say('Saved. Look in your downloads.');
+      if (saveFile(fileName(site.name, '.farend.json'), JSON.stringify(file), 'application/json')) say('Saved. Look in your downloads.');
     } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); } finally { setBusy(false); }
   };
   const saveSheet = (what: 'devices' | 'cables') => {
     const now = store.getState().site;
-    saveFile(fileName(now.name, `-${what}.csv`), what === 'devices' ? devicesToCsv(now) : cablesToCsv(now), 'text/csv');
-    say('Saved. Look in your downloads.');
+    if (saveFile(fileName(now.name, `-${what}.csv`), what === 'devices' ? devicesToCsv(now) : cablesToCsv(now), 'text/csv')) say('Saved. Look in your downloads.');
   };
   const rows = (n: number): string => (n ? `${count(n, 'row')}, opens in Excel, Numbers or Google Sheets` : 'Nothing to put in it yet');
   const inside = [[site.racks, 'rack'], [site.devices, 'device'], [site.cables, 'cable'], [site.photos, 'photo']] as const;

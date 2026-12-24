@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Host, SwitchView } from '../../shared/schema.ts';
 import { makeHost } from '../hosts.ts';
 import { workOutLinks } from '../topology.ts';
+import { type Heard, onlyNeighbour } from './neighbours.ts';
 import { BRIDGE, CISCO, INTERFACES, LAG_GROUP, LLDP_FAR, LLDP_LOCAL, POE, STACK } from './oids.ts';
 import { readSwitch, type SwitchAnswer } from './read.ts';
 import type { Device, Value } from './session.ts';
@@ -61,6 +62,17 @@ const awful = (): Device => pretend({
   [CISCO.vlanState]: new Map(),
 });
 
+/** Every port in one group, a long list of addresses heard on that group, and somebody announcing themselves on each port. */
+const allOneGroup = (): Device => {
+  const [ports, group] = [1024, 5000];
+  const each = (value: (i: number) => Value, ofGroup: Value): Map<string, Value> => list(ports + 1, (i) => (i > ports ? [group, ofGroup] : [i, value(i)]));
+  return pretend({
+    [INTERFACES.type]: each(() => 6, 161), [INTERFACES.name]: each((i) => `Port ${i}`, 'Trk1'), [INTERFACES.about]: each((i) => `Port ${i}`, 'Trk1'), [INTERFACES.state]: each(() => 1, 1),
+    [LAG_GROUP]: list(ports, (i) => [i, group]), [BRIDGE.portToInterface]: each((i) => i, group), [BRIDGE.learned]: list(32_768, (i) => [macRow(100_000 + i * 3), group]),
+    [LLDP_FAR.chassisType]: list(ports, (i) => [`0.${i}.1`, 4]), [LLDP_FAR.chassis]: list(ports, (i) => [`0.${i}.1`, mac(100_001 + i * 3)]), [LLDP_FAR.name]: list(ports, (i) => [`0.${i}.1`, `Far ${i}`]),
+  });
+};
+
 /** Two switches with as many ports as we keep, each port claiming to lead to a port of the other that is hard to make out. */
 const claims = (): { hosts: Host[]; switches: SwitchView[] } => {
   const at = '2026-12-01T00:00:00.000Z';
@@ -84,6 +96,25 @@ describe('the most a switch can say', () => {
     expect(answer!.view!.ports.reduce((n, p) => n + p.macs.length, 0)).toBeLessThanOrEqual(65_536); // or the report would be too big to keep
     expect(wait).toBeLessThan(SOON);
   }, 120_000);
+  it('is shared out just as quickly when every port is in one group', async () => {
+    let answer: SwitchAnswer | undefined;
+    const wait = await longestWait(async () => { answer = await readSwitch(allOneGroup(), { about: 'Switch', objectId: '', name: 'Bundle', services: 2 }, new Map(), 'host-key'); });
+    const { ports } = answer!.view!;
+    expect(ports).toHaveLength(1024);
+    expect(ports[0].macs).toHaveLength(4096);
+    expect(ports.reduce((n, p) => n + p.macs.length, 0)).toBe(65_536);
+    expect(ports[1023].neighbour?.name).toBe('Far 1024');
+    expect(wait).toBeLessThan(SOON);
+  }, 120_000);
+  it('tells quickly that nobody in a crowd on one port is on the end of its cable', async () => {
+    const say = (i: number, name: string): Heard => ({ index: 1, kind: null, neighbour: { source: i < 4096 ? 'lldp' : 'cdp', mac: '', ip: '', name: name.repeat(199), port: '', about: '' } });
+    for (const heard of [Array.from({ length: 8192 }, (_, i) => say(i, i < 4096 ? 'a' : 'b')), Array.from({ length: 8192 }, (_, i) => say(i, 'ab'[i % 2]))]) {
+      let who: Heard | null | undefined;
+      const wait = await longestWait(() => { who = onlyNeighbour(heard); });
+      expect(who).toBeNull();
+      expect(wait).toBeLessThan(SOON / 5);
+    }
+  });
   it('is matched to cables just as quickly', async () => {
     const { hosts, switches } = claims();
     const wait = await longestWait(() => workOutLinks(hosts, switches));

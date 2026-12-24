@@ -1,5 +1,6 @@
 // Everything one switch or router can tell us, put together the way the website wants it.
 import type { DeviceKind, SwitchView } from '../../shared/schema.ts';
+import { breathe } from '../net/timing.ts';
 import { type Forwarding, readForwarding } from './forwarding.ts';
 import { type Interface, readGroups, readInterfaces, readSockets, type Socket } from './interfaces.ts';
 import { makerOf, makesNetworkGear, readDetails } from './makers.ts';
@@ -55,7 +56,8 @@ function kindOf({ about, objectId }: Greeting, nature: Nature, all: Interface[],
   return learned || bridgePorts(nature) > 1 || asNumber(nature.get(NATURE.forwards)) !== 1 ? 'switch' : 'router';
 }
 
-/** The most hardware addresses to keep for one switch, over all of its ports. Ports that work as one each get the lot. */
+/** The most hardware addresses to keep for one port, and for one switch over all of its ports. Ports that work as one each get the lot. */
+const MOST_ON_PORT = 4096;
 const MOST_BEHIND = 65_536;
 
 /** Reads in order of usefulness, so a slow device that runs out of time has already given the best of it. */
@@ -76,10 +78,12 @@ export async function readSwitch(device: Device, hello: Greeting, nature: Nature
   const known = new Set(rough.map((s) => s.index));
   const neighbours = (await readNeighbours(device, all, known, forwarding.toInterface, isCisco)).filter((h) => known.has(h.index));
   const heardThrough = macsOn(forwarding, await readGroups(device, all), new Set(own));
-  const heardOn = new Map([...Map.groupBy(neighbours, (h) => h.index)].map(([index, some]) => {
+  const heardOn = new Map<number, Heard[]>();
+  for (const [index, some] of Map.groupBy(neighbours, (h) => h.index)) {
     const usual = usualMac(heardThrough(index));
-    return [index, some.map((h): Heard => ({ ...h, neighbour: { ...h.neighbour, mac: usual(h.neighbour) } }))] as const;
-  }));
+    heardOn.set(index, some.map((h) => ({ ...h, neighbour: { ...h.neighbour, mac: usual(h.neighbour) } })));
+    await breathe(); // on a busy switch each of these is a long list
+  }
   const power = await readPower(device, hello.objectId, rough);
   const { sfpParts, ...details } = await readDetails(device, hello.objectId, hello.about);
   if (sfpParts.size) for (const [row, v] of await walk(device, PART_TO_INTERFACE, 8192)) if (sfpParts.has(row.split('.')[0])) clues.sfp.add(Number(String(v).split('.').pop()));
@@ -87,7 +91,7 @@ export async function readSwitch(device: Device, hello: Greeting, nature: Nature
   const arp = await readArp(device);
 
   let room = MOST_BEHIND;
-  const behind = (index: number): string[] => { const macs = heardThrough(index).slice(0, room); room -= macs.length; return macs; };
+  const behind = (index: number): string[] => { const macs = room ? heardThrough(index).slice(0, room) : []; room -= macs.length; return macs; };
   const problems = troubleReading(device, called, true);
   if (forwarding.hidden) {
     problems.push(`${called} would not say which devices are on each port. It keeps a list for each VLAN and did not open them to this login.${device.login.kind === 'v3' ? ' On a Cisco switch, add “context vlan- match prefix” to the login’s SNMP group.' : ''}`);
@@ -108,14 +112,24 @@ export async function readSwitch(device: Device, hello: Greeting, nature: Nature
 function troubleReading(device: Device, called: string, some: boolean): string[] {
   const missing = some ? 'some of what it knows about its ports is missing' : 'Farend could not read its ports';
   if (device.lost) return [`${called} answered at first and then stopped, so ${missing}.`];
+  if (device.tooMuch) return [`${called} sent far more than a switch has to say, so ${missing}.`];
   return device.done ? [`${called} was slow to answer, so ${missing}.`] : [];
 }
 
 /** What a group of ports has heard came in through one of them and nobody says which, so each of them gets all of it. */
-const macsOn = ({ learned }: Forwarding, groups: Map<number, number>, own: ReadonlySet<string>) => (index: number): string[] => {
-  const group = groups.get(index);
-  return [...new Set([...learned.get(index) ?? [], ...(group === undefined ? [] : learned.get(group) ?? [])])].filter((m) => !own.has(m)).slice(0, 4096);
-};
+function macsOn({ learned }: Forwarding, groups: Map<number, number>, own: ReadonlySet<string>): (index: number) => string[] {
+  const lists = new Map<number, string[]>(); // so that a long one is gone through once, however many ports share it
+  const list = (index: number): string[] => {
+    let macs = lists.get(index);
+    if (!macs) lists.set(index, macs = [...learned.get(index) ?? []].filter((m) => !own.has(m)).slice(0, MOST_ON_PORT));
+    return macs;
+  };
+  return (index) => {
+    const [mine, group] = [list(index), groups.get(index)];
+    const shared = group === undefined ? [] : list(group);
+    return mine.length && shared.length ? [...new Set([...mine, ...shared])].slice(0, MOST_ON_PORT) : mine.length ? mine : shared;
+  };
+}
 
 /** Who has which address, as a router remembers it. The only way to learn the hardware addresses of a network behind a router. */
 async function readArp(device: Device): Promise<{ ip: string; mac: string }[]> {

@@ -3,7 +3,8 @@ import type { Host, NewCredential } from '../../shared/schema.ts';
 import { exampleMac, SCENARIOS, type SimDevice, type SnmpOptions, type SnmpSim, startSnmp, switchDevice } from '../../test/sim/snmp-switch.ts';
 import { makeHost } from '../hosts.ts';
 import { mayAsk } from './allowed.ts';
-import { askSnmp, testSnmp } from './index.ts';
+import { askSnmp, keepWithin, testSnmp } from './index.ts';
+import type { SwitchAnswer } from './read.ts';
 
 const AT = '2026-12-01T01:00:00.000Z';
 const host = (n: number, mac = exampleMac(n)): Host => makeHost({ mac, ips: [`127.0.0.${n}`] }, AT);
@@ -120,6 +121,18 @@ describe('asking a whole network', () => {
     expect(await askSnmp({ hosts: elsewhere, credentials: [SECRET], speed: 'normal' })).toEqual({ found: [], hints: [], problems: [] });
     expect(Date.now() - began).toBeLessThan(200);
   });
+});
+
+it('leaves out what there is no more room for, however many switches have more to say', () => {
+  const room = { macs: 5, arp: 3, heard: 1 };
+  const switchWith = (macs: number): SwitchAnswer => ({
+    kind: 'switch', own: [], problems: [], arp: Array.from({ length: 2 }, (_, i) => ({ ip: `10.20.0.${i}`, mac: exampleMac(i) })), heard: [],
+    view: { hostKey: 'x', ports: [macs, macs].map((n) => ({ macs: Array.from({ length: n }, (_, i) => exampleMac(i)) })) } as SwitchAnswer['view'],
+  });
+  const all = [switchWith(2), switchWith(2), switchWith(2)];
+  for (const a of all) keepWithin(a, room);
+  expect(all.map((a) => [a.arp.length, ...a.view!.ports.map((p) => p.macs.length)])).toEqual([[2, 2, 2], [1, 1, 0], [0, 0, 0]]);
+  expect(room).toEqual({ macs: 0, arp: 0, heard: 1 });
 });
 
 describe('trying one login', () => {

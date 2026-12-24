@@ -185,6 +185,11 @@ link-local only. One device with several addresses. Virtual router addresses (VR
 hardware address. Non-English Windows. Slow, broken or hostile replies: every string from the network is trimmed,
 stripped of control characters and treated as untrusted.
 
+Anything on a network can answer, and may lie about how much there is. So everything read from it has a limit on both the
+number of things and their size, what is kept is a copy (a piece of a packet keeps the whole packet in memory), and no list
+from the network is searched from the start for each thing in another one. Whatever is still a long sum lets others have a
+turn (`breathe()`).
+
 ### Safety on the server
 
 Scrypt password hashes; random session ids in `HttpOnly; SameSite=Strict` cookies (`Secure` over HTTPS); wrong passwords

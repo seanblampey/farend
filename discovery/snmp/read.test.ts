@@ -227,6 +227,17 @@ describe('things that are not switches', () => {
     const slow = await read(SCENARIOS.bar(), V2C, { quirks: { delay: 15 } }, { timeout: 400, patience: 400 });
     expect(slow.problems).toEqual(['Bar switch was slow to answer, so some of what it knows about its ports is missing.']);
   });
+  it('keeps what it learned from a switch that sends far too much, unless that hid which ports are up', async () => {
+    const flood = (column: string): Promise<Awaited<ReturnType<typeof read>>> => {
+      const { mib } = SCENARIOS.bar();
+      return read({ mib: { ...mib, ...Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`${column}.${1000 + i}`, Buffer.alloc(40_000, 65)])) } }, V2C, { quirks: { rows: 1 } }, { timeout: 2000 });
+    };
+    const early = await flood('1.3.6.1.2.1.2.2.1.2'); // what the ports are called
+    expect([early.view, early.problems]).toEqual([null, ['Bar switch sent far more than a switch has to say, so Farend could not read its ports.']]);
+    const late = await flood('1.3.6.1.2.1.17.7.1.4.3.1.1'); // what its networks are called
+    expect(late.problems).toEqual(['Bar switch sent far more than a switch has to say, so some of what it knows about its ports is missing.']);
+    expect(late.ports.get('0/3')!.macs).toEqual([exampleMac(0x21)]);
+  });
   it('sees an access point as something on the end of a cable', async () => {
     const { view, kind } = await read(switchDevice({
       name: 'Taproom', about: 'U6-Lite 6.6.77.15402', services: 78, tables: 'none',

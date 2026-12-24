@@ -27,6 +27,8 @@ const MOST_SOCKETS = 192;
 const MOST_STRANGERS = 1000;
 /** A port with more than this behind it leads to a whole other part of the network, not to things we missed. */
 const CROWD = 8;
+/** The most to keep of what all the switches say together. The network of a big campus has about a tenth of it. */
+const MOST_KEPT = { macs: 1_000_000, arp: 250_000, heard: 25_000 };
 
 export type SnmpAnswers = { found: Told[]; hints: HostHint[]; problems: string[] };
 type Asked = Answer & { host: Host; ip: string };
@@ -59,9 +61,12 @@ export async function askSnmp(input: {
   const out: SnmpAnswers = { found: [], hints: [], problems: loginProblems(input.credentials, answered, refusals, hosts.length) };
   const devices = sameDevice(answered, (a) => (bridgeMac(a.nature) ? `${bridgeMac(a.nature)} ${a.hello.name}` : ''), (a) => a);
   const read: Read[] = [];
+  const room = { ...MOST_KEPT };
   done = 0;
   await eachLimit(devices, pace.reading, signal, async ([main, ...aliases]) => {
-    read.push({ main, aliases, ...await readOne(main, { signal, timeout: pace.timeout, patience: pace.patience }) });
+    const one = await readOne(main, { signal, timeout: pace.timeout, patience: pace.patience });
+    if (one.answer) keepWithin(one.answer, room);
+    read.push({ main, aliases, ...one });
     onProgress?.(0.4 + 0.6 * (++done / devices.length), `Heard from ${main.hello.name || main.ip}`);
   });
   read.sort((a, b) => steadier(a.main, b.main));
@@ -75,6 +80,14 @@ export async function askSnmp(input: {
 }
 
 type Read = { main: Asked; aliases: Asked[]; answer: SwitchAnswer | null; mac: string; problem: string };
+
+/** Leaves out whatever there is no more room for, and takes the rest off the room there is. */
+export function keepWithin(answer: SwitchAnswer, room: typeof MOST_KEPT): void {
+  const keep = <T>(what: keyof typeof MOST_KEPT, list: T[]): T[] => { const some = list.slice(0, room[what]); room[what] -= some.length; return some; };
+  answer.arp = keep('arp', answer.arp);
+  answer.heard = keep('heard', answer.heard);
+  for (const p of answer.view?.ports ?? []) p.macs = keep('macs', p.macs);
+}
 
 /** Groups things that turn out to be one device, the steadiest address first. An empty key means it can't be told. */
 function sameDevice<T>(list: T[], key: (x: T) => string, asked: (x: T) => Asked): T[][] {
@@ -130,15 +143,16 @@ function strangers(hosts: Host[], out: SnmpAnswers, read: Read[]): HostHint[] {
   const ipOf = new Map<string, string>();
   for (const { answer, main } of read) {
     const called = main.hello.name || main.ip;
+    const own = new Set(answer?.own);
+    const ports = new Map(answer?.view?.ports.map((p) => [p.index, p.name]));
     for (const { ip, mac } of answer?.arp ?? []) {
       if (!mayAsk(ip) || isGroupMac(mac) || sharedBy(mac)) continue;
       if (!ipOf.has(mac)) ipOf.set(mac, ip);
       if (noMac.has(ip)) hints.push({ ...NOTHING, mac, ip, because: `${called} remembers its hardware address`, online: false });
     }
     for (const { neighbour: n, kind, index } of answer?.heard ?? []) {
-      if ((!n.mac && !n.ip && !n.name) || answer!.own.includes(n.mac)) continue; // a cable can bring a switch's own voice back to it
-      const port = answer!.view?.ports.find((p) => p.index === index)?.name ?? '';
-      hints.push({ ...NOTHING, mac: n.mac, ip: n.ip, name: n.name, source: 'lldp', kind, maker: makerOf('', n.about), because: `It announces itself to ${called} ${onPort(port)}` });
+      if ((!n.mac && !n.ip && !n.name) || own.has(n.mac)) continue; // a cable can bring a switch's own voice back to it
+      hints.push({ ...NOTHING, mac: n.mac, ip: n.ip, name: n.name, source: 'lldp', kind, maker: makerOf('', n.about), because: `It announces itself to ${called} ${onPort(ports.get(index) ?? '')}` });
       if (n.mac) known.add(n.mac);
     }
   }

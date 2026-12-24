@@ -16,8 +16,11 @@ export type Login =
 export type Value = number | string | Buffer;
 export type Cell = { oid: string; value: Value | null };
 
-/** 'silent': no answer. 'refused': it answered but not to this login. 'failed': it could not answer this question. 'stopped': we hung up. */
-export type Trouble = 'silent' | 'refused' | 'failed' | 'stopped';
+/**
+ * 'silent': no answer. 'refused': it answered but not to this login. 'failed': it could not answer this question.
+ * 'flood': it sent more than a switch has to say, so we stopped listening. 'stopped': we hung up.
+ */
+export type Trouble = 'silent' | 'refused' | 'failed' | 'flood' | 'stopped';
 /** Never carries the original error: those can hold the login. */
 export class SnmpProblem extends Error {
   readonly trouble: Trouble;
@@ -41,25 +44,34 @@ const FEWER_ROWS = 8;
 /** Each try waits this much longer than the last. */
 const BACKOFF = 1.5;
 
+// Anything on the network can answer us, and may lie. What it says has to be small enough to keep, whatever it is.
+/** Bytes to take from one device altogether. The biggest switch, with every table full, has less than this to say. */
+const MOST_BYTES = 16 * 1024 * 1024;
+/** Nothing we read is longer than this many bytes, so the rest of a value isn't kept. */
+const LONGEST_VALUE = 2048;
+/** The address of anything has 128 numbers in it at most, and those in the tables we read are short. */
+const LONGEST_OID = 512;
+
 /** Some people move SNMP to another port, and the pretend switches in test/sim can't use 161. */
 const usualPort = (): number => Number(process.env.FAREND_SNMP_PORT) || 161;
 
 /** net-snmp reads replies without a safety net, so one hostile packet could stop the whole program. Here it is ignored like a lost one. */
-const carefulSockets: SocketMaker = {
+const carefulSockets = (isWelcome: (bytes: number) => boolean): SocketMaker => ({
   createSocket(type) {
     const socket = dgram.createSocket(type);
     const on = socket.on.bind(socket) as (event: string, listener: (...args: unknown[]) => void) => Socket;
     socket.on = ((event: string, listener: (...args: unknown[]) => void) => on(event, event !== 'message' ? listener : (...args) => {
+      if (!isWelcome((args[0] as Buffer).length)) return;
       try { listener(...args); } catch { /* the question times out instead */ }
     })) as Socket['on'];
     return socket;
   },
-};
+});
 
-function open(address: string, login: Login, o: DeviceOptions): Session {
+function open(address: string, login: Login, o: DeviceOptions, isWelcome: (bytes: number) => boolean): Session {
   const options = {
     port: o.port ?? usualPort(), timeout: o.timeout ?? 2000, retries: o.retries ?? 1, backoff: BACKOFF,
-    transport: isIPv6(address) ? 'udp6' as const : 'udp4' as const, dgramModule: carefulSockets, context: o.context,
+    transport: isIPv6(address) ? 'udp6' as const : 'udp4' as const, dgramModule: carefulSockets(isWelcome), context: o.context,
   };
   if (login.kind === 'community') {
     return snmp.createSession(address, login.community, { ...options, version: login.version === 'v1' ? snmp.Version1 : snmp.Version2c });
@@ -75,9 +87,11 @@ function open(address: string, login: Login, o: DeviceOptions): Session {
 }
 
 function plain({ type, value }: Varbind): Value | null {
-  if (typeof value === 'number' || typeof value === 'string') return value;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return value.length > LONGEST_OID ? null : value; // where something else is
   if (!Buffer.isBuffer(value)) return null; // missing, or cut short
-  return type === snmp.ObjectType.Counter64 ? [...value].reduce((n, b) => n * 256 + b, 0) : value;
+  if (type === snmp.ObjectType.Counter64) return [...value.subarray(-8)].reduce((n, b) => n * 256 + b, 0);
+  return Buffer.from(value.subarray(0, LONGEST_VALUE)); // a copy, as this one is a window on the whole packet and would keep all of it
 }
 
 export class Device {
@@ -88,13 +102,16 @@ export class Device {
   readonly #giveUpAt: number;
   readonly #longest: number;
   readonly #waiting = new Set<(problem: SnmpProblem) => void>();
+  /** Bytes we will still take from it, over every conversation with it. */
+  readonly #room: { left: number };
   #rows: number;
   #closed = false;
   /** It answered at first and then stopped altogether. */
   lost = false;
 
-  constructor(address: string, login: Login, options: DeviceOptions = {}) {
+  constructor(address: string, login: Login, options: DeviceOptions = {}, room = { left: MOST_BYTES }) {
     this.address = address;
+    this.#room = room;
     this.login = login;
     this.#options = options;
     this.#giveUpAt = Date.now() + (options.patience ?? 60_000);
@@ -102,12 +119,20 @@ export class Device {
     const tries = (BACKOFF ** ((options.retries ?? 1) + 1) - 1) / (BACKOFF - 1);
     this.#longest = (options.timeout ?? 2000) * tries * (login.kind === 'v3' ? 3 : 1) + 250;
     this.#rows = login.kind === 'community' && login.version === 'v1' ? 1 : MOST_ROWS; // version 1 can only step one at a time
-    this.#session = open(address, login, options);
+    this.#session = open(address, login, options, (bytes) => this.#hasRoomFor(bytes));
     this.#session.on('error', () => { /* a reply that made no sense: the question times out instead */ });
   }
 
-  /** True when there is no point asking for more: it took too long, or it stopped answering. */
-  get done(): boolean { return this.lost || this.#closed || Date.now() > this.#giveUpAt; }
+  /** It sent more than any switch has to say, so we stopped listening. */
+  get tooMuch(): boolean { return this.#room.left < 0; }
+  /** True when there is no point asking for more: it took too long, stopped answering, or said too much. */
+  get done(): boolean { return this.lost || this.tooMuch || this.#closed || Date.now() > this.#giveUpAt; }
+
+  #hasRoomFor(bytes: number): boolean {
+    this.#room.left -= bytes;
+    if (this.tooMuch) for (const giveUp of this.#waiting) giveUp(new SnmpProblem('flood'));
+    return !this.tooMuch;
+  }
 
   close(): void {
     if (this.#closed) return;
@@ -119,8 +144,8 @@ export class Device {
   /** The same device seen from inside one VLAN. Cisco keeps a separate table of learned addresses for each. */
   inVlan(vlan: number): Device {
     const patience = Math.max(0, this.#giveUpAt - Date.now());
-    if (this.login.kind === 'v3') return new Device(this.address, this.login, { ...this.#options, patience, context: `vlan-${vlan}` });
-    return new Device(this.address, { ...this.login, community: `${this.login.community}@${vlan}` }, { ...this.#options, patience });
+    if (this.login.kind === 'v3') return new Device(this.address, this.login, { ...this.#options, patience, context: `vlan-${vlan}` }, this.#room);
+    return new Device(this.address, { ...this.login, community: `${this.login.community}@${vlan}` }, { ...this.#options, patience }, this.#room);
   }
 
   /** Reads single values. Ones the device doesn't have are left out. */
@@ -146,7 +171,7 @@ export class Device {
     if (this.#rows > 1) {
       try {
         const [list = []] = await this.#ask<Varbind[][]>((done) => this.#session.getBulk([oid], 0, this.#rows, done));
-        return cells(list);
+        return cells(list.slice(0, this.#rows));
       } catch (e) {
         if (isTrouble(e, 'silent')) { await this.#stillThere(); checked = true; } else if (!isTrouble(e, 'failed')) throw e;
       }
@@ -174,8 +199,8 @@ export class Device {
 
   #ask<T>(send: (done: (error: Error | null, answer: T) => void) => void): Promise<T> {
     return new Promise((resolve, reject) => {
-      if (this.#closed) { reject(new SnmpProblem('stopped')); return; }
-      if (this.lost) { reject(new SnmpProblem('silent')); return; }
+      const over = this.#closed ? 'stopped' : this.tooMuch ? 'flood' : this.lost ? 'silent' : null;
+      if (over) { reject(new SnmpProblem(over)); return; }
       const settle = (): void => { clearTimeout(timer); this.#waiting.delete(giveUp); };
       const giveUp = (problem: SnmpProblem): void => { settle(); reject(problem); };
       // A hostile reply can make net-snmp forget the question, and then its own timer never goes off.
@@ -201,7 +226,7 @@ export const isTrouble = (e: unknown, trouble: Trouble): boolean => e instanceof
 
 const cells = (list: Varbind[]): Cell[] => {
   const { NoSuchObject, NoSuchInstance, EndOfMibView } = snmp.ObjectType;
-  const end = list.findIndex((v) => v.type === EndOfMibView || v.type === NoSuchObject || v.type === NoSuchInstance);
+  const end = list.findIndex((v) => v.type === EndOfMibView || v.type === NoSuchObject || v.type === NoSuchInstance || v.oid.length > LONGEST_OID);
   return (end < 0 ? list : list.slice(0, end)).map((v) => ({ oid: v.oid, value: plain(v) }));
 };
 

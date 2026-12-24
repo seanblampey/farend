@@ -116,6 +116,38 @@ describe('devices that misbehave', () => {
   });
 });
 
+describe('devices that send far too much', () => {
+  it('keeps the start of a long value, and none of the packet it came in', async () => {
+    const ABOUT = '1.3.6.1.2.1.1.1.0';
+    const sim = await start({ mib: { ...table.mib, [ABOUT]: Buffer.alloc(40_000, 65), [`${TABLE}.1`]: Buffer.alloc(40_000, 66) } }, { quirks: { rows: 1 } });
+    const [one, rows] = await ask(sim, V2C, async (d) => [(await d.get([ABOUT])).get(ABOUT), await walk(d, TABLE)] as const);
+    for (const [value, letter] of [[one, 'A'], [rows.get('1'), 'B']] as const) {
+      expect(value).toBeInstanceOf(Buffer);
+      const { length, buffer } = value as Buffer;
+      expect(length).toBeGreaterThan(1024);
+      expect(Math.max(length, buffer.byteLength)).toBeLessThanOrEqual(Math.max(Buffer.poolSize, 4096));
+      expect((value as Buffer).toString()).toBe(letter.repeat(length));
+    }
+    expect(rows.size).toBe(60);
+  });
+  it('ends at a row with a longer address than there can be', async () => {
+    const sim = await start({ mib: { [`${TABLE}.1`]: 'Port 1', [`${TABLE}.2.${'111.'.repeat(5000)}1`]: 'Port 2', [`${TABLE}.3`]: 'Port 3' } });
+    expect([...(await ask(sim, V2C, (d) => walk(d, TABLE))).keys()]).toEqual(['1']);
+  });
+  it.each([V1, V2C])('stops listening to one with more to say than the biggest switch ($version)', async (login) => {
+    const sim = await start({ mib: Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`${TABLE}.${i + 1}`, Buffer.alloc(40_000, 65)])) }, { quirks: { rows: 1 } });
+    const [rows, done, tooMuch, after] = await ask(sim, login, async (d) => {
+      const got = (await walk(d, TABLE)).size;
+      const before = sim.asked.length;
+      await walk(d, `${TABLE}.900`);
+      return [got, d.done, d.tooMuch, sim.asked.length - before];
+    });
+    expect(rows).toBeGreaterThan(100);
+    expect(rows).toBeLessThan(700); // 28 MB
+    expect([done, tooMuch, after]).toEqual([true, true, 0]);
+  });
+});
+
 describe('version 3', () => {
   const user = (auth: 'none' | 'md5' | 'sha' | 'sha256' | 'sha512', priv: 'none' | 'des' | 'aes' | 'aes256' | 'aes256-blumenthal' = 'none'): Extract<Login, { kind: 'v3' }> =>
     ({ kind: 'v3', user: 'monitor', auth, authKey: auth === 'none' ? '' : 'sample-auth-key', priv, privKey: priv === 'none' ? '' : 'sample-priv-key' });

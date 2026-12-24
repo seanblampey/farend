@@ -111,12 +111,16 @@ async function readCdp(device: Device): Promise<Heard[]> {
 
 const tidyJoin = (a: string, b: string): string => [a, b].filter(Boolean).join(', ').slice(0, 400);
 
+/** Nobody announces themselves this many times on one port, so there is no need to compare them all to know it is a crowd. */
+const CROWD = 64;
+
 /**
  * The one device at the far end of a port, when the announcements agree there is only one. Announcements are meant to stop
  * at the first switch. Hearing several devices on one port means something cheap in between is passing them along, so none
  * of them is on the end of this cable. A desk phone with a computer plugged in behind it is the exception.
  */
 export function onlyNeighbour(heard: Heard[]): Heard | null {
+  if (heard.length > CROWD) return null;
   const groups: Heard[][] = [];
   for (const h of heard) {
     const mine = groups.find((g) => g.some((x) => sameDevice(x.neighbour, h.neighbour)));
@@ -135,10 +139,11 @@ export function onlyNeighbour(heard: Heard[]): Heard | null {
 export function usualMac(macs: string[]): (who: Pick<Neighbour, 'mac' | 'ip'>) => string {
   const NEAR = 64; // a big switch has one for every port
   const number = (x: string): number => Number.parseInt(x.replaceAll(':', ''), 16);
-  const heard = new Set(macs);
-  const blocks = Map.groupBy(macs, (x) => Math.floor(number(x) / NEAR)); // so only the ones close by have to be looked at
+  let index: { heard: Set<string>; blocks: Map<number, string[]> } | undefined; // so only the ones close by have to be looked at
   return ({ mac, ip }) => {
-    if (!mac || ip || heard.has(mac)) return mac;
+    if (!mac || ip) return mac;
+    const { heard, blocks } = index ??= { heard: new Set(macs), blocks: Map.groupBy(macs, (x) => Math.floor(number(x) / NEAR)) };
+    if (heard.has(mac)) return mac;
     const block = Math.floor(number(mac) / NEAR);
     const near = [block - 1, block, block + 1].flatMap((b) => blocks.get(b) ?? []).filter((x) => Math.abs(number(x) - number(mac)) <= NEAR);
     return near.length === 1 ? near[0] : mac;

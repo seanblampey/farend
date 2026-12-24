@@ -102,7 +102,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch); padding: 6px 10px; border: 0; border-radius: 5px; background: none;
   color: var(--ink); text-align: left; text-decoration: none; font-weight: 500; cursor: pointer;
 }
-.item:hover, .item:focus-visible { background: color-mix(in srgb, var(--ink) 9%, transparent); outline: none; }
+.item:hover, .item:focus-visible { background: color-mix(in srgb, var(--ink) 9%, transparent); outline: none; --ink-3: var(--ink-2); }
 .item:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
 .item:disabled { color: var(--ink-3); cursor: not-allowed; background: none; }
 .item svg { color: var(--ink-3); }
@@ -244,8 +244,9 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
 .table [data-number] { text-align: right; }
 .table tr[data-click] { cursor: pointer; }
 .table tr[data-click]:hover > * { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.table tr[data-on] > * { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
-.table tr[data-on]:hover > * { background: color-mix(in srgb, var(--jacket) 32%, transparent); }
+.table tr[data-on] { --ink-2: var(--ink); --ink-3: var(--ink); }
+.table tr[data-on] > * { background: var(--chosen); }
+.table tr[data-on]:hover > * { background: var(--chosen-over); }
 .sort { display: inline-flex; align-items: center; gap: 4px; margin: -6px; padding: 6px; border: 0; background: none; font-weight: inherit; border-radius: 4px; }
 .sort svg { opacity: 0; }
 .sort:hover { color: var(--ink); }
@@ -259,7 +260,7 @@ dialog > .toasts.toasts.toasts { bottom: max(var(--s5), env(safe-area-inset-bott
   .table tbody :is(a, button, input, select) { scroll-margin-top: var(--s2); }
   .table tbody tr { display: flex; flex-wrap: wrap; gap: 2px var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
   .table tbody tr[data-click]:hover > * { background: none; }
-  .table tbody tr[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+  .table tbody tr[data-on] { background: var(--chosen); }
   .table tbody tr[data-on] > * { background: none; }
   .table tbody tr > :nth-child(n) { padding: 0; border: 0; text-align: left; }
   .table tbody th { flex: 1 0 100%; font-size: var(--t-body); }

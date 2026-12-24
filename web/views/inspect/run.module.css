@@ -4,8 +4,8 @@
 }
 .stop { position: relative; z-index: 1; }
 .stop > button, .stop > div { min-height: max(40px, var(--touch)); padding-block: 4px; }
-.stop > button:hover, .lead > button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-.stop[data-on] > button, .lead[data-on] > button { background: color-mix(in srgb, var(--jacket) 26%, transparent); --ink-2: var(--ink); --ink-3: var(--ink); } /* paler words can’t be read on yellow in the dark */
+.stop > button:hover, .lead > button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); --ink-3: var(--ink-2); }
+.stop[data-on] > button, .lead[data-on] > button { background: var(--chosen); --ink-2: var(--ink); --ink-3: var(--ink); }
 .mark { display: grid; place-items: center; width: var(--col); color: var(--ink-2); }
 .words { display: grid; min-width: 0; }
 .name { font-weight: 600; line-height: 1.35; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }

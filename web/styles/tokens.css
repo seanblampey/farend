@@ -18,6 +18,9 @@
   --jacket: #ffc61a;
   --jacket-down: #f0b400;
   --on-jacket: #1a2123;
+  /* behind the row whose card is open, and that row under the pointer */
+  --chosen: color-mix(in srgb, var(--jacket) 26%, transparent);
+  --chosen-over: color-mix(in srgb, var(--jacket) 32%, transparent);
 
   /* states: words, then the lights themselves */
   --good: #146b36;
@@ -140,6 +143,9 @@
   --led-slow: #ff9a3a;
   --led-bad: #ff5a4d;
   --led-off: #5b6866;
+  /* less yellow, so red words can still be read on it */
+  --chosen: color-mix(in srgb, var(--jacket) 20%, transparent);
+  --chosen-over: color-mix(in srgb, var(--jacket) 22%, transparent);
 
   --tape: #eef2f0;
   --tape-edge: #eef2f0;

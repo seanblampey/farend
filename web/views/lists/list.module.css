@@ -45,9 +45,9 @@ header:has(+ .intro) { align-items: center; }
 .row > th > button { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: calc(100% + 12px); height: 30px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 4px; background: none; font-weight: inherit; text-align: left; }
 .row > th svg { color: var(--ink-3); }
 .row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.row[data-picked] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.row[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
-.row[data-on]:hover { background: color-mix(in srgb, var(--jacket) 32%, transparent); }
+.row[data-picked] { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.row[data-on] { background: var(--chosen); --ink-2: var(--ink); --ink-3: var(--ink); }
+.row[data-on]:hover { background: var(--chosen-over); }
 
 .table tr > .box { padding: 0; }
 .tick, .box label { display: grid; place-items: center; width: 40px; height: 100%; cursor: pointer; }
@@ -61,8 +61,8 @@ header:has(+ .intro) { align-items: center; }
 .block > button:focus-visible { outline-offset: -3px; border-radius: 6px; }
 .block .tick { width: 48px; margin-right: -12px; }
 .block .tick input { width: 20px; height: 20px; }
-.block[data-picked] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.block[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+.block[data-picked] { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.block[data-on] { background: var(--chosen); --ink-2: var(--ink); --ink-3: var(--ink); }
 /* While choosing on the smallest phones the name needs the room, so only the light is left of 'On the network'. */
 @container list (max-width: 370px) { .block:has(.tick) .lineTop .lineEnd > * { font-size: 0; } }
 .lines { display: grid; gap: 1px; min-width: 0; font-size: var(--t-small); color: var(--ink-2); }

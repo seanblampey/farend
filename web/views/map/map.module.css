@@ -36,7 +36,7 @@
 .find ul { display: grid; gap: 1px; margin-top: 6px; }
 .match { display: flex; align-items: center; gap: 10px; min-height: var(--touch); padding: 5px 10px; border-radius: 5px; cursor: pointer; }
 .match svg { color: var(--ink-3); }
-.match[aria-selected='true'] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.match[aria-selected='true'] { background: color-mix(in srgb, var(--ink) 9%, transparent); --ink-3: var(--ink-2); }
 .matchName { flex: none; max-width: 62%; font-weight: 540; }
 .match > :last-child { margin-left: auto; color: var(--ink-3); font-size: var(--t-small); }
 .findWords:not(:empty) { padding: 8px 10px 6px; color: var(--ink-2); font-size: var(--t-small); }

@@ -9,7 +9,7 @@
 .search { display: grid; gap: var(--s2); align-content: start; }
 .results { display: grid; margin-inline: -10px; }
 .result { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: max(44px, var(--touch)); padding: 5px 10px; border-radius: var(--r-control); cursor: pointer; }
-.result[aria-selected='true'] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.result[aria-selected='true'] { background: color-mix(in srgb, var(--ink) 9%, transparent); --ink-3: var(--ink-2); }
 .resultIcon { display: grid; place-items: center; color: var(--ink-3); }
 .resultWords { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; line-height: 1.35; }
 .resultTitle { font-weight: 580; overflow-wrap: anywhere; }

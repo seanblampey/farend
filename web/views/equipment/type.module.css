@@ -30,7 +30,7 @@
 .group + .group { margin-top: var(--s4); }
 .group > h3 { display: block; margin-bottom: 4px; color: var(--ink-3); font-size: var(--t-small); font-weight: 560; }
 .line { align-items: center; row-gap: 5px; min-height: max(48px, var(--touch)); padding: 7px 10px; border: 0; border-radius: var(--r-control); background: none; text-align: left; }
-.line[data-on] { background: color-mix(in srgb, var(--jacket) 26%, transparent); }
+.line[data-on] { background: var(--chosen); --ink-2: var(--ink); --ink-3: var(--ink); }
 .lineText { display: grid; line-height: 1.35; }
 .lineText > :first-child { font-weight: 580; }
 .lineText > :nth-child(2) { font-size: var(--t-small); }

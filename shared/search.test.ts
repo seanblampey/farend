@@ -4,6 +4,7 @@ import { demoLive } from './demo/live.ts';
 import { demoSite } from './demo/site.ts';
 import { allTheSame } from './live/heavy.ts';
 import { dice, muddle } from './live/muddle.ts';
+import { host } from './live/test-kit.ts';
 import { emptyLive, tidyMac } from './make.ts';
 import { DevicePatch, Ip, type Device, type Host, type Site, type SiteLive } from './schema.ts';
 import { searchSite, searchSites } from './search.ts';
@@ -215,5 +216,18 @@ describe('a question with a great many answers', () => {
     const sockets = searchSite(site, null, 'box a 1', 1e6).map((h) => `${h.id}.${h.portId}`);
     expect(sockets).toHaveLength(2304);
     expect([sockets[0], sockets[95], sockets[96], sockets[2303]]).toEqual(['d0.g0-1', 'd0.g0-96', 'd0.g1-1', 'd0.g23-96']);
+  });
+});
+
+describe('a network where everything has a great many long names', () => {
+  it('is looked through quickly, and everything can still be found by its first name', () => {
+    // Each of these signs unfolds into 18 letters.
+    const names = Array.from({ length: 32 }, (_, i) => ({ source: 'mdns' as const, name: `${i}${'\ufdfa'.repeat(190)}` }));
+    const hosts = Array.from({ length: 1500 }, (_, i) => host({ key: `h${i}`, name: `thing-${i}`, names: [...names.slice(1), { source: 'dns', name: `also-${i}` }] }));
+    const live: SiteLive = { ...emptyLive(sample.id), hosts };
+    const start = performance.now();
+    expect(searchSite(sample, live, 'thing 1499').map((h) => h.id)).toEqual(['h1499']);
+    expect(performance.now() - start).toBeLessThan(2500);
+    expect(searchSite(sample, live, 'also 7')[0].id).toBe('h7');
   });
 });

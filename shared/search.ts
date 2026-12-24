@@ -3,12 +3,13 @@
 import { portsOf, type PortInfo } from './faceplate.ts';
 import { portLight } from './light.ts';
 import { hostTitle, mainIp, modelWords, plainIp } from './live/names.ts';
+import { once } from './live/remember.ts';
 import { bareJack, matchHosts } from './live.ts';
 import { describeEnd, isPanel, lookup, templateOf, whereIs } from './lookup.ts';
 import { tidyMac } from './make.ts';
-import type { Cable, Device, Rack, SearchHit, Site, SiteLive, Template } from './schema.ts';
+import type { Cable, Device, Host, Rack, SearchHit, Site, SiteLive, Template } from './schema.ts';
 import { farEnd, networkMap, wholeRun, type Run } from './trace.ts';
-import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, takesPower } from './words.ts';
+import { CABLE_KINDS, DEVICE_KINDS, PORT_KINDS, RACK_KINDS, capital, count, isUsualJacket, jacketName, takesPower, unfold } from './words.ts';
 
 /* ------------------------------------------------------------------ addresses */
 
@@ -59,7 +60,7 @@ function addressIn(typed: string): string {
 /* ------------------------------------------------------------------ words */
 
 /** The same thing however it is typed: 'Manager’s PC' is 'managers pc', 'A-017' is 'a 17' and 'SFP+ 1' is 'sfp 1'. */
-const plain = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[\p{M}'’‘`]/gu, '')
+const plain = (s: string): string => unfold(s).toLowerCase().replace(/[\p{M}'’‘`]/gu, '')
   .replace(/\p{L}(?=\p{N})|\p{N}(?=\p{L})/gu, '$& ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   .replace(/\b0+(?=\d)/g, '').replace(/\bfiber/g, 'fibre').replace(/\bwi fi\b/g, 'wifi');
 const isNumber = (s: string | undefined): boolean => !!s && /^\d+$/.test(s);
@@ -162,11 +163,13 @@ type Sockets = Map<string, Set<Socket>>;
 type Gear = { device: Device; name: string; about: string; sockets: Sockets; order: number };
 type Index = { docs: Doc[]; gear: Gear[]; words: Set<string> | null };
 
-const field = (worth: Worth, raw: string, why: string | null = null): Field => ({ worth, text: ` ${plain(raw)} `, why, long: worth === 'note' ? raw : '' });
+const saying = (worth: Worth, text: string, why: string | null = null): Field => ({ worth, text: ` ${text} `, why, long: '' });
+const field = (worth: Worth, raw: string, why: string | null = null): Field => ({ ...saying(worth, plain(raw), why), long: worth === 'note' ? raw : '' });
+const spelt = (ip: string): Doc['ips'][number] => ({ ip, short: tidyIp(ip) || ip.toLowerCase(), long: plainIp(ip) });
 
-function doc(type: Doc['type'], id: string, title: string, detail: Detail, fields: Field[], more: { portId?: string; ips?: string[]; macs?: string[] } = {}): Doc {
+function doc(type: Doc['type'], id: string, title: string, detail: Detail, fields: Field[], more: { portId?: string; ips?: Doc['ips']; macs?: string[] } = {}): Doc {
   const used = fields.filter((f) => f.text.trim());
-  return { type, id, portId: more.portId ?? '', title, detail, fields: used, ips: (more.ips ?? []).map((ip) => ({ ip, short: tidyIp(ip) || ip.toLowerCase(), long: plainIp(ip) })), macs: (more.macs ?? []).filter(Boolean), everything: used.map((f) => f.text).join(''), order: 0 };
+  return { type, id, portId: more.portId ?? '', title, detail, fields: used, ips: more.ips ?? [], macs: (more.macs ?? []).filter(Boolean), everything: used.map((f) => f.text).join(''), order: 0 };
 }
 
 /** So that 'flagged' finds everything that is, along with the reason somebody gave. */
@@ -185,7 +188,7 @@ function deviceDoc(site: Site, d: Device): Doc {
     field('name', d.name), field('code', d.hostname, `Hostname ${d.hostname}`), field('code', d.serial, `Serial number ${d.serial}`), field('code', d.asset, `Asset tag ${d.asset}`),
     field('about', whereIs(site, d)), field('about', kind, kind), field('about', model, model),
     field('note', room, 'In '), ...flagFields(d), field('note', d.notes, 'Note: '),
-  ], { ips: d.ip ? [d.ip] : [], macs: [d.mac] });
+  ], { ips: d.ip ? [spelt(d.ip)] : [], macs: [d.mac] });
 }
 
 function rackDoc(site: Site, r: Rack): Doc {
@@ -273,18 +276,25 @@ const notedPorts = (site: Site, d: Device): Doc[] => Object.entries(d.ports).map
   ], { portId });
 });
 
+/** What the network calls something, as it is and as it is looked for. The record changes far more often than the network does, so this is kept. */
+const goesBy = once((h: Host) => ({ ips: h.ips.map(spelt), names: [...new Set([h.name, ...h.names.map((n) => n.name)])].map((said) => ({ said, text: plain(said) })) }));
+/** Enough for the names of everything there is room for, several times over. Past this only the first name of each thing counts. */
+const MOST_LETTERS = 2_000_000;
+
 function hostDocs(site: Site, live: SiteLive): Doc[] {
   const recorded = matchHosts(site, live).device;
   const hidden = new Set(live.hidden);
+  let room = MOST_LETTERS;
   return live.hosts.map((h) => {
     const d = lookup(site).device.get(recorded.get(h.key) ?? '');
     const kind = DEVICE_KINDS[h.kind].one;
-    const names = [...new Set([h.name, ...h.names.map((n) => n.name)])];
-    const known = { ips: h.ips, macs: [h.mac] };
+    for (const n of h.names) room -= n.name.length;
+    const { ips, names } = goesBy(room < 0 ? { ...h, names: [] } : h);
+    const known = { ips, macs: [h.mac] };
     const model = modelWords(h.maker, h.model);
     // Already in the record: lead there, even when the network knows it by another name or address.
     if (d) return doc('device', d.id, d.name, () => whereIs(site, d), [
-      ...names.map((n) => field('code', n, `Called ${n} on the network`)), field('about', model || h.maker, model ? `Seen on the network as ${model}` : `Made by ${h.maker}`),
+      ...names.map(({ said, text }) => saying('code', text, `Called ${said} on the network`)), field('about', model || h.maker, model ? `Seen on the network as ${model}` : `Made by ${h.maker}`),
     ], known);
     const title = hostTitle(h);
     const address = mainIp(h) || h.mac;
@@ -293,7 +303,7 @@ function hostDocs(site: Site, live: SiteLive): Doc[] {
       title.includes(h.maker) ? '' : `made by ${h.maker}`, hidden.has(h.key) ? 'hidden by someone' : '',
     ].filter(Boolean).join(', ');
     return doc('host', h.key, title, () => detail, [
-      field('name', h.name), ...names.slice(1).map((n) => field('code', n, `Also called ${n}`)), field('about', `${kind} ${h.maker} ${h.model} ${h.system}`),
+      saying('name', names[0].text), ...names.slice(1).map(({ said, text }) => saying('code', text, `Also called ${said}`)), field('about', `${kind} ${h.maker} ${h.model} ${h.system}`),
     ], known);
   });
 }

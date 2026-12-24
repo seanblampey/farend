@@ -5,12 +5,20 @@ import { covering } from './targets.ts';
 
 const KEEP_PASSERS_BY = 14 * 24 * 60 * 60 * 1000;
 const MOST_IPS = 64; // the most the data shape allows
+/** Real networks have two or three addresses to a device. Past this many, only the first few of each are kept, because they are compared again and again. */
+const MOST_ADDRESSES = 100_000;
+const FEW = 4;
 /** The most that is kept about one site. A place with 5,000 devices and 300 switches that hear them all needs about 35 million characters. */
 const MOST_HOSTS = 20_000;
 const MOST_TEXT = 48_000_000; // once it is written out, with what the switches among them said
 const isSix = (ip: string): boolean => ip.includes(':');
 /** An address that can be asked for by number, unlike the ones gear makes up when nobody gives it one. */
 const isEveryday = (ip: string): boolean => !isSix(ip) && !ip.startsWith('169.254.');
+
+function withFewer(hosts: Host[]): Host[] {
+  let room = MOST_ADDRESSES;
+  return hosts.map((h) => { room -= h.ips.length; return room >= 0 || h.ips.length <= FEW ? h : { ...h, ips: h.ips.slice(0, FEW) }; });
+}
 
 /** Puts the hosts in a report beside the ones we knew. The same thing can have been known by its IP address alone, or be seen that way now. */
 function pairUp(live: SiteLive, report: ScanReport): { known: Map<string, Host>; seen: Map<string, Host[]>; renamed: Map<string, string> } {
@@ -80,7 +88,8 @@ function whoStays(hosts: Host[], seen: Map<string, Host[]>, switches: SwitchView
 }
 
 /** Folds a finished scan into what we already knew: keeps first-seen dates, marks the silent as offline. */
-export function mergeScan(live: SiteLive, report: ScanReport): SiteLive {
+export function mergeScan(live: SiteLive, said: ScanReport): SiteLive {
+  const report = { ...said, hosts: withFewer(said.hosts) };
   const { hosts: _h, switches: _s, links: _l, ...lastScan } = report;
   const { known, seen, renamed } = pairUp(live, report);
   const covered = covering(report.vantage.targets);
@@ -117,7 +126,7 @@ export function mergeScan(live: SiteLive, report: ScanReport): SiteLive {
   const here = whoStays(found, seen, switches, links);
 
   return {
-    ...live, hosts: found.filter((h) => here.has(h.key)), lastScan,
+    ...live, hosts: withFewer(found.filter((h) => here.has(h.key))), lastScan,
     switches: switches.filter((v) => here.has(v.hostKey)),
     links: links.filter((k) => here.has(k.switchKey) && here.has(k.hostKey)),
     hidden: [...new Set(live.hidden.map(key))],

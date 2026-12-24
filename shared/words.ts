@@ -154,8 +154,14 @@ export function listOf(items: string[], max = 3): string {
   return `${shown.join(', ')} and ${last}`;
 }
 
+/**
+ * Takes letters apart, so that é is an e with a mark on it. One sign can stand for a whole sentence, so this stops at three times the length, and
+ * a little: nothing people write comes to more.
+ */
+export const unfold = (s: string): string => s.normalize('NFKD').slice(0, 3 * s.length + 20);
+
 /** 'Saltbush Brewing' with '-cables.csv' makes 'saltbush-brewing-cables.csv'. Plain letters and numbers only, so any computer can keep it. */
 export function fileName(name: string, end: string, otherwise = 'site'): string {
-  const plain = name.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '');
+  const plain = unfold(name).replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '');
   return `${plain || otherwise}${end}`;
 }

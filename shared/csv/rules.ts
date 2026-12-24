@@ -1,5 +1,6 @@
 // The few rules that writing a sheet and reading one back have to agree on.
 import type { DeviceKind } from '../schema.ts';
+import { unfold } from '../words.ts';
 
 /**
  * Cells a spreadsheet could run as a formula. An apostrophe in front makes them plain text, and comes off again on the way in.
@@ -22,7 +23,7 @@ export function remembering<T>(work: () => T): T {
 export function key(s: string): string {
   const known = memory?.get(s);
   if (known !== undefined) return known;
-  const plain = s.normalize('NFKD').toLowerCase().replace(/[\p{M}'’‘`]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const plain = unfold(s).toLowerCase().replace(/[\p{M}'’‘`]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
     .replace(/(?<=\D) | (?=\D)/g, '').replace(/(?<!\d)0+(?=\d)/g, '');
   memory?.set(s, plain);
   return plain;

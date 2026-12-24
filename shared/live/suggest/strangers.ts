@@ -7,7 +7,6 @@ import { DEVICE_KINDS } from '../../words.ts';
 import { deviceNames, hasIp, hostNames, plainIp } from '../names.ts';
 import { seenThrough, sightOn } from '../network.ts';
 import { isPast, recordedFarEnd } from '../paths.ts';
-import { once } from '../remember.ts';
 import type { Facts, Place } from './facts.ts';
 
 export type Stranger =
@@ -55,25 +54,22 @@ export function provenPlace(f: Facts, h: Host): Place | null {
   return only && !more.length ? only : null;
 }
 
-const namesOfDevice = once(deviceNames);
-const namesOfHost = once(hostNames);
-
 /** By host key, for everything online that is neither recorded nor hidden. */
 export function findStrangers(f: Omit<Facts, 'strangers'>): Map<string, Stranger> {
   const unknown = f.live.hosts.filter((h) => h.online && !f.isHidden(h) && !f.deviceOf(h));
-  const theirs = new Set(unknown.flatMap((h) => [...namesOfHost(h)]));
+  const theirs = new Set(unknown.flatMap((h) => [...hostNames(h)]));
   const byName = new Map<string, Device | null>(); // null when several share it
-  const goesBy = (d: Device, names: Set<string>): void => { for (const name of names) if (theirs.has(name)) byName.set(name, byName.has(name) && byName.get(name) !== d ? null : d); };
+  const goesBy = (d: Device, names: ReadonlySet<string>): void => { for (const name of names) if (theirs.has(name)) byName.set(name, byName.has(name) && byName.get(name) !== d ? null : d); };
   if (theirs.size) for (const d of f.site.devices) {
     const h = f.hostOf(d.id);
-    goesBy(d, namesOfDevice(d));
-    if (h) goesBy(d, namesOfHost(h));
+    goesBy(d, deviceNames(d));
+    if (h) goesBy(d, hostNames(h));
   }
   return new Map(unknown.map((h) => [h.key, whoIs(f as Facts, h, byName)]));
 }
 
 function whoIs(f: Facts, h: Host, byName: Map<string, Device | null>): Stranger {
-  const namesake = [...namesOfHost(h)].map((n) => byName.get(n)).find((d) => d);
+  const namesake = [...hostNames(h)].map((n) => byName.get(n)).find((d) => d);
   const known = namesake && f.hostOf(namesake.id);
   if (namesake && known && !known.online) {
     const tookOver = hasIp(h, plainIp(namesake.ip)) && tidyMac(h.mac) !== '' && !h.privateMac;

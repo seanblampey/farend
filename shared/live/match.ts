@@ -2,8 +2,8 @@
 import { lookup } from '../lookup.ts';
 import { tidyMac } from '../make.ts';
 import type { Device, DeviceKind, Host, Site, SiteLive } from '../schema.ts';
-import { deviceNames, hasIp, hostNames, plainIp, shareName } from './names.ts';
-import { remember } from './remember.ts';
+import { deviceNames, hasIp, hostNames, plainIp, plainIps, shareName } from './names.ts';
+import { once, remember } from './remember.ts';
 import type { DeviceLive, HostMatch } from './types.ts';
 
 /** Nothing on a network answers for these, so a shared name could only be a coincidence. */
@@ -18,9 +18,14 @@ function isSomeoneElse(d: Device, h: Host): boolean {
   return recorded !== '' && seen !== '' && recorded !== seen;
 }
 
-/** Breaks ties when several devices and hosts share an address. */
-const closeness = (d: Device, h: Host): number =>
-  (h.online ? 8 : 0) + (hasIp(h, plainIp(d.ip)) ? 4 : 0) + (shareName(deviceNames(d), hostNames(h)) ? 2 : 0) + (h.kind === d.kind ? 1 : 0);
+/** Breaks ties when several devices and hosts share an address. `ip` is the device's own. */
+const closeness = (d: Device, ip: string, h: Host): number =>
+  (h.online ? 8 : 0) + (hasIp(h, ip) ? 4 : 0) + (shareName(deviceNames(d), hostNames(h)) ? 2 : 0) + (h.kind === d.kind ? 1 : 0);
+
+const lastSeen = once((h: Host): number => Date.parse(h.lastSeen));
+/** An address gets lent out again and again, but only the latest to have it could have it now. */
+const MOST_OWNERS = 200;
+const latest = (hosts: Host[]): Host[] => (hosts.length <= MOST_OWNERS ? hosts : [...hosts].sort((a, b) => Number(b.online) - Number(a.online) || lastSeen(b) - lastSeen(a)).slice(0, MOST_OWNERS));
 
 function groupBy<T>(items: T[], keysOf: (item: T) => Iterable<string>): Map<string, T[]> {
   const groups = new Map<string, T[]>();
@@ -41,13 +46,14 @@ export const matchHosts = remember((site: Site, live: SiteLive): HostMatch => {
 
   const pairThoseSharing = (devices: Map<string, Device[]>, hosts: Map<string, Host[]>, allowed: (d: Device, h: Host) => boolean): void => {
     for (const [key, ds] of devices) {
-      const options = ds.flatMap((d) => (hosts.get(key) ?? []).filter((h) => allowed(d, h)).map((h) => ({ d, h })));
-      const best = options.length < 2 ? options : options.map((o) => ({ ...o, close: closeness(o.d, o.h) })).sort((a, b) => b.close - a.close || Date.parse(b.h.lastSeen) - Date.parse(a.h.lastSeen));
+      const owners = latest(hosts.get(key) ?? []);
+      const options = owners.length ? ds.flatMap((d) => { const ip = plainIp(d.ip); return owners.filter((h) => allowed(d, h)).map((h) => ({ d, h, ip })); }) : [];
+      const best = options.length < 2 ? options : options.map((o) => ({ ...o, close: closeness(o.d, o.ip, o.h) })).sort((a, b) => b.close - a.close || lastSeen(b.h) - lastSeen(a.h));
       for (const { d, h } of best) if (!m.host.has(d.id) && !m.device.has(h.key)) pair(d, h);
     }
   };
   pairThoseSharing(groupBy(site.devices, (d) => [tidyMac(d.mac)]), groupBy(live.hosts, (h) => [tidyMac(h.mac)]), () => true);
-  pairThoseSharing(groupBy(site.devices, (d) => [plainIp(d.ip)]), groupBy(live.hosts, (h) => h.ips.map(plainIp)), (d, h) => !isSomeoneElse(d, h));
+  pairThoseSharing(groupBy(site.devices, (d) => [plainIp(d.ip)]), groupBy(live.hosts, plainIps), (d, h) => !isSomeoneElse(d, h));
 
   // Names prove the least, so there has to be exactly one of each still looking for a partner.
   const called = groupBy(live.hosts, hostNames);

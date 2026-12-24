@@ -229,3 +229,14 @@ describe('folding a scan into what we knew', () => {
     }
   });
 });
+
+describe('a report with more addresses than any network has', () => {
+  it('keeps them all while there is room, and then the first few of each', () => {
+    const six = (n: number): string[] => Array.from({ length: 64 }, (_, i) => `2001:db8:${n.toString(16)}::${(i + 1).toString(16)}`);
+    const hosts = Array.from({ length: 4000 }, (_, n) => fresh({ key: `h${n}`, ips: six(n) }));
+    const first = mergeScan(live({}), report(hosts));
+    expect([first.hosts[0].ips.length, first.hosts[1000].ips.length, first.hosts[3999].ips]).toEqual([64, 64, six(3999).slice(0, 4)]);
+    const again = mergeScan(first, report(hosts.map((h) => ({ ...h, ips: h.ips.toReversed() })))); // or a second look could double them
+    expect(again.hosts.reduce((n, h) => n + h.ips.length, 0)).toBeLessThanOrEqual(100_000 + 4 * 4000);
+  });
+});

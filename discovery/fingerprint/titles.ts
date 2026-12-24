@@ -1,4 +1,5 @@
 // What the title of a device's own web page gives away: sometimes its name, sometimes its model, often neither.
+import { unfold } from '../../shared/words.ts';
 import { PAGES, WAY_IN } from './page-words.ts';
 import { tidyMaker } from './tidy.ts';
 
@@ -8,7 +9,7 @@ const NOTHING = /^((web ?)?(service|client|viewer|server|gui|ui)|home|main|start
 const WRONG = /^(error|redirect)/i;
 
 /** One way of writing it: 'Übersicht', 'ÜBERSICHT' and 'ubersicht' are the same word, and so are 'ログイン' and 'ﾛｸﾞｲﾝ'. */
-const plain = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replaceAll('ı', 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const plain = (text: string): string => unfold(text).replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replaceAll('ı', 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** The longest first, so that 'page' doesn't get in the way of 'page de connexion'. */
 const listed = (list: string): string[] => list.split(/[|\n]/).map((w) => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
 const runsOn = (word: string): boolean => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word);

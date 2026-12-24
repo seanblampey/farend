@@ -103,3 +103,23 @@ describe('names and addresses', () => {
     expect(hostnameOf(host({ name: '10.0.0.5' }))).toBe('');
   });
 });
+
+describe('a report as awkward as can be', () => {
+  it('finds out who is who just as quickly', () => {
+    // One sign that unfolds into 18 letters, over and over, in every name a device may have, and addresses that many of them claim.
+    const names = Array.from({ length: 32 }, (_, i) => ({ source: 'mdns' as const, name: `${i}${'\ufdfa'.repeat(198)}` }));
+    const ips = Array.from({ length: 64 }, (_, i) => `10.20.0.${i + 1}`);
+    const hosts = Array.from({ length: 300 }, (_, i) => host({ key: `h${i}`, ips, names, online: i > 5 }));
+    const devices = Array.from({ length: 200 }, (_, i) => device(`d${i}`, 'computer', { ip: ips[i % 8] }));
+    const from = performance.now();
+    expect(Object.keys(pairs(devices, hosts))).toHaveLength(200);
+    expect(performance.now() - from).toBeLessThan(1000); // it took a minute when every name was unfolded again for every pair
+  });
+
+  it('gives an address that has had many owners to the one that has it now', () => {
+    const had = (i: number, p: Partial<Host> = {}): Host => host({ key: `h${i}`, ips: ['10.20.0.50'], online: false, lastSeen: `2026-11-${String(1 + (i % 28)).padStart(2, '0')}T00:00:00.000Z`, ...p });
+    const many = Array.from({ length: 400 }, (_, i) => had(i));
+    expect(pairs([device('till', 'till', { ip: '10.20.0.50' })], [...many, had(400, { online: true }), had(401)])).toEqual({ till: 'h400' });
+    expect(pairs([device('till', 'till', { ip: '10.20.0.50' })], [...many, had(400, { lastSeen: '2026-12-01T00:00:00.000Z' }), had(401)])).toEqual({ till: 'h400' });
+  });
+});

@@ -9,13 +9,14 @@ import type { Events } from './events.ts';
 import type { Photos } from './photos.ts';
 import { Refusal, siteGone } from './problems.ts';
 
-const MOST_TEXT = 64_000_000;
+/** The biggest one there can be, in letters. Five thousand devices and twenty thousand cables with a few words on each take a third of this. */
+const MOST_TEXT = 32_000_000;
 const PAGE = 50;
 
 export type SiteStore = ReturnType<typeof createSites>;
 
 export function createSites({ db, events, photos, now }: { db: Db; events: Events; photos: Photos; now: () => number }) {
-  const cache = createCache<Site>(MOST_TEXT); // or the biggest one there can be would be read again for every list
+  const cache = createCache<Site>(2 * MOST_TEXT); // with less than the biggest one there can be, that would be read again for every list
   const iso = (): string => new Date(now()).toISOString();
 
   const get = (id: string): Site => {
@@ -37,7 +38,7 @@ export function createSites({ db, events, photos, now }: { db: Db; events: Event
   return {
     get,
     has: (id: string): boolean => db.get('SELECT 1 FROM sites WHERE id = ?', id) !== undefined,
-    all: (): Site[] => db.all<{ id: string }>('SELECT id FROM sites').map((r) => get(r.id)),
+    ids: (): string[] => db.all<{ id: string }>('SELECT id FROM sites').map((r) => r.id),
 
     /** Puts a whole new site in place. `also` runs in the same all-or-nothing step. */
     add(site: Site, who: string, text: string, also: () => void = () => {}): Site {

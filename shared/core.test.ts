@@ -3,10 +3,12 @@ import { demoSite } from './demo/site.ts';
 import { faceplate, portsOf } from './faceplate.ts';
 import { GENERIC } from './library/generic.ts';
 import { aboutDevice, describeEnd, freeSpace, lookup, templateOf, whereIs } from './lookup.ts';
-import { makeCable, makeDevice, makeRack, newId, placeEnd, portEnd, tidyMac } from './make.ts';
+import { fullType } from './live/heavy.ts';
+import { makeCable, makeDevice, makeRack, makeSite, newId, placeEnd, portEnd, tidyMac } from './make.ts';
 import { OpError, applyOps } from './ops.ts';
 import { describeOps } from './ops.words.ts';
 import { DevicePatch, Op, Site, Template } from './schema.ts';
+import { rebuildSite } from './starters.ts';
 import { dependsOn, dependsOnCable, farEnd, followFrom, networkMap, pathToInternet, wholeRun } from './trace.ts';
 
 const site = demoSite();
@@ -144,6 +146,28 @@ describe('changing a site', () => {
   });
   it('knows which units are free', () => {
     expect(freeSpace(site, 'rack-main')).toEqual([{ from: 18, to: 18 }, { from: 15, to: 15 }, { from: 5, to: 10 }]);
+  });
+});
+
+describe('as much as a site can hold', () => {
+  const box = (i: number): Op => ({ op: 'device.add', device: makeDevice({ id: `d${i}`, name: `Box ${i}`, kind: 'switch', templateId: 'full', place: { type: 'room', roomId: null, spot: '' } }) });
+  const boxes = (n: number): Op[] => Array.from({ length: n }, (_, i) => box(i));
+  const empty = makeSite({ id: 's', name: 'Full', templates: { full: fullType() } });
+
+  it('counts the ports on all its gear together, however few devices that is', () => {
+    const { site: full } = applyOps(empty, boxes(108)); // 2,304 each, so one more is too many
+    const message = 'All the gear in a site can have 250,000 ports at most. Split it into two sites.';
+    expect(() => applyOps(full, [box(108)])).toThrow(message);
+    expect(() => rebuildSite({ ...full, devices: [...full.devices, { ...full.devices[0], id: 'more' }] })).toThrow(message);
+    // A type that grows takes every device of that type with it.
+    const small = applyOps({ ...empty, templates: { full: { ...fullType(), groups: fullType().groups.slice(0, 1) } } }, boxes(200)).site;
+    expect(() => applyOps(small, [{ op: 'template.put', template: fullType() }])).toThrow(message);
+  });
+  it('counts the types of equipment it keeps', () => {
+    const types = (n: number): Op[] => Array.from({ length: n }, (_, i) => ({ op: 'template.put', template: fullType(`t${i}`) }));
+    const { site: full } = applyOps(empty, types(1999));
+    expect(() => applyOps(full, [{ op: 'template.put', template: fullType('more') }])).toThrow('A site can keep 2,000 types of equipment at most. Split it into two sites.');
+    expect(applyOps(full, [{ op: 'template.put', template: { ...fullType('t1'), model: 'Another' } }]).site.templates.t1.model).toBe('Another');
   });
 });
 

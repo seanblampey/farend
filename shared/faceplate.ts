@@ -187,6 +187,8 @@ export function faceplate(t: Template): Faceplate {
   return plate;
 }
 
+export const portCount = (t: Template): number => t.groups.reduce((n, g) => n + g.count, 0);
+
 export type PortInfo = { id: string; label: string; kind: PortKind; group: PortGroup; index: number };
 
 const portCache = new WeakMap<Template, Map<string, PortInfo>>();

@@ -1,7 +1,7 @@
 // Following cables: from a port to its far end, and from any device back to the internet.
 import type { PortInfo } from './faceplate.ts';
 import { endKey, isPanel, lookup, otherEnd, portInfo, portName, portsOf, templateOf, whichPort, type PortRef, type Side } from './lookup.ts';
-import type { Cable, Device, Site } from './schema.ts';
+import type { Cable, Site, Template } from './schema.ts';
 import { DEVICE_KINDS, isPowerPort } from './words.ts';
 
 export type Step =
@@ -124,18 +124,27 @@ export function isNetworkRun(site: Site, run: Run): boolean {
 /** Some makers print WAN on a port that can be used for anything. */
 const isForInternet = (p: PortInfo | undefined): boolean => !!p && (p.group.role === 'wan' || /wan|internet/i.test(p.label));
 
+/** By port, for each type of equipment. Worked out once, because it is asked for every cable. */
+const turns = new WeakMap<Template, Map<string, number>>();
 /**
  * Which port is a device's main way out when several lead there: the lowest of these. Ports made for the internet come first, then uplinks,
  * then the rest, each by the number printed on them, and USB comes last, where a 4G stick goes. So WAN 1 is the main one and WAN 2 the backup,
  * whichever was written down first, and it stays that way when a lead is taken out and put back.
  */
 function turn(site: Site, e: PortRef): number {
-  const p = portInfo(site, e.deviceId, e.portId);
-  if (!p) return Number.MAX_SAFE_INTEGER;
-  const sort = isForInternet(p) ? 0 : p.group.role === 'uplink' ? 1 : p.group.role === 'management' || p.kind === 'usb' ? 3 : 2;
-  const printed = Math.min(9999, Number(/\d+/.exec(p.label)?.[0] ?? 0));
-  const place = [...portsOf(templateOf(site, lookup(site).device.get(e.deviceId) as Device)).keys()].indexOf(e.portId);
-  return (sort * 1e4 + printed) * 1e4 + place;
+  const d = lookup(site).device.get(e.deviceId);
+  if (!d) return Number.MAX_SAFE_INTEGER;
+  const t = templateOf(site, d);
+  let all = turns.get(t);
+  if (!all) {
+    turns.set(t, all = new Map());
+    for (const p of portsOf(t).values()) {
+      const sort = isForInternet(p) ? 0 : p.group.role === 'uplink' ? 1 : p.group.role === 'management' || p.kind === 'usb' ? 3 : 2;
+      const printed = Math.min(9999, Number(/\d+/.exec(p.label)?.[0] ?? 0));
+      all.set(p.id, (sort * 1e4 + printed) * 1e4 + all.size);
+    }
+  }
+  return all.get(e.portId) ?? Number.MAX_SAFE_INTEGER;
 }
 
 export type Link = { id: string; a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string }; cables: string[]; panels: string[] };
@@ -168,6 +177,11 @@ export type NetworkMap = {
 
 const mapCache = new WeakMap<Site, NetworkMap>();
 
+function put<T>(lists: Map<string, T[]>, key: string, x: T): void {
+  const list = lists.get(key);
+  if (list) list.push(x); else lists.set(key, [x]);
+}
+
 export function networkMap(site: Site): NetworkMap {
   const hit = mapCache.get(site);
   if (hit) return hit;
@@ -181,7 +195,7 @@ export function networkMap(site: Site): NetworkMap {
       const run = followFrom(site, e);
       if (!isNetworkRun(site, run)) continue;
       if (run.end.type === 'internet') {
-        lines.set(e.deviceId, [...(lines.get(e.deviceId) ?? []), { text: run.end.text, portId: e.portId, cables: run.cables, panels: run.panels }]);
+        put(lines, e.deviceId, { text: run.end.text, portId: e.portId, cables: run.cables, panels: run.panels });
       } else if (run.end.type === 'port' && run.end.deviceId !== e.deviceId) {
         const ends = [endKey(e.deviceId, e.portId), endKey(run.end.deviceId, run.end.portId)];
         const id = ends.sort().join('|');
@@ -192,10 +206,7 @@ export function networkMap(site: Site): NetworkMap {
     }
   }
   const linksOf = new Map<string, Link[]>();
-  for (const k of links) for (const e of [k.a, k.b]) {
-    const list = linksOf.get(e.deviceId);
-    if (list) list.push(k); else linksOf.set(e.deviceId, [k]);
-  }
+  for (const k of links) for (const e of [k.a, k.b]) put(linksOf, e.deviceId, k);
   const m: NetworkMap = { links, linksOf, lines, entries: new Map(), parent: new Map(), way: new Map(), children: new Map(), depth: new Map(), extra: [], flow: new Map() };
   for (const [id, all] of lines) {
     if (all.length > 1) all.sort((x, y) => turn(site, { deviceId: id, portId: x.portId }) - turn(site, { deviceId: id, portId: y.portId }));
@@ -209,7 +220,7 @@ export function networkMap(site: Site): NetworkMap {
     m.depth.set(id, depth);
     if (!up) continue;
     used.add(up.link.id);
-    if (!lines.has(id)) m.children.set(up.deviceId, [...(m.children.get(up.deviceId) ?? []), id]);
+    if (!lines.has(id)) put(m.children, up.deviceId, id);
     flowAlong(l.cable, m.flow, up.link.cables, endAt(up.link, up.deviceId), false);
   }
   // Whatever is left over either closes a circle (a loop) or joins two separate ways in (a backup connection, which is fine).
@@ -217,7 +228,7 @@ export function networkMap(site: Site): NetworkMap {
   const root = (id: string): string => {
     let r = id;
     while (group.has(r)) r = group.get(r) as string;
-    if (r !== id) group.set(id, r); // straight there next time, because the way can be thousands of steps long
+    for (let x = id; x !== r;) { const next = group.get(x) as string; group.set(x, r); x = next; } // straight there next time, because the way can be thousands of steps long
     return r;
   };
   for (const k of links) if (used.has(k.id)) group.set(root(k.b.deviceId), root(k.a.deviceId));
@@ -253,18 +264,28 @@ function reached(site: Site, m: NetworkMap, { gone = new Set(), cableId }: Witho
 }
 
 /**
+ * How many cables to look at, over and over, while gear holds out for a better port. A campus with a hundred buildings, and a router in each that has two
+ * ways out, needs a sixth of this. Somebody could draw a site where it would go on for hours: there, everything takes the shortest way.
+ */
+const MOST_LOOKS = 6_000_000;
+
+/**
  * The main way out of every device that has one, nearest to the internet first: the next device along, or null for a line of its own. It is the shortest way,
  * except that ports made for the internet go first however long the way is: with a box or two in front of WAN 1, the 4G in WAN 2 is still the backup.
  */
 function mainWays(site: Site, m: NetworkMap): Map<string, { up: Up | null; depth: number }> {
   /** The turn of the port that a way out leaves by. Without a link, that is the device's own main line. */
   const turnOf = (id: string, link?: Link): number => turn(site, link ? endAt(link, id) : { deviceId: id, portId: (m.entries.get(id) as Line).portId });
+  let looks = MOST_LOOKS;
+  const once = m.links.length * 2 + m.entries.size; // to go past everything
   /** The ports that gear holds out for, best one first, once it has been offered a way by another. The internet really has to come in there: the far end has it from somewhere else than this device. */
   const holdsOutFor = new Map<string, Link[]>();
   const hasBetter = (id: string, up: Up | null): boolean => {
     if (!holdsOutFor.has(id)) {
+      if (looks <= 0) return false;
       const made = (m.linksOf.get(id) ?? []).filter((k) => isForInternet(portInfo(site, id, endAt(k, id).portId)) && passesOn(site, farFrom(k, id)));
       if (!made.some((k) => turnOf(id, k) < turnOf(id, up?.link))) return false;
+      looks -= once;
       const others = reached(site, m, { gone: new Set([id]) });
       holdsOutFor.set(id, made.filter((k) => others.has(farFrom(k, id))).sort((x, y) => turnOf(id, x) - turnOf(id, y)));
     }
@@ -272,6 +293,8 @@ function mainWays(site: Site, m: NetworkMap): Map<string, { up: Up | null; depth
     return !!best && turnOf(id, best) < turnOf(id, up?.link);
   };
   for (;;) {
+    looks -= once;
+    if (looks <= 0) holdsOutFor.clear(); // from here on nothing holds out any more
     const ways: ReturnType<typeof mainWays> = new Map();
     const offer = (id: string, up: Up | null, depth: number): void => {
       const now = ways.get(id);

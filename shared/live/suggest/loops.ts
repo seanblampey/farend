@@ -21,30 +21,54 @@ export const loopFindings = (f: Facts): Suggestion[] => [...circles(f), ...intoT
 
 /** One more way round than there has to be. `b` is only a device when its port can't be told. */
 type Way = { a: Socket; b: Socket | { deviceId: string; portId: null }; isNew: boolean; because: string };
-type Circle = { gear: Set<string>; ports: Socket[] };
+type Circle = { id: string; gear: Set<string>; ports: Socket[] };
+
+/**
+ * How much gear to go past while looking for circles, for the cables in the record and again for the ones only a switch knows about.
+ * Real circles are a handful of switches each, so this is room for thousands of them. Past that, nobody could read them all anyway.
+ */
+const MOST_GEAR = 20_000;
 
 /** What joining these two closes: up from each of them to where their ways out meet. null when they don't. */
 function circleThrough(map: NetworkMap, a: string, b: string): Circle | null {
-  const up = (id: string): string[] => { const list = [id]; for (let p = map.way.get(id); p; p = map.way.get(p.deviceId)) list.push(p.deviceId); return list; };
-  const [ua, ub] = [up(a), up(b)];
-  const meet = ua.find((id) => ub.includes(id));
-  if (meet === undefined) return null;
-  const below = [...ua.slice(0, ua.indexOf(meet)), ...ub.slice(0, ub.indexOf(meet))];
-  return { gear: new Set([meet, ...below]), ports: below.flatMap((id) => { const p = map.way.get(id); return p ? [p.link.a, p.link.b] : []; }) };
+  const below: [string[], string[]] = [[], []];
+  const at: [string, string] = [a, b];
+  while (at[0] !== at[1]) {
+    // Whichever is further from the internet goes up a step, so they get to the same place together.
+    const i = (map.depth.get(at[0]) ?? -1) >= (map.depth.get(at[1]) ?? -1) ? 0 : 1;
+    const up = map.way.get(at[i]);
+    if (!up) return null; // they come out at different lines, or have no way out at all
+    below[i].push(at[i]);
+    at[i] = up.deviceId;
+  }
+  const gear = new Set([at[0], ...below.flat()]);
+  return { id: findingId('loop', ...[...gear].sort()), gear, ports: below.flat().flatMap((id) => { const p = map.way.get(id); return p ? [p.link.a, p.link.b] : []; }) };
 }
 
 function circles(f: Facts): Suggestion[] {
   const map = networkMap(f.site);
   const recorded = map.extra.map((k): Way => ({ a: k.a, b: k.b, isNew: false, because: 'The record has cables both ways' }));
   const found = new Map<string, { circle: Circle; ways: Way[] }>();
-  for (const w of [...recorded, ...unrecorded(f)]) {
-    const circle = circleThrough(map, w.a.deviceId, w.b.deviceId);
-    // 'Other' gear counts as passing traffic along only because nobody knows what it is.
-    if (!circle || [...circle.gear].some((id) => f.l.device.get(id)?.kind === 'other')) continue;
-    if (w.isNew && circle.ports.some((s) => isDark(f, s))) continue; // the same cable, moved, rather than one more
-    const id = findingId('loop', ...[...circle.gear].sort());
-    const same = found.get(id);
-    if (same) same.ways.push(w); else found.set(id, { circle, ways: [w] });
+  for (const ways of [recorded, unrecorded(f)]) {
+    let room = MOST_GEAR;
+    const between = new Map<string, Circle | null>(); // every cable between the same two closes the same circle
+    for (const w of ways) {
+      const pair = [w.a.deviceId, w.b.deviceId].sort().join(' ');
+      let circle = between.get(pair);
+      if (circle === undefined) {
+        if (room <= 0) continue;
+        circle = circleThrough(map, w.a.deviceId, w.b.deviceId);
+        room -= circle?.gear.size ?? 1;
+        // 'Other' gear counts as passing traffic along only because nobody knows what it is.
+        if (circle && [...circle.gear].some((id) => f.l.device.get(id)?.kind === 'other')) circle = null;
+        // One of its ports is dark: that is the same cable, moved, rather than one more.
+        if (circle && w.isNew && circle.ports.some((s) => isDark(f, s))) circle = null;
+        between.set(pair, circle);
+      }
+      if (!circle) continue;
+      const same = found.get(circle.id);
+      if (same) same.ways.push(w); else found.set(circle.id, { circle, ways: [w] });
+    }
   }
   return [...found].map(([id, { circle, ways }]) => aboutCircle(f, id, circle, ways));
 }
@@ -76,7 +100,8 @@ function aboutCircle(f: Facts, id: string, { gear, ports }: Circle, ways: Way[])
   const states = [...ports, ...ways.flatMap((w) => [w.a, w.b].filter(isSocket))].map((s) => stateOf(f, s));
   const dark = states.some((s) => s === 'down' || s === 'off');
   const isApart = names.some((d) => KEEPS_APART.has(d.kind));
-  const words = ways.map((w) => `${portWords(f.site, w.a)} to ${isSocket(w.b) ? portWords(f.site, w.b) : f.l.device.get(w.b.deviceId)?.name}`);
+  const inWords = (w: Way): string => `${portWords(f.site, w.a)} to ${isSocket(w.b) ? portWords(f.site, w.b) : f.l.device.get(w.b.deviceId)?.name}`;
+  const words = ways.map((w, i) => (i < 3 ? inWords(w) : '')); // only a few of them are said, and there can be thousands
   return {
     id, kind: 'loop', title: names.length === 2 ? `There are two ways round between ${listOf(names.map((d) => d.name))}` : `${listOf(names.map((d) => d.name), 4)} are joined in a circle`,
     detail: sentences(

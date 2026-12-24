@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { demoLive } from './demo/live.ts';
 import { demoSite } from './demo/site.ts';
-import { dice } from './live/muddle.ts';
+import { allTheSame } from './live/heavy.ts';
+import { dice, muddle } from './live/muddle.ts';
 import { emptyLive, tidyMac } from './make.ts';
 import { DevicePatch, Ip, type Device, type Host, type Site, type SiteLive } from './schema.ts';
-import { searchSite } from './search.ts';
+import { searchSite, searchSites } from './search.ts';
 
 const sample = demoSite();
 /** The sample before anybody wrote down where its main switch gets its power. */
@@ -188,5 +189,31 @@ describe('finding a socket', () => {
     expect(sockets('core power')).toEqual(['core.in-1']);
     expect(answers('core power')).toEqual(['CORE POWER: Core switch to Power strip outlet 1', 'Core switch power inlet: To Power strip, outlet 1']);
     expect(answers('core power', live, unfed)).toEqual(['Core switch power inlet: Nothing recorded here']);
+  });
+});
+
+describe('a question with a great many answers', () => {
+  it('gives the best of them, the same ones however many are asked for', () => {
+    const now = demoLive('2026-12-01T02:00:00.000Z');
+    for (let seed = 1; seed <= 25; seed++) {
+      const places = [muddle(sample, now, seed, 20), { site: { ...sample, id: 'other' }, live: seed % 2 ? now : null }];
+      for (const q of ['1', '2', 'port 1', 'core 1', 'switch 1', 'outlet', 'till', 'e', 'cat6', '10.20', '53:', 'camera', 'swich 1', 'zz 1']) {
+        const all = searchSites(places, q, 1e6);
+        for (const n of [1, 7, 50]) expect(searchSites(places, q, n), `${q}, ${n} of ${all.length}, seed ${seed}`).toEqual(all.slice(0, n));
+      }
+    }
+  });
+  it('does not keep them all to choose from', () => {
+    const site = allTheSame(400); // 921,600 sockets with a 1 and a 2 on them
+    searchSite(site, null, 'zzz'); // gets the words of the site together first
+    const start = performance.now();
+    for (const q of ['1', '1 2', 'port 1']) expect(searchSite(site, null, q).map((h) => `${h.id}.${h.portId}`).slice(0, 2), q).toEqual(['d0.g0-1', 'd0.g0-2']);
+    expect(performance.now() - start).toBeLessThan(400);
+  });
+  it('takes the sockets of a device in the order they are printed', () => {
+    const site = allTheSame(2);
+    const sockets = searchSite(site, null, 'box a 1', 1e6).map((h) => `${h.id}.${h.portId}`);
+    expect(sockets).toHaveLength(2304);
+    expect([sockets[0], sockets[95], sockets[96], sockets[2303]]).toEqual(['d0.g0-1', 'd0.g0-96', 'd0.g1-1', 'd0.g23-96']);
   });
 });

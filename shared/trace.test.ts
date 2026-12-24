@@ -5,6 +5,7 @@ import { portsOf } from './faceplate.ts';
 import { whyNotJoin } from './joins.ts';
 import { findModel } from './library/index.ts';
 import { consolePort, usb } from './library/parts.ts';
+import { waiting } from './live/heavy.ts';
 import { dice } from './live/muddle.ts';
 import { cord, device, siteOf } from './live/test-kit.ts';
 import { endKey, isPanel, lookup, otherEnd, portInfo } from './lookup.ts';
@@ -133,6 +134,18 @@ describe('two lines from the internet into one device', () => {
       expect(networkMap(site).flow.get('to-fibre')).toBe(lead.a === toFibre.a ? -1 : 1);
       expect(dependsOnCable(site, '4g')).toEqual([]);
     }
+  });
+});
+
+describe('gear that waits for the internet from its WAN ports', () => {
+  it('stops waiting when that would take for ever, and everything still has a way out', () => {
+    // Pairs of switches that each wait for the other's 1,000 WAN ports in turn, one pair behind another.
+    const site = waiting(3, 1000, 2000);
+    const start = performance.now();
+    const map = networkMap(site);
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(map.way.size).toBe(site.devices.length);
+    expect(pathToInternet(site, 'b2').stops.map((s) => s.deviceId)).toEqual(['b2', 'a1', 'a0', 'x3', 'x2', 'x1', 'x0', 'root']);
   });
 });
 

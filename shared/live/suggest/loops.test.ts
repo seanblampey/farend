@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { consolePort, jack } from '../../library/parts.ts';
 import type { Cable, Device, Site, SiteLive, SwitchPort } from '../../schema.ts';
 import { CORE, CORE_HOST, cord, device, hostsFor, keyOf, live, mac, port, seenLink, siteOf, view } from '../test-kit.ts';
+import { ladder } from '../heavy.ts';
 import type { Suggestion } from '../types.ts';
 import { factsFor } from './facts.ts';
 import { loopFindings } from './loops.ts';
@@ -65,6 +66,16 @@ describe('two ways round between the same gear', () => {
     expect(more).toEqual([]);
     expect(s).toMatchObject({ id: 'loop:shed:sw', confidence: 'certain' });
     expect(s.detail).toContain('port 2, which isn’t in the record yet.');
+  });
+  it('does not spend its time on a site made of nothing but circles, and still tells what the switches see', () => {
+    // Two chains of 1,500 switches, joined 3,000 times over, so each circle has thousands of switches in it.
+    const long = ladder(1500, 3000);
+    const site: Site = { ...long, templates: { ...long.templates, ...joined().templates }, devices: [...long.devices, CORE, SHED], cables: [...long.cables, cord('root/g5-1', 'sw/lan-48'), cord('sw/lan-1', 'shed/lan-1')] };
+    const start = performance.now();
+    const all = find(site, seen({ hosts: hostsFor(site) }));
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(all.length).toBeGreaterThan(3);
+    expect(all.map((s) => s.id)).toContain('loop:shed:sw');
   });
   it('does not take a cable that was moved for one more', () => {
     expect(find(joined(cord('sw/lan-1', 'shed/lan-1')), seen({ switches: [view(CORE_HOST.key, [port(1), up(2)]), view(shedKey, [port(1), up(2)])] }))).toEqual([]);

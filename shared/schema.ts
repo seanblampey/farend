@@ -244,6 +244,10 @@ export const PhotoPatch = z.object({ caption: line, on: PhotoOn }).partial().str
 
 /** The most a site may hold. */
 export const MOST_IN_SITE = { rooms: 500, racks: 200, devices: 5000, cables: 20_000, photos: 5000 } as const;
+/** And the most ports on all its gear together, because a small file can hold thousands of devices with thousands of ports each. */
+export const MOST_PORTS = 250_000;
+/** Types of equipment it keeps a copy of. */
+export const MOST_TYPES = 2000;
 
 const SiteShape = {
   id: Id,

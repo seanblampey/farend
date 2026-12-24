@@ -1,10 +1,11 @@
 // Sites: listing, adding, changing, finding things in them, their photos, and saving them to a file.
 import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { breathe } from '../discovery/net/timing.ts';
 import { makePhoto } from '../shared/make.ts';
 import { PhotoUpload, type SiteFile } from '../shared/routes.ts';
-import type { Photo, Site } from '../shared/schema.ts';
-import { searchSites } from '../shared/search.ts';
+import type { Photo, Site, SiteCard } from '../shared/schema.ts';
+import { readyToSearch, searchSites } from '../shared/search.ts';
 import { siteCard } from '../shared/site-card.ts';
 import { starterSite } from '../shared/starters.ts';
 import { fileName } from '../shared/words.ts';
@@ -24,8 +25,19 @@ const MOST_HITS = 50;
 
 export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools): Pick<Handlers, Names> {
   const iso = (): string => new Date(now()).toISOString();
+  /** Looks at every site, and lets everybody else have a turn after each, because a big one takes a while the first time after a change. */
+  const oneByOne = async (look: (id: string) => void): Promise<void> => {
+    for (const id of sites.ids()) {
+      if (sites.has(id)) look(id); // somebody may have removed it by now
+      await breathe();
+    }
+  };
   return {
-    sites: () => sites.all().map((s) => siteCard(s, live.get(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true })),
+    sites: async () => {
+      const cards: SiteCard[] = [];
+      await oneByOne((id) => cards.push(siteCard(sites.get(id), live.get(id))));
+      return cards.sort((a, b) => a.name.localeCompare(b.name, 'en-AU', { numeric: true }));
+    },
 
     addSite: ({ body, user }) => {
       const { starter, ...about } = body;
@@ -49,7 +61,10 @@ export function siteHandlers({ sites, live, photos, scans, shares, now }: Tools)
     changeSite: ({ params, body, user }) => ({ version: sites.change(params.id, body.ops, user.name, body.from).version }),
     activity: ({ params, query }) => sites.activity(params.id, query.before),
 
-    search: ({ query }) => searchSites(sites.all().map((site) => ({ site, live: live.get(site.id) })), query.q, MOST_HITS),
+    search: async ({ query }) => {
+      await oneByOne((id) => readyToSearch(sites.get(id), live.get(id)));
+      return searchSites(sites.ids().map((id) => ({ site: sites.get(id), live: live.get(id) })), query.q, MOST_HITS);
+    },
   };
 }
 

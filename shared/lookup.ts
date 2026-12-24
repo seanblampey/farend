@@ -141,13 +141,24 @@ export const runsOnPoe = (t: Template, g: PortGroup): boolean =>
 /** 'PoE+, up to 30 W' on a port that gives power, 'Runs on PoE+' on one that takes it, '' where there is none. */
 export const poeText = (t: Template, g: PortGroup): string => (g.poe === 'none' || isPanel(t) ? '' : runsOnPoe(t, g) ? `Runs on ${POE_WORDS[g.poe].split(',')[0]}` : POE_WORDS[g.poe]);
 
+const alone = new WeakMap<Template, Set<string>>();
+/** The sorts of port that a type of equipment has only one of. Counted once, because both ends of every cable ask. */
+function onlyOneOf(t: Template): Set<string> {
+  const known = alone.get(t);
+  if (known) return known;
+  const many = new Map<string, number>();
+  for (const g of t.groups) many.set(sortOf(g.kind), (many.get(sortOf(g.kind)) ?? 0) + g.count);
+  const one = new Set([...many].flatMap(([sort, n]) => (n === 1 ? [sort] : [])));
+  alone.set(t, one);
+  return one;
+}
+
 /** Which port it is: 'port 17', 'outlet 1', 'Power 2', or '' when it is the only one of its sort and saying so would only be noise. */
 export function whichPort(site: Site, deviceId: string, portId: string): string {
   const d = lookup(site).device.get(deviceId);
-  const ports = d ? [...portsOf(templateOf(site, d)).values()] : [];
-  const kind = ports.find((p) => p.id === portId)?.kind;
+  const kind = portInfo(site, deviceId, portId)?.kind;
   const sort = kind && sortOf(kind);
-  if ((sort === 'network' || sort === 'power') && ports.filter((p) => sortOf(p.kind) === sort).length === 1) return '';
+  if (d && (sort === 'network' || sort === 'power') && onlyOneOf(templateOf(site, d)).has(sort)) return '';
   const name = portName(site, deviceId, portId);
   return sort === 'power' ? name : `${sort === 'outlet' ? 'outlet' : 'port'} ${name}`;
 }

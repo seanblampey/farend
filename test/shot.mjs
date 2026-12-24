@@ -22,8 +22,12 @@ export const launch = () => chromium.launch({ executablePath: findChrome(), args
 /** The Firefox that is installed on this computer, with a profile of its own that is thrown away. It opens windows, because without one it has no 3D. */
 export const launchFirefox = () => firefox.launch({
   channel: 'moz-firefox', headless: false, executablePath: process.env.FAREND_FIREFOX || ['/usr/lib/firefox/firefox', '/usr/lib64/firefox/firefox', '/snap/bin/firefox', '/usr/bin/firefox'].find((p) => existsSync(p)),
-  // Nothing goes out by itself: no updates, no counting, no asking whether the internet is there.
-  firefoxUserPrefs: Object.fromEntries(['app.update.enabled', 'datareporting.policy.dataSubmissionEnabled', 'toolkit.telemetry.enabled', 'network.captive-portal-service.enabled', 'network.connectivity-service.enabled'].map((x) => [x, false])),
+  firefoxUserPrefs: {
+    // Nothing goes out by itself: no updates, no counting, no asking whether the internet is there.
+    ...Object.fromEntries(['app.update.enabled', 'datareporting.policy.dataSubmissionEnabled', 'toolkit.telemetry.enabled', 'network.captive-portal-service.enabled', 'network.connectivity-service.enabled'].map((x) => [x, false])),
+    // Playwright loses sight of a page that comes back from memory instead of loading again. In Chromium it turns that off by itself.
+    'browser.sessionhistory.max_total_viewers': 0,
+  },
 });
 
 if (import.meta.url === `file://${process.argv[1]}`) {

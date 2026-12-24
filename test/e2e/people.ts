@@ -111,7 +111,11 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
       await page.keyboard.press('Delete');
       await page.keyboard.type(text);
     },
-    async lands(title) { await page.locator('h1:focus', { hasText: title }).or(page.locator(`aside:focus[aria-label="${title}"]`)).waitFor({ state: 'attached' }); },
+    async lands(title) {
+      // Everyone sits at a computer of their own, but here they share one, and Firefox gives the keyboard to one window at a time.
+      if (!isChromium) await page.bringToFront();
+      await page.locator('h1:focus', { hasText: title }).or(page.locator(`aside:focus[aria-label="${title}"]`)).waitFor({ state: 'attached' });
+    },
     async seesRacks() {
       const view = page.locator('[data-state="ready"]:has(> canvas)');
       await view.waitFor({ state: 'visible' });

@@ -186,7 +186,9 @@ await step('Sam lets the code show addresses and photos, but what is private sta
   await finds('sbc-core', /^sbc-core/);
   await ash.sees('10.20.0.2');
   await ash.sees('Photos');
-  const width = await ash.page.locator('section', { hasText: 'Photos' }).getByRole('img').last().evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth; });
+  const photo = ash.page.locator('section', { hasText: 'Photos' }).getByRole('img').last();
+  await photo.scrollIntoViewIfNeeded(); // it only comes over once somebody gets there
+  const width = await photo.evaluate(async (img: HTMLImageElement) => { if (!img.complete) await new Promise((ok) => { img.onload = img.onerror = ok; }); return img.naturalWidth; });
   if (width !== 1360) throw new Error(`Ash was sent a photo ${width} wide`);
   const { caption: _, ...rest } = OURS; // what a photo shows goes with it
   neverSays(await toldAsh(), ...Object.values(rest), ...HIDDEN, 'Sam Okafor', 'sam@example.com');

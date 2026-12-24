@@ -2,14 +2,14 @@
 
 See your network closet in 3D, and what is on the far end of every cable.
 
-![Two racks in Farend. One yellow lead is lit up from the switch, through the patch panel, to an access point in the taproom.](docs/racks.png)
+![Two racks in Farend. One yellow lead is lit up from the switch, through the patch panel, to an access point in the taproom.](docs/racks.jpg)
 
 Farend runs on a computer on your network. It looks around, finds what is there and, when it can ask your switches, works out
 which port each thing is plugged into. You check what it found and say yes. After that you can:
 
 - pick any port or cable and follow it to its far end, through the patch panels
 - turn the lights off to see what is live, and each thing's way to the internet
-- see what stops if a cable comes out, before you pull it
+- see what stops if a network cable or a power lead comes out, before you pull it
 - hear about it when the network and the record stop agreeing
 - print labels for the cables, and a code for the rack's door that shows whoever is standing there what is what
 

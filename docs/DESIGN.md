@@ -25,7 +25,7 @@ want plain answers: *what is this cable, what is on the end of it, and what stop
 - A public front page, a full working sample site that needs no sign-in, and the real app behind a sign-in.
 - Sites, rooms, racks, devices, ports, cables, photos, notes, history, undo, roles (admin, editor, viewer).
 - 3D racks with real port layouts; a flat drawing of the same rack for printing and for machines without 3D.
-- Follow a cable; path back to the internet; "what stops if this stops".
+- Follow a cable; path back to the internet; "what stops if this stops", for the network and for power.
 - Scan any network with an ordinary user account. Ask switches over SNMP. Ask a UniFi console with an API key.
 - Suggestions, change watching, a view-only page behind a QR code, printed labels and rack sheets, import and export.
 - An on-site helper for networks the server can't reach.
@@ -37,7 +37,7 @@ settings on network gear. Farend only ever reads from the network.
 
 ## Rules that must never be broken
 
-- **Never contact a real network while building or testing.** The owner has asked us to leave his network alone for now.
+- **Never contact a real network while building or testing.** The owner has asked us to leave the home network alone for now.
   Tests use loopback (127.0.0.0/8), simulators in this repo, or a private Docker network made for the test and removed
   after. Never run a scan with a target or an interface on the local LAN. Never read this machine's ARP table into a
   file, fixture, screenshot or message.

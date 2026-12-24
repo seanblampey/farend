@@ -20,7 +20,7 @@ const panel = sam.page.getByRole('complementary');
 const site = (): string => /\/sites\/[^/?]+/.exec(sam.page.url())![0];
 const opens = async (words: string, first: string | RegExp): Promise<void> => {
   await sam.page.keyboard.press('Control+k');
-  await sam.page.getByRole('combobox', { name: 'Find anything' }).fill(words);
+  await sam.types('Find anything', words, sam.page.getByRole('dialog'));
   await sam.page.getByRole('option', { name: first }).first().click();
 };
 const picks = (item: string): Promise<void> => sam.page.getByRole('menuitem', { name: item }).click();
@@ -131,6 +131,7 @@ await step('Ash, who has never heard of Farend, scans it and sees the rack', asy
   await ash.sees('Saltbush Brewing');
   await ash.sees('View only');
   await ash.sees('or tap a port on the rack');
+  await ash.seesRacks();
 });
 
 await step('They look for the taproom, and are told which port it is in', async () => {

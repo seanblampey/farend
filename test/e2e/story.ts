@@ -2,15 +2,15 @@
 // A story runs on the Farend computer of one of the lab's pretend networks, started by run.ts.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { launch } from '../shot.mjs';
+import { launch, launchFirefox } from '../shot.mjs';
 import { type Person, type Where, arrive } from './people.ts';
 
-const { FAREND_E2E_DIST: dist = '', FAREND_E2E_DATA = '', FAREND_E2E_PICTURES: pictures = '' } = process.env;
+const { FAREND_E2E_DIST: dist = '', FAREND_E2E_DATA = '', FAREND_E2E_PICTURES: pictures = '', FAREND_E2E_BROWSER = '' } = process.env;
 if (!dist) throw new Error('Start this with: node test/e2e/run.ts');
 
 export const data = FAREND_E2E_DATA;
 export const everyone: Person[] = [];
-const browser = await launch();
+const browser = await (FAREND_E2E_BROWSER === 'firefox' ? launchFirefox : launch)();
 let farend: ChildProcess | undefined;
 let said = '';
 let where: Where | undefined;
@@ -61,7 +61,7 @@ export async function step(what: string, how: () => Promise<void>): Promise<void
   const began = performance.now();
   let wrong = '';
   try { await how(); } catch (e) { wrong = e instanceof Error ? e.stack ?? e.message : String(e); }
-  for (const p of everyone) if (!p.page.isClosed()) await Promise.all([p.checksFit(), p.checksNames()]).catch(() => {});
+  for (const p of everyone) if (!p.page.isClosed()) await Promise.all([p.checksFit(), p.checksNames(), p.checksStyles()]).catch(() => {});
   const troubles = everyone.flatMap((p) => p.troubles.splice(0).map((t) => `${p.name}: ${t}`));
   steps++;
   const name = `${String(steps).padStart(2, '0')}-${what.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)}`;

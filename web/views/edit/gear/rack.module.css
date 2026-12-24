@@ -1,4 +1,4 @@
-.window { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr); border-top: 1px solid var(--line); height: 684px; }
+.window { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr); border-top: 1px solid var(--line); --wish: 684px; }
 .show { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--sunk); border-right: 1px solid var(--line); }
 .stage { container-type: size; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: end; overflow: hidden auto; scrollbar-width: thin; }
 .stage[data-kind='wall'] { align-items: center; }

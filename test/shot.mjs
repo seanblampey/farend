@@ -7,7 +7,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, devices } from 'playwright-core';
+import { chromium, devices, firefox } from 'playwright-core';
 
 export function findChrome() {
   if (process.env.FAREND_CHROME) return process.env.FAREND_CHROME;
@@ -18,6 +18,13 @@ export function findChrome() {
   return undefined;
 }
 export const launch = () => chromium.launch({ executablePath: findChrome(), args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
+
+/** The Firefox that is installed on this computer, with a profile of its own that is thrown away. It opens windows, because without one it has no 3D. */
+export const launchFirefox = () => firefox.launch({
+  channel: 'moz-firefox', headless: false, executablePath: process.env.FAREND_FIREFOX || ['/usr/lib/firefox/firefox', '/usr/lib64/firefox/firefox', '/snap/bin/firefox', '/usr/bin/firefox'].find((p) => existsSync(p)),
+  // Nothing goes out by itself: no updates, no counting, no asking whether the internet is there.
+  firefoxUserPrefs: Object.fromEntries(['app.update.enabled', 'datareporting.policy.dataSubmissionEnabled', 'toolkit.telemetry.enabled', 'network.captive-portal-service.enabled', 'network.connectivity-service.enabled'].map((x) => [x, false])),
+});
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);

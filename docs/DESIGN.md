@@ -152,6 +152,12 @@ cables while the lights are off. `prefers-reduced-motion` gets the same informat
 No gradients, no glows (real LEDs in the 3D view excepted), no `transition: all`, no pure black or white, no raw
 z-index numbers outside a component that isolates itself (`--z-*` tokens for true overlays).
 
+**No look may hang on which stylesheet loads last.** The build decides that order from what imports what, so it changes with
+work somewhere else entirely, and the racks were once invisible because of it. Where a piece gets a class from the page that
+uses it, the piece says how it looks itself with `:where(.view)`, which weighs nothing, so that the page has the last word. Where a
+piece should decide after all, the page tells it a wish in a custom property (`--wish` in `web/views/edit/gear/gear.module.css`).
+Only `web/styles/base.css` and the kit are sure to come first. The stories look for this after every step (`test/e2e/undecided.ts`).
+
 **Quality floor.** Works at 360px wide and by touch (targets at least 40px on touch). Everything works from the keyboard
 with a visible focus ring. Text meets WCAG AA. 3D views always have a list or table that says the same thing. Every
 screen has designed loading, empty, error and no-permission states.

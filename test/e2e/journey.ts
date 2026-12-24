@@ -72,11 +72,12 @@ await step('What was found goes into the rack, comes out with one Undo, and goes
   await sam.sees(/^10 devices, \d+ units? free$/); // the recorder and the storage each stand on a shelf, which counts as one
   await sam.presses('Done');
   await sam.seesNo('Drag gear to move it. Pick an empty unit to fill it.');
+  await sam.seesRacks();
 });
 
 await step('They search for the access point in the taproom, and follow its cable to the switch', async () => {
   await sam.page.keyboard.press('Control+k');
-  await sam.page.getByRole('combobox', { name: 'Find anything' }).fill('taproom');
+  await sam.types('Find anything', 'taproom', sam.page.getByRole('dialog'));
   await sam.sees('Sbc-core port 17 to Taproom access point');
   await sam.page.keyboard.press('Enter');
   await sam.lands('Taproom access point');
@@ -235,6 +236,7 @@ await step('With letters half as large again, nothing is out of reach on a small
     for (const to of [site, `${site}/map`, `${site}/devices`, `${site}/cables`, `${site}/network`, `${site}/history`, `${site}/share`, '/sites', '/equipment', '/equipment?as=list', '/settings', '/welcome']) {
       await who.page.goto(to);
       await who.page.locator('h1').first().waitFor({ state: 'attached' });
+      if (to === site) await who.seesRacks();
       await who.checksFit();
     }
     await who.readsAt(16);
@@ -354,6 +356,7 @@ await step('They sign out, and the door is shut', async () => {
   await sam.presses('Sign in');
   await sam.page.waitForURL(inside);
   await sam.lands('The racks at Saltbush Brewing');
+  await sam.seesRacks();
 });
 
 await theEnd();

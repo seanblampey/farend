@@ -3,6 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, type Locator, type Page, devices } from 'playwright-core';
+import { undecided } from './undecided.ts';
 
 const PATIENCE = 10_000;
 /** Whatever a person can press, pick or type in. */
@@ -26,8 +27,12 @@ export type Person = {
   /** Waits until the keyboard is on the title of the page they moved to, or in the card they opened, so that a screen reader says where they are. */
   lands(title: string): Promise<void>;
   picture(file: string): Promise<void>;
-  /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it, or if there is anything to press beside the screen. */
+  /** Waits until racks are really drawn in the 3D view, and not only a bare wall. */
+  seesRacks(): Promise<void>;
+  /** Says so if the page is wider than the screen, which on a phone means sliding it about to read it, if there is anything to press beside the screen, or if the racks have no room to be seen in. */
   checksFit(): Promise<void>;
+  /** Says so if the look of anything hangs on which stylesheet happened to load last. */
+  checksStyles(): Promise<void>;
   /** Sets how large letters are in their browser, as somebody does who can't read small ones. Browsers come with 16. */
   readsAt(letters: number): Promise<void>;
   /** Says so if there is anything to use that a screen reader couldn't name, such as a button that is only a picture, or if the page hasn't got one title. */
@@ -35,7 +40,7 @@ export type Person = {
   leaves(): Promise<void>;
 };
 
-/** Runs in the page. What sticks out of the screen to the left or the right, unless it is in a box that slides sideways. */
+/** Runs in the page. What sticks out of the screen to the left or the right, unless it is in a box that slides sideways, and a 3D view that has no size. */
 function outside(): string[] {
   const { clientWidth, scrollWidth } = document.documentElement;
   const slides = (e: Element | null): boolean => !!e && ((/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth) || slides(e.parentElement));
@@ -43,7 +48,9 @@ function outside(): string[] {
     const { left, right, width } = e.getBoundingClientRect();
     return width > 2 && (left < -1 || right > clientWidth + 1) && e.checkVisibility({ visibilityProperty: true }) && !slides(e.parentElement);
   });
+  const flattened = [...document.querySelectorAll('[data-state]:has(> canvas)')].filter((e) => e.checkVisibility() && (e.clientHeight < 100 || e.clientWidth < 100));
   return [
+    ...flattened.map((e) => `The 3D view is only ${e.clientWidth} by ${e.clientHeight}`),
     ...(scrollWidth > clientWidth ? [`The page is ${scrollWidth - clientWidth}px wider than the screen`] : []),
     ...stuck.slice(0, 5).map((e) => `“${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}” is outside the screen, from ${Math.round(e.getBoundingClientRect().left)} to ${Math.round(e.getBoundingClientRect().right)} of ${clientWidth}`),
   ];
@@ -52,15 +59,30 @@ function outside(): string[] {
 /** Runs in the page. How many titles it has. An open window has one of its own, and nothing behind it counts. */
 const titles = (): number => (document.querySelector('dialog:modal') ? 1 : [...document.querySelectorAll('h1')].filter((h) => h.getClientRects().length > 0).length);
 
+/** Runs in the page. How many shades a picture has. */
+async function shades(png: string): Promise<number> {
+  const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
+  const drawn = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+  drawn.drawImage(bitmap, 0, 0);
+  return new Set(new Uint32Array(drawn.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer)).size;
+}
+
 export type Where = { browser: Browser; home: string; pictures: string };
 
 export async function arrive({ browser, home, pictures }: Where, name: string, o: { phone?: boolean; still?: boolean } = {}): Promise<Person> {
-  const context = await browser.newContext({ ...(o.phone ? devices['iPhone 15'] : { viewport: { width: 1360, height: 860 } }), locale: 'en-AU', acceptDownloads: true, reducedMotion: o.still ? 'reduce' : 'no-preference', baseURL: home });
+  /** Only Chromium can say what it reads out loud, have its letters set, or be a phone. In Firefox a phone is a window as small as one. */
+  const isChromium = browser.browserType().name() === 'chromium';
+  const { viewport } = devices['iPhone 15'];
+  const context = await browser.newContext({ ...(!o.phone ? { viewport: { width: 1360, height: 860 } } : isChromium ? devices['iPhone 15'] : { viewport }), locale: 'en-AU', acceptDownloads: true, reducedMotion: o.still ? 'reduce' : 'no-preference', baseURL: home });
   context.setDefaultTimeout(PATIENCE);
   const page = await context.newPage();
   const troubles: string[] = [];
   const fine = new Set<number>();
-  page.on('pageerror', (e) => troubles.push(`The page threw: ${String(e.stack ?? e).slice(0, 500)}`));
+  page.on('pageerror', (e) => {
+    // Firefox reports more this way than what a page throws: Playwright's own style for taking a picture, and that Farend is away for a moment.
+    if (!isChromium && /blocked an inline style|establish a connection to the server|was interrupted while the page was loading/.test(String(e))) return;
+    troubles.push(`The page threw: ${String(e.stack ?? e).slice(0, 500)}`);
+  });
   page.on('console', (m) => {
     // The browser logs every refusal itself. Those are judged below, by their number.
     if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) troubles.push(`The console says: ${m.text().slice(0, 500)}`);
@@ -80,8 +102,27 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
     async seesNo(words) { await page.getByText(words).filter({ visible: true }).first().waitFor({ state: 'hidden' }); },
     async presses(label, within) { await from(within).getByRole('button', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
     async follows(label, within) { await from(within).getByRole('link', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
-    async types(box, text, within) { await from(within).getByLabel(box, { exact: typeof box === 'string' }).filter({ visible: true }).first().fill(text); },
+    async types(box, text, within) {
+      const it = from(within).getByLabel(box, { exact: typeof box === 'string' }).filter({ visible: true }).first();
+      if (isChromium) { await it.fill(text); return; }
+      // Filling in a box in Firefox this way puts the words there without the page hearing of it, so here they really type.
+      await it.click();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.press('Delete');
+      await page.keyboard.type(text);
+    },
     async lands(title) { await page.locator('h1:focus', { hasText: title }).or(page.locator(`aside:focus[aria-label="${title}"]`)).waitFor({ state: 'attached' }); },
+    async seesRacks() {
+      const view = page.locator('[data-state="ready"]:has(> canvas)');
+      await view.waitFor({ state: 'visible' });
+      // The wall is one shade. A rack with something in it has hundreds.
+      const until = Date.now() + PATIENCE;
+      let seen = 0;
+      while ((seen = await page.evaluate(shades, (await view.screenshot()).toString('base64'))) < 200) {
+        if (Date.now() > until) throw new Error(`The 3D view has only ${seen} shades, so there are no racks in it`);
+        await page.waitForTimeout(250);
+      }
+    },
     async picture(file) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${file}.png`) }); },
     async checksFit() {
       let wrong = await page.evaluate(outside);
@@ -90,7 +131,9 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
       const { pathname, search } = new URL(page.url());
       troubles.push(...wrong.map((what) => `${what}: ${pathname}${search}`));
     },
+    async checksStyles() { troubles.push(...(await page.evaluate(undecided)).map((what) => `Stylesheets disagree, and the last one to load wins. ${what}`)); },
     async readsAt(letters) {
+      if (!isChromium) return;
       // For as long as this stays open.
       const browser = await context.newCDPSession(page);
       await browser.send('Page.setFontSizes', { fontSizes: { standard: letters, fixed: Math.round((letters * 13) / 16) } });
@@ -100,6 +143,7 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
       // A page that has only just been opened gets a moment too.
       if (named !== 1) { await page.waitForTimeout(600); named = await page.evaluate(titles); }
       if (named !== 1) troubles.push(`A page has one title, and this one has ${named}: ${new URL(page.url()).pathname}`);
+      if (!isChromium) return;
       const browser = await context.newCDPSession(page);
       const { nodes } = await browser.send('Accessibility.getFullAXTree');
       for (const n of nodes) {

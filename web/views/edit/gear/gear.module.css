@@ -1,4 +1,4 @@
-/* Fills a dialog from edge to edge. The height is what it would like; it gives way when the screen is shorter. */
+/* Fills a dialog from edge to edge. The height is what it would like, and a window can say another one with --wish; it gives way when the screen is shorter. */
 .steps { display: contents; }
 /* A window normally scrolls as a whole. Here each part scrolls by itself, so the space there is has to be handed down. */
 div:has(> .steps), div:has(> .fill) { grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
@@ -6,7 +6,7 @@ div:has(> .steps), div:has(> .fill) { grid-template-rows: minmax(0, 1fr); align-
 .alsoKnown h4 { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
 /* Words that are only read aloud sit outside the layout. Without something to hold them they would stretch the window, and a tap could scroll it away. */
 .fill, .right { position: relative; }
-.fill { display: grid; height: 720px; max-height: calc(100% + 2px + var(--s5)); margin: -2px calc(-1 * var(--s5)) calc(-1 * var(--s5)); min-width: 0; }
+.fill { display: grid; height: var(--wish, 720px); max-height: calc(100% + 2px + var(--s5)); margin: -2px calc(-1 * var(--s5)) calc(-1 * var(--s5)); min-width: 0; }
 .fill > * { min-width: 0; min-height: 0; }
 /* Has its own row of buttons, so it takes the space where the window's would be. The window stays the same size from step to step. */
 .withFoot { height: calc(720px + var(--s3) + var(--s4) + max(36px, var(--touch)) + 1px); }

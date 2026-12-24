@@ -48,7 +48,7 @@ export function SnmpWindow(p: AddingProps) {
           ? secret('community', 'Read-only name', 'Switches call this the read-only community. Capitals matter. Farend already tries “public” by itself.', 'It’s sent as plain text to everything in a scan, and any editor can use it.')
           : (
             <>
-              <Field label="User name" error={wrong.user} hint="Everything here has to match what was typed into the switch.">
+              <Field label="User name" error={wrong.user} hint={<>Everything here has to match what was typed into the switch.{f.auth !== 'none' && <span className={s.know}>A scan tries it on every device it finds. The passwords are never sent as they are, but any of those devices could try to guess them, so long ones are safer.</span>}</>}>
                 <TextInput name="user" value={f.user} disabled={busy} maxLength={120} autoCapitalize="off" spellCheck={false} onChange={(e) => set('user', e.target.value)} />
               </Field>
               <div className={s.pair}>

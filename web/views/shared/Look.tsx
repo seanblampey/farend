@@ -131,7 +131,7 @@ export function Look({ start, stale }: { start: Start; stale: string }) {
   // The sheet can only be measured once it is on the page, and it is another height when the phone is turned.
   const [, measure] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => { measure(); addEventListener('resize', measure); return () => removeEventListener('resize', measure); }, []);
-  const low = beside ? 0 : size === 'full' ? sheetHeights().peek : sheetHeights()[size];
+  const low = beside ? 0 : sheetHeights()[size === 'full' ? 'peek' : size];
   const top = clear ? clear + (wide ? 32 : 24) : 16;
   const padding: Padding = wide ? { top, right: asideWidth() + 24, bottom: 76, left: 24 } : beside ? { top: 12, right: asideWidth() + 12, bottom: 76, left: 12 + notch() } : innerHeight <= SHORT ? { top: 10, right: 14, bottom: low + 10, left: 14 } : { top, right: 14, bottom: low + 64, left: 14 };
   const zoomed = view.type === 'port' || view.type === 'device';

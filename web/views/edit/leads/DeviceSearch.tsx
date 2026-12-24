@@ -82,7 +82,7 @@ export function DeviceSearch({ site, live, text, onText, other, mine, onDevice, 
     return (
       <div ref={box} className={s.nothing}>
         <p><strong>There is nothing to plug into yet.</strong> One end of a cable has to be a port. Add a switch, a panel or anything else that has one, then connect it.</p>
-        <Button look="solid" onClick={() => openEditor({ type: 'device-new' })} data-arrive>Add a device</Button>
+        <Button look="solid" onClick={() => openEditor({ type: 'device-new' })} data-arrive>Add equipment</Button>
       </div>
     );
   }

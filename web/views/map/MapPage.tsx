@@ -34,7 +34,7 @@ import { startsInOrder, step } from './walk.ts';
 export function MapPage() {
   const site = useSite((x) => x.site);
   useTitle(`Map, ${site.name}`);
-  return wiringOf(site).things.size ? <Workspace /> : <Nothing />;
+  return <><h1 className="only-read-aloud">How everything at {site.name} connects</h1>{wiringOf(site).things.size ? <Workspace /> : <Nothing />}</>;
 }
 
 const KEPT = 'farend-map-by';
@@ -77,7 +77,7 @@ function Workspace() {
 
   const chosen = useMemo(() => followTarget(site, w, selected), [site, w, selected]);
   const open = selected !== null && selected.type !== 'site';
-  const low = beside || !open ? 0 : size === 'full' ? 86 : sheetHeights()[size];
+  const low = beside || !open ? 0 : sheetHeights()[size === 'full' ? 'peek' : size];
   const bar = useRef<HTMLDivElement | null>(null);
   const onBar = useCallback((el: HTMLDivElement | null) => { bar.current = el; return messagesAbove(el); }, []);
   /** What the panel, the sheet and the controls cover. The controls grow when there is an answer over them, so they are measured each time. */
@@ -182,7 +182,6 @@ function Workspace() {
 
   return (
     <div className={s.page} style={{ '--low': `${low}px` } as CSSProperties}>
-      <h1 className="only-read-aloud">How everything at {site.name} connects</h1>
       <div ref={box} className={s.map} data-holding={pz.holding || undefined}>
         {pz.sight && pz.size && !asList && (
           <Drawing key={`${by}${beside}`} scene={scene} sight={pz.sight} lights={lights} world={pz.world} follow={follow} soft={!about && !found} hit={about} chosen={chosen.hit} ring={reached} stops={stops}

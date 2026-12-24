@@ -35,6 +35,22 @@ await step('The scan finishes, and nothing it found is in the record yet', async
   await sam.sees('None of them is in the record yet.');
 });
 
+await step('Before anything is written down, every page has a title and offers the first thing to do', async () => {
+  for (const [page, title] of [['Racks', 'The racks at Saltbush Brewing'], ['Map', 'How everything at Saltbush Brewing connects'], ['Devices', 'Devices']] as const) {
+    await sam.follows(page);
+    await sam.lands(title);
+    await sam.page.getByRole('button', { name: 'Add equipment', exact: true }).waitFor(); // one, and in plain sight
+    await sam.checksFit();
+    await sam.checksNames();
+  }
+  await sam.follows('Cables');
+  await sam.presses('Connect a cable');
+  await sam.sees('There is nothing to plug into yet.');
+  await sam.presses('Cancel');
+  await sam.follows(/^Network/); // and how much there is to look at
+  await sam.sees('None of them is in the record yet.');
+});
+
 await step('One press writes everything down', async () => {
   await sam.presses(/^Add all \d+ to the record$/);
   await sam.sees(/^Added 35 devices and \d+ cables to the record$/);

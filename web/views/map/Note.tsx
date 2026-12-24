@@ -1,5 +1,5 @@
 // What to do when there is little or nothing to draw yet.
-import { Radar, X } from 'lucide-react';
+import { PackagePlus, Radar, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { internetEnd } from '../../../shared/make.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
@@ -16,9 +16,9 @@ export function Nothing() {
     <div className={s.none}>
       <div>
         <Taste />
-        <Empty title="Nothing to map yet" actions={canEdit && <><ButtonLink look="main" icon={<Radar size={17} />} to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button icon={<CableIcon size={17} />} onClick={() => openEditor({ type: 'cable-new' })}>Add a cable</Button></>}>
+        <Empty title="Nothing to map yet" actions={canEdit && <><ButtonLink look="main" icon={<Radar size={17} />} to={siteLink(site.id, 'network')}>Scan this network</ButtonLink><Button icon={<PackagePlus size={17} />} onClick={() => openEditor({ type: 'device-new' })}>Add equipment</Button></>}>
           {canEdit
-            ? 'This is where you will see how everything connects: the internet on one side, every cable in its own colour, and what is on the far end of each. Farend can look at the network and find most of it, or you can start with a cable you know.'
+            ? 'This is where you will see how everything connects: the internet on one side, every cable in its own colour, and what is on the far end of each. Farend can look at the network and find most of it, or you can put the first things in yourself.'
             : 'Once there is some equipment in the record, this is where you will see how it all connects: the internet on one side, every cable in its own colour, and what is on the far end of each.'}
         </Empty>
       </div>
@@ -50,6 +50,6 @@ export function Note({ w, away, box, onClosed }: { w: Wiring; /** Something else
     </div>
   );
   return w.leads.size
-    ? offer('Where does the internet come in?', 'Add the cable that comes in from the street, and the map will show the way out from everything.', <Button size="small" icon={<CableIcon size={15} />} onClick={() => openEditor({ type: 'cable-new', to: internetEnd('Internet') })}>Add that cable</Button>)
-    : offer('Nothing is plugged in yet', 'Add a cable to join these up, or scan the network and let Farend work out what goes where.', <><Button size="small" icon={<CableIcon size={15} />} onClick={() => openEditor({ type: 'cable-new' })}>Add a cable</Button><ButtonLink size="small" icon={<Radar size={15} />} to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>);
+    ? offer('Where does the internet come in?', 'Connect the cable that comes in from the street, and the map will show the way out from everything.', <Button size="small" icon={<CableIcon size={15} />} onClick={() => openEditor({ type: 'cable-new', to: internetEnd('Internet') })}>Connect that cable</Button>)
+    : offer('Nothing is plugged in yet', 'Connect a cable to join these up, or scan the network and let Farend work out what goes where.', <><Button size="small" icon={<CableIcon size={15} />} onClick={() => openEditor({ type: 'cable-new' })}>Connect a cable</Button><ButtonLink size="small" icon={<Radar size={15} />} to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></>);
 }

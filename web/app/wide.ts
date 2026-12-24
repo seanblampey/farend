@@ -16,8 +16,10 @@ export const useBeside = watching(`(min-width: 941px), ${LYING}`);
 /** True on a phone, where one row of a few buttons is all there is room for. */
 export const useNarrow = watching(`(max-width: 480px), ${LYING}`);
 
+/** What a `rem` is in pixels: 16, unless somebody has set larger or smaller letters in their browser. */
+export const rem = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize);
 /** What a width comes to for letters of the usual size. Whoever has larger ones in their browser has room for fewer words, the way `rem` counts in the stylesheets. */
-export const forLetters = (px: number): number => (px * 16) / parseFloat(getComputedStyle(document.documentElement).fontSize);
+export const forLetters = (px: number): number => (px * 16) / rem();
 
 /** How far the camera or the round corners of a phone on its side come into the left of the page, in pixels. */
 export const notch = (): number => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch-l')) || 0;

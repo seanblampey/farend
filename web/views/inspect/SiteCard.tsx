@@ -47,6 +47,7 @@ export function SiteCard() {
             {lines.map((line, i) => <li key={i}><PortLight state={line.tone === 'good' ? 'good' : line.tone === 'look' ? 'slow' : line.tone === 'fault' ? 'bad' : 'off'} /><p>{line.parts.map((part, j) => <Piece key={j} part={part} />)}</p></li>)}
           </ul>
           {worth.length > 0 && <div className={s.buttons}><ButtonLink look="solid" size="small" to={siteLink(site.id, 'network', null, 'worth')}>{goThrough(worth.length)}</ButtonLink></div>}
+          {canEdit && !scanned && !worth.length && <div className={s.buttons}><ButtonLink look="solid" size="small" icon={<ScanLine size={15} />} to={siteLink(site.id, 'network')}>Scan this network</ButtonLink></div>}
         </Section>
       )}
       <Section title="Racks">
@@ -65,10 +66,10 @@ export function SiteCard() {
           {canEdit && <div className={s.buttons}><Button size="small" onClick={() => openEditor({ type: 'site' })}>Edit site details</Button></div>}
         </Section>
       )}
-      {canEdit && (
+      {canEdit && scanned && (
         <Section>
-          <p className="quiet">{scanned ? `Last scanned ${ago(scanned, now)}.` : 'Farend can look at the network and fill this in for you.'}</p>
-          <div className={s.buttons}><ButtonLink size="small" icon={<ScanLine size={15} />} to={siteLink(site.id, 'network')}>{scanned ? 'Scan again' : 'Scan this network'}</ButtonLink></div>
+          <p className="quiet">Last scanned {ago(scanned, now)}.</p>
+          <div className={s.buttons}><ButtonLink size="small" icon={<ScanLine size={15} />} to={siteLink(site.id, 'network')}>Scan again</ButtonLink></div>
         </Section>
       )}
     </Card>

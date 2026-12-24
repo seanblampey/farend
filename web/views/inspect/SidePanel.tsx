@@ -1,17 +1,19 @@
 // The frame around whatever is selected: a panel on the right, or on a phone held upright a sheet that slides up from the bottom.
 import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { useBeside } from '../../app/wide.ts';
+import { rem, useBeside } from '../../app/wide.ts';
 import s from './panel.module.css';
 
 export type SheetSize = 'peek' | 'half' | 'full';
-const PEEK = 86;
+/** How much of the sheet shows while it is down: its handle, then one line of a title and one of words, which are as tall as the letters are large. */
+const PEEK = { px: 42, rem: 2.75 };
+const peek = (): number => Math.round(PEEK.px + PEEK.rem * rem());
 
 /** The one on the page now. */
 let sheet: HTMLElement | null = null;
 /** How tall the sheet is at each stop, in pixels, on this screen. */
 export function sheetHeights(): Record<SheetSize, number> {
   const full = sheet?.offsetHeight || innerHeight - 120; // near enough until it is there to be measured
-  return { peek: PEEK, half: Math.round(full * 0.54), full };
+  return { peek: peek(), half: Math.round(full * 0.54), full };
 }
 /** How much of the right side of the page the panel takes up, in pixels, where it stands beside it. */
 export function asideWidth(): number {
@@ -72,7 +74,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject,
     d.speed = (d.y - e.clientY) / Math.max(1, e.timeStamp - d.at);
     d.y = e.clientY;
     d.at = e.timeStamp;
-    const open = Math.min(sheetHeights().full, Math.max(PEEK * 0.7, d.open + d.startY - e.clientY));
+    const open = Math.min(sheetHeights().full, Math.max(peek() * 0.7, d.open + d.startY - e.clientY));
     panel.current.style.setProperty('--open', `${open}px`);
     panel.current.dataset.dragging = 'true';
   };
@@ -90,7 +92,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject,
   };
 
   return (
-    <aside ref={panel} className={s.panel} data-beside data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
+    <aside ref={panel} className={s.panel} data-beside data-size={size} aria-label={label} style={{ '--peek': `calc(${PEEK.px}px + ${PEEK.rem}rem)` } as React.CSSProperties}>
       <div ref={head} className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <button type="button" data-handle className={s.handle} aria-label={size === 'full' ? 'Make the panel smaller' : 'Make the panel bigger'} aria-expanded={size !== 'peek'}
           onClick={(e) => { if (e.detail === 0) step(); }} />

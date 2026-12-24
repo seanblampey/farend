@@ -192,10 +192,20 @@ describe('things that aren’t like the sample', () => {
     ['something the network no longer has', { type: 'host', key: '00-00-5e-00-53-ff' }],
   ])('copes with %s', (_, target) => expect(slips(draw(target, { site: odd }))).toEqual([]));
   it('says what the wall end was called', () => expect(words(draw({ type: 'port', deviceId: 'core', portId: 'lan-30' }, { site: odd }))).toContain('Behind the wall, going nobody knows where'));
-  it('invites the first scan and the first rack on an empty site', () => {
-    const empty: Site = { ...site, racks: [], devices: [], cables: [], photos: [], rooms: [] };
-    const page = draw(null, { site: empty, live: emptyLive(site.id) });
+  it.each<[string, Partial<Site>]>([
+    ['on an empty site', { racks: [], devices: [], cables: [], photos: [], rooms: [] }],
+    ['where there is a rack with nothing in it', { racks: site.racks.slice(0, 1), devices: [], cables: [], photos: [] }],
+    ['where everything has been written down by hand', {}],
+  ])('invites the first scan right under the words about it, %s', (_, p) => {
+    const o = { site: { ...site, ...p }, live: emptyLive(site.id) };
+    const page = draw(null, o);
     expect(slips(page)).toEqual([]);
-    expect(words(page)).toContain('Scan this network');
+    const parts = page.split('<section').filter((x) => x.includes('Scan this network'));
+    expect(parts.map((x) => /hasn(?:’|&#x27;)t been scanned/.test(x))).toEqual([true]);
+    expect(words(draw(null, { ...o, role: 'viewer' }))).not.toContain('Scan this network');
+  });
+  it('offers another scan at the end once there has been one', () => {
+    const parts = draw(null).split('<section').filter((x) => x.includes('Scan again'));
+    expect(parts.map((x) => /Last scanned/.test(x))).toEqual([true]);
   });
 });

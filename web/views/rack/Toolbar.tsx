@@ -26,28 +26,33 @@ const Tool = ({ brief, look = 'plain', icon, name, keys, onClick }: { brief: boo
 type LookProps = Standing & { onWhole: () => void; flat: boolean; onFlat: ((flat: boolean) => void) | null; onPicture: (() => void) | null };
 export function LookBar({ angle, onAngle, onWhole, flat, onFlat, onPicture }: LookProps) {
   const canEdit = useCanEdit();
+  /** Before there is anything to move or to plug in, the first thing to put in has the room of the buttons for that. */
+  const starting = useSite((x) => !x.site.devices.length) && canEdit;
   const lights = useSite((x) => x.lights);
   const setLights = useSite((x) => x.setLights);
   const setMode = useSite((x) => x.setMode);
   const narrow = useNarrow();
-  // What goes first when there isn't room: the word by the switch, the words on two buttons, one of those buttons, some air, the other button.
-  const [row, less] = useFit(5, narrow ? 3 : 0, `${canEdit} ${flat}`);
-  const inMenu = less >= 3;
+  // What goes first when there isn't room: the word by the switch, adding equipment, the words on two buttons, one of those buttons, some air,
+  // the other button. At the start it is where to stand that goes, because there is nothing to see at the back either.
+  const [row, less] = useFit(6, narrow ? 4 : 0, `${canEdit} ${flat} ${starting}`);
+  const inMenu = less >= 4;
+  const add = () => openEditor({ type: 'device-new' });
   return (
-    <div ref={row} className={s.bar} role="toolbar" aria-label="The view" data-close={less >= 4 || undefined}>
+    <div ref={row} className={s.bar} role="toolbar" aria-label="The view" data-close={less >= 5 || undefined}>
       <div className={s.lights}><LightSwitch on={lights} onChange={setLights} tip={lights ? 'Lights off: see what is live' : 'Lights on: see the gear'} />{less < 1 && <span className={s.lightsWord} aria-hidden="true">{lights ? 'Lights on' : 'Lights off'}</span>}</div>
-      <Stand angle={angle} onAngle={onAngle} options={flat ? FRONT_BACK : [{ value: 'home', label: 'Corner' }, ...FRONT_BACK]} />
+      {!(starting && inMenu) && <Stand angle={angle} onAngle={onAngle} options={flat ? FRONT_BACK : [{ value: 'home', label: 'Corner' }, ...FRONT_BACK]} />}
       {!flat && !inMenu && <IconButton icon={<Maximize size={17} />} label="See the whole rack" keys="0" onClick={onWhole} />}
-      {canEdit && !flat && !inMenu && <span className={s.gap} />}
-      {canEdit && !flat && less < 5 && <Tool brief={less >= 2} icon={<Pencil size={16} />} name="Edit" keys="E" onClick={() => setMode('edit')} />}
-      {canEdit && !flat && !inMenu && <Tool brief={less >= 2} icon={<Cable size={16} />} name="Connect" keys="C" onClick={() => setMode('connect')} />}
+      {canEdit && !inMenu && (!flat || starting || less < 2) && <span className={s.gap} />}
+      {canEdit && !flat && !starting && less < 6 && <Tool brief={less >= 3} icon={<Pencil size={16} />} name="Edit" keys="E" onClick={() => setMode('edit')} />}
+      {canEdit && !flat && !starting && !inMenu && <Tool brief={less >= 3} icon={<Cable size={16} />} name="Connect" keys="C" onClick={() => setMode('connect')} />}
+      {canEdit && (starting || less < 2) && <Button look={starting ? 'main' : 'plain'} icon={<PackagePlus size={16} />} onClick={add}>Add equipment</Button>}
       {(canEdit || onFlat || onPicture || (!flat && inMenu)) && <Menu label="More" button={<IconButton icon={<Ellipsis size={18} />} label="More" />}>
         {!flat && inMenu && <MenuItem icon={<Maximize size={16} />} onSelect={onWhole}>See the whole rack</MenuItem>}
         {onFlat && <MenuItem icon={<LayoutPanelTop size={16} />} checked={flat} onSelect={() => onFlat(!flat)}>Flat drawing</MenuItem>}
         {onPicture && <MenuItem icon={<FileImage size={16} />} onSelect={onPicture}>Save a picture</MenuItem>}
-        {canEdit && !flat && less >= 5 && <MenuItem icon={<Pencil size={16} />} onSelect={() => setMode('edit')}>Edit the rack</MenuItem>}
-        {canEdit && !flat && inMenu && <MenuItem icon={<Cable size={16} />} onSelect={() => setMode('connect')}>Connect two ports</MenuItem>}
-        {canEdit && <MenuItem icon={<PackagePlus size={16} />} onSelect={() => openEditor({ type: 'device-new' })}>Add equipment</MenuItem>}
+        {canEdit && !flat && !starting && less >= 6 && <MenuItem icon={<Pencil size={16} />} onSelect={() => setMode('edit')}>Edit the rack</MenuItem>}
+        {canEdit && !flat && !starting && inMenu && <MenuItem icon={<Cable size={16} />} onSelect={() => setMode('connect')}>Connect two ports</MenuItem>}
+        {canEdit && !starting && less >= 2 && <MenuItem icon={<PackagePlus size={16} />} onSelect={add}>Add equipment</MenuItem>}
         {canEdit && <MenuItem icon={<RackIcon size={16} />} onSelect={() => openEditor({ type: 'rack-new' })}>Add a rack</MenuItem>}
       </Menu>}
     </div>

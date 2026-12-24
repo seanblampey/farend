@@ -165,7 +165,7 @@ function Workspace() {
   // The card can only be measured once it is on the page.
   const [, measure] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => measure(), [beside, away]);
-  const low = beside ? 0 : size === 'full' ? 86 : sheetHeights()[size];
+  const low = beside ? 0 : sheetHeights()[size === 'full' ? 'peek' : size];
   const padding: Padding = wide ? { top: racks.length > 1 ? 64 : 20, right: asideWidth() + 24, bottom: bar.current + 34, left: 24 }
     // On its side a phone has no height to spare, so whole racks stand next to that button. Close up, the edges are all that is under it.
     : beside ? { top: 12, right: away ? 12 + notch() : asideWidth() + 12, bottom: bar.current + 22, left: Math.max(12 + notch(), view.type === 'port' || view.type === 'device' || view.type === 'jacks' ? 0 : corner + 10) }

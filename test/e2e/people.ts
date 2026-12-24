@@ -30,7 +30,7 @@ export type Person = {
   checksFit(): Promise<void>;
   /** Sets how large letters are in their browser, as somebody does who can't read small ones. Browsers come with 16. */
   readsAt(letters: number): Promise<void>;
-  /** Says so if there is anything to use that a screen reader couldn't name, such as a button that is only a picture. */
+  /** Says so if there is anything to use that a screen reader couldn't name, such as a button that is only a picture, or if the page hasn't got one title. */
   checksNames(): Promise<void>;
   leaves(): Promise<void>;
 };
@@ -48,6 +48,9 @@ function outside(): string[] {
     ...stuck.slice(0, 5).map((e) => `“${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}” is outside the screen, from ${Math.round(e.getBoundingClientRect().left)} to ${Math.round(e.getBoundingClientRect().right)} of ${clientWidth}`),
   ];
 }
+
+/** Runs in the page. How many titles it has. An open window has one of its own, and nothing behind it counts. */
+const titles = (): number => (document.querySelector('dialog:modal') ? 1 : [...document.querySelectorAll('h1')].filter((h) => h.getClientRects().length > 0).length);
 
 export type Where = { browser: Browser; home: string; pictures: string };
 
@@ -93,6 +96,10 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
       await browser.send('Page.setFontSizes', { fontSizes: { standard: letters, fixed: Math.round((letters * 13) / 16) } });
     },
     async checksNames() {
+      let named = await page.evaluate(titles);
+      // A page that has only just been opened gets a moment too.
+      if (named !== 1) { await page.waitForTimeout(600); named = await page.evaluate(titles); }
+      if (named !== 1) troubles.push(`A page has one title, and this one has ${named}: ${new URL(page.url()).pathname}`);
       const browser = await context.newCDPSession(page);
       const { nodes } = await browser.send('Accessibility.getFullAXTree');
       for (const n of nodes) {

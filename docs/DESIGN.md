@@ -76,7 +76,10 @@ Write the way you would explain it to a mate at the rack. Sentence case everywhe
 
 - Buttons say what happens: *Add to the record*, then the message says *Added to the record*.
 - Errors say what went wrong and what to do. They don't apologise and never show a code on its own.
-- Empty screens say what will be here and give the button that fills it.
+- Empty screens say what will be here and give the button that fills it. That button really has to fill it: a cable puts nothing on
+  a map without equipment, so an empty map offers *Add equipment*. Until there is any at a site, that is in plain sight on the bar under
+  the racks too, in place of the buttons for moving and connecting it.
+- Every page has one `h1`, also while it is empty. The racks and the map have theirs for screen readers only.
 - Numbers get words around them: "9 free ports, 4 with PoE", not "9 / 4".
 - Names for kinds of device, cable, speed and colour come from `shared/words.ts`. Don't invent others.
 - Two counts of different things have different names. *To do* is everything there is to do about devices or cables, whatever the
@@ -166,10 +169,9 @@ the words of a `Button` in a stylesheet leaves it without either.
 
 **Larger letters.** Every size of letter is in `rem`, so it follows what somebody has set in their own browser, which can be half
 as large again. Whatever makes room for words goes by the letters as well: `em` in a media query, `rem` in a container query and
-for a column or a box that words have to fit in, and `forLetters()` in `web/app/wide.ts` for a width that is measured. What is
-about a picture or a drawing stays in pixels, and so does the width at which the page changes its whole layout (940 px). Where
-two things no longer fit beside each other, one goes under the other before any word is cut short. The story `journey` goes
-through every page this way.
+for a column or a box that words have to fit in, and `forLetters()` and `rem()` in `web/app/wide.ts` for what is measured or worked
+out in code, such as how much of the sheet shows on a phone while it is down. What is about a picture or a drawing stays in pixels, and so does the width at which the page changes its whole layout (940 px). Where two things no longer
+fit beside each other, one goes under the other before any word is cut short. The story `journey` goes through every page this way.
 
 **A window with little height**, such as on a phone on its side or a laptop with everything enlarged, gives its room to what it
 was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be

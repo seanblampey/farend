@@ -55,6 +55,9 @@ function kindOf({ about, objectId }: Greeting, nature: Nature, all: Interface[],
   return learned || bridgePorts(nature) > 1 || asNumber(nature.get(NATURE.forwards)) !== 1 ? 'switch' : 'router';
 }
 
+/** The most hardware addresses to keep for one switch, over all of its ports. Ports that work as one each get the lot. */
+const MOST_BEHIND = 65_536;
+
 /** Reads in order of usefulness, so a slow device that runs out of time has already given the best of it. */
 export async function readSwitch(device: Device, hello: Greeting, nature: Nature, hostKey: string): Promise<SwitchAnswer> {
   const number = makerPart(hello.objectId);
@@ -73,26 +76,30 @@ export async function readSwitch(device: Device, hello: Greeting, nature: Nature
   const known = new Set(rough.map((s) => s.index));
   const neighbours = (await readNeighbours(device, all, known, forwarding.toInterface, isCisco)).filter((h) => known.has(h.index));
   const heardThrough = macsOn(forwarding, await readGroups(device, all), new Set(own));
-  const heard = neighbours.map((h) => ({ ...h, neighbour: { ...h.neighbour, mac: usualMac(h.neighbour, heardThrough(h.index)) } }));
+  const heardOn = new Map([...Map.groupBy(neighbours, (h) => h.index)].map(([index, some]) => {
+    const usual = usualMac(heardThrough(index));
+    return [index, some.map((h): Heard => ({ ...h, neighbour: { ...h.neighbour, mac: usual(h.neighbour) } }))] as const;
+  }));
   const power = await readPower(device, hello.objectId, rough);
   const { sfpParts, ...details } = await readDetails(device, hello.objectId, hello.about);
   if (sfpParts.size) for (const [row, v] of await walk(device, PART_TO_INTERFACE, 8192)) if (sfpParts.has(row.split('.')[0])) clues.sfp.add(Number(String(v).split('.').pop()));
   const sockets = readSockets(all, { ...clues, poe: new Set(power.keys()) });
   const arp = await readArp(device);
 
-  const heardOn = Map.groupBy(heard, (h) => h.index);
+  let room = MOST_BEHIND;
+  const behind = (index: number): string[] => { const macs = heardThrough(index).slice(0, room); room -= macs.length; return macs; };
   const problems = troubleReading(device, called, true);
   if (forwarding.hidden) {
     problems.push(`${called} would not say which devices are on each port. It keeps a list for each VLAN and did not open them to this login.${device.login.kind === 'v3' ? ' On a Cisco switch, add “context vlan- match prefix” to the login’s SNMP group.' : ''}`);
   }
   return {
-    kind, own, heard, arp, problems,
+    kind, own, heard: [...heardOn.values()].flat(), arp, problems,
     view: {
       hostKey, source: 'snmp', name: hello.name, maker: details.maker || makerOf(hello.objectId, hello.about), model: details.model, serial: details.serial, firmware: details.firmware,
       ports: sockets.slice(0, 1024).map((s: Socket) => ({
         index: s.index, name: s.name || s.about.slice(0, 120).trimEnd() || `Port ${s.number ?? s.index}`, alias: s.alias, number: s.number, kind: s.kind, up: s.up, enabled: s.enabled,
         speed: s.up ? s.speed : null, maxSpeed: s.maxSpeed, watts: power.get(s.index)?.watts ?? null, poe: power.get(s.index)?.poe ?? 'none', vlan: forwarding.vlans.get(s.index) ?? '',
-        macs: heardThrough(s.index), neighbour: onlyNeighbour(heardOn.get(s.index) ?? [])?.neighbour ?? null, errors: s.errors,
+        macs: behind(s.index), neighbour: onlyNeighbour(heardOn.get(s.index) ?? [])?.neighbour ?? null, errors: s.errors,
       })),
     },
   };

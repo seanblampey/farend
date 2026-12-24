@@ -106,14 +106,17 @@ describe('asking a whole network', () => {
     expect(hints[0]).toMatchObject({ name: 'Bar switch', ip: '127.0.0.11' });
   });
 
-  it('stops promptly, and asks nobody on the public internet or gone quiet', async () => {
+  it('stops promptly, and asks nobody on the public internet, gone quiet or only known by an address the scan never called', async () => {
     const stop = new AbortController();
     const asking = askSnmp({ hosts: [host(2), host(7)], credentials: [], speed: 'gentle', signal: stop.signal });
     setTimeout(() => stop.abort(), 100);
     await expect(asking).rejects.toMatchObject({ name: 'AbortError' });
 
     const began = Date.now();
-    const elsewhere = [makeHost({ mac: '', ips: ['203.0.113.9', '2001:db8::9'] }, AT), makeHost({ mac: exampleMac(7), ips: ['127.0.0.7'], online: false }, AT)];
+    const elsewhere = [
+      makeHost({ mac: '', ips: ['203.0.113.9', '2001:db8::9'] }, AT), makeHost({ mac: exampleMac(7), ips: ['127.0.0.7'], online: false }, AT),
+      makeHost({ mac: exampleMac(13), ips: ['::1'] }, AT), // a router outside the range that speaks up for the addresses in it
+    ];
     expect(await askSnmp({ hosts: elsewhere, credentials: [SECRET], speed: 'normal' })).toEqual({ found: [], hints: [], problems: [] });
     expect(Date.now() - began).toBeLessThan(200);
   });

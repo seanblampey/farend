@@ -33,6 +33,17 @@ export function parseLinuxNeighbours(text: string): ArpEntry[] {
   });
 }
 
+/** 'ip -4 -s neigh': for each neighbour we have a hardware address for, how long ago it last answered, in ms and rounded up.
+ *  In 'used 9/7/8' that is the middle one, in seconds. The other two are when it was last needed and last changed. */
+export function parseLinuxHeard(text: string): Map<string, number> {
+  const heard = new Map<string, number>();
+  for (const line of text.split('\n')) {
+    const m = /^([\d.]+) dev \S+ lladdr \S+ .*?\bused \d+\/(\d+)\/\d+\s*probes\b/.exec(line.trim());
+    if (m && isV4(m[1])) heard.set(m[1], Math.min(heard.get(m[1]) ?? Infinity, (Number(m[2]) + 1) * 1000));
+  }
+  return heard;
+}
+
 /** 'arp -an' on macOS and BSD. Leading zeros are missing, and '(incomplete)' means no answer. */
 export function parseMacArp(text: string): ArpEntry[] {
   return text.split('\n').flatMap((line) => {

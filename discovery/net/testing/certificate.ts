@@ -30,6 +30,6 @@ export function selfSigned(name: string, others: string[] = []): { key: string; 
     who, publicKey.export({ type: 'spki', format: 'der' }), ...extensions,
   );
   const signature = der(0x03, Buffer.from([0]), sign('sha256', facts, privateKey));
-  const pem = sequence(facts, how, signature).toString('base64').replace(/.{64}/g, '$&\n');
+  const pem = sequence(facts, how, signature).toString('base64').match(/.{1,64}/g)!.join('\n');
   return { key: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string, cert: `-----BEGIN CERTIFICATE-----\n${pem}\n-----END CERTIFICATE-----\n` };
 }

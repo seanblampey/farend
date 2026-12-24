@@ -1,6 +1,6 @@
 // What each operating system prints, as fixtures. The real commands are never run here.
 import { describe, expect, it } from 'vitest';
-import { parseLinuxArp, parseLinuxNeighbours, parseMacArp, parseWindowsArp } from './arp.ts';
+import { parseLinuxArp, parseLinuxHeard, parseLinuxNeighbours, parseMacArp, parseWindowsArp } from './arp.ts';
 import { parseLinuxRoutes, parseMacRouteGet, parseMacRoutes, parseWindowsRoutes } from './gateway.ts';
 
 describe('Linux', () => {
@@ -35,6 +35,19 @@ describe('Linux', () => {
       { ip: 'fe80::200:5eff:fe00:5301', mac: '00:00:5e:00:53:01', adapter: 'eth0' },
       { ip: '2001:db8::20', mac: '00:00:5e:00:53:14', adapter: 'eth0' },
     ]);
+  });
+  it('reads how long ago each neighbour last answered, and leaves out those who no longer do', () => {
+    const text = [
+      '10.20.0.5 dev eth0 lladdr 00:00:5e:00:53:05  ref 1 used 9/7/8probes 0 REACHABLE ', // as newer systems write it
+      '10.20.0.6 dev eth0 lladdr 00:00:5e:00:53:06 ref 1 used 1/63/1 probes 0 DELAY', // and older ones
+      '10.20.0.7 dev eth0  used 7/67/3probes 6 FAILED ',
+      '10.20.0.8 dev eth0  ref 1 used 1/61/1probes 4 INCOMPLETE ',
+      '10.20.0.5 dev wlan0 lladdr 00:00:5e:00:53:05  used 400/350/300probes 1 STALE ', // the same one through another adapter
+      '10.20.0.9 dev eth0 lladdr 00:00:5e:00:53:09 router  used 1420/1415/1400probes 1 STALE ',
+      '10.20.0.10 dev eth0 lladdr 00:00:5e:00:53:0a REACHABLE', // no times at all
+    ].join('\n');
+    expect([...parseLinuxHeard(text)]).toEqual([['10.20.0.5', 8000], ['10.20.0.6', 64_000], ['10.20.0.9', 1_416_000]]);
+    expect(['', 'x'.repeat(10_000), 'Command line is not complete. Try option "help"'].map((x) => parseLinuxHeard(x).size)).toEqual([0, 0, 0]);
   });
   it('finds the way out, best route first', () => {
     const table = [

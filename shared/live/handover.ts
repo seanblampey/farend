@@ -8,12 +8,13 @@ import { hostTitle } from './names.ts';
 import { networkOf } from './network.ts';
 import { farGear } from './paths.ts';
 import { freePorts } from './state.ts';
-import { comesAndGoes, factsFor, type Facts } from './suggest/facts.ts';
+import { factsFor, type Facts } from './suggest/facts.ts';
 import { suggestions } from './suggest/index.ts';
 import { outages, sawNothing, type Outage, type Quiet } from './suggest/quiet.ts';
 import { portWords } from './suggest/say.ts';
 import { answeringSwitches } from './switches.ts';
 import type { Sentence, Suggestion, Target } from './types.ts';
+import { comesAndGoes } from './visitors.ts';
 import { daysAgo, timeOrDay, whenItWas } from './when.ts';
 
 type Link = { text: string; to: Target };

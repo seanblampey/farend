@@ -53,14 +53,14 @@ function score(n: Named, name: string, model: string): number {
 
 /** The best of them, or '' when none is worth showing. */
 export function bestName(names: Named[], model = ''): string {
-  const usable = names.map((n) => ({ n, name: shortName(n.name.trim()) })).filter(({ name }) => !NOT_NAMES.some((r) => r.test(name)));
-  const ranked = usable.map(({ n, name }) => {
-    // The same name from several places is more likely to be the one people know.
-    const agree = new Set(usable.filter((o) => o.n.source !== n.source && plain(o.name) === plain(name)).map((o) => o.n.source)).size;
-    return { name, points: score(n, name, model) + agree * 4 };
-  }).sort((a, b) => b.points - a.points);
-  const best = ranked[0]?.name ?? '';
+  const usable = names.map((n) => ({ n, name: shortName(n.name.trim()) })).filter(({ name }) => !NOT_NAMES.some((r) => r.test(name))).map((u) => ({ ...u, key: plain(u.name) }));
+  // The same name from several places is more likely to be the one people know.
+  const from = new Map<string, Set<NameSource>>();
+  for (const { n, key } of usable) from.set(key, (from.get(key) ?? new Set()).add(n.source));
+  const ranked = usable.map(({ n, name, key }) => ({ name, key, points: score(n, name, model) + from.get(key)!.size * 4 })).sort((a, b) => b.points - a.points);
+  if (!ranked.length) return '';
+  const { name: best, key } = ranked[0];
   // Windows' older name service cuts names to 15 characters and shouts them. Use the full version if anyone gave it.
-  const same = ranked.map((r) => r.name).filter((x) => plain(x) === plain(best) || (best.length === 15 && plain(x).startsWith(plain(best))));
+  const same = ranked.filter((r) => r.key === key || (best.length === 15 && r.key.startsWith(key))).map((r) => r.name);
   return same.sort((a, b) => b.length - a.length).find((x) => /[a-z]/.test(x)) ?? best;
 }

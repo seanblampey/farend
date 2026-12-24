@@ -1,10 +1,10 @@
 // Everything on the network as rows for a table: what it is, whether it is in the record, and which of them to show.
 import { matchHosts } from '../../../../shared/live.ts';
 import { hostTitle, mainIp } from '../../../../shared/live/names.ts';
+import { isVisitor } from '../../../../shared/live/visitors.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import type { Device, Host, Site, SiteLive } from '../../../../shared/schema.ts';
 import { searchSite } from '../../../../shared/search.ts';
-import { DEVICE_KINDS } from '../../../../shared/words.ts';
 import { ago } from '../../../app/time.ts';
 import { ipNumber } from './targets.ts';
 
@@ -36,8 +36,7 @@ export function foundRows(site: Site, live: SiteLive): FoundRow[] {
   return live.hosts.map((host) => {
     const device = devices.get(recorded.get(host.key) ?? '') ?? null;
     const address = mainIp(host);
-    const { steady } = DEVICE_KINDS[host.kind];
-    return { id: host.key, host, name: hostTitle(host), device, hidden: hidden.has(host.key), passing: !device && host.privateMac && !steady, address, seen: seenAt(host.lastSeen), order: ipNumber(address) ?? NO_ADDRESS };
+    return { id: host.key, host, name: hostTitle(host), device, hidden: hidden.has(host.key), passing: !device && isVisitor(host), address, seen: seenAt(host.lastSeen), order: ipNumber(address) ?? NO_ADDRESS };
   });
 }
 

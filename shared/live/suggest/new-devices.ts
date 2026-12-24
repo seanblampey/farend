@@ -10,6 +10,7 @@ import { isSharedMac, networkOf, seenThrough } from '../network.ts';
 import { leadsTo, recordedFarEnd, socketOn, socketsFor } from '../paths.ts';
 import { isUnreal } from '../port-names.ts';
 import type { Suggestion } from '../types.ts';
+import { isVisitor } from '../visitors.ts';
 import { nameOf, socketOf, type Facts, type Place } from './facts.ts';
 import { findingId, idFor } from './ids.ts';
 import { join, leadIn, looseEnd } from './leads.ts';
@@ -33,9 +34,7 @@ export function newDeviceFindings(f: Facts): Suggestion[] {
 
 function isWorthAdding(h: Host): boolean {
   if (!tidyMac(h.mac) && !mainIp(h)) return false; // nothing to know it by next time
-  if (isSharedMac(h.mac)) return false;
-  // Phones and laptops change their hardware address as they please, so most of these are visitors. Fixed gear is worth knowing about.
-  return !h.privateMac || DEVICE_KINDS[h.kind].steady;
+  return !isSharedMac(h.mac) && !isVisitor(h);
 }
 
 /** What to draw it as: the real model when we have it, otherwise something of the right kind and size. */

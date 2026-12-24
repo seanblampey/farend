@@ -10,8 +10,9 @@ import { networkOf, seenThrough } from '../network.ts';
 import { recordedFarEnd } from '../paths.ts';
 import { answeringSwitches } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
+import { comesAndGoes } from '../visitors.ts';
 import { moment } from '../when.ts';
-import { comesAndGoes, nameOf, type Facts } from './facts.ts';
+import { nameOf, type Facts } from './facts.ts';
 import { findingId } from './ids.ts';
 import { byName, portWords, reasons, sentences } from './say.ts';
 

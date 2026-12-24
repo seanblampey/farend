@@ -56,7 +56,7 @@ export function HostCard({ hostKey }: { hostKey: string }) {
         )}
       </Section>
       {h.because.length > 0 && <Section title={h.kind === 'other' ? 'What we could tell' : `Why we think it’s ${aKind(h.kind)}`}><ul className={s.reasons}>{h.because.map((b) => <li key={b}>{b}</li>)}</ul></Section>}
-      {h.privateMac && <Section><p className="quiet">Its MAC is made up, which phones and laptops do for privacy. It can change, so Farend may see it as something new one day.</p></Section>}
+      {h.privateMac && <Section><p className="quiet">Its MAC is made up, as on phones, laptops and virtual machines. It can change, so Farend may see it as something new one day.</p></Section>}
       {h.services.length > 0 && <Section title="What it answers to"><Facts>{h.services.map((x) => <Fact key={`${x.proto}${x.port}`} name={x.name}>{x.detail || `${x.proto === 'udp' ? 'UDP' : 'Port'} ${x.port}`}</Fact>)}</Facts></Section>}
       {h.names.length > 1 && <Section title="What it calls itself"><ul className={s.reasons}>{h.names.map((n) => n.name).filter((n, i, a) => a.indexOf(n) === i).map((n) => <li key={n}>{n}</li>)}</ul></Section>}
     </Card>

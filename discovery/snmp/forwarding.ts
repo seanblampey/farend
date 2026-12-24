@@ -1,4 +1,5 @@
 // Which hardware addresses a switch has heard on which port, and which VLAN each port is in.
+import { breathe } from '../net/timing.ts';
 import type { Interface } from './interfaces.ts';
 import { BRIDGE, CISCO } from './oids.ts';
 import type { Device } from './session.ts';
@@ -91,7 +92,9 @@ async function readVlans(device: Device, toInterface: (port: number) => number |
   }
   if (own.size) {
     const plain = await walk(device, BRIDGE.vlanUntagged, 4096);
+    let read = 0;
     for (const [row, value] of await walk(device, BRIDGE.vlanPorts, 4096)) {
+      if (++read % 100 === 0) await breathe(); // a big switch has a map of all its ports for each of thousands of VLANs
       const bare = new Set(portsInMap(plain.get(row)));
       for (const port of portsInMap(value)) {
         const index = bare.has(port) ? null : toInterface(port);

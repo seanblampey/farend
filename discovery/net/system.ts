@@ -5,10 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { endianness, hostname, networkInterfaces, release } from 'node:os';
 import { makerOf } from '../fingerprint/makers.ts';
 import { isLoopback, isPrivateIp } from './addresses.ts';
-import { type ArpEntry, parseLinuxArp, parseLinuxNeighbours, parseMacArp, parseWindowsArp } from './arp.ts';
+import { type ArpEntry, parseLinuxArp, parseLinuxHeard, parseLinuxNeighbours, parseMacArp, parseWindowsArp } from './arp.ts';
 import { findCommand, run } from './command.ts';
 import { type Gateway, parseLinuxRoutes, parseMacRouteGet, parseMacRoutes, parseWindowsRoutes } from './gateway.ts';
-import { type Adapter, parseHardwarePorts, readAdapters } from './interfaces.ts';
+import { type Adapter, parseHardwarePorts, parseWindowsDrivers, readAdapters } from './interfaces.ts';
 import { type Ping, realPing } from './ping.ts';
 
 export type System = {
@@ -23,6 +23,8 @@ export type System = {
   /** IPv4 neighbours that have answered this computer. */
   readArp(signal?: AbortSignal): Promise<ArpEntry[]>;
   readIpv6(signal?: AbortSignal): Promise<ArpEntry[]>;
+  /** How many ms ago each of those neighbours last answered. Left out, or null, when this computer can't say. */
+  lastHeard?(signal?: AbortSignal): Promise<Map<string, number> | null>;
   /** null when this computer can't ping, or this account isn't allowed to. */
   ping(): Promise<Ping | null>;
   /** Who made the device with this hardware address, or ''. */
@@ -49,6 +51,8 @@ async function wifiAdapters(signal?: AbortSignal): Promise<Set<string>> {
   return new Set();
 }
 
+const readDrivers = async (signal?: AbortSignal): Promise<Map<string, string>> => parseWindowsDrivers(process.platform === 'win32' ? await command('route', ['print', '-4'])(signal) : '');
+
 async function readGateways(signal?: AbortSignal): Promise<Gateway[]> {
   if (process.platform === 'linux') return parseLinuxRoutes(await readOr('/proc/net/route'), endianness() === 'LE');
   if (process.platform === 'win32') return parseWindowsRoutes(await command('route', ['print', '-4'])(signal));
@@ -63,6 +67,11 @@ async function readArp(signal?: AbortSignal): Promise<ArpEntry[]> {
 
 const readIpv6 = async (signal?: AbortSignal): Promise<ArpEntry[]> =>
   (process.platform === 'linux' ? parseLinuxNeighbours(await command('ip', ['-6', 'neigh'])(signal)) : []);
+
+async function lastHeard(signal?: AbortSignal): Promise<Map<string, number> | null> {
+  const heard = parseLinuxHeard(process.platform === 'linux' ? await command('ip', ['-4', '-s', 'neigh'])(signal) : '');
+  return heard.size ? heard : null; // the small 'ip' that many containers have can't say
+}
 
 /** The name servers this computer uses, but only ones on private addresses: nothing about the network is ever sent out to the internet. */
 export function privateResolvers(servers: string[]): string[] {
@@ -79,10 +88,11 @@ export function realSystem(): System {
     machine: hostname(),
     inside: existsSync('/.dockerenv') || existsSync('/run/.containerenv') ? 'container' : process.platform === 'linux' && /microsoft/i.test(release()) ? 'wsl' : '',
     home: '',
-    adapters: async (signal) => readAdapters(networkInterfaces(), await wifiAdapters(signal)),
+    adapters: async (signal) => readAdapters(networkInterfaces(), await wifiAdapters(signal), await readDrivers(signal)),
     gateways: readGateways,
     readArp,
     readIpv6,
+    lastHeard,
     ping: () => (ping ??= realPing()),
     maker: makerOf,
     // Nobody else can name this computer's own loopback addresses.

@@ -126,8 +126,8 @@ async function start(t: Thing): Promise<void> {
   for (const p of t.open ?? []) await listen(createServer((s) => { s.on('data', (b) => { if (p >= 9100 && p <= 9107) seen.printed += b.length; }); }), t.ip, p);
   for (const p of t.drips ?? []) await listen(createServer((s) => { const drip = setInterval(() => s.write('.'), 200); s.on('close', () => clearInterval(drip)); }), t.ip, p);
 
-  for (const [port, handler] of handlers(t)) {
-    const own = await hear(t.ip, port, (data, from) => answer(data, from));
+  for (const ip of [t.ip, ...t.poses ?? []]) for (const [port, handler] of handlers({ ...t, ip: t.claims ?? ip })) {
+    const own = await hear(ip, port, (data, from) => answer(data, from));
     const answer = (data: Buffer, from: RemoteInfo): void => {
       seen.questions++;
       let replies: Buffer[] = [];

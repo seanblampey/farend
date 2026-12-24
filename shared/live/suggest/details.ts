@@ -9,7 +9,8 @@ import { SILENT, matchIsCertain } from '../match.ts';
 import { hasIp, hostnameOf, linkOf, mainIp, modelWords, plainIp, plainName } from '../names.ts';
 import { switchFor } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
-import { comesAndGoes, socketOf, type Facts } from './facts.ts';
+import { comesAndGoes } from '../visitors.ts';
+import { socketOf, type Facts } from './facts.ts';
 import { codeFor, findingId } from './ids.ts';
 import { byName, portWords, reasons, sentences } from './say.ts';
 

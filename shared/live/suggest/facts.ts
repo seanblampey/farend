@@ -1,16 +1,11 @@
 // What every finder needs to know, looked up once.
 import { endKey, lookup, type Lookup } from '../../lookup.ts';
-import type { Device, DeviceKind, Host, Op, Site, SiteLive } from '../../schema.ts';
+import type { Device, Host, Op, Site, SiteLive } from '../../schema.ts';
 import { matchHosts } from '../match.ts';
 import { whereSeen, type SeenAt, type Socket } from '../paths.ts';
 import { hostTitle } from '../names.ts';
 import { covering } from '../targets.ts';
 import { findStrangers, type Stranger } from './strangers.ts';
-
-/** People carry these about, so where they are and whether they answer means nothing. */
-export const COMES_AND_GOES = new Set<DeviceKind>(['mobile', 'laptop']);
-/** The same for one device. What somebody wrote down counts for more than what a scan makes of it: plenty of tills look like tablets. */
-export const comesAndGoes = (d: Device, h: Host): boolean => h.privateMac || COMES_AND_GOES.has(d.kind === 'other' ? h.kind : d.kind);
 
 /** Somewhere a switch has proved something is plugged in, on a port we can point to. */
 export type Place = SeenAt & { portId: string };

@@ -4,7 +4,7 @@ import { type Host, type ScanReport, STAGES, type SeenLink, type Stage, type Swi
 import { ScanReport as Contract } from '../shared/schema.ts';
 import { labelFor } from './fingerprint/describe.ts';
 import { kindWord } from './fingerprint/roster.ts';
-import { type Parts, ScanError, type ScanOptions, listNetworks, scanWith } from './index.ts';
+import { type Parts, ScanError, type ScanOptions, listNetworks, longestScan, scanWith } from './index.ts';
 import type { System } from './net/system.ts';
 import type { HostHint, SwitchAnswers } from './switches.ts';
 
@@ -57,6 +57,7 @@ describe('scanning a whole network', () => {
     expect(at(report, 4)).toMatchObject({ link: 'http://127.0.1.4:5000/', system: 'DSM 7.2', rtt: 1, privateMac: false });
     expect(at(report, 4)?.services.map((s) => s.port)).toEqual([22, 445, 548, 5000]);
     expect(at(report, 11)).toMatchObject({ mac: 'da:00:5e:00:53:0b', privateMac: true }); // slept through the roll call
+    expect(report.hosts.filter((h) => h.because.includes('Farend is running on it')).map((h) => h.name)).toEqual(['sbc-vm1']);
     expect(report.vantage).toEqual({ machine: 'sbc-vm1', targets: ['127.0.1.0/28'], networks: [{ adapter: 'eth0', ip: '127.0.1.14', cidr: '127.0.1.0/28', gateway: '127.0.1.1' }] });
     expect(report.advice.map((a) => a.id)).toEqual(['ask-the-switches']);
     expect(Date.parse(report.finishedAt)).toBeGreaterThan(Date.parse(report.startedAt));
@@ -100,14 +101,71 @@ describe('scanning a whole network', () => {
     expect(report.vantage.networks).toEqual([{ adapter: 'eth0', ip: '127.0.9.5', cidr: '127.0.9.0/24', gateway: '' }]);
   });
 
-  it('forgets a device the computer only remembered, and keeps a quiet one that is still there', async () => {
+  it('contacts nobody outside the range it was given, whoever answers', async () => {
+    const sim = await begin();
+    const contacted = new Set<string>();
+    const { report } = await scan({ targets: ['127.0.1.4-5'] }, {}, { ...sim, system: { ...sim.system, port: (ip, port, proto) => { contacted.add(ip); return sim.system.port(ip, port, proto); } } });
+    expect(report.hosts.map((h) => h.name)).toEqual(['sbc-nas', 'Office printer']);
+    // Everything here answers a question to everyone: .15 is 'everyone', and the groups are on 127.0.2.
+    expect([...contacted].filter((ip) => ip.startsWith('127.0.1.')).sort()).toEqual(['127.0.1.15', '127.0.1.4', '127.0.1.5']);
+  });
+
+  it('forgets a device that was unplugged just before the scan, and keeps a quiet one that is still there', async () => {
     const [here, gone] = [5, 6].map((n) => ({ ip: `127.0.1.${n}`, mac: `00:00:5e:00:53:0${n}`, adapter: 'eth0' }));
+    const patience = 0.02;
+    const sim = await begin([{ ...here, deaf: true }], { groups: null, patience });
     const began = performance.now();
-    // Both are deaf to everything but ARP, and both were in the table before the scan began.
-    const { report, found } = await scan({}, {}, await begin([{ ...here, deaf: true }], { groups: null, readArp: async () => (performance.now() - began < 9000 * 0.14 ? [here, gone] : [here]) }));
+    // Both are deaf to everything but ARP, and the computer heard from both a moment ago. It takes its neighbours on trust for
+    // up to 45 s, and needs 8 s more to find out about one it wants to talk to after that.
+    let wondering = Infinity;
+    const { report, found, stages } = await scan({}, {}, { ...sim, system: {
+      ...sim.system,
+      port: (ip, port, proto) => { if (ip === gone.ip && performance.now() - began > 44_000 * patience) wondering = Math.min(wondering, performance.now()); return sim.system.port(ip, port, proto); },
+      readArp: async () => (performance.now() - wondering < 8000 * patience ? [here, gone] : wondering < Infinity ? [here] : [here, gone]),
+    } });
     expect(report.hosts.map((h) => h.ips[0])).toEqual(['127.0.1.5', '127.0.1.14']);
     expect(new Set(found.map((f) => f.label))).toEqual(new Set(['sbc-vm1', '127.0.1.5']));
-    expect(performance.now() - began).toBeGreaterThan(9000 * 0.15 - 50); // long enough for the computer to find out
+    expect(stages.map((s) => s[5].note)).toContain('Checking that 2 quiet devices are still there, which takes up to a minute');
+  });
+
+  it('only waits for quiet devices that haven’t answered since the scan began, and only as long as it has to', async () => {
+    const [here, gone] = [5, 6].map((n) => ({ ip: `127.0.1.${n}`, mac: `00:00:5e:00:53:0${n}`, adapter: 'eth0' }));
+    const patience = 0.02;
+    /** How the scan goes when the computer can say how long ago it heard from each of them. */
+    const go = async (heard: (since: number) => [string, number][]) => {
+      const sim = await begin([{ ...here, deaf: true }], { groups: null, patience });
+      const began = performance.now();
+      let asked = 0; // when it was last asked, which is just before any waiting
+      const { report, stages } = await scan({}, {}, { ...sim, system: {
+        ...sim.system,
+        readArp: async () => (asked && performance.now() - asked > 5000 * patience ? [here] : [here, gone]),
+        lastHeard: async () => { asked = performance.now(); return new Map(heard(asked - began)); },
+      } });
+      return { ips: report.hosts.map((h) => h.ips[0]), notes: stages.map((s) => s[5].note).filter((n) => n.startsWith('Checking')), waited: (performance.now() - asked) / patience };
+    };
+    const quick = await go(() => [[here.ip, 0], [gone.ip, 0]]);
+    expect([quick.ips, quick.notes]).toEqual([['127.0.1.5', '127.0.1.6', '127.0.1.14'], []]);
+    // It last heard from the other one before the scan began, 40 s ago now, so it soon stops taking that on trust.
+    const slow = await go((since) => [[here.ip, 0], [gone.ip, Math.max(40_000 * patience, since + 1)]]);
+    expect(slow.ips).toEqual(['127.0.1.5', '127.0.1.14']);
+    expect(slow.notes[0]).toBe('Checking that 1 quiet device is still there, which takes up to a minute');
+    expect(slow.waited).toBeLessThan(35_000);
+    // Nobody answers there any more, and the computer knows it.
+    const left = await go(() => [[here.ip, 0]]);
+    expect([left.ips, left.waited < 30_000]).toEqual([['127.0.1.5', '127.0.1.14'], true]);
+  });
+
+  it('adds nobody for an answer from an address that nobody has', async () => {
+    const [madeUp, shy] = [6, 7].map((n): Device => ({ ip: `127.0.1.${n}`, mac: `00:00:5e:00:53:0${n}`, asleep: true, host: `Somebody-${n}`, mdns: [{ type: '_companion-link._tcp', label: `Somebody ${n}`, port: 49_152 }] }));
+    const sim = await begin([...some(1, 5), madeUp, shy]);
+    // Neither was there when it was called. One has no hardware address at all, and the other's turns up once it is called again.
+    const table = async (): ReturnType<System['readArp']> => (await sim.system.readArp()).filter((e) => e.ip !== madeUp.ip && (e.ip !== shy.ip || sim.nudged.get(shy.ip)! > 2));
+    const { report } = await scan({}, {}, { ...sim, system: { ...sim.system, readArp: table } });
+    expect(report.hosts.map((h) => [h.ips[0], h.name, h.mac])).toEqual([
+      ['127.0.1.1', 'sbc-gw', '00:00:5e:00:53:01'], ['127.0.1.5', 'Office printer', '00:00:5e:00:53:05'], ['127.0.1.7', 'Somebody 7', '00:00:5e:00:53:07'], ['127.0.1.14', 'sbc-vm1', '00:00:5e:00:53:0e'],
+    ]);
+    // An address that belongs to the whole network is nobody's either, even when it was asked for.
+    expect((await scan({ targets: ['127.0.1.0-15'], services: false }, {}, await begin([...some(1, 5), { ...madeUp, ip: '127.0.1.15' }]))).report.hosts.map((h) => h.ips[0])).toEqual(['127.0.1.1', '127.0.1.5', '127.0.1.14']);
   });
 
   it('sees through a router that answers for addresses nobody has', async () => {
@@ -123,6 +181,37 @@ describe('scanning a whole network', () => {
     expect(report.hosts.map((h) => [h.name, h.ips])).toEqual([['sbc-gw', ['127.0.1.1']], ['sbc-nas', ['127.0.1.4']], ['Office printer', ['127.0.1.5']], ['sbc-vm1', ['127.0.1.14']]]);
     expect(report.advice.find((a) => a.id === 'answers-for-others-1')?.text).toMatch(/^127\.0\.1\.1 answered for 58 other addresses/);
     expect(found.at(-1)?.total).toBe(4);
+  });
+});
+
+describe('behind a Wi-Fi extender, which lends its hardware address to everyone', () => {
+  const extender = '00:00:5e:00:53:28';
+  const behind = (n: number, d: Partial<Device>): Device => ({ ip: `127.0.1.${n}`, mac: extender, ...d });
+  const home = (): Device[] => [
+    ...some(1), behind(5, { web: { 80: { title: 'RE450' } } }), behind(6, { host: 'Bedroom-TV', open: [8009] }), behind(7, { quiet: true, open: [445, 3389], wsd: { types: 'wsdp:Device pub:Computer', computer: 'SBC-PC1' } }),
+    behind(8, { host: 'Hall-Printer', open: [9100] }), behind(9, { deaf: true }),
+  ];
+
+  it('lists each device by itself, looks behind every door, and says why', async () => {
+    const { report, found } = await scan({}, {}, await begin(home()));
+    expect(report.hosts.map((h) => [h.ips[0] ?? '', h.mac, h.name, h.services.map((s) => s.port)])).toEqual([
+      ['', extender, '', []], ['127.0.1.1', '00:00:5e:00:53:01', 'sbc-gw', [22, 80, 443]], ['127.0.1.5', '', 'RE450', [80]], ['127.0.1.6', '', 'Bedroom-TV', [8009]], ['127.0.1.7', '', 'SBC-PC1', [445, 3389]],
+      ['127.0.1.8', '', 'Hall-Printer', [9100]], ['127.0.1.9', '', '', []], ['127.0.1.14', '00:00:5e:00:53:0e', 'sbc-vm1', []],
+    ]);
+    expect(report.advice.find((a) => a.id === 'shared-hardware')?.text).toContain(`127.0.1.5, 127.0.1.6, 127.0.1.7 and 2 more all answered with ${extender}`);
+    expect(found.at(-1)?.total).toBe(8);
+  });
+  it('isn’t talked out of it by a router that sees the same hardware address everywhere', async () => {
+    const askSwitches = async (): Promise<SwitchAnswers> => ({ ...NOBODY, hints: [6, 7, 9].map((n) => hint({ mac: extender, ip: `127.0.1.${n}`, name: n === 9 ? 'RE450' : '', because: 'sbc-gw remembers its hardware address', online: false })) });
+    const { report } = await scan({ services: false }, { askSwitches }, await begin(home(), { readIpv6: async () => [{ ip: '2001:db8::6', mac: extender, adapter: 'eth0' }] }));
+    expect(report.hosts.map((h) => h.ips)).toEqual([[], ['127.0.1.1'], ['127.0.1.5'], ['127.0.1.6'], ['127.0.1.7'], ['127.0.1.8'], ['127.0.1.9'], ['127.0.1.14']]);
+    expect(report.hosts[0]).toMatchObject({ mac: extender, name: 'RE450' });
+  });
+  it('is not fooled by one computer with an address for each website', async () => {
+    const server = [5, 6, 7].map((n) => behind(n, { host: 'sbc-vm2', web: { 80: { title: `Shop ${n}` } } }));
+    const { report } = await scan({}, {}, await begin([...some(1), ...server]));
+    expect(report.hosts.map((h) => h.ips)).toEqual([['127.0.1.1'], ['127.0.1.5', '127.0.1.6', '127.0.1.7'], ['127.0.1.14']]);
+    expect(report.advice.map((a) => a.id)).toEqual(['ask-unifi']);
   });
 });
 
@@ -236,11 +325,31 @@ describe('stopping', () => {
   });
 });
 
+describe('how long a scan may take', () => {
+  it('is half an hour for most networks, and longer where it can really take longer', () => {
+    const minutes = (range: string, speed: ScanOptions['speed'] = 'normal'): number => longestScan({ targets: [range], speed }) / 60_000;
+    expect(minutes('10.20.0.0/24')).toBe(30);
+    // An almost empty /20 beyond a router takes 34 minutes gently, and a /18 with 10,000 devices that never answer a door 31.
+    expect(minutes('10.40.0.0/20', 'gentle')).toBeGreaterThan(2 * 34);
+    expect(minutes('10.40.0.0/18')).toBeGreaterThan(2 * 31);
+    expect(minutes('10.40.0.0/16', 'gentle') * 60_000).toBeLessThan(2 ** 31); // no timer can wait longer
+    expect(minutes('printer')).toBe(30); // the scan itself says what is wrong with that
+  });
+});
+
 describe('listing networks', () => {
   const eth0 = { name: 'eth0', ip: '10.20.0.14', cidr: '10.20.0.0/24', mac: '00:00:5e:00:53:0e', type: 'wired' as const };
   it('suggests the one with a way out, and copes when nobody knows one', async () => {
     const { system } = await begin([], { adapters: async () => [{ ...eth0, name: 'docker0', ip: '172.17.0.1', cidr: '172.17.0.0/16', type: 'virtual' }, eth0], gateways: async () => [{ ip: '10.20.0.1', adapter: 'eth0', local: '', metric: 100 }] });
     expect((await listNetworks(system)).map((n) => [n.adapter, n.gateway, n.type, n.suggested])).toEqual([['eth0', '10.20.0.1', 'wired', true], ['docker0', '', 'virtual', false]]);
     expect((await listNetworks({ ...system, gateways: async () => { throw new Error('bang'); } })).map((n) => [n.adapter, n.suggested])).toEqual([['eth0', true], ['docker0', false]]);
+  });
+  it('says afterwards where it looked from in the same way, even on a network too big for one scan', async () => {
+    const sim = await begin(some(1, 5), { adapters: async () => [{ ...eth0, ip: '127.0.1.14', cidr: '127.0.0.0/8' }] });
+    const [offered] = await listNetworks(sim.system);
+    const { report } = await scan({ targets: ['127.0.1.1-5'], services: false }, {}, sim);
+    expect([offered.cidr, report.vantage.networks[0].cidr]).toEqual(['127.0.1.0/24', '127.0.1.0/24']); // or this computer would seem to have moved since
+    expect(offered.gateway).toBe(report.vantage.networks[0].gateway);
+    expect(report.hosts.map((h) => h.name)).toEqual(['sbc-gw', 'Office printer']);
   });
 });

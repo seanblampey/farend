@@ -92,6 +92,10 @@ describe('reading a page', () => {
     const system = await serve((_q, r) => { r.writeHead(401, { 'www-authenticate': 'Basic realm="NETGEAR GS110TP"' }).end('<title>401 Unauthorized</title>'); });
     expect((await lookAtPage(system, '127.0.1.7', 80))?.clue).toMatchObject({ name: '', said: ['401 Unauthorized', 'NETGEAR GS110TP'], services: [{ detail: 'NETGEAR GS110TP' }] });
   });
+  it('does not take an error for a name', async () => {
+    const system = await serve((_q, r) => { r.writeHead(403).end('<title>403 Only for people from the brewery</title>'); });
+    expect((await lookAtPage(system, '127.0.1.7', 80))?.clue).toMatchObject({ name: '', services: [{ detail: '403 Only for people from the brewery' }] });
+  });
   it('reads titles in any state', () => {
     expect(['<TITLE>\n FRITZ!Box 7590 \n</TITLE>', '<title lang="en">Tom &amp; Jerry</title>', '<title></title>', '<title>cut sho', 'no title', `<title>${'x'.repeat(900)}`].map((h) => titleOf(h).slice(0, 20)))
       .toEqual(['FRITZ!Box 7590', 'Tom & Jerry', '', 'cut sho', '', 'x'.repeat(20)]);

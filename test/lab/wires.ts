@@ -88,7 +88,7 @@ export const route = (box: string, to: string, via: string, dev = ''): void => i
 /** Keeps whatever is behind this box's cable apart from everyone else who is kept apart, as guest Wi-Fi does. */
 export const isolate = (port: string): void => { sh('bridge', ['link', 'set', 'dev', port, 'isolated', 'on']); };
 
-export type Seat = { ip: string; mac: string; also?: string[]; /** Switched off: answers nothing at all, not even ARP. */ away?: boolean };
+export type Seat = { ip: string; mac: string; also?: string[]; /** Can send from these too, but nobody who asks who has them gets an answer. */ poses?: string[]; /** Switched off: answers nothing at all, not even ARP. */ away?: boolean };
 
 /** Sits many devices on one wire, each with its own hardware address, all played from one box. */
 export function seatCrowd(box: string, on: { wire: string; bits: number; gateway?: string; vlan?: number }, seats: Seat[]): string {
@@ -109,11 +109,21 @@ export function seatCrowd(box: string, on: { wire: string; bits: number; gateway
     for (const a of [s.ip, ...(s.also ?? [])]) {
       lines.push(`addr add ${a}/${on.bits} brd + dev ${dev}`, `rule add from ${a} lookup ${table}`);
     }
+    for (const a of s.poses ?? []) lines.push(`addr add ${a}/32 dev lo`);
     lines.push(`route add ${network(s.ip, on.bits)} dev ${dev} src ${s.ip} table ${table}`);
     if (on.gateway && on.gateway !== s.ip) lines.push(`route add default via ${on.gateway} dev ${dev} table ${table}`);
   });
   ip(box, lines);
   return trunk;
+}
+
+/** Lets a box speak to its neighbours, so that it has them in its table. */
+export const greet = (box: string, addresses: string[]): void => { sh('ip', ['netns', 'exec', box, 'sh', '-c', `${addresses.map((a) => `ping -c 1 -W 1 ${a} & `).join('')}wait`]); };
+
+/** Pulls out the cable of whatever has this address in a crowd. */
+export function unplug(box: string, address: string): void {
+  const [{ ifname }] = JSON.parse(sh('ip', ['-n', box, '-j', 'addr', 'show', 'to', address])) as { ifname: string }[];
+  ip(box, [`link set ${ifname} down`]);
 }
 
 /** '10.20.0.7', 24 -> '10.20.0.0/24' */

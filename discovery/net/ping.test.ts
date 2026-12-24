@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findCommand, run } from './command.ts';
-import { pingArgs, readPing, realPing } from './ping.ts';
+import { pingArgs, readPing, readTtl, realPing } from './ping.ts';
 
 const LINUX = 'PING 10.20.0.1 (10.20.0.1) 56(84) bytes of data.\n64 bytes from 10.20.0.1: icmp_seq=1 ttl=64 time=0.437 ms\n\n--- 10.20.0.1 ping statistics ---\n1 packets transmitted, 1 received, 0% packet loss, time 0ms\nrtt min/avg/max/mdev = 0.437/0.437/0.437/0.000 ms\n';
 const BUSYBOX = 'PING 10.20.0.1 (10.20.0.1): 56 data bytes\n64 bytes from 10.20.0.1: seq=0 ttl=64 time=12.5 ms\n';
@@ -21,6 +21,17 @@ describe('ping', () => {
     expect(readPing('win32', 0, windows('Antwort von 10.20.0.1: Bytes=32 Zeit<1ms TTL=64'))).toBe(1);
     expect(readPing('win32', 0, windows('Réponse de 10.20.0.1\u00a0: octets=32 temps=2 ms TTL=64'))).toBe(2);
   });
+  it('reads the time whatever a language calls a millisecond', () => {
+    const replies: [string, number][] = [
+      ['Ответ от 10.20.0.1: число байт=32 время=21мс TTL=57', 21], ['Ответ от 10.20.0.1: число байт=32 время<1мс TTL=128', 1], ['Вiдповiдь вiд 10.20.0.1: кiлькiсть байтiв=32 час=14мс TTL=62', 14],
+      ['Respuesta desde 10.20.0.1: bytes=32 tiempo<1m TTL=128', 1], ['10.20.0.1 からの応答: バイト数 =32 時間 =14ms TTL=64', 14], ['来自 10.20.0.1 的回复: 字节=32 时间=3ms TTL=64', 3],
+      ['回覆自 10.20.0.1: 位元組=32 時間<1ms TTL=128', 1], ['10.20.0.1의 응답: 바이트=32 시간=5ms TTL=64', 5],
+    ];
+    for (const [reply, took] of replies) expect(readPing('win32', 0, windows(reply)), reply).toBe(took);
+  });
+  it('reads the number the answer still carried, which says a little about the machine', () => {
+    expect([LINUX, BUSYBOX, MAC, windows('Reply from 10.20.0.1: bytes=32 time<1ms TTL=128'), windows('Request timed out.')].map(readTtl)).toEqual([64, 64, 64, 128, 0]);
+  });
   it('is not fooled by Windows saying it worked when this computer answered itself', () => {
     expect(readPing('win32', 0, windows('Reply from 10.20.0.57: Destination host unreachable.'))).toBeNull();
     expect(readPing('win32', 1, windows('Request timed out.'))).toBeNull();
@@ -33,7 +44,9 @@ describe('ping', () => {
   it.skipIf(!findCommand('ping'))('really works on this computer’s own loopback address', async () => {
     const ping = await realPing();
     if (!ping) return; // some build machines do not allow it, which is the case it reports as null
-    expect(await ping('127.0.0.1', 1000)).toBeGreaterThanOrEqual(0);
+    let ttl = 0;
+    expect(await ping('127.0.0.1', 1000, undefined, (n) => { ttl = n; })).toBeGreaterThanOrEqual(0);
+    expect(ttl).toBeGreaterThan(0);
   });
 });
 

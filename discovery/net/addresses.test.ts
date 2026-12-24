@@ -57,6 +57,8 @@ describe('what people type as a place to scan', () => {
     expect(planTargets(['10.20.0.0/16']).count).toBe(65_534);
     expect(planTargets(['10.20.0.0-10.20.255.255']).count).toBe(65_536);
     expect(refused(['10.0.0.0/8'])).toBe('That is 16,777,214 addresses. Farend looks at up to 65,536 at a time, so choose a smaller range, such as 10.0.0.0/24.');
+    expect(refused(['10.55.3.7/8'])).toMatch(/such as 10\.55\.3\.0\/24\.$/); // near the address they typed
+    expect(refused(['10.20.0.0/16', '10.21.0.0/16'])).toMatch(/such as 10\.20\.0\.0\/24\.$/);
     expect(refused(['10.20.0.0/16', '10.21.0.0/24'])).toMatch(/^That is 65,788 addresses/);
     expect(refused(['0.0.0.0/0'], true)).not.toBe('allowed');
   });

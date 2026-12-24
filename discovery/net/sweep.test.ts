@@ -5,8 +5,9 @@ import { planTargets } from './addresses.ts';
 import type { ArpEntry } from './arp.ts';
 import type { Answer } from './group.ts';
 import type { Adapter } from './interfaces.ts';
-import { sweep } from './sweep.ts';
+import { paceOf, sweep } from './sweep.ts';
 import type { System } from './system.ts';
+import { pause } from './timing.ts';
 
 const mac = (n: number): string => `00:00:5e:00:53:${n.toString(16).padStart(2, '0')}`;
 const eth: Adapter = { name: 'eth0', ip: '127.0.1.14', cidr: '127.0.1.0/28', mac: mac(14), type: 'wired' };
@@ -45,7 +46,7 @@ describe('calling every address on a network this computer is on', () => {
         return listeners.find((s) => s.address().address === ip)?.address().port ?? 1;
       },
       readArp: async () => (nudged.size > 5 ? [entry(1), entry(5)] : []), // nothing is known until the calling starts
-      ping: async () => async (ip) => (ip === '127.0.1.1' ? 3 : null),
+      ping: async () => async (ip, _wait, _signal, onTtl) => { if (ip !== '127.0.1.1') return null; onTtl?.(128); return 3; },
     });
     const { answers, seen } = await go(system);
     for (const s of listeners) s.close();
@@ -53,7 +54,7 @@ describe('calling every address on a network this computer is on', () => {
     expect([...nudged.keys()].map((ip) => Number(ip.split('.')[3])).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]); // not ourselves, nor the two reserved addresses
     expect(Math.max(...nudged.values())).toBeLessThanOrEqual(2);
     expect(signs(answers)).toEqual({ 1: ['arp', 'ping'], 5: ['arp'], 14: ['self'] });
-    expect(answers.get('127.0.1.1')).toMatchObject({ mac: mac(1), rtt: 3 });
+    expect(answers.get('127.0.1.1')).toMatchObject({ mac: mac(1), rtt: 3, ttl: 128 });
     expect(answers.get('127.0.1.14')?.mac).toBe(mac(14));
     expect(seen.sort()).toEqual(['127.0.1.1', '127.0.1.14', '127.0.1.5']); // each one once
   });
@@ -71,6 +72,15 @@ describe('calling every address on a network this computer is on', () => {
     const { answers } = await go(pretend({ ping: async () => async (ip) => (ip === '127.0.1.3' ? 5 : null) }), ['127.0.1.2-4']);
     expect(signs(answers)).toEqual({ 2: ['refused'], 3: ['ping'], 4: ['refused'] });
   });
+  it('shares one pace between scans, because the computer has one table of neighbours for all of them', async () => {
+    const at: number[] = [];
+    const network = (ip: string, cidr: string): System => pretend({
+      adapters: async () => [{ ...eth, ip, cidr }], port: (_ip, port) => { if (port === 9) at.push(performance.now()); return 1; },
+    });
+    await Promise.all([go(network('127.0.1.14', '127.0.1.0/26'), ['127.0.1.0/26']), go(network('127.0.3.14', '127.0.3.0/26'), ['127.0.3.0/26'])]);
+    expect(at).toHaveLength(4 * 61); // twice each, on both
+    expect(at.length / ((at.at(-1)! - at[0]) / 1000)).toBeLessThan(230); // calls a second. One scan alone makes 200
+  });
 });
 
 describe('calling addresses beyond a router', () => {
@@ -85,6 +95,12 @@ describe('calling addresses beyond a router', () => {
     expect(signs(answers)).toEqual({ 2: ['refused'], 3: ['ping'], 4: ['refused'] });
     expect([...knocked].sort((a, b) => a - b)).toEqual([22, 80, 443, 445]);
     expect(result.asked).toEqual({ near: 0, far: 3, tunnel: 0 });
+  });
+  it('waits long enough on Windows to hear that a door is shut, which takes 2 seconds there', () => {
+    for (const speed of ['gentle', 'normal'] as const) {
+      expect(paceOf(speed, 'win32').knockWait).toBeGreaterThan(2100);
+      expect(paceOf(speed, 'win32').pingWait).toBe(paceOf(speed, 'linux').pingWait); // an answer to a ping is no slower
+    }
   });
   it('is not fooled by a firewall that opens every door itself', async () => {
     const doors = new Map<string, Server>();
@@ -116,6 +132,17 @@ describe('stopping', () => {
       const slow = pretend({ patience: 1, adapters: async () => adapters, ping: async () => (_ip, _ms, signal) => new Promise((ok) => { signal?.addEventListener('abort', () => ok(null), { once: true }); }) });
       await expect(go(slow, undefined, { signal: stop.signal })).rejects.toMatchObject({ name: 'AbortError' });
       expect(performance.now() - at).toBeLessThan(700);
+    }
+  });
+  it('keeps saying how far it has got, also through a long wait for pings', async () => {
+    for (const adapters of [[eth], []]) { // on this computer's own network, and beyond a router
+      const heard: [part: number, note: string][] = [];
+      const during: number[] = [];
+      const slow = async (): Promise<null> => { during.push(heard.at(-1)?.[0] ?? -1); await pause(2); return null; };
+      await go(pretend({ adapters: async () => adapters, readArp: async () => Array.from({ length: 13 }, (_, i) => entry(i + 1)), ping: async () => slow }), undefined, { speed: 'gentle', onProgress: (p: number, note: string) => heard.push([p, note]) });
+      expect(heard[0]).toEqual([0, adapters.length ? 'Calling 13 addresses, 1 answered so far' : 'Calling 14 addresses, 0 answered so far']);
+      expect(during).toHaveLength(adapters.length ? 13 : 14);
+      expect(during.at(-1)).toBeGreaterThan(during[0]);
     }
   });
   it('reports how far it has got', async () => {

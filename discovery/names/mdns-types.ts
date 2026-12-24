@@ -19,8 +19,10 @@ const APPLE: [RegExp, string, string][] = [
   [/^MacBookPro\d/, 'MacBook Pro', 'macOS'], [/^MacBookAir\d/, 'MacBook Air', 'macOS'], [/^MacBook\d/, 'MacBook', 'macOS'], [/^Macmini\d/, 'Mac mini', 'macOS'],
   [/^iMac(Pro)?\d/, 'iMac', 'macOS'], [/^MacPro\d/, 'Mac Pro', 'macOS'], [/^Mac\d/, 'Mac', 'macOS'], [/^RealityDevice\d/, 'Vision Pro', 'visionOS'],
 ];
-/** File servers that aren't Macs say they are one, so that they get a nice picture in Finder. */
-const PRETENDS = /^(xserve|macsamba|rackmac.*|timecapsule.*|airport.*|windows|unknown|bridge|default)$/i;
+/** File servers that aren't Macs say they are one, so that they get a nice picture in Finder. Some ask for a colour with an @, which no real Mac does. */
+const PRETENDS = /^(xserve|macsamba|rackmac.*|timecapsule.*|airport.*|windows|unknown|bridge|default|[^@]*@.*)$/i;
+/** Programs that bring other devices into Apple Home. */
+const BRINGS_OTHERS = /^(homebridge|hass|home ?assistant|hoobs|openhab|scrypted)/i;
 
 export type Meaning = {
   name: string; maker: string; model: string; system: string;
@@ -34,17 +36,25 @@ export type Meaning = {
 /** 'A1B2C3D4E5F6@Living room', 'sbc-server [00:00:5e:00:53:01]' and '70-35-60-63.1 Office' all hide a good name. */
 const unwrap = (label: string): string => label.replace(/^[^@]*@(?=.)/, '').replace(/\s*\[[0-9a-f:]+\]$/i, '').replace(/^\d+(-\d+){3}(\.\d+)?\s+/, '');
 
-export function meaningOf(type: string, label: string, text: Map<string, string>): Meaning {
+/** Is this from a program whose announcements for Apple Home are about other devices? */
+export const bringsOthers = (type: string, text: Map<string, string>): boolean => type === '_home-assistant._tcp' || (type === '_hap._tcp' && BRINGS_OTHERS.test(text.get('md') ?? ''));
+
+/** `forOthers` when such a program runs on the device. Null when the announcement isn't about the device at all. */
+export function meaningOf(type: string, label: string, text: Map<string, string>, forOthers: boolean): Meaning | null {
   const t = (...keys: string[]): string => { for (const k of keys) { const v = text.get(k)?.trim(); if (v) return v; } return ''; };
   if (type === '_qdiscover._tcp') for (const [k, v] of [...text.values(), ...text.keys()].join(',').split(',').map((p) => p.split('='))) if (v) text.set(k.toLowerCase(), v); // QNAP packs everything into one line
 
+  if (t('md') === 'Google Cast Group') return null; // speakers that play together, announced by the one that leads them
+
   const out: Meaning = {
-    name: t('fn', 'friendly_name') || (NAMELESS.test(type) ? '' : unwrap(label)),
+    name: t('fn', 'friendly_name', ...(type === '_amzn-wplay._tcp' ? ['n'] : [])) || (NAMELESS.test(type) ? '' : unwrap(label)),
     maker: t('manufacturer', 'usb_mfg', 'mfg', 'mf', 'vendor'),
     model: t('ty', 'md', 'displaymodel', 'model', 'modelid', 'usb_mdl', 'am', 'rpmd', 'product').replace(/^\((.*)\)$/, '$1'),
-    system: '', offers: [], said: [], service: SERVICES[type] ?? '',
+    system: '', offers: [`mdns:${type}`], said: [], service: SERVICES[type] ?? '',
     page: type === '_http._tcp' || type === '_https._tcp' ? { secure: type === '_https._tcp', path: t('path') || '/' } : null,
   };
+  if (type === '_hap._tcp' && forOthers) return { ...out, name: '', maker: '', model: '', offers: [...out.offers, 'hap:program'] };
+  if (/^(printers|classes)\//.test(t('rp'))) return { ...out, maker: '', model: '', offers: [] }; // the computer that shares a printer
   if (PRETENDS.test(out.model)) out.model = '';
 
   const apple = APPLE.find(([looksLike]) => looksLike.test(out.model));

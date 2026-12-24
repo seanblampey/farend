@@ -25,17 +25,18 @@ export const wsdDetailsRequest = (id: string): string => envelope(id, 'http://sc
 
 export type WsdAnswer = { clue: Clue; /** Where to ask for its name, when it has one to give. */ details: { page: Door & { path: string }; id: string } | null };
 
-const kinds = (types: string): string[] => types.split(/\s+/).filter(Boolean).map((t) => `wsd:${t.replace(/^.*:/, '').toLowerCase()}`);
+/** A tag that holds several things with spaces between them. A camera has a lot to say in one, so it gets more room than a name. */
+const listIn = (all: Leaf[], tag: string): string[] => first(all, tag, 4000).split(/\s+/).filter(Boolean).slice(0, 40);
 const words = (text: string): string => { try { return decodeURIComponent(text.replaceAll('+', ' ')); } catch { return text; } };
 
 export function readWsd(ip: string, buf: Buffer): WsdAnswer | null {
   const all = leaves(decode(buf.subarray(0, 16_384)));
   if (!all.some((l) => l.inside.some((t) => /^(ProbeMatch|Hello)$/.test(t)))) return null;
-  const offers = kinds(first(all, 'Types'));
+  const offers = listIn(all, 'Types').map((t) => `wsd:${t.replace(/^.*:/, '').toLowerCase()}`);
   // Cameras put their name and model in web addresses: onvif://www.onvif.org/hardware/IPC-HFW4431R-Z
-  const scopes = new Map(first(all, 'Scopes').split(/\s+/).flatMap((s) => { const m = /^onvif:\/\/www\.onvif\.org\/(\w+)\/(.+)$/i.exec(s); return m ? [[m[1].toLowerCase(), words(m[2])] as const] : []; }).reverse());
+  const scopes = new Map(listIn(all, 'Scopes').flatMap((s) => { const m = /^onvif:\/\/www\.onvif\.org\/(\w+)\/(.+)$/i.exec(s); return m ? [[m[1].toLowerCase(), words(m[2])] as const] : []; }).reverse());
   const [name, model] = [scopes.get('name') ?? '', scopes.get('hardware') ?? ''];
-  const page = first(all, 'XAddrs').split(/\s+/).map((x) => pageOn(ip, x)).find((x) => x != null) ?? null;
+  const page = listIn(all, 'XAddrs').map((x) => pageOn(ip, x)).find((x) => x != null) ?? null;
   const id = all.find((l) => l.tag === 'Address' && /^(urn:)?uuid:[\w-]{8,80}$|^urn:uuid:/i.test(l.text))?.text.replace(/[^\w:.-]/g, '').slice(0, 120) ?? '';
   const talks = offers.some((o) => /computer|print|scan|device$/.test(o)) && !offers.includes('wsd:networkvideotransmitter');
   return {

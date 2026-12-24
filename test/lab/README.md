@@ -28,6 +28,7 @@ network card for those. It needs KVM, qemu and virtiofsd.
 | `play.ts`, `things.ts` | plays the devices: web pages, names, switches that answer SNMP |
 | `scan.ts` | runs one scan as an ordinary user |
 | `check.ts`, `record.ts` | marks it: found everything, made nothing up, right port for every cable, no false alarms |
+| `moving.ts` | takes a laptop with a helper on it from network to network |
 
 What every scan is checked for, whatever the network: it stays inside the addresses it was given, never touches industrial
 control ports, sends nothing to a printer's raw port, never writes to a switch, and only reads web pages.

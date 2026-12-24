@@ -7,7 +7,7 @@ import { planScan } from './targets.ts';
 const net = (cidr: string, p: Partial<NetworkChoice> = {}): NetworkChoice => ({ adapter: 'eth0', ip: cidr.replace(/\d+\/.*/, '10'), cidr, gateway: '', size: 254, type: 'wired', suggested: false, ...p });
 const WIRED = net('10.20.0.0/24', { suggested: true });
 const WIFI = net('10.30.0.0/24', { adapter: 'wlan0', type: 'wifi' });
-const login = (id: string, createdAt: string): Credential => ({ id, name: id, type: 'snmp-community', hint: '', createdAt, lastUsedAt: null });
+const login = (id: string, createdAt: string): Credential => ({ id, name: id, type: 'snmp-community', siteId: null, hint: '', createdAt, lastUsedAt: null });
 const OLD = login('old', '2026-12-01T00:00:00.000Z');
 const NEW = login('new', '2026-12-23T09:00:00.000Z');
 

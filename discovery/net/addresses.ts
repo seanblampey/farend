@@ -72,15 +72,16 @@ export function isPrivateIp(ip: string): boolean {
 }
 export const isLoopback = (ip: string): boolean => inCidr(ip, '127.0.0.0/8');
 
-type Target = { label: string; range: Range };
+type Target = { label: string; range: Range; /** The first address in what was typed, to suggest something near it. */ near: number };
 
 function readTarget(text: string): Target {
   const t = text.replace(/\s*[-–—]\s*/g, '-');
   const shown = t.length > 40 ? `${t.slice(0, 40)}…` : t;
-  if (/^[\d.]+\/\d{1,2}$/.test(t) && ipToInt(t.split('/')[0]) != null) {
+  const near = ipToInt(t.split('/')[0]);
+  if (near != null && /^[\d.]+\/\d{1,2}$/.test(t)) {
     const n = readCidr(t);
     if (!n) throw new ScanError(`Farend can’t scan ${shown}. The number after the slash goes up to 32.`);
-    return { label: `${intToIp(n.base)}/${n.bits}`, range: usable(n) };
+    return { label: `${intToIp(n.base)}/${n.bits}`, range: usable(n), near };
   }
   const [first, last, extra] = t.split('-');
   const from = ipToInt(first);
@@ -89,7 +90,7 @@ function readTarget(text: string): Target {
   if (to < from) throw new ScanError(`The range ${shown} runs backwards. Put the lower address first.`);
   const end = intToIp(to);
   const sameStart = first.slice(0, first.lastIndexOf('.')) === end.slice(0, end.lastIndexOf('.'));
-  return { label: from === to ? first : `${first}-${sameStart ? end.slice(end.lastIndexOf('.') + 1) : end}`, range: { from, to } };
+  return { label: from === to ? first : `${first}-${sameStart ? end.slice(end.lastIndexOf('.') + 1) : end}`, range: { from, to }, near: from };
 }
 
 function mergeRanges(ranges: Range[]): Range[] {
@@ -124,7 +125,7 @@ export function planTargets(targets: string[], allowPublic = false): TargetPlan 
     }
   }
   if (total > MOST_ADDRESSES) {
-    throw new ScanError(`That is ${count(total, 'address', 'addresses')}. Farend looks at up to ${MOST_ADDRESSES.toLocaleString('en-AU')} at a time, so choose a smaller range, such as ${intToIp(ranges[0].from & ~255)}/24.`);
+    throw new ScanError(`That is ${count(total, 'address', 'addresses')}. Farend looks at up to ${MOST_ADDRESSES.toLocaleString('en-AU')} at a time, so choose a smaller range, such as ${intToIp(list[0].near & ~255)}/24.`);
   }
   return { ranges, count: total, labels: [...new Set(list.map((t) => t.label))], big: total > TAKES_A_WHILE };
 }

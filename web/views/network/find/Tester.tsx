@@ -24,6 +24,7 @@ type TesterProps = {
   isSilent: boolean;
   /** What the scanner noticed about where it was looking. */
   advice: Advice[];
+  /** All of them. The form only offers the ones this site may use. */
   logins: Credential[] | null;
   /** What came of the last scan in a sentence, for whoever isn't looking at it. */
   news: string;
@@ -104,7 +105,7 @@ export function Tester({ answered, first, isSilent, advice, logins, news, lines,
             {!isNever && advice.filter((a) => a !== silence).map((a) => <AdviceNote key={a.id} advice={a} />)}
             {instead}
             {canEdit && (
-              <ScanForm form={form} logins={logins} startsOpen={isNever || (!story && isSilent)} look={instead ? 'line' : 'main'} refusal={scan.refusal} onEdit={scan.clearRefusal} onStart={start} onAsk={onAsk} />
+              <ScanForm form={form} startsOpen={isNever || (!story && isSilent)} look={instead ? 'line' : 'main'} refusal={scan.refusal} onEdit={scan.clearRefusal} onStart={start} onAsk={onAsk} />
             )}
           </>
         )}

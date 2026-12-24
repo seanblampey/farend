@@ -52,25 +52,28 @@ export async function readInterfaces(device: Device): Promise<Interface[]> {
 const NOT_A_SOCKET = /^(vlan|vl\d|vif|svi|lo(opback)?[ _-]?\d*$|null|nu\d|tun|tu\d|gre|erspan|sit\d|ip6|ppp|wg\d|tap|veth|docker|br(-\w+|\d+|idge\w*)$|virbr|bond|lag|link aggregate|trk|trunk|po\d|port-?channel|eth-trunk|bridge-aggregation|bundle|ae\d|irb|vme|switch\d+$|cpu|dummy|ifb|teql|miireg|imq|wlan|wifi|wl[ps]?\d|ath\d|rai?\d|vap|uap\d|radio|appgig|ap\d\/|bluetooth|stack|unrouted|internal-data|eobc|usb|control)/i;
 const GROUP_NAME = /^(po\d|port-?channel|trk|lag|link aggregate|bond|ae\d|eth-trunk|bridge-aggregation|bundle)/i;
 
-export function isSocket(i: Interface, all: Interface[], bridged: ReadonlySet<number>): boolean {
+/** Everything a device calls its interfaces. */
+export const namesOf = (all: Interface[]): Set<string> => new Set(all.flatMap((i) => [i.name, i.about]));
+
+export function isSocket(i: Interface, names: ReadonlySet<string>, bridged: ReadonlySet<number>): boolean {
   // A few cheap switches call their ports 'other'. Being in the bridge table gives them away.
   if (i.missing || !(ETHERNET.has(i.type) || (i.type <= 1 && bridged.has(i.index)))) return false;
   if ([i.name, i.about].some((n) => NOT_A_SOCKET.test(n))) return false;
   if (/^qsfp\w*?-?\d+-[2-9]$/i.test(i.name)) return false; // the other lanes of a QSFP socket already counted
   // 'eth0.10' is a VLAN riding on eth0, not another socket.
   const parent = /^(.+)\.\d+$/.exec(i.name || i.about)?.[1];
-  return !parent || !all.some((x) => x.name === parent || x.about === parent);
+  return !parent || !names.has(parent);
 }
 
 /** Which ports work as one: the member's index to the group's. */
 export async function readGroups(device: Device, all: Interface[]): Promise<Map<number, number>> {
-  const group = (index: number): boolean => { const i = all.find((x) => x.index === index); return !!i && (i.type === GROUP || GROUP_NAME.test(i.name) || GROUP_NAME.test(i.about)); };
+  const groups = new Set(all.filter((i) => i.type === GROUP || GROUP_NAME.test(i.name) || GROUP_NAME.test(i.about)).map((i) => i.index));
   const out = new Map<number, number>();
-  for (const [row, value] of await walk(device, LAG_GROUP, 4096)) if (group(Number(value))) out.set(Number(row), Number(value));
-  if (all.some((x) => group(x.index))) {
+  for (const [row, value] of await walk(device, LAG_GROUP, 4096)) if (groups.has(Number(value))) out.set(Number(row), Number(value));
+  if (groups.size) {
     for (const row of (await walk(device, STACK, 8192)).keys()) {
       const [upper, lower] = row.split('.').map(Number);
-      if (group(upper) && !group(lower) && !out.has(lower)) out.set(lower, upper);
+      if (groups.has(upper) && !groups.has(lower) && !out.has(lower)) out.set(lower, upper);
     }
   }
   return out;
@@ -117,7 +120,8 @@ export type Clues = {
 };
 
 export function readSockets(all: Interface[], clues: Clues): Socket[] {
-  const sockets = all.filter((i) => isSocket(i, all, clues.bridged)).map((i) => {
+  const names = namesOf(all);
+  const sockets = all.filter((i) => isSocket(i, names, clues.bridged)).map((i) => {
     const named = NAMED_SPEEDS.find(([re]) => re.test(i.name) || re.test(i.about));
     return { ...i, ...readNumber(i), named: named?.[1] ?? null, namedKind: named?.[2] ?? null };
   });

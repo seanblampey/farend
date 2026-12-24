@@ -3,7 +3,7 @@
 // matched up at the end.
 import type { Service } from '../../shared/schema.ts';
 import { type Clue, clue, pageLink } from './clues.ts';
-import { meaningOf } from './mdns-types.ts';
+import { bringsOthers, meaningOf } from './mdns-types.ts';
 import { type Question, askDns, readRecords, reverseName } from './records.ts';
 
 const ALL_TYPES = '_services._dns-sd._udp.local';
@@ -15,6 +15,7 @@ const COMMON = [
 const PER_PACKET = 8;
 const PER_SENDER = 64;
 const MOST_INSTANCES = 4000;
+const NAMES_EACH = 8;
 
 const ptr = (types: string[]): Question[] => types.map((t) => ({ name: `${t}.local`, type: 'PTR' }));
 
@@ -47,19 +48,24 @@ export function mdnsNotes(): MdnsNotes {
   const senders = new Map<string, Sender>();
   const instances = new Map<string, Instance>();
   const addresses = new Map<string, Set<string>>();
-  const spelling = new Map<string, string>(); // names as written, by their lower-case form
+  const names = new Map<string, string[]>(); // as written, for each address
 
   const sender = (ip: string): Sender => {
     let s = senders.get(ip);
     if (!s) senders.set(ip, s = { types: new Set(), instances: new Set(), addresses: new Set(), asked: new Set(COMMON) });
     return s;
   };
-  const noteAddress = (from: Sender, name: string, ip: string): void => {
+  const noteAddress = (from: string, name: string, ip: string): void => {
     const key = lower(name);
-    if (from.addresses.size < PER_SENDER * 8) from.addresses.add(ip);
-    if (!addresses.has(key) && addresses.size < MOST_INSTANCES) { addresses.set(key, new Set()); spelling.set(key, name); }
+    const vouched = sender(from).addresses;
+    if (vouched.size < PER_SENDER * 8) vouched.add(ip);
+    if (!addresses.has(key) && addresses.size < MOST_INSTANCES) addresses.set(key, new Set());
     const known = addresses.get(key);
     if (known && known.size < 8) known.add(ip);
+    if (!known?.has(ip) || !key.endsWith('.local')) return;
+    // Only a few are kept, so what a device calls itself goes in front of what others call it.
+    const had = names.get(ip) ?? [];
+    names.set(ip, [...new Set(from === ip ? [name, ...had] : [...had, name])].slice(0, NAMES_EACH));
   };
   const instance = (from: string, name: string): Instance | null => {
     const m = /^(.+)\.(_[a-z0-9-]+\._(?:tcp|udp))\.local$/i.exec(name.replace(/\.$/, ''));
@@ -89,11 +95,11 @@ export function mdnsNotes(): MdnsNotes {
   return {
     read(from, data) {
       for (const r of readRecords(data)) {
-        if (r.type === 'A') { noteAddress(sender(from), r.name, r.ip); continue; }
+        if (r.type === 'A') { noteAddress(from, r.name, r.ip); continue; }
         if (r.type === 'SRV') { const i = instance(from, r.name); if (i) { i.target = r.to; i.port = r.port; } continue; }
         if (r.type === 'TXT') { const i = instance(from, r.name); if (i) i.text = r.text; continue; }
         const reversed = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\.in-addr\.arpa$/i.exec(lower(r.name));
-        if (reversed) noteAddress(sender(from), r.to, reversed.slice(1).reverse().join('.'));
+        if (reversed) noteAddress(from, r.to, reversed.slice(1).reverse().join('.'));
         else if (lower(r.name) === ALL_TYPES) {
           const type = lower(r.to).replace(/\.local$/, '');
           if (/^_[a-z0-9-]+\._(tcp|udp)$/.test(type) && sender(from).types.size < PER_SENDER) sender(from).types.add(type);
@@ -124,17 +130,16 @@ export function mdnsNotes(): MdnsNotes {
 
     clues(live) {
       const out: Clue[] = [];
-      for (const i of instances.values()) {
-        const ip = homeOf(i, live);
-        if (!ip) continue;
-        const { service, page, ...rest } = meaningOf(i.type, i.label, i.text ?? new Map());
-        const proto = i.type.endsWith('_udp') ? 'udp' : 'tcp';
-        const services: Service[] = service && i.port ? [{ port: i.port, proto, name: service, detail: '' }] : [];
-        out.push(clue(ip, 'mdns', { ...rest, services, offers: [`mdns:${i.type}`, ...rest.offers], link: page && i.port ? pageLink(ip, i.port, page.secure, page.path) : '' }));
+      const found = [...instances.values()].map((i) => ({ ...i, text: i.text ?? new Map<string, string>(), ip: homeOf(i, live) })).filter((i) => i.ip);
+      const forOthers = new Set(found.filter((i) => bringsOthers(i.type, i.text)).map((i) => i.ip));
+      for (const { ip, type, label, text, port } of found) {
+        const meaning = meaningOf(type, label, text, forOthers.has(ip));
+        if (!meaning) continue;
+        const { service, page, ...rest } = meaning;
+        const services: Service[] = service && port ? [{ port, proto: type.endsWith('_udp') ? 'udp' : 'tcp', name: service, detail: '' }] : [];
+        out.push(clue(ip, 'mdns', { ...rest, services, link: page && port ? pageLink(ip, port, page.secure, page.path) : '' }));
       }
-      for (const [key, ips] of addresses) {
-        for (const ip of ips) if (live.has(ip) && key.endsWith('.local')) out.push(clue(ip, 'mdns', { name: spelling.get(key)?.replace(/\.local\.?$/i, '') }));
-      }
+      for (const [ip, list] of names) if (live.has(ip)) for (const name of list) out.push(clue(ip, 'mdns', { name: name.replace(/\.local\.?$/i, '') }));
       return out;
     },
   };

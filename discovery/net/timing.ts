@@ -15,6 +15,9 @@ export function pause(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Lets everything else have a turn. For long sums on what a device said. */
+export const breathe = (): Promise<void> => new Promise((ok) => { setImmediate(ok); });
+
 /** For work that might not listen: gives up waiting for it the moment someone presses stop. */
 export function orStop<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {

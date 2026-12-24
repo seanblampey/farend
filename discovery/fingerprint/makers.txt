@@ -18640,7 +18640,7 @@ PANENG Technology Development	e0aadb
 PARK24	;;70b3d5ea0
 PAV	306112
 PAV Electronics	001dca
-PAX	00176f54812d582bdba044b7a04fe4b80e1dc84052f40223;a411633
+PAX	00176f54812da044b7a04fe4b80e1dc84052f40223;a411633
 PBR electronics	2826a6
 PBSI Group	;;70b3d5609
 PC Aquarius	00583f
@@ -18992,6 +18992,7 @@ Pavo Tasarim Uretim Ticaret	;f0acd75
 Pavo Tasarim ÜRETİM TİC A.Ş	;;70b3d534a
 Pavone Sistemi	;fca2df3
 Paw-Taw-John Services	;ec9f0d5
+Pax	582bdb
 Paxcomm	0001d3
 Paxdata Networks	004093
 Paxonet Communications	0004eb
@@ -23383,7 +23384,9 @@ Spur Products	00a042
 Sputnik Engineering	00191b
 Spx-ateg	00506b
 Spyder Controls	;;8c1f641f28c1f646618c1f64cab
-Square	0080673492c2445925;1c597462cd141d8c476e5
+Square	445925;1c597462cd141d8c476e5
+Square D	008067
+Square Route	3492c2
 Squarehead Technology	241a8c
 Squirrels Research Labs	5c2316
 Srett	;8c192d7

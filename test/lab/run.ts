@@ -104,6 +104,9 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
       }
     }`);
     stops.push(await play(box, c.things));
+    const met = c.things.filter((t) => t.met);
+    if (met.length) lab.greet('me', met.map((t) => t.ip));
+    for (const t of met) if (t.met === 'left') lab.unplug(box, t.ip);
   }
   lab.nameServers(net.dns ?? []);
   // Multicast, broadcast, this computer itself and its name servers are fair game. Anything else outside the targets is not.
@@ -128,8 +131,9 @@ async function run(net: Net): Promise<{ outcome: Outcome; checks: Checks } | boo
     return code === 0 && !seen.some((s) => s.errors.length);
   }
 
-  if (instead) {
-    const program = spawn('ip', ['netns', 'exec', 'me', ...NODE, instead], { stdio: 'inherit', env: { ...process.env, FAREND_LAB_NET: net.name } });
+  const programFile = instead || (net.program && new URL(`./${net.program}`, import.meta.url).pathname);
+  if (programFile) {
+    const program = spawn('ip', ['netns', 'exec', 'me', ...NODE, programFile], { stdio: 'inherit', env: { ...process.env, FAREND_LAB_NET: net.name } });
     const code = await new Promise<number>((ok) => { program.on('exit', (c) => ok(c ?? 1)); });
     await Promise.all(stops.map((s) => s()));
     const outside = lab.counters('me').outside ?? 0;

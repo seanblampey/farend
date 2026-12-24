@@ -16,14 +16,28 @@ const SECURE = new Set([443, 8443, 5001, 8006]);
 
 /** The title of a page, or ''. */
 export function titleOf(html: string): string {
-  const raw = /<title[^>]{0,200}>([^<]{0,400})/i.exec(html)?.[1] ?? '';
+  const raw = /<title[^<>]{0,200}>([^<]{0,400})/i.exec(html)?.[1] ?? '';
   return clean(leaves(`<t>${raw}</t>`)[0]?.text ?? '', 120);
 }
 
 /** Where a page sends us next: by header, or by the older trick inside the page. */
-function nextStop(page: Page): string {
+export function nextStop(page: Page): string {
   if (page.status >= 300 && page.status < 400) return page.headers.location ?? '';
-  return page.status < 300 && !titleOf(page.body) ? /<meta[^>]{1,80}refresh[^>]{1,40}url=['"]?([^'">\s]{1,200})/i.exec(page.body)?.[1] ?? '' : '';
+  return page.status < 300 && !titleOf(page.body) ? /<meta[^<>]{1,80}refresh[^<>]{1,40}url=['"]?([^'">\s]{1,200})/i.exec(page.body)?.[1] ?? '' : '';
+}
+
+/** What a page gives away. `start` is the page that sent us on to it, if one did. */
+export function readPage(ip: string, port: number, secure: boolean, page: Page, start = page): Clue {
+  const title = titleOf(page.body) || titleOf(start.body);
+  const server = page.headers.server ?? start.headers.server ?? '';
+  const realm = /realm="?([^",]{1,80})/i.exec(start.headers['www-authenticate'] ?? page.headers['www-authenticate'] ?? '')?.[1] ?? '';
+  const useful = saysNothing(title) || title.startsWith(`${page.status} `) ? '' : title; // '404 There is no such page'
+  return clue(ip, 'web', {
+    name: useful,
+    said: [title, server, realm, ...start.certificate, ...page.certificate],
+    link: pageLink(ip, port, secure),
+    services: [{ port, proto: 'tcp', name: 'Web page', detail: useful || clean(realm, 80) || title }],
+  });
 }
 
 export type Behind = { clue: Clue; /** Good enough to send a person to. */ works: boolean };
@@ -52,19 +66,5 @@ export async function lookAtPage(system: System, ip: string, port: number, signa
     page = got;
     here = to;
   }
-
-  const title = titleOf(page.body) || titleOf(start.body);
-  const server = page.headers.server ?? start.headers.server ?? '';
-  const realm = /realm="?([^",]{1,80})/i.exec(start.headers['www-authenticate'] ?? page.headers['www-authenticate'] ?? '')?.[1] ?? '';
-  const names = [...new Set([...start.certificate, ...page.certificate])];
-  const useful = saysNothing(title) ? '' : title;
-  return {
-    works: page.status < 500 && page.status !== 404,
-    clue: clue(ip, 'web', {
-      name: useful,
-      said: [title, server, realm, ...names],
-      link: pageLink(ip, port, secure),
-      services: [{ port, proto: 'tcp', name: 'Web page', detail: useful || clean(realm, 80) || title }],
-    }),
-  };
+  return { clue: readPage(ip, port, secure, page, start), works: page.status < 500 && page.status !== 404 };
 }

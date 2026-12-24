@@ -56,10 +56,10 @@ export function ipOfBytes(bytes: Uint8Array): string {
   return new URL(`http://[${groups.join(':')}]`).hostname.slice(1, -1); // the shortest way to write it
 }
 
-/** Reads a map of ports, 8 to each byte with the first port in the highest bit. */
-export function portsInMap(value: Value | undefined): number[] {
+/** Reads a map of ports, 8 to each byte with the first port in the highest bit. Nothing has more ports than fit in this much of it. */
+export function portsInMap(value: Value | undefined, bytes = 1024): number[] {
   if (!Buffer.isBuffer(value)) return [];
   const out: number[] = [];
-  value.forEach((byte, i) => { for (let bit = 0; bit < 8; bit++) if (byte & (0x80 >> bit)) out.push(i * 8 + bit + 1); });
+  value.subarray(0, bytes).forEach((byte, i) => { for (let bit = 0; bit < 8; bit++) if (byte & (0x80 >> bit)) out.push(i * 8 + bit + 1); });
   return out;
 }

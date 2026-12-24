@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES, SiteLive as LiveShape, type Host, type ScanReport, type SiteLive, type Stage } from '../schema.ts';
+import { STAGES, SiteLive as LiveShape, type Host, type ScanReport, type SiteLive, type Stage, type SwitchView } from '../schema.ts';
 import { mergeScan } from './merge.ts';
 import { covering } from './targets.ts';
 import { host, live, mac, port, seenLink, view } from './test-kit.ts';
@@ -147,6 +147,40 @@ describe('folding a scan into what we knew', () => {
       const first = mergeScan(before, report(seen, { finishedAt: BEFORE, switches: [view(a.key, [port(1)]), view(b.key, [port(1)])] }));
       expect(mergeScan(first, report(seen)).switches.map((v) => [v.hostKey, v.readAt])).toEqual([[a.key, BEFORE], [b.key, BEFORE], [c.key, undefined]]);
       expect(mergeScan(first, report(seen, { switches: [view(b.key, [port(1)])] })).switches.map((v) => [v.hostKey, v.readAt])).toEqual([[b.key, NOW], [c.key, undefined]]);
+    });
+  });
+
+  describe('more than a site can hold', () => {
+    const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+    const ago = (seconds: number): string => new Date(Date.parse(BEFORE) - seconds * 1000).toISOString();
+    const heard = range(4096).map((n) => `00:00:5e:01:${(n >> 8).toString(16).padStart(2, '0')}:${(n & 255).toString(16).padStart(2, '0')}`);
+    /** What a switch in the middle of a big network says: about 80,000 characters for each port. */
+    const chatty = (h: Host, ports: number): SwitchView => view(h.key, range(ports).map((n) => port(n, { up: true, macs: heard })));
+
+    it('lets go of whatever has been quiet longest', () => {
+      const hosts = range(25_000).map((n) => known({ key: `h${n}`, lastSeen: ago(n) }));
+      const next = mergeScan(live({ hosts }), report([fresh({ key: 'h25000' }), fresh({ key: 'new' })]));
+      expect(next.hosts.map((h) => h.key)).toEqual([...range(19_998).map((n) => `h${n}`), 'h25000', 'new']);
+    });
+    it('counts everything its switches said as well', () => {
+      const old = range(5).map((n) => known({ mac: mac(n), ips: [`10.30.0.${n}`], lastSeen: ago(n) }));
+      const links = old.map((h) => seenLink(h.key, 1, old[0].key));
+      const next = mergeScan(live({ hosts: old, switches: old.map((h) => chatty(h, 190)), links }), report([fresh({ mac: mac(9), ips: ['10.20.0.9'] })]));
+      expect(next.hosts.map((h) => h.mac)).toEqual([mac(1), mac(2), mac(3), mac(9)]);
+      expect([next.switches, next.links].map((list: { hostKey: string }[]) => list.length)).toEqual([3, 3]);
+      const wordy = mergeScan(live({ hosts: old, switches: old.map((h) => view(h.key, [port(1)])), links: old.flatMap((h) => range(40_000).map((n) => seenLink(h.key, n, h.key, { because: 'x'.repeat(300) }))) }), report([]));
+      expect(wordy.hosts.map((h) => h.mac)).toEqual([mac(1), mac(2)]);
+    });
+    it('never lets go of anything this scan saw', () => {
+      const hosts = range(5).map((n) => fresh({ mac: mac(n), ips: [`10.20.0.${n}`] }));
+      const next = mergeScan(live({ hosts: [known({ mac: mac(9), ips: ['10.30.0.9'] })] }), report(hosts, { switches: hosts.map((h) => chatty(h, 190)) }));
+      expect([next.hosts.map((h) => h.mac), next.switches.length]).toEqual([range(5).map(mac), 5]);
+    });
+    it('is more than a very big site ever needs', () => {
+      const hosts = range(10_000).map((n) => known({ key: `h${n}`, name: `sbc-desk-${n}`, lastSeen: ago(n), because: ['It shares files the way Windows does', 'Made by Sample Computers, who make computers'], services: range(4).map((x) => ({ port: x, proto: 'tcp', name: 'Remote desktop', detail: 'x'.repeat(80) })) }));
+      const big = live({ hosts, switches: hosts.slice(0, 300).map((h) => ({ ...chatty(h, 1), ports: [...chatty(h, 1).ports, ...range(51).map((n) => port(n + 1, { alias: `Desk ${n}` }))] })), links: range(5000).map((n) => seenLink(`h${1 + (n % 300)}`, n, `h${n}`)) });
+      const next = mergeScan(big, report([fresh({ key: 'new' })]));
+      expect([next.hosts.length, next.switches.length, next.links.length]).toEqual([10_001, 300, 5000]);
     });
   });
 

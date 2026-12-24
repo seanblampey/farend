@@ -5,6 +5,9 @@ import { covering } from './targets.ts';
 
 const KEEP_PASSERS_BY = 14 * 24 * 60 * 60 * 1000;
 const MOST_IPS = 64; // the most the data shape allows
+/** The most that is kept about one site. A place with 5,000 devices and 300 switches that hear them all needs about 35 million characters. */
+const MOST_HOSTS = 20_000;
+const MOST_TEXT = 48_000_000; // once it is written out, with what the switches among them said
 const isSix = (ip: string): boolean => ip.includes(':');
 /** An address that can be asked for by number, unlike the ones gear makes up when nobody gives it one. */
 const isEveryday = (ip: string): boolean => !isSix(ip) && !ip.startsWith('169.254.');
@@ -62,6 +65,20 @@ function refresh(old: Host | undefined, key: string, [now, ...more]: Host[], ask
   };
 }
 
+/** Everything this scan saw stays. Of the rest, whatever has been quiet longest goes when there is more than a site can hold. */
+function whoStays(hosts: Host[], seen: Map<string, Host[]>, switches: SwitchView[], links: SeenLink[]): Set<string> {
+  const about = new Map<string, unknown[]>(hosts.map((h) => [h.key, [h]]));
+  for (const v of switches) about.get(v.hostKey)?.push(v);
+  for (const k of links) about.get(k.switchKey)?.push(k);
+  const isSeen = (h: Host): number => Number(seen.has(h.key));
+  const newestFirst = [...hosts].sort((a, b) => isSeen(b) - isSeen(a) || Date.parse(b.lastSeen) - Date.parse(a.lastSeen));
+  let room = MOST_TEXT;
+  return new Set(newestFirst.map((h) => h.key).filter((k, i) => {
+    room -= JSON.stringify(about.get(k)).length;
+    return seen.has(k) || (i < MOST_HOSTS && room >= 0);
+  }));
+}
+
 /** Folds a finished scan into what we already knew: keeps first-seen dates, marks the silent as offline. */
 export function mergeScan(live: SiteLive, report: ScanReport): SiteLive {
   const { hosts: _h, switches: _s, links: _l, ...lastScan } = report;
@@ -82,24 +99,26 @@ export function mergeScan(live: SiteLive, report: ScanReport): SiteLive {
   for (const [k, list] of seen) all.set(k, refresh(known.get(k), k, list, asked));
   const tooOld = Date.parse(report.finishedAt) - KEEP_PASSERS_BY;
   const order = [...new Set([...known.keys(), ...seen.keys()])];
-  const hosts = order.map((k) => all.get(k)).filter((h): h is Host => h !== undefined && !(h.privateMac && Date.parse(h.lastSeen) < tooOld))
+  const found = order.map((k) => all.get(k)).filter((h): h is Host => h !== undefined && !(h.privateMac && Date.parse(h.lastSeen) < tooOld))
     .map((h) => (h.wifiVia && renamed.has(h.wifiVia) ? { ...h, wifiVia: key(h.wifiVia) } : h));
 
-  const here = new Map(hosts.map((h) => [h.key, h]));
+  const hostOf = new Map(found.map((h) => [h.key, h]));
   const rename = (v: SwitchView): SwitchView => (renamed.has(v.hostKey) ? { ...v, hostKey: key(v.hostKey) } : v);
   const renameLink = (k: SeenLink): SeenLink => (renamed.has(k.switchKey) || renamed.has(k.hostKey) ? { ...k, switchKey: key(k.switchKey), hostKey: key(k.hostKey) } : k);
   const answered = new Set(report.switches.map((v) => key(v.hostKey)));
   // Without logins no switch was asked, so what they said last time still stands. Otherwise only the ones out of reach keep theirs.
   const kept = live.switches.map(rename).filter((v) => {
-    const h = here.get(v.hostKey);
+    const h = hostOf.get(v.hostKey);
     return h && !answered.has(v.hostKey) && (!asked.switches || !wasAsked(h));
   });
   const keptKeys = new Set(kept.map((v) => v.hostKey));
+  const switches = [...report.switches.map((v) => ({ ...rename(v), readAt: report.finishedAt })), ...kept];
   const links = [...report.links.map(renameLink), ...live.links.map(renameLink).filter((k) => keptKeys.has(k.switchKey))];
+  const here = whoStays(found, seen, switches, links);
 
   return {
-    ...live, hosts, lastScan,
-    switches: [...report.switches.map((v) => ({ ...rename(v), readAt: report.finishedAt })), ...kept],
+    ...live, hosts: found.filter((h) => here.has(h.key)), lastScan,
+    switches: switches.filter((v) => here.has(v.hostKey)),
     links: links.filter((k) => here.has(k.switchKey) && here.has(k.hostKey)),
     hidden: [...new Set(live.hidden.map(key))],
     // Ids of suggestions have host keys in them, so a 'no' has to follow the host to its new key.

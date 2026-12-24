@@ -100,6 +100,11 @@ describe('what is not worth adding', () => {
     const [s] = find(bare, { hosts: [host({ mac: mac(73), ips: ['10.20.0.73'], name: 'yard-cam', kind: 'camera', privateMac: true })] });
     expect(s).toMatchObject({ title: 'yard-cam is on the network but not in the record', confidence: 'likely' });
   });
+  it('offers a container or a virtual machine, whose address is made up too', () => {
+    const page = { port: 3000, proto: 'tcp' as const, name: 'Web page', detail: 'Recipes' };
+    const [s] = find(bare, { hosts: [host({ mac: 'da:00:5e:00:53:4a', ips: ['10.20.0.74'], name: 'recipes', privateMac: true, services: [page] })] });
+    expect(s).toMatchObject({ kind: 'new-device', confidence: 'likely', about: { type: 'host' } });
+  });
   it('leaves out hidden hosts, hosts that have gone, and hosts with nothing to know them by', () => {
     expect(find(bare, { hosts: [HUB], hidden: [HUB.key] })).toEqual([]);
     nothing({ ...HUB, online: false }, host({ name: 'mystery' }), host({ ips: ['fe80::1'] }));

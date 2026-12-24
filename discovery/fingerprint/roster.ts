@@ -36,8 +36,8 @@ export function openRoster(system: Pick<System, 'maker' | 'machine'>, onFound: O
   const clues: Clue[] = [];
   const said = new Map<string, Clue[]>();
   const labels = new Map<string, string>();
-  let devices: Found[] | null = null;
   let seats = new Map<string, Found>();
+  let counted: number | null = null; // devices there is no doubt about
 
   const makerOf: Roster['makerOf'] = (d) => (d.mac && !d.shared ? system.maker(d.mac) : ''); // routers that share an address share a made-up one
   const saidBy = (d: Pick<Someone, 'ips'>): Clue[] => d.ips.flatMap((ip) => said.get(ip) ?? []);
@@ -52,7 +52,7 @@ export function openRoster(system: Pick<System, 'maker' | 'machine'>, onFound: O
   };
   const announce = (d: Someone): void => {
     const host = makeHost({ mac: d.mac, ips: d.ips, ...about(d) }, '');
-    tell(host.key, labelFor(host, kindWord), Math.max(1, devices ? devices.filter((x) => !x.doubtful).length : labels.size + Number(!labels.has(host.key))));
+    tell(host.key, labelFor(host, kindWord), Math.max(1, counted ?? labels.size + Number(!labels.has(host.key))));
   };
 
   return {
@@ -74,9 +74,10 @@ export function openRoster(system: Pick<System, 'maker' | 'machine'>, onFound: O
     },
     regroup(gateways, farAsked) {
       const grouped = groupAnswers(answers.values(), gateways, farAsked);
-      devices = grouped.devices;
-      seats = new Map(devices.flatMap((d) => d.ips.map((ip) => [ip, d])));
-      for (const d of devices) if (!d.doubtful) announce(d);
+      const sure = grouped.devices.filter((d) => !d.doubtful);
+      seats = new Map(grouped.devices.flatMap((d) => d.ips.map((ip) => [ip, d])));
+      counted = sure.length;
+      for (const d of sure) announce(d);
       return grouped;
     },
     introduce(h, keys, total) {

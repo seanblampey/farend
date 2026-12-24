@@ -23,6 +23,7 @@ export type Scene = {
   asked: Swept['asked'];
   pingMissing: boolean;
   standIns: Grouped['standIns'];
+  shared?: Grouped['shared'];
   turnedAway: number;
   hosts: Host[];
   /** Keys of the hosts that are this computer. */
@@ -92,9 +93,10 @@ export function adviseOn(s: Scene): Advice[] {
   }
 
   if (s.problems.length) say('warning', 'could-not-ask', 'Some equipment couldn’t be asked', fit(s.problems));
-  const [made, wide] = [s.networks.find((n) => isSelfAssigned(n.cidr)), s.networks.find((n) => !n.tunnel && !n.gateway && !isSelfAssigned(n.cidr) && sizeOf(n.cidr) > 2)];
+  const made = s.networks.find((n) => isSelfAssigned(n.cidr))?.ip ?? (s.addresses.every(isSelfAssigned) ? s.addresses[0] : undefined);
+  const wide = s.networks.find((n) => !n.tunnel && !n.gateway && !isSelfAssigned(n.cidr) && sizeOf(n.cidr) > 2);
   if (made) {
-    say('warning', 'made-up-address', 'Nothing is handing out addresses', `This computer made up its own address, ${made.ip}, because no router gave it one. Check that the router is on and the cable to it is in, then scan again. Until then only devices that did the same can be seen.`);
+    say('warning', 'made-up-address', 'Nothing is handing out addresses', `This computer made up its own address, ${made}, because no router gave it one. Check that the router is on and the cable to it is in, then scan again. Until then only devices that did the same can be seen.`);
   } else if (wide && !boxedIn) {
     say('info', 'no-router', 'No router that this computer knows of', `This computer has no way out through ${wide.cidr}, so Farend can’t tell which device there is the router. That is normal for a network kept separate, such as one only for cameras. If you expected a way out, check the cable to the router.`);
   }
@@ -118,6 +120,9 @@ export function adviseOn(s: Scene): Advice[] {
     if (x.unused) say('info', `answers-for-others-${i + 1}`, 'Something answers for addresses nobody is using', `${x.ip} answered for ${count(x.count, 'other address', 'other addresses')} that showed no sign of life, so they were left out. Some routers do this on purpose and call it proxy ARP. A device that ignores every kind of call could be hidden among them.`);
     else say('info', `many-addresses-${i + 1}`, 'One device has a great many addresses', `The device at ${x.ip} answers at ${count(x.count, 'address', 'addresses')}. Only the first 64 are listed with it.`);
   }
+  const [lent, unclear] = [true, false].map((sure) => (s.shared ?? []).filter((x) => x.sure === sure).map((x) => `${listOf(x.ips, 4)} all answered with ${x.mac}.`));
+  if (lent.length) say('info', 'shared-hardware', 'Some devices share a hardware address', fit(['A Wi-Fi extender lends its own hardware address to everything connected through it, and an Apple TV does the same for Macs that are asleep. Each device is listed by itself, but its real hardware address can’t be seen from here, so one that gets a new IP address will look like a new device.', ...lent]));
+  if (unclear.length) say('info', 'one-or-several', 'One device with several addresses, or several devices?', fit(['Farend lists everything that answers with the same hardware address as one device, which is right for a server that has several IP addresses. A Wi-Fi extender looks the same from here, because it lends its own hardware address to everything connected through it.', ...unclear]));
   if (s.turnedAway) say('info', 'turned-away', 'A firewall answered for everybody', `Something on the way to ${where} turned down calls to ${count(s.turnedAway, 'address', 'addresses')} itself, whether or not a device is there, so those were left out. Only devices that answered in some other way are listed.`);
 
   const away = s.asked.far + s.asked.tunnel;

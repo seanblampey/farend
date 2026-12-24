@@ -10,7 +10,7 @@
 // talking on it, it looks exactly like a cable.
 import type { DeviceKind, Host, Neighbour, SeenLink, SwitchPort, SwitchView } from '../shared/schema.ts';
 import { isGroupMac, isPrivateMac, sharedBy } from './net/mac.ts';
-import { portCalled, shortName } from './snmp/neighbours.ts';
+import { portFinder, shortName } from './snmp/neighbours.ts';
 
 /** Something with ports that told us what it has heard. */
 type Switch = {
@@ -25,6 +25,8 @@ type Switch = {
   looksOneWay: boolean;
   /** That side, when it is clear which port it is. */
   outward: Group | null;
+  /** Finds a port by what others call it. */
+  portNamed: (name: string) => SwitchPort | undefined;
   /** It remembers who announced themselves. One that takes no notice of announcements hands them on instead. */
   hearsNames: boolean;
 };
@@ -91,16 +93,20 @@ function readSwitch(view: SwitchView, host: Host | undefined): Switch {
   const isUnifi = view.source === 'unifi';
   const sw: Switch = {
     key: view.hostKey, host, mac: host?.mac ?? '', groups: [], at: new Map(), sample: [], toward: new Map(),
-    looksOneWay: isUnifi && !GATEWAYS.has(host?.kind ?? 'other') && view.ports.some((p) => p.up && !p.macs.length), outward: null, hearsNames: isUnifi || view.ports.some((p) => p.neighbour),
+    looksOneWay: isUnifi && !GATEWAYS.has(host?.kind ?? 'other') && view.ports.some((p) => p.up && !p.macs.length), outward: null, hearsNames: isUnifi || view.ports.some((p) => p.neighbour), portNamed: portFinder(view.ports.filter((p) => p.up)),
   };
+  const known = new Map<string, Group>();
   for (const port of view.ports) {
     if (!port.up) continue;
     const macs = new Set(port.macs.filter((mac) => mac !== sw.mac && !isGroupMac(mac) && !sharedBy(mac)));
     // Ports that work as one have heard exactly the same things, or lead to the same device on the side a console says nothing about.
     const far = isUnifi ? port.neighbour?.mac : '';
-    const isTwin = (g: Group): boolean => g.macs.size === macs.size && (macs.size ? [...macs].every((mac) => g.macs.has(mac)) : !!far && g.ports[0].neighbour?.mac === far);
-    const twin = sw.groups.find(isTwin);
-    if (twin) twin.ports.push(port); else sw.groups.push({ sw, ports: [port], macs, sample: [...macs].slice(0, 20), past: new Set() });
+    const alike = macs.size ? [...macs].sort().join() : far && `to ${far}`;
+    const twin = alike ? known.get(alike) : undefined;
+    if (twin) { twin.ports.push(port); continue; }
+    const g: Group = { sw, ports: [port], macs, sample: [...macs].slice(0, 20), past: new Set() };
+    sw.groups.push(g);
+    if (alike) known.set(alike, g);
   }
   for (const g of sw.groups) for (const mac of g.macs) sw.at.set(mac, sw.at.has(mac) ? null : g);
   sw.sample = sw.groups.flatMap((g) => g.sample);
@@ -132,7 +138,7 @@ function findDirections(net: Network): void {
   for (const b of switches) for (const g of net.heardAt.get(b.mac) ?? []) face(g.sw, b, g);
   for (const a of switches) for (const g of a.groups) for (const p of g.ports) {
     const b = asked.get(said.get(p)!);
-    const far = b && groupOf(b, portOf(b, p.neighbour!.port));
+    const far = b && groupOf(b, b.portNamed(p.neighbour!.port));
     if (!b || (!g.macs.size && g !== a.outward && !far?.macs.has(a.mac))) continue;
     if (a.looksOneWay && !g.macs.size) a.outward ??= g;
     face(a, b, g);
@@ -226,7 +232,6 @@ function nearest(g: Group, net: Network): Switch | null {
 }
 
 const groupOf = (sw: Switch, port: SwitchPort | undefined): Group | undefined => port && sw.groups.find((g) => g.ports.includes(port));
-const portOf = (sw: Switch, name: string): SwitchPort | undefined => portCalled(sw.groups.flatMap((g) => g.ports), name);
 
 /* ------------------------------------------------------------------ what sort of thing was heard */
 
@@ -306,7 +311,7 @@ function announced(group: Group, port: SwitchPort, net: Network): Claim[] {
 function isOnTheEnd(g: Group, host: Host, { source, port }: Neighbour, net: Network): 'yes' | 'probably' | 'no' {
   const other = net.asked.get(host);
   if (other) {
-    const far = groupOf(other, portOf(other, port)) ?? way(other, g.sw, net);
+    const far = groupOf(other, other.portNamed(port)) ?? way(other, g.sw, net);
     if (!far) return 'yes';
     // When both ends have the rest of the network on this side, it is in between.
     const blind = [g, far].filter(isBlind).length;
@@ -330,7 +335,7 @@ function otherEnd({ group, port, host, farPort, confidence, because }: Claim, ne
   if (confidence !== 'certain' || !sw.host || !other || other === sw) return [];
   const facing = sw.toward.get(other) === group ? other.toward.get(sw) : null;
   // Go by the name it gave its own port, unless what has been heard there says otherwise.
-  const named = portOf(other, farPort);
+  const named = other.portNamed(farPort);
   const far = groupOf(other, named) ?? facing;
   const back = named ?? (far?.ports.length === 1 ? far.ports[0] : undefined);
   if (!far || !back || (far !== facing && far.macs.size) || net.said.has(back)) return [];

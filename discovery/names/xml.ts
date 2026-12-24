@@ -21,9 +21,11 @@ export type Leaf = {
 
 const MOST_LEAVES = 2000;
 const DEEPEST = 32;
+const ENOUGH = 64 * 1024; // a page that was sent packed can be far longer, but what matters comes first
 
 /** Every piece of text with the tag it sits in, in the order it appears. */
-export function leaves(xml: string): Leaf[] {
+export function leaves(page: string): Leaf[] {
+  const xml = page.slice(0, ENOUGH);
   const out: Leaf[] = [];
   const open: string[] = [];
   let text = '';
@@ -57,5 +59,5 @@ export function leaves(xml: string): Leaf[] {
   return out;
 }
 
-/** The first text in a tag with this name, or ''. */
-export const first = (list: Leaf[], tag: string): string => list.find((l) => l.tag === tag)?.text ?? '';
+/** The first text in a tag with this name, or ''. Cut short, because a device can put a whole page of text in one tag. */
+export const first = (list: Leaf[], tag: string, longest = 300): string => (list.find((l) => l.tag === tag)?.text ?? '').slice(0, longest);

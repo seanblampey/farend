@@ -49,9 +49,12 @@ describe('asking a whole network for names', () => {
     await ask([liar]);
     expect(sim.requests).toEqual(['GET 127.0.1.9:9197/description.xml']);
   });
-  it('ignores answers from addresses nobody asked about', async () => {
-    const { clues, late } = await ask([{ ip: '127.0.1.40', mac: '00:00:5e:00:53:28', host: 'elsewhere', mdns: [{ type: '_http._tcp', label: 'elsewhere', port: 80 }] }], {}, []);
-    expect([clues, late]).toEqual([[], []]);
+  it('ignores answers from addresses nobody asked about, and never visits them', async () => {
+    const { clues, late } = await ask([{
+      ip: '127.0.1.40', mac: '00:00:5e:00:53:28', host: 'elsewhere', mdns: [{ type: '_http._tcp', label: 'elsewhere', port: 80 }],
+      upnp: { port: 9197, friendlyName: 'Lounge TV', manufacturer: 'x', modelName: 'x' }, wsd: { types: 'wsdp:Device pub:Computer', computer: 'FRONT-DESK' },
+    }], {}, []);
+    expect([clues, late, sim.requests]).toEqual([[], [], []]);
   });
   it('stops at once and closes everything', async () => {
     const before = process.getActiveResourcesInfo().filter((r) => /UDP|TCP|Timeout/.test(r)).length;

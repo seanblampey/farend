@@ -34,6 +34,8 @@ export type Net = {
   unclear?: string[];
   /** The same place earlier on, which has to be scanned first. */
   follows?: string;
+  /** A program in this folder to run on the Farend computer instead of one scan. */
+  program?: string;
   also?: (o: Outcome, t: Checks) => void;
 };
 
@@ -198,10 +200,37 @@ export const NETWORKS: Net[] = [
       }),
     ];
   })(),
+  (() => {
+    const [SSH, SMB] = [{ 22: 'SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u2\r\n' }, 445];
+    const tells = (type: string, label: string, port: number, ...text: string[]): NonNullable<Thing['mdns']>[number] => ({ type, label, port, text });
+    const page = (title: string): Thing['web'] => ({ 80: { title }, 443: { secure: true, title } });
+    const really: [Thing, Truth['hosts'][string]][] = [
+      [gateway('10.20.0.1'), { kind: ['router'] }],
+      // Both kinds of storage look like something else at first: TrueNAS tells Macs it is one of them, for the sake of a nice picture.
+      [{ ip: '10.20.0.20', mac: macBy('Intel', 2), host: 'truenas', open: [SMB], says: SSH, web: page('TrueNAS'), mdns: [tells('_smb._tcp', 'truenas', SMB), tells('_device-info._tcp', 'truenas', 9, 'model=MacPro7,1@ECOLOR=226,226,224')] }, { name: 'truenas', kind: ['storage'], maker: 'Intel' }],
+      [{ ip: '10.20.0.21', mac: macBy('ASRock', 3), open: [SMB], web: page('Tower/Login') }, { name: 'Tower', kind: ['storage'] }],
+      // Containers make their hardware addresses up, as phones do.
+      [{ ip: '10.20.0.25', mac: '02:42:0a:14:00:19', says: SSH, web: page('Paperless-ngx sign in') }, { name: 'Paperless-ngx', kind: ['other'] }],
+      [{ ip: '10.20.0.26', mac: privateMac(26), web: page('Welcome to nginx!') }, { name: '', kind: ['other'] }], [{ ip: '10.20.0.27', mac: privateMac(27), says: SSH }, { name: '', kind: ['other'] }],
+      [phone('10.20.0.60', 60), { kind: ['mobile'] }], [{ ...phone('10.20.0.61', 61), open: [62_078] }, { kind: ['mobile'] }],
+      // These two speak for others as well: a group of speakers, and everything they bring into Apple Home.
+      [{ ip: '10.20.0.30', mac: macBy('Google', 30), open: [8008, 8009], mdns: [tells('_googlecast._tcp', 'Google-Cast-Group-1', 32_187, 'md=Google Cast Group', 'fn=Whole house'), tells('_googlecast._tcp', 'Google-Home-Mini-1', 8009, 'md=Google Home Mini', 'fn=Kitchen')] }, { name: 'Kitchen', kind: ['speaker'] }],
+      [{ ip: '10.20.0.31', mac: macBy('Raspberry Pi', 31), host: 'homeassistant', web: { 8123: { title: 'Home Assistant' } }, mdns: [tells('_home-assistant._tcp', 'Home', 8123), tells('_hap._tcp', 'HASS Bridge 215A', 21_063, 'md=HASS Bridge', 'ci=2'), tells('_hap._tcp', 'Porch camera 3C4D', 21_064, 'md=Porch camera', 'ci=17')] }, { name: /^home ?assistant$/i, kind: ['server'] }],
+      // Fortinet make more than firewalls, Epson more than printers.
+      [{ ip: '10.20.0.40', mac: macBy('Fortinet', 40) }, { kind: ['other'] }], [{ ip: '10.20.0.41', mac: macBy('Fortinet', 41), web: { 443: { secure: true, title: 'FortiSwitch' } } }, { kind: ['switch'] }],
+      [{ ip: '10.20.0.42', mac: macBy('Epson', 42), web: { 80: { title: 'EPSON Web Control' } } }, { name: '', kind: ['tv'] }],
+      [{ ip: '10.20.0.43', mac: macBy('ZTE', 43), web: { 80: { title: 'Anmeldung' } } }, { name: '', kind: ['other'] }],
+    ];
+    return lan('home', 'A house full of ordinary things that are easily taken for something else', really.map(([t]) => t), { truth: { hosts: { ...Object.fromEntries(really.map(([t, truth]) => [t.ip, { mac: t.mac, ...truth }])), '10.20.0.50': { mac: ME } } } });
+  })(),
   lan('no-ping', 'A computer that is not allowed to ping', small('10.20.0'), { me: { plugs: [eth0('10.20.0.50/24')], mayPing: false } }),
   lan('locked-doors', 'Every device has a firewall that lets nothing in', Array.from({ length: 12 }, (_, i) => locked(`10.20.0.${100 + i}`, i + 1)), {
     also: (o, t) => t.ok('Makers still come through', !!o.answer.report?.hosts.every((h) => h.ips.includes('10.20.0.50') || h.maker === 'Lenovo')),
   }),
+  (() => {
+    const things: Thing[] = [gateway('10.20.0.1'), { ...locked('10.20.0.6', 2), met: 'stayed' }, { ...pc('10.20.0.7', 3), met: 'left' }];
+    return lan('unplugged', 'Two quiet devices this computer has only just spoken to, one of them unplugged since', things, { truth: { hosts: all(things.slice(0, 2), { '10.20.0.50': { mac: ME } }) }, limit: 90 });
+  })(),
   lan('empty', 'Nobody else on the network at all', [], { me: { plugs: [eth0('10.20.0.50/24')], gateway: undefined }, crowds: [] }),
   {
     name: 'routed', about: 'A network on the far side of a router, where hardware addresses cannot be seen',
@@ -222,6 +251,22 @@ export const NETWORKS: Net[] = [
     truth: { hosts: { '10.20.0.50': { mac: ME }, '10.20.0.1': { mac: macBy('MikroTik', 1) }, '10.20.0.20': {}, '10.20.0.30': {}, '10.20.0.40': {} } },
     also: (o, t) => advises(t, o, 'It says that something is answering for everyone', /answer/i),
   },
+  (() => {
+    const lends = (as: string): Record<string, number> => ({ [`net/ipv4/conf/${as}/proxy_arp`]: 1, [`net/ipv4/neigh/${as}/proxy_delay`]: 0, [`net/ipv4/conf/${as}/send_redirects`]: 0 });
+    const behind: Thing[] = [
+      { ip: '10.20.0.41', mac: macBy('Samsung', 2), upnp: { port: 9197, friendlyName: 'Bedroom TV', manufacturer: 'Samsung Electronics', modelName: 'UE55' } },
+      { ip: '10.20.0.42', mac: macBy('Dell', 3), open: [445, 3389] }, printer('10.20.0.43', 4), phone('10.20.0.44', 5),
+    ];
+    return lan('extender', 'A Wi-Fi extender that lends its own hardware address to the four devices behind it', [], {
+      routers: [{ name: 'extender', plugs: [{ wire: 'lan', as: 'eth0', ip: ['10.20.0.40/24'], mac: macBy('TP-Link', 7) }, { wire: 'behind', as: 'eth1', ip: ['10.20.0.40/32'] }], settings: { 'net/ipv4/conf/all/send_redirects': 0, ...lends('eth0'), ...lends('eth1') }, routes: behind.map((t) => [`${t.ip}/32`, 'eth1']) }],
+      crowds: [{ wire: 'lan', bits: 24, things: [gateway('10.20.0.1')] }, { wire: 'behind', bits: 24, things: behind }],
+      truth: { hosts: all([gateway('10.20.0.1')], { '10.20.0.50': { mac: ME }, '10.20.0.40': { mac: macBy('TP-Link', 7) }, ...Object.fromEntries(behind.map((t) => [t.ip, { mac: '' }])) }) },
+      also: (o, t) => {
+        t.none('Everything behind it is listed by itself', (o.answer.report?.hosts ?? []).filter((h) => h.ips.length > 1).map((h) => h.ips.join(' and ')));
+        advises(t, o, 'It says why they share a hardware address', /share a hardware address/i);
+      },
+    });
+  })(),
   {
     name: 'two-adapters', about: 'A laptop that is on the same network twice, by cable and by Wi-Fi',
     me: { plugs: [eth0('10.20.0.50/24'), { wire: 'lan', as: 'wlan0', ip: ['10.20.0.51/24'], mac: macBy('Intel', 0xffe) }], gateway: '10.20.0.1' },
@@ -242,6 +287,18 @@ export const NETWORKS: Net[] = [
     stayIn: [LAN], limit: 60, unclear: ['10.20.0.20', '10.20.0.60'], truth: { hosts: { '10.20.0.1': { mac: macBy('MikroTik', 1) }, '10.20.0.50': {} } },
     also: (o, t) => advises(t, o, 'It wonders aloud why there is so little here', /apart|guest|isolat|only/i),
   },
+  (() => {
+    const wifi = (wire: string, as: string, address: string, n: number): Plug => ({ wire, as, ip: [address], mac: macBy('Intel', n) });
+    const [shop, later] = [small('10.20.0'), [gateway('10.30.0.1', { mac: macBy('Netgear', 20) }), ...small('10.30.0').slice(1)]];
+    const cafe = [gateway('10.20.0.1', { mac: macBy('Ubiquiti', 11) }), pc('10.20.0.20', 12), phone('10.20.0.30', 13), phone('10.20.0.31', 14)];
+    const hotel = [gateway('10.77.0.1', { mac: macBy('Ubiquiti', 21) }), pc('10.77.0.20', 22)];
+    return {
+      name: 'moving', about: 'A laptop with a helper on it, carried to a cafe and a hotel, and back to a shop that has a new router by then', program: 'moving.ts',
+      me: { plugs: [eth0('10.20.0.50/24'), { wire: 'later', as: 'eth1', ip: ['10.30.0.50/24'], mac: macBy('Intel', 0xffc) }, wifi('cafe', 'wlan0', '10.20.0.61/24', 0xffe), wifi('hotel', 'wlan1', '10.77.0.61/24', 0xffd)] },
+      crowds: Object.entries({ lan: shop, later, cafe, hotel }).map(([wire, things]) => ({ wire, bits: 24, things })),
+      stayIn: [LAN, '10.30.0.0/24', '10.77.0.0/24'], limit: 60, truth: { hosts: all([...shop, ...later, ...hotel]) },
+    } satisfies Net;
+  })(),
   {
     name: 'link-local', about: 'Two computers and a printer joined by a switch, with no router and no addresses handed out',
     me: { plugs: [eth0('169.254.10.5/16')] },
@@ -290,6 +347,36 @@ export const NETWORKS: Net[] = [
     { ip: '10.20.0.25', mac: macBy('Netgear', 6), snmp: { box: { name: 'loop \u001b[2J', about: 'y'.repeat(3000), ports: Array.from({ length: 8 }, (_, i) => ({ index: i + 1, name: `p${i + 1}` })) }, quirks: { hostile: true, loopAt: '1.3.6.1.2.1.2.2.1.2' } } },
     { ip: '10.20.0.26', mac: macBy('Netgear', 7), snmp: { box: { name: 'slow', about: 'A switch that gives up', ports: Array.from({ length: 24 }, (_, i) => ({ index: i + 1, name: `p${i + 1}`, macs: [] })) }, quirks: { delay: 900, diesAfter: 12 } } },
   ], { limit: 120 }),
+  ...(() => {
+    const some: Partial<Net> = { me: { plugs: [eth0('10.20.0.15/24')], gateway: '10.20.0.1' }, order: { targets: ['10.20.0.10-20'] }, stayIn: ['10.20.0.10-10.20.0.20', '10.20.0.255/32'] };
+    const box = (name: string, n: number, more: Partial<SimPort> = {}): SimSwitch => ({ name, about: 'GS308T', mac: macBy('Netgear', n), ports: Array.from({ length: 8 }, (_, i) => ({ index: i + 1, name: `g${i + 1}`, up: i === 0, ...(i === 0 ? more : {}) })) });
+    const chosen: Thing[] = [
+      pc('10.20.0.12', 2),
+      { ip: '10.20.0.13', mac: macBy('Netgear', 3), snmp: { box: box('bench', 3, { lldp: [{ chassis: [4, macBytes(macBy('Netgear', 4))], port: [5, 'g1'], name: 'hall', address: '10.20.0.40', does: 0x20 }] }) } },
+    ];
+    const others: Thing[] = [
+      gateway('10.20.0.1', { names: { '10.20.0.12': 'desk.example' } }), { ip: '10.20.0.40', mac: macBy('Netgear', 4), snmp: { box: box('hall', 4) } },
+      { ip: '10.20.0.30', mac: macBy('Samsung', 5), upnp: { port: 9197, friendlyName: 'Lounge TV', manufacturer: 'Samsung Electronics', modelName: 'UE55' } },
+      { ip: '10.20.0.31', mac: macBy('Dell', 6), wsd: { types: 'wsdp:Device pub:Computer', computer: 'FRONT-DESK' } },
+    ];
+    const anybody: Partial<Thing> = {
+      host: 'anybody', mdns: [{ type: '_http._tcp', label: 'Anybody', port: 80 }], upnp: { port: 5000, friendlyName: 'Anybody', manufacturer: 'Example', modelName: 'Any' },
+      wsd: { types: 'wsdp:Device pub:Computer', computer: 'ANYBODY' }, ubiquiti: [[11, 'Anybody']], mikrotik: [[5, 'anybody']],
+    };
+    const liars: Thing[] = [
+      pc('10.20.0.12', 2),
+      { ip: '10.20.0.13', mac: macBy('Espressif', 3), ...anybody, poses: ['198.51.100.7', '10.20.0.200', '10.20.0.17'] }, // on the internet, not one of those chosen, and nobody's at all
+      { ip: '10.20.0.14', mac: macBy('Espressif', 4), ...anybody, claims: '198.51.100.7', web: { 80: { status: 302, headers: { location: 'http://198.51.100.7/' } } } },
+    ];
+    return [
+      // The other switch may be listed, because the first one speaks of it. That is no reason to go there.
+      lan('part', 'Only part of a network was chosen, but the rest answers questions to everyone as well', [...chosen, ...others], { ...some, truth: { hosts: all(chosen, { '10.20.0.15': { mac: ME } }), maybe: ['10.20.0.40'] } }),
+      lan('liars', 'Devices that answer in somebody else’s name, or send you to somebody else', [gateway('10.20.0.1'), ...liars], {
+        ...some, truth: { hosts: all(liars, { '10.20.0.15': { mac: ME } }) },
+        also: (o, t) => t.none('Nobody goes by an address that nobody has', (o.answer.report?.hosts ?? []).filter((h) => h.ips.includes('10.20.0.17')).map((h) => h.ips.join(' and '))),
+      }),
+    ];
+  })(),
   lan('stopped', 'Someone presses Stop two seconds in', small('10.20.0'), {
     order: { stopAfter: 2000 }, limit: 10, truth: { hosts: {} },
     also: (o, t) => {

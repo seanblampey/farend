@@ -9,7 +9,7 @@ const router = host(1, { name: 'sbc-gw', kind: 'router' });
 const crowd = (n: number, h: Partial<Host> = {}): Host[] => Array.from({ length: n }, (_, i) => host(20 + i, h));
 const scene = (s: Partial<Scene> = {}): Scene => ({
   platform: 'linux', inside: '', addresses: ['10.20.0.14'], networks: [{ cidr: '10.20.0.0/24', ip: '10.20.0.14', gateway: '10.20.0.1', tunnel: false }],
-  targets: ['10.20.0.0/24'], loopback: false, big: false, asked: { near: 253, far: 0, tunnel: 0 }, pingMissing: false, standIns: [], turnedAway: 0,
+  targets: ['10.20.0.0/24'], loopback: false, big: false, asked: { near: 253, far: 0, tunnel: 0 }, pingMissing: false, standIns: [], shared: [], turnedAway: 0,
   hosts: [ME, router, ...crowd(8)], own: new Set([ME.key]), asking: 1, problems: [], ...s,
 });
 const ids = (s: Partial<Scene> = {}): string[] => adviseOn(scene(s)).map((a) => a.id);
@@ -53,6 +53,10 @@ describe('what to tell people after a scan', () => {
     expect(ids(none('169.254.0.0/16', '169.254.10.5'))).toEqual(['made-up-address']);
     expect(text('made-up-address', none('169.254.0.0/16', '169.254.10.5'))).toContain('169.254.10.5');
     expect(ids(none('10.20.0.0/31', '10.20.0.0'))).toEqual([]);
+    const typed: Partial<Scene> = { ...far, hosts: [ME], addresses: ['169.254.10.5'] }; // another network was asked for, but this computer can't go anywhere
+    expect(ids(typed)).toEqual(['nobody-answered', 'made-up-address']);
+    expect(text('made-up-address', typed)).toContain('169.254.10.5');
+    expect(ids({ ...typed, addresses: ['169.254.10.5', '10.20.0.14'] })).toEqual(['nobody-answered']); // only a spare adapter has nothing on the end
   });
   it('explains what can’t be seen from the far side of a router or a VPN', () => {
     expect(ids(far)).toEqual(['from-a-distance']);
@@ -85,6 +89,13 @@ describe('what to tell people after a scan', () => {
     expect(text('many-addresses-1', { standIns: [{ ip: '10.20.0.9', count: 80, unused: false }] })).toContain('answers at 80 addresses');
     expect(text('turned-away', { ...far, turnedAway: 240 })).toContain('10.40.0.0/24 turned down calls to 240 addresses');
   });
+  it('explains several devices on one hardware address, and asks when it can’t tell', () => {
+    const [extender, server] = [2, 3].map((n) => ({ mac: `00:00:5e:00:53:0${n}`, ips: Array.from({ length: 5 }, (_, i) => `10.20.0.${n}${i}`) }));
+    expect(text('shared-hardware', { shared: [{ ...extender, sure: true }] })).toBe('A Wi-Fi extender lends its own hardware address to everything connected through it, and an Apple TV does the same for Macs that are asleep. Each device is listed by itself, but its real hardware address can’t be seen from here, so one that gets a new IP address will look like a new device. 10.20.0.20, 10.20.0.21, 10.20.0.22 and 2 more all answered with 00:00:5e:00:53:02.');
+    expect(text('one-or-several', { shared: [{ ...server, sure: false }] })).toMatch(/^Farend lists .* extender .* 10\.20\.0\.30, 10\.20\.0\.31, 10\.20\.0\.32 and 2 more all answered with 00:00:5e:00:53:03\.$/);
+    expect(ids({ shared: [{ ...extender, sure: true }, { ...server, sure: false }] })).toEqual(['shared-hardware', 'one-or-several']);
+    expect(text('one-or-several', { shared: Array(9).fill({ ...server, sure: false }) })).toMatch(/53:03\. There are \d more like this\.$/);
+  });
   it('warns about phones that change, when there are enough of them to matter', () => {
     expect(ids({ hosts: [ME, router, ...crowd(5, { privateMac: true })] })).toEqual(['made-up-hardware']);
     expect(ids({ hosts: [ME, router, ...crowd(4, { privateMac: true })] })).toEqual([]);
@@ -104,7 +115,7 @@ describe('what to tell people after a scan', () => {
     const awful = crowd(20, { name: 'n'.repeat(160), kind: 'switch', privateMac: true });
     const all = [
       { hosts: awful, asking: 0, targets: Array(300).fill('255.255.255.250-255.255.255.255') }, { problems: Array(500).fill('It broke.') }, { hosts: [] },
-      { standIns: Array(50).fill({ ip: '10.20.0.1', count: 5000, unused: true }), turnedAway: 60_000, pingMissing: true, big: true, asked: { near: 1, far: 60_000, tunnel: 1 } },
+      { standIns: Array(50).fill({ ip: '10.20.0.1', count: 5000, unused: true }), shared: [true, false].map((sure) => ({ mac: '00:00:5e:00:53:02', ips: Array(64).fill('255.255.255.255'), sure })), turnedAway: 60_000, pingMissing: true, big: true, asked: { near: 1, far: 60_000, tunnel: 1 } },
     ];
     for (const s of all) for (const a of adviseOn(scene(s))) expect(Advice.parse(a)).toEqual(a);
     expect(new Set(ids(all[3])).size).toBe(ids(all[3]).length);

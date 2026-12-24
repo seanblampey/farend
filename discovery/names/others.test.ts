@@ -88,6 +88,10 @@ describe('WS-Discovery', () => {
     expect(c).toMatchObject({ clue: { source: 'wsd', model: 'IPC-HFW4431R-Z', offers: ['wsd:networkvideotransmitter', 'wsd:device'] }, details: null });
     expect(readWsd(IP, wsdReply('dn:NetworkVideoTransmitter', '', 'onvif://www.onvif.org/name/Loading%20dock onvif://www.onvif.org/hardware/DS-2CD2143'))?.clue.name).toBe('Loading dock');
   });
+  it('finds the model behind a long list of what the camera can do', () => {
+    const abilities = Array.from({ length: 25 }, (_, n) => `onvif://www.onvif.org/type/ability_${n}`).join(' ');
+    expect(readWsd(IP, wsdReply('dn:NetworkVideoTransmitter', '', `${abilities} onvif://www.onvif.org/hardware/DS-2CD2143`))?.clue.model).toBe('DS-2CD2143');
+  });
   it('asks a Windows computer for its name, but only at its own address', () => {
     const found = readWsd(IP, wsdReply('wsdp:Device pub:Computer', `http://${IP}:5357/00005e00-5300-1000-8000-000000000001/`));
     expect(found?.details).toEqual({ page: { ip: IP, port: 5357, secure: false, path: '/00005e00-5300-1000-8000-000000000001/' }, id: 'urn:uuid:00005e00-5300-1000-8000-000000000001' });

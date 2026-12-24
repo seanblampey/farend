@@ -53,6 +53,46 @@ describe('turning addresses into devices', () => {
     const { devices } = groupAnswers([answer(1, mac(1), ['ping'], 1), ...many(2, 100, mac(1)), answer(120, mac(1), ['arp', 'spoke'])], ['10.20.0.1']);
     expect(devices.map((d) => [d.mac, d.ips])).toEqual([[mac(1), ['10.20.0.1']], ['', ['10.20.0.120']]]);
   });
+  describe('one hardware address for several devices, as behind a Wi-Fi extender', () => {
+    const called = (last: number, names: Record<string, string[]>, more: Partial<Answer> = {}): Answer => ({ ...answer(last, mac(1), ['arp', 'spoke']), names: new Map(Object.entries(names).map(([k, v]) => [k, new Set(v)])), ...more });
+    const pinged = (last: number, ttl: number, m = mac(1)): Answer => ({ ...answer(last, m, ['arp', 'ping'], 5), ttl });
+    const seats = (answers: Answer[], gateways: string[] = []): [string, string[]][] => groupAnswers(answers, gateways).devices.map((d) => [d.mac, d.ips.map((ip) => ip.split('.')[3])]);
+
+    it('keeps them apart once two of them give different names in the same language', () => {
+      const behind = [answer(40, mac(1)), called(41, { mdns: ['bedroom-tv'] }), called(42, { mdns: ['mias-ipad', 'mias-ipad-2'] }), answer(44, mac(1), ['remembered'])];
+      expect(seats(behind)).toEqual([[mac(1), []], ['', ['40']], ['', ['41']], ['', ['42']], ['', ['44']]]);
+      expect(groupAnswers(behind).shared).toEqual([{ mac: mac(1), ips: ['10.20.0.40', '10.20.0.41', '10.20.0.42', '10.20.0.44'], sure: true }]);
+      expect(groupAnswers(behind).devices.map((d) => d.doubtful)).toEqual([false, false, false, false, true]);
+    });
+    it('tells machines apart by the number they start every answer with', () => {
+      expect(seats([pinged(41, 64), pinged(42, 128), answer(43, mac(1))])).toEqual([[mac(1), []], ['', ['41']], ['', ['42']], ['', ['43']]]);
+      expect(seats([pinged(41, 64), pinged(42, 64)])).toEqual([[mac(1), ['41', '42']]]);
+    });
+    it('gives the hardware address to whoever it really belongs to, when that is certain', () => {
+      expect(seats([pinged(40, 64), pinged(41, 63), pinged(42, 127)])).toEqual([[mac(1), ['40']], ['', ['41']], ['', ['42']]]); // the others are a router further away
+      expect(seats([pinged(1, 64), pinged(41, 128)], ['10.20.0.1'])).toEqual([[mac(1), ['1']], ['', ['41']]]);
+      expect(seats([called(30, { mdns: ['lounge'] }, { minder: true }), called(41, { mdns: ['mias-macbook'] })])).toEqual([[mac(1), ['30']], ['', ['41']]]); // an Apple TV, for a Mac that is asleep
+      expect(seats([{ ...called(50, { mdns: ['sbc-pc1'] }), signs: new Set(['self']) }, called(51, { mdns: ['sbc-vm1'] })])).toEqual([[mac(1), ['50']], ['', ['51']]]);
+    });
+    it('doesn’t take one computer for several, whatever it calls itself', () => {
+      const one = (...group: Answer[]): void => { expect(groupAnswers(group).devices).toHaveLength(1); };
+      one(called(10, { mdns: ['sbc-nas'], netbios: ['SBC-NAS'] }), called(11, { mdns: ['sbc-nas'] })); // a NAS with two addresses
+      one(called(10, { mdns: ['accounts-computer'] }), called(11, { netbios: ['ACCOUNTS-COMPUT'] })); // two languages, and one cuts names short
+      one(called(10, { mdns: ['sbc-vm1', 'wiki'] }), called(11, { mdns: ['sbc-vm1', 'shop'] }), called(12, { mdns: ['sbc-vm1'] })); // an address for each website
+      one(called(10, { netbios: ['sbc-node1'], mdns: ['sbc-node1'] }), called(11, { netbios: ['sbc-files'], mdns: ['sbc-node1'] })); // half of a Windows pair, looking after a name both can take
+      one(called(10, { mdns: ['desk-phone'] }), pinged(11, 64)); // nothing to compare
+      const shared = '00:00:5e:00:01:05';
+      expect(groupAnswers([pinged(1, 255, shared), pinged(2, 64, shared)]).devices).toMatchObject([{ mac: shared, ips: ['10.20.0.1', '10.20.0.2'], shared: 'VRRP' }]); // the other router took over in between
+    });
+    it('wonders about three or more addresses that nothing explains', () => {
+      const wonders = (group: Answer[], gateways: string[] = []): number => groupAnswers(group, gateways).shared.length;
+      expect(groupAnswers(many(10, 13, mac(1))).shared).toEqual([{ mac: mac(1), ips: ['10.20.0.10', '10.20.0.11', '10.20.0.12', '10.20.0.13'], sure: false }]);
+      expect(wonders(many(10, 11, mac(1)))).toBe(0);
+      expect(wonders(many(10, 13, mac(1)), ['10.20.0.12'])).toBe(0); // routers do have several
+      expect(wonders([10, 11, 12].map((n) => called(n, { mdns: ['sbc-vm1'] })))).toBe(0); // one name at every address
+      expect(wonders([answer(9, mac(1), ['self']), ...many(10, 13, mac(1))])).toBe(0);
+    });
+  });
   it('recognises an address shared by two routers', () => {
     expect(groupAnswers([answer(1, '00:00:5e:00:01:05')]).devices[0].shared).toBe('VRRP');
   });

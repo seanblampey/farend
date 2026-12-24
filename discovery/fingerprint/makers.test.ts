@@ -17,6 +17,7 @@ describe('makers from hardware addresses', () => {
     expect(makerOf('00:0c:29:00:00:01')).toBe('VMware');
     expect(makerOf('4c:5e:0c:00:00:01')).toBe('MikroTik');
     expect(makerOf('52:54:00:00:00:01')).toBe('QEMU');
+    expect(makerOf('00:80:67:00:00:01')).toBe('Square D');
   });
   it('says nothing for unknown, invented or missing addresses', () => {
     expect(['', 'da:a1:19:00:00:01', '02:00:00:00:00:01', 'ff:ff:ff:ff:ff:ff'].map(makerOf)).toEqual(['', '', '', '']);
@@ -65,6 +66,7 @@ describe('tidying company names', () => {
     ['Intelbras', 'Intelbras'], ['Intel Corporate', 'Intel'], ['SHENZHEN BILIAN ELECTRONIC CO.，LTD', 'Bilian Electronic'], ['Nokia Solutions and Networks GmbH & Co. KG', 'Nokia'],
     ['Peter Huber Kaeltemaschinenbau SE', 'Peter Huber Kaeltemaschinenbau'], ['NEC Platforms, Ltd.', 'NEC Platforms'], ['TATTILE SRL', 'Tattile'], ['Wilson Power Solution', 'Wilson Power Solution'],
     ['Shanghai Electronics Co., Ltd', 'Shanghai Electronics'], ['Co., Ltd.', 'Co'], ['', ''],
+    ['Square Inc.', 'Square'], ['SQUARE D COMPANY', 'Square D'], ['PAX Computer Technology(Shenzhen) Ltd.', 'PAX'], ['Pax AB', 'Pax'], // switchgear and fans, not card terminals
   ];
   for (const [raw, tidy] of cases) it(`${raw || 'nothing'} becomes ${tidy || 'nothing'}`, () => expect(tidyMaker(raw)).toBe(tidy));
 });

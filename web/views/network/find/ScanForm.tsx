@@ -8,24 +8,27 @@ import { useLoad, useSession } from '../../../app/session.tsx';
 import { useSite } from '../../../app/site.tsx';
 import { useReducedMotion } from '../../../app/theme.ts';
 import { Bone, Button, Check, Field, TextInput } from '../../../ui/index.ts';
+import { loginsFor, whose } from '../ask/whose.ts';
 import { awayFrom, isTooBig, isTucked, networkHint, networkName, optionWords, placeWords, requestFor, startWith, type Choices } from './choices.ts';
 import s from './form.module.css';
 import { TAKES_A_WHILE, planScan, samePlace } from './targets.ts';
 
 /** What the form holds. It starts from last time and only keeps what someone changes, so a login added meanwhile still turns up ticked. */
-export function useScanForm(logins: Credential[] | null, isOn: boolean) {
+export function useScanForm(saved: Credential[] | null, isOn: boolean) {
   const { backend } = useSession();
   const live = useSite((x) => x.live);
+  const siteId = useSite((x) => x.site.id);
+  const logins = useMemo(() => loginsFor(siteId, saved ?? []), [siteId, saved]);
   const networks = useLoad<NetworkChoice[]>(() => (isOn ? backend.networks() : Promise.resolve([])), [backend, isOn]);
   const [mine, setMine] = useState<Partial<Omit<Choices, 'logins'>>>({});
   const [flips, setFlips] = useState<Record<string, boolean>>({});
   const list = networks.data ?? [];
-  const start = useMemo(() => startWith(networks.data ?? [], logins ?? [], live), [networks.data, logins, live]);
-  const choices: Choices = { ...start, ...mine, logins: (logins ?? []).filter((c) => flips[c.id] ?? start.logins.includes(c.id)).map((c) => c.id) };
+  const start = useMemo(() => startWith(networks.data ?? [], logins, live), [networks.data, logins, live]);
+  const choices: Choices = { ...start, ...mine, logins: logins.filter((c) => flips[c.id] ?? start.logins.includes(c.id)).map((c) => c.id) };
   const plan = planScan(choices.ticked, choices.typed);
   const last = live.lastScan?.vantage.targets;
   return {
-    networks, list, choices, plan, away: awayFrom(list, live),
+    networks, list, logins, choices, plan, away: awayFrom(list, live),
     /** The wires already name these places: the ones from last time or, before there has been one, the ones chosen here. */
     isSamePlace: !last || (plan.targets.length === last.length && plan.targets.every((t) => last.some((x) => samePlace(x, t)))),
     set: (p: Partial<Omit<Choices, 'logins'>>) => setMine((m) => ({ ...m, ...p })),
@@ -38,7 +41,6 @@ const intoView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: '
 
 type ScanFormProps = {
   form: Form;
-  logins: Credential[] | null;
   /** Starts with everything showing. */
   startsOpen: boolean;
   /** Yellow, unless something else on the page matters more right now. */
@@ -48,7 +50,7 @@ type ScanFormProps = {
   onStart: (r: ScanRequest) => void;
   onAsk: () => void;
 };
-export function ScanForm({ form, logins, startsOpen, look, refusal, onEdit, onStart, onAsk }: ScanFormProps) {
+export function ScanForm({ form, startsOpen, look, refusal, onEdit, onStart, onAsk }: ScanFormProps) {
   const { networks, list, choices, plan, away, set } = form;
   const [opened, setOpened] = useState<boolean | null>(refusal ? true : null); // back from being turned down, most likely for something in here
   const [tried, setTried] = useState(false);
@@ -79,7 +81,7 @@ export function ScanForm({ form, logins, startsOpen, look, refusal, onEdit, onSt
               <TextInput value={choices.typed} onChange={(e) => change({ typed: e.target.value })} spellCheck={false} autoCapitalize="off" inputMode="text" maxLength={400} className="num" />
             </Field>
           </fieldset>
-          <Options form={form} logins={logins} change={change} onEdit={onEdit} onAsk={onAsk} />
+          <Options form={form} change={change} onEdit={onEdit} onAsk={onAsk} />
         </div>
       )}
       <div className={s.go} data-look={look}>
@@ -115,17 +117,17 @@ function Places({ form: { networks, list, choices }, change }: { form: Form; cha
   );
 }
 
-function Options({ form: { choices, flipLogin }, logins, change, onEdit, onAsk }: { form: Form; logins: Credential[] | null; change: (p: Partial<Choices>) => void; onEdit: () => void; onAsk: () => void }) {
+function Options({ form: { logins, choices, flipLogin }, change, onEdit, onAsk }: { form: Form; change: (p: Partial<Choices>) => void; onEdit: () => void; onAsk: () => void }) {
   return (
     <details className={s.options}>
       <summary>Options<ChevronDown size={16} aria-hidden="true" /></summary>
       <div>
         <Check label="Go gently" hint="Slower, and easier on old or delicate gear." checked={choices.gentle} onChange={(e) => change({ gentle: e.target.checked })} />
         <Check label="Look for open doors" hint="Sees which things have a web page, a printer or shared files, which helps name them. It never signs in." checked={choices.services} onChange={(e) => change({ services: e.target.checked })} />
-        {logins && logins.length > 0 ? (
+        {logins.length > 0 ? (
           <fieldset>
             <legend>Ask switches with</legend>
-            {logins.map((c) => <Check key={c.id} label={c.name} hint={[c.type === 'unifi' ? 'UniFi' : 'SNMP', c.hint].filter(Boolean).join(', ')} checked={choices.logins.includes(c.id)} onChange={(e) => { onEdit(); flipLogin(c.id, e.target.checked); }} />)}
+            {logins.map((c) => <Check key={c.id} label={c.name} hint={[c.type === 'unifi' ? 'UniFi' : 'SNMP', c.hint, whose(c)].filter(Boolean).join(', ')} checked={choices.logins.includes(c.id)} onChange={(e) => { onEdit(); flipLogin(c.id, e.target.checked); }} />)}
           </fieldset>
         ) : (
           <p className={s.noLogins}>No logins are saved for asking switches. With one, Farend can tell which port each thing is in. <Button size="small" onClick={onAsk}>Add a login</Button></p>

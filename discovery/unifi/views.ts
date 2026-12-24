@@ -91,7 +91,7 @@ function neighbourOn(g: Gear, p: GearPort, wiring: Wiring, known: Map<Gear, Know
   }
   // A plain switch in between can pass on what the UniFi device past it says about itself.
   const isPassedOn = !!p.lldp?.mac && wires.some((w) => [...w.parent.own, ...w.child.own].includes(p.lldp!.mac));
-  return p.lldp && !isPassedOn ? { source: 'lldp', name: p.lldp.name, port: p.lldp.port, mac: usualMac({ mac: p.lldp.mac, ip: '' }, wiring.past(g, p.idx)), ip: '', about: '' } : null;
+  return p.lldp && !isPassedOn ? { source: 'lldp', name: p.lldp.name, port: p.lldp.port, mac: usualMac(wiring.past(g, p.idx))({ mac: p.lldp.mac, ip: '' }), ip: '', about: '' } : null;
 }
 
 const NOTHING: Omit<HostHint, 'mac' | 'ip'> = { name: '', source: 'unifi', maker: '', model: '', system: '', kind: null, wifiVia: '', because: '', online: true };

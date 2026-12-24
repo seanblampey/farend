@@ -68,6 +68,23 @@ describe('telling people about devices as they turn up', () => {
     roster.hear(clue(ip(5), 'netbios', { name: 'PRINTER-5' }));
     expect(roster.regroup([], 0).devices[0].doubtful).toBe(false);
   });
+  it('is not held up by a device that goes by hundreds of names', () => {
+    const { roster } = open();
+    roster.see(answer(5));
+    roster.regroup([], 0);
+    const clues = Array.from({ length: 200 }, (_, n) => clue(ip(5), n % 2 ? 'mdns' : 'upnp', { name: `${n} ${'aB-'.repeat(50)}`, maker: `Maker ${n}`, model: `${n} ${'c.'.repeat(50)}` }));
+    const start = performance.now();
+    for (const c of clues) roster.hear(c);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+  it('is not held up by a network of thousands', () => {
+    const { roster } = open();
+    for (let n = 0; n < 10_000; n++) roster.answers.set(`10.20.${n >> 8}.${n & 255}`, { ip: `10.20.${n >> 8}.${n & 255}`, mac: '', rtt: 1, signs: new Set(['ping']) });
+    roster.regroup([], 10_000);
+    const start = performance.now();
+    roster.regroup([], 10_000);
+    expect(performance.now() - start).toBeLessThan(600);
+  });
   it('keeps to the key people were first told when a switch teaches us a better one', () => {
     const { roster, told } = open();
     roster.see(answer(2, '', 'ping'));

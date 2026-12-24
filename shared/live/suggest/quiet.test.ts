@@ -34,6 +34,12 @@ describe('devices that have stopped answering', () => {
     const now = live({ hosts: [off(1), off(2), off(3, { kind: 'mobile' }), off(4, { privateMac: true }), host({ mac: mac(9) })] });
     expect(quietFindings(factsFor(site, now))).toEqual([]);
   });
+  it('says so for a virtual machine or a container on watch, whose address is made up too', () => {
+    const page = { port: 3000, proto: 'tcp' as const, name: 'Web page', detail: 'Recipes' };
+    const site = siteOf([device('box', 'server', { name: 'Files', mac: mac(1), watch: true }), device('odd', 'other', { name: 'Recipes', mac: mac(2), watch: true })]);
+    const now = live({ hosts: [host({ mac: mac(1), online: false, kind: 'computer', privateMac: true }), host({ mac: mac(2), online: false, privateMac: true, services: [page] }), host({ mac: mac(9) })] });
+    expect(titles(quietFindings(factsFor(site, now))).sort()).toEqual(['Files has stopped answering', 'Recipes has stopped answering']);
+  });
   it('goes by what somebody wrote down when a scan takes a till for a tablet', () => {
     const now = live({ hosts: [host({ mac: mac(1), online: false, kind: 'mobile' }), host({ mac: mac(9) })] });
     expect(titles(quietFindings(factsFor(siteOf([device('t', 'till', { name: 'Till 7', mac: mac(1), watch: true })]), now)))).toEqual(['Till 7 has stopped answering']);

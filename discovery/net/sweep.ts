@@ -1,35 +1,34 @@
 // Step 2 of a scan: calls every address and notes who is there.
 //
-// On a network this computer is on, a stray datagram to a dead port makes the operating system ask "who has this
-// address?" for us. Every device has to answer that to use the network at all, so it finds the ones that ignore ping.
+// On a network this computer is on, a nudge finds every device, even the ones that ignore ping. See ./nudge.ts.
 // Beyond a router there is no such trick, so there we ping, then knock on a few common doors.
 import { count } from '../../shared/words.ts';
 import { type TargetPlan, addressesIn, intToIp, inCidr, maskBits, reservedIn } from './addresses.ts';
 import { A_FEW, type Answer, type Sign, isProven } from './group.ts';
 import { type Adapter, isTunnel } from './interfaces.ts';
+import { openNudger } from './nudge.ts';
 import type { System } from './system.ts';
 import { knock } from './tcp.ts';
-import { eachLimit, pacer, pause } from './timing.ts';
-import { openMailbox } from './udp.ts';
+import { eachLimit, pause } from './timing.ts';
 
 export type Speed = 'gentle' | 'normal';
-const WINDOWS = process.platform === 'win32';
-const PACE = {
-  gentle: { nudges: 60, pings: 8, knocks: 6, timeout: 1500 },
-  // Every silent address sits in the computer's table of neighbours for a few seconds. Linux has room for about 1,000 and
-  // Windows for 256, shared with everything else the computer is doing, so go slowly enough never to fill it.
-  // Each ping is a program of its own, which Windows is slow to start.
-  normal: { nudges: WINDOWS ? 80 : 200, pings: WINDOWS ? 32 : 64, knocks: 48, timeout: 1000 },
-};
+/** How many pings and knocks go on at once, and how long each may take, in ms. */
+export function paceOf(speed: Speed, platform: string = process.platform): { pings: number; pingWait: number; knocks: number; knockWait: number } {
+  const windows = platform === 'win32';
+  const wait = speed === 'gentle' ? 1500 : 1000;
+  return {
+    pings: speed === 'gentle' ? 8 : windows ? 32 : 64, pingWait: wait, // each ping is a program of its own, which Windows is slow to start
+    knocks: speed === 'gentle' ? 6 : 48, knockWait: windows ? 2500 : wait, // Windows tries a door that was shut on it twice more, and only says so after 2 s
+  };
+}
 
-const DEAD_PORT = 9; // 'discard': by definition nobody minds what arrives there
 const DOORS = [443, 80, 22, 445];
 const LOOK_EVERY = 400; // ms between looks at the table while calling
 const SETTLE = 700;
 const LAST_CHANCE = 1500; // a sleeping phone can take more than a second to answer
 const ONCE_IS_ENOUGH = 4096; // above this, calling everyone twice takes too long
 const MOST_PER_DEVICE = 1024;
-const SOCKETS = 8;
+const MOST_KNOCKED = 8192; // above this, waiting at every silent door takes too long
 
 export type SweepOptions = {
   system: System;
@@ -50,7 +49,7 @@ export type Swept = {
 
 export async function sweep(o: SweepOptions): Promise<Swept> {
   const { system, signal, adapters } = o;
-  const pace = PACE[o.speed];
+  const pace = paceOf(o.speed);
   const rest = (ms: number): Promise<void> => pause(ms * system.patience, signal);
   const answers = new Map<string, Answer>();
   const told = new Set<string>();
@@ -81,36 +80,42 @@ export async function sweep(o: SweepOptions): Promise<Swept> {
     if (via) asked.tunnel++; else asked.far++;
   }
 
-  // Calls count once each, then again for the ping and knock that follow.
-  const total = Math.max(1, near.size * 2 + far.length * 2);
-  let done = 0;
-  const step = (n = 1): void => {
-    done += n;
-    o.onProgress(Math.min(1, done / total), `Calling ${count(near.size + far.length, 'address', 'addresses')}, ${told.size} answered so far`);
+  const all = near.size + far.length;
+  let bar = 0; // how far we have got, up to 1
+  const say = (): void => o.onProgress(Math.min(1, bar), `Calling ${count(all, 'address', 'addresses')}, ${told.size} answered so far`);
+  /** Moves the bar on to `until` in so many steps. */
+  const towards = (until: number, steps: number): (() => void) => {
+    const size = Math.max(0, until - bar) / Math.max(1, steps);
+    return () => { bar += size; say(); };
   };
+  say();
 
-  const ping = near.size + far.length ? await system.ping() : null;
-  const pingAll = async (list: string[]): Promise<void> => {
+  const ping = all ? await system.ping() : null;
+  const pingAll = async (list: string[], until: number): Promise<void> => {
+    const step = towards(until, list.length);
     if (ping) await eachLimit(list, pace.pings, signal, async (ip) => {
-      const rtt = await ping(ip, pace.timeout, signal);
-      if (rtt != null) see(ip, 'ping', { rtt });
+      let ttl: number | undefined;
+      const rtt = await ping(ip, pace.pingWait, signal, (n) => { ttl = n; });
+      if (rtt != null) see(ip, 'ping', { rtt, ttl });
+      step();
     });
   };
-  const knockAll = async (list: string[]): Promise<void> => {
+  const knockAll = async (list: string[], until: number): Promise<void> => {
     // A few doors each when there are not many. Thousands of silent addresses only get the likeliest, or none at all.
-    const doors = list.length <= 1024 ? DOORS : list.length <= 8192 ? [443, 445] : [];
+    const doors = list.length <= 1024 ? DOORS : list.length <= MOST_KNOCKED ? [443, 445] : [];
+    const step = towards(until, list.length);
     await eachLimit(list, pace.knocks, signal, async (ip) => {
-      const heard = await Promise.all(doors.map((port) => knock(system, ip, port, pace.timeout, signal)));
+      const heard = await Promise.all(doors.map((port) => knock(system, ip, port, pace.knockWait, signal)));
       // Some firewalls open every door themselves, on behalf of addresses nobody has. That proves no more than a refusal.
-      const all = doors.length > 2 && heard.every((h) => h === 'open');
-      if (heard.includes('open') && !all) see(ip, 'open');
+      const everyDoor = doors.length > 2 && heard.every((h) => h === 'open');
+      if (heard.includes('open') && !everyDoor) see(ip, 'open');
       else if (heard.some((h) => h !== 'silent')) see(ip, 'refused');
       step();
     });
   };
 
   /** Finds everything on our own networks. False when this computer keeps no table we can read. */
-  const callNeighbours = async (): Promise<boolean> => {
+  const callNeighbours = async (until: number): Promise<boolean> => {
     const table = (): Promise<{ ip: string; mac: string }[]> => system.readArp(signal).catch(() => []);
     const before = new Set((await table()).map((e) => e.ip));
     let readable = before.size > 0;
@@ -120,51 +125,46 @@ export async function sweep(o: SweepOptions): Promise<Swept> {
         if (near.has(e.ip)) see(e.ip, before.has(e.ip) ? 'remembered' : 'arp', { mac: e.mac });
       }
     };
-    // Linux keeps each datagram until its address answers or 3 s have passed, and one socket can only hold about 200.
-    const boxes = (await Promise.all(Array.from({ length: SOCKETS }, () => openMailbox(system, {})))).filter((b) => b != null);
-    if (!boxes.length) return false;
-    let next = 0;
+    const nudger = await openNudger(system, o.speed, signal);
+    if (!nudger) return false;
     try {
-      const turn = pacer(pace.nudges);
-      const nudge = async (list: string[], worth: number): Promise<void> => {
+      const nudgeAll = async (list: string[], upTo: number): Promise<void> => {
+        const step = towards(upTo, list.length);
         let looked = performance.now();
         for (const ip of list) {
-          await turn(signal);
-          await boxes[next++ % boxes.length].send(Buffer.alloc(0), ip, DEAD_PORT);
-          step(worth);
+          await nudger.nudge(ip);
+          step();
           if (performance.now() - looked < LOOK_EVERY) continue;
           await look();
           looked = performance.now();
         }
       };
       const twice = near.size <= ONCE_IS_ENOUGH;
-      await nudge([...near], twice ? 1 : 1.5);
+      await nudgeAll([...near], twice ? until * 0.7 : until);
       await rest(SETTLE);
       await look();
-      if (twice) await nudge([...near].filter((ip) => !answers.has(ip)), 0.5);
+      if (twice) await nudgeAll([...near].filter((ip) => !answers.has(ip)), until);
       await rest(LAST_CHANCE);
       await look();
-    } finally { await Promise.all(boxes.map((b) => b.close())); }
+    } finally { await nudger.close(); }
     return readable;
   };
 
   if (near.size) {
-    if (await callNeighbours()) {
+    const share = near.size / all;
+    if (await callNeighbours(share * 0.75)) {
       const crowds = Map.groupBy([...answers.values()].filter((a) => near.has(a.ip)), (a) => a.mac);
       // One device answering for thousands of addresses is a router speaking for them. No need to try every one.
       const found = [...crowds.values()].flatMap((group) => group.slice(0, MOST_PER_DEVICE));
-      await pingAll(found.map((a) => a.ip));
-      await knockAll(found.filter((a) => !isProven(a) && (!a.signs.has('arp') || crowds.get(a.mac)!.length > A_FEW)).map((a) => a.ip));
-      done = Math.max(done, near.size * 2);
-      step(0);
+      await pingAll(found.map((a) => a.ip), share * 0.9);
+      await knockAll(found.filter((a) => !isProven(a) && (!a.signs.has('arp') || crowds.get(a.mac)!.length > A_FEW)).map((a) => a.ip), share);
     } else far.push(...near);
   }
   if (far.length) {
-    await pingAll(far);
-    done = Math.max(done, total - far.length);
-    await knockAll(far.filter((ip) => !answers.has(ip)));
+    await pingAll(far, bar + (1 - bar) * (far.length > MOST_KNOCKED ? 0.95 : 0.5));
+    await knockAll(far.filter((ip) => !answers.has(ip)), 1);
   }
-  done = total;
-  step(0);
-  return { answers, asked, pingMissing: !ping && near.size + far.length > 0 };
+  bar = 1;
+  say();
+  return { answers, asked, pingMissing: !ping && all > 0 };
 }

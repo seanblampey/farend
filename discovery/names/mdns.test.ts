@@ -47,7 +47,11 @@ describe('what devices call out about themselves', () => {
     expect(one('_http._tcp', 'sbc-nas', 'vendor=Synology', 'model=DS920+', 'version_major=7', 'version_minor=2')).toMatchObject({ maker: 'Synology', model: 'DS920+', system: 'DSM 7.2', link: 'http://10.20.0.31/' });
   });
   it('does not believe a file server that says it is a Mac', () => {
-    expect(one('_device-info._tcp', 'sbc-nas', 'model=Xserve')).toMatchObject({ name: 'sbc-nas', model: '', maker: '' });
+    for (const mac of ['Xserve', 'MacPro7,1@ECOLOR=226,226,224']) expect(one('_device-info._tcp', 'sbc-nas', `model=${mac}`)).toMatchObject({ name: 'sbc-nas', model: '', maker: '' });
+    expect(one('_device-info._tcp', 'Front desk', 'model=MacPro7,1', 'ecolor=226,226,224')).toMatchObject({ maker: 'Apple', model: 'Mac Pro (MacPro7,1)' });
+  });
+  it('finds what an Amazon device was called', () => {
+    expect(one('_amzn-wplay._tcp', 'amzn.dmgr:00005E:005331:1', 's=0', 'n=Kitchen Echo').name).toBe('Kitchen Echo');
   });
   it('makes links only to the device itself', () => {
     expect(heard([['10.20.0.31', announce('_http._tcp', 'Till', 'till.local', '10.20.0.31', 8080, 'path=/admin/')]])[0].link).toBe('http://10.20.0.31:8080/admin/');
@@ -59,6 +63,25 @@ describe('what devices call out about themselves', () => {
 });
 
 describe('working out which device an answer is about', () => {
+  const says = (...list: [type: string, label: string, ...text: string[]][]): Clue[] => heard(list.map(([type, label, ...text]) => ['10.20.0.31', announce(type, label, 'x.local', '10.20.0.31', 80, ...text)]));
+  const about = (clues: Clue[]): string[] => clues.flatMap((c) => [c.name, c.model, ...c.offers]).filter((t) => t && t !== 'x');
+  const speaker: [string, string, ...string[]] = ['_googlecast._tcp', 'Google-Home-Mini-1', 'md=Google Home Mini', 'fn=Kitchen'];
+
+  it('knows a group of speakers from the speaker that leads it', () => {
+    const group: [string, string, ...string[]] = ['_googlecast._tcp', 'Google-Cast-Group-1', 'md=Google Cast Group', 'fn=Whole house'];
+    expect(about(says(group, speaker))).toEqual(about(says(speaker)));
+  });
+  it('knows a computer from the devices it brings into Apple Home', () => {
+    const bridge: [string, string, ...string[]] = ['_hap._tcp', 'HASS Bridge 215A', 'md=HASS Bridge', 'ci=2'];
+    const lounge: [string, string, ...string[]] = ['_hap._tcp', 'Lounge TV', 'md=Lounge TV', 'ci=31'];
+    expect(about(says(lounge, bridge, ['_home-assistant._tcp', 'Home', 'version=2026.6.1']))).toEqual(['mdns:_hap._tcp', 'hap:program', 'mdns:_hap._tcp', 'hap:program', 'mdns:_home-assistant._tcp']);
+    expect(about(says(lounge, ['_hap._tcp', 'Ring 1A2B', 'md=homebridge', 'ci=2']))).toEqual(['mdns:_hap._tcp', 'hap:program', 'mdns:_hap._tcp', 'hap:program']);
+    expect(about(says(lounge))).toEqual(['Lounge TV', 'Lounge TV', 'mdns:_hap._tcp', 'hap:31']);
+    expect(about(says(['_hap._tcp', 'Heating bridge', 'md=IB01', 'ci=2']))).toEqual(['Heating bridge', 'IB01', 'mdns:_hap._tcp', 'hap:2']); // a box that is only a bridge
+  });
+  it('knows a computer from the printer it shares', () => {
+    expect(says(['_ipp._tcp', 'Office printer @ front-desk', 'rp=printers/Office', 'ty=Brother HL-L2350DW series', 'usb_MFG=Brother'])[0]).toMatchObject({ name: 'front-desk', maker: '', model: '', offers: [], services: [{ port: 80, name: 'Printing' }] });
+  });
   it('follows the address when a router passes answers on', () => {
     const clues = heard([['10.20.0.1', PRINTER]]);
     expect(new Set(clues.map((c) => c.ip))).toEqual(new Set(['10.20.0.31']));
@@ -106,6 +129,12 @@ describe('answers that are broken, invented or endless', () => {
     notes.followUps();
     expect(n).toBeGreaterThan(6000);
     expect(performance.now() - start).toBeLessThan(4000);
+  });
+  it('keeps only a few names for one address, the device’s own first', () => {
+    const liar = Array.from({ length: 100 }, (_, i): [string, Buffer] => ['10.20.0.1', reply(a(`h${i}.local`, '10.20.0.32'))]);
+    const names = heard([...liar, ['10.20.0.32', reply(a('Front-Desk.local', '10.20.0.32'))]]).map((c) => c.name);
+    expect(names).toHaveLength(8);
+    expect(names[0]).toBe('Front-Desk');
   });
   it('is not worn down by a device that announces thousands of things or claims thousands of records', () => {
     const notes = mdnsNotes();

@@ -53,6 +53,10 @@ describe('filters', () => {
     const counts = countFilters(rows);
     for (const id of ['all', ...FILTERS.map((f) => f.id)] as const) expect(counts[id]).toBe(show(id).length);
   });
+  it('does not call a container a passer-by, though its address is made up too', () => {
+    const [row] = foundRows(SITE, live({ hosts: [host({ mac: 'da:00:5e:00:53:4a', ips: ['10.20.0.74'], name: 'recipes', privateMac: true, services: [{ port: 3000, proto: 'tcp', name: 'Web page', detail: 'Recipes' }] })] }));
+    expect(row.passing).toBe(false);
+  });
   it('does not call a phone someone wrote down a passer-by', () => {
     const [row] = foundRows(siteOf([device('boss', 'mobile', { mac: PHONE.mac })]), live({ hosts: [PHONE] }));
     expect(row.passing).toBe(false);

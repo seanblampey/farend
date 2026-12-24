@@ -9,7 +9,8 @@ import { seenThrough, sightOn } from '../network.ts';
 import { devicesPast, landsOn, recordedFarEnd, socketsFor, type Socket } from '../paths.ts';
 import { answeringSwitches } from '../switches.ts';
 import type { Suggestion } from '../types.ts';
-import { COMES_AND_GOES, nameOf, promise, socketOf, type Facts, type Place } from './facts.ts';
+import { CARRIED } from '../visitors.ts';
+import { nameOf, promise, socketOf, type Facts, type Place } from './facts.ts';
 import { findingId, idFor } from './ids.ts';
 import { endAt, join, leadIn, looseEnd, moveEnd, type LooseEnd } from './leads.ts';
 import { moveFindings, type Attachment, type Move } from './moves.ts';
@@ -53,7 +54,7 @@ export function cableFindings(f: Facts): Suggestion[] {
 
 function surprisesAbout(f: Facts, host: Host): Surprise[] {
   const device = f.deviceOf(host);
-  if (!device || !host.online || f.isHidden(host) || host.wifiVia || COMES_AND_GOES.has(device.kind) || SILENT.has(device.kind)) return [];
+  if (!device || !host.online || f.isHidden(host) || host.wifiVia || CARRIED.has(device.kind) || SILENT.has(device.kind)) return [];
   const odd = f.placesOf(host).filter((w) => w.sw.deviceId !== device.id && !devicesPast(f.site, socketOf(w)).has(device.id) && isRightThere(f, w));
   const certain = odd.filter((w) => w.sight.sure === 'certain');
   const found = (certain.length ? certain : odd).map((at) => ({ host, device, at, mine: landsOn(f.site, f.live, device.id, at) }));

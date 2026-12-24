@@ -23,12 +23,12 @@ Mercusys: mercusys | Microsoft: microsoft | MikroTik: mikrotik, mikrotikls, rout
 Mitsubishi Electric: mitsubishi electric | Mobotix: mobotix | Motorola: motorola | Moxa: moxa | MSI: micro star | Murata: murata | Nanoleaf: nanoleaf
 Netatmo: netatmo | Netgate: netgate, rubicon communications | Netgear: netgear | Netonix: netonix | Nintendo: nintendo | Nokia: nokia
 Nortel: nortel | NVIDIA: nvidia | OnePlus: oneplus | OPPO: guangdong oppo, oppo | Palo Alto Networks: palo alto | Panasonic: panasonic, matsushita
-PAX: pax | Paxton: paxton | PC Engines: pc engines | Pelco: pelco | Peplink: peplink, pepwave, pismo labs | Philips Hue: philips lighting, signify, philips hue
+PAX: pax computer, pax technology | Paxton: paxton | PC Engines: pc engines | Pelco: pelco | Peplink: peplink, pepwave, pismo labs | Philips Hue: philips lighting, signify, philips hue
 Philips: philips, koninklijke philips | Poly: polycom, plantronics, poly | Proxmox: proxmox | QNAP: qnap | Qualcomm: qualcomm | Quectel: quectel
 Raritan: raritan | Raspberry Pi: raspberry pi | Realtek: realtek | Reolink: shenzhen reolink, reolink | Ricoh: ricoh | Ring: ring llc, ring
 Roborock: beijing roborock, roborock | Roku: roku | Ruckus: ruckus | Ruijie: ruijie | Sagemcom: sagemcom | Samsung: samsung | Schneider Electric: schneider electric
 Seagate: seagate | Sercomm: sercomm | Sharp: sharp | Shelly: shelly, allterco | Siemens: siemens | Silicon Labs: silicon laboratories
-Sky: sky uk | SMA: sma solar | Snom: snom | SolarEdge: solaredge | SonicWall: sonicwall | Sonos: sonos | Sony: sony | Sophos: sophos | Square: square inc, square
+Sky: sky uk | SMA: sma solar | Snom: snom | SolarEdge: solaredge | SonicWall: sonicwall | Sonos: sonos | Sony: sony | Sophos: sophos
 Star Micronics: star micronics | Sungrow: sungrow | Supermicro: super micro, supermicro | Suprema: suprema | Synology: synology | TCL: tcl, shenzhen tcl
 Teltonika: teltonika, uab teltonika | Tenda: tenda, shenzhen tenda, shen zhen tenda | Tesla: tesla | Texas Instruments: texas instruments
 Toshiba: toshiba | TP-Link: tp link, tplink | TrueNAS: ixsystems | Tuya: tuya, hangzhou tuya | Ubiquiti: ubiquiti, ubnt | Uniview: zhejiang uniview, uniview
@@ -47,8 +47,8 @@ for (const item of KNOWN.split(/[|\n]/)) {
   }
 }
 
-/** Endings that only matter to lawyers, in the many ways the registry spells them. */
-const LEGAL = /[\s,.;&(]+(inc|incorp(orat(ed|ion))?|corp(orat(e|ion))?|co|comp(any)?|ltda?|lt|limited|llc|l\.l\.c|gmbh|mbh|ag|se|sau?|s\.a|sas|s\.a\.s|srl|s\.r\.l|spa|s\.p\.a|bv|b\.v|nv|n\.v|ab|as|a\/s|aps|oyj?|kgaa|kg|k\.k|kk|plc|pty|pte|sdn|bhd|pvt|private|llp|lp|s\.?l|sp\.?\s?z\.?\s?o\.?\s?o|d\.?o\.?o|s\.?r\.?o|a\.s|kft|zrt|jsc|ooo|joint stock|int'?l|cie|,|&)\.?\)?$/i;
+/** Endings that only matter to lawyers, in the many ways the registry spells them. A row of dots is tried once, not again from each dot. */
+const LEGAL = /(?<![\s,.;&(])[\s,.;&(]+(inc|incorp(orat(ed|ion))?|corp(orat(e|ion))?|co|comp(any)?|ltda?|lt|limited|llc|l\.l\.c|gmbh|mbh|ag|se|sau?|s\.a|sas|s\.a\.s|srl|s\.r\.l|spa|s\.p\.a|bv|b\.v|nv|n\.v|ab|as|a\/s|aps|oyj?|kgaa|kg|k\.k|kk|plc|pty|pte|sdn|bhd|pvt|private|llp|lp|s\.?l|sp\.?\s?z\.?\s?o\.?\s?o|d\.?o\.?o|s\.?r\.?o|a\.s|kft|zrt|jsc|ooo|joint stock|int'?l|cie|,|&)\.?\)?$/i;
 const CITY = /^(shen ?zhen|hangzhou|zhejiang|guangdong|guangzhou|beijing|shanghai|dongguan|sichuan|chengdu|xiamen|nanjing|suzhou|wuhan|qingdao|fujian|fuzhou|hunan|jiangsu|chongqing|taicang|tianjin|ningbo|hui ?zhou|zhuhai|anhui|hefei|wuxi)( city)?\s+(?!(electronics?|electric|technolog|information|digital|industr|intelligent|software|telecom|network|university|institute|international|mobile|communication|and|bell|&)\b)/i;
 
 const loud = (word: string): boolean => word.length > 3 && /^[A-Z][A-Z'’&-]+$/.test(word);

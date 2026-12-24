@@ -13,7 +13,7 @@ export type UpnpAnswer = { /** Where its description is, or null when it is miss
 export function readUpnp(ip: string, buf: Buffer): UpnpAnswer | null {
   const [start, ...lines] = decode(buf.subarray(0, 4096)).split(/\r?\n/);
   if (!/^(HTTP\/1\.[01] 200|NOTIFY )/i.test(start)) return null;
-  const headers = new Map(lines.flatMap((line) => { const m = /^([\w.-]+):\s*(.*)$/.exec(line); return m ? [[m[1].toLowerCase(), m[2].trim()] as const] : []; }));
+  const headers = new Map(lines.map((line) => { const [name, ...value] = line.split(':'); return [name.toLowerCase(), value.join(':').trim()] as const; }));
   const kind = headers.get('st') || headers.get('nt') || '';
   return { page: pageOn(ip, headers.get('location') ?? ''), clue: clue(ip, 'upnp', { offers: [offer(kind)], said: [headers.get('server') ?? ''] }) };
 }
@@ -42,7 +42,7 @@ export function readDescription(ip: string, page: Door, xml: string): Clue | nul
   const software = PROGRAMS.test(maker) || PROGRAMS.test(model);
   const number = first(all, 'modelNumber');
   // 'Living room - Sonos One' and '10.20.0.7 - Sonos Play:1' and 'sbc-pc1: Media library:' all hide a name.
-  const person = name.replace(/^\d+\.\d+\.\d+\.\d+ - /, '').replace(/^([^:]{2,}): .*:$/, '$1').replace(/ - (Sonos .*|RINCON_.*|.*Media (Renderer|Server))$/i, '');
+  const person = name.replace(/^\d+\.\d+\.\d+\.\d+ - /, '').replace(/^([^:]{2,}): .*:$/, '$1').replace(/ - (Sonos .*|RINCON_.*|.{0,60}Media (Renderer|Server))$/is, '');
   const kinds = all.filter((l) => l.tag === 'deviceType' || l.tag === 'serviceType').map((l) => offer(l.text));
   const own = first(all, 'presentationURL');
   const link = own ? pageOn(ip, own.startsWith('http') ? own : `http${page.secure ? 's' : ''}://${ip}:${page.port}${own.startsWith('/') ? '' : '/'}${own}`) : null;

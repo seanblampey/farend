@@ -33,7 +33,8 @@ type Asked = Answer & { host: Host; ip: string };
 
 const NOTHING: Omit<HostHint, 'mac' | 'ip'> = { name: '', source: 'snmp', maker: '', model: '', system: '', kind: null, wifiVia: '', because: '', online: true };
 
-const addressOf = (h: Host): string => h.ips.find((ip) => isIP(ip) === 4 && mayAsk(ip)) ?? h.ips.find((ip) => isIP(ip) === 6 && mayAsk(ip)) ?? '';
+/** Only an address the scan was sent to. A device known by nothing but an IPv6 address is a router somewhere else. */
+const addressOf = (h: Host): string => h.ips.find((ip) => isIP(ip) === 4 && mayAsk(ip)) ?? '';
 /** A device with several addresses is known by the same one on every scan: one whose hardware address we saw, then the lowest. */
 const steadier = (a: Asked, b: Asked): number => Number(!a.host.mac) - Number(!b.host.mac) || (ipToInt(a.ip) ?? Infinity) - (ipToInt(b.ip) ?? Infinity) || a.ip.localeCompare(b.ip);
 

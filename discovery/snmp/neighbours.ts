@@ -11,18 +11,22 @@ import { type Column, walk, walkAll } from './walk.ts';
 
 export type Heard = { index: number; neighbour: Neighbour; kind: DeviceKind | null };
 
+/** Which one goes by each name, or null when several do. */
+function whichOne<T>(all: T[], called: (x: T) => string[]): Map<string, T | null> {
+  const out = new Map<string, T | null>();
+  for (const x of all) for (const name of new Set(called(x))) if (name) out.set(name, out.has(name) ? null : x);
+  return out;
+}
+
 /** Which interface a local LLDP port number means. Makers disagree, so go by what the port calls itself before trusting the number. */
 async function lldpPorts(device: Device, all: Interface[], bridgeToInterface: (port: number) => number | null, sockets: ReadonlySet<number>): Promise<(port: number) => number | null> {
   const c = await walkAll(device, { idType: LLDP_LOCAL.idType, id: LLDP_LOCAL.id, about: LLDP_LOCAL.about }, 4096);
-  const only = (list: Interface[]): number | null => (list.length === 1 ? list[0].index : null);
-  const same = (text: string) => (i: Interface): boolean => text !== '' && [i.name, i.about].some((n) => n.toLowerCase() === text.toLowerCase());
+  const [byName, byMac, byAlias] = [whichOne(all, (i) => [i.name.toLowerCase(), i.about.toLowerCase()]), whichOne(all, (i) => [i.mac]), whichOne(all, (i) => [i.alias])];
   const found = new Map<number, number>();
   for (const [row, id] of c.id) {
     const [type, text, about] = [asNumber(c.idType.get(row)), asText(id), asText(c.about.get(row))];
-    const index = only(all.filter(same(text))) ?? only(all.filter(same(about)))
-      ?? (type === 3 ? only(all.filter((i) => i.mac !== '' && i.mac === asMac(id))) : null)
-      ?? (type === 1 ? only(all.filter((i) => i.alias !== '' && i.alias === text)) : null)
-      ?? (/^\d+$/.test(text) && sockets.has(Number(text)) ? Number(text) : null);
+    const known = byName.get(text.toLowerCase()) ?? byName.get(about.toLowerCase()) ?? (type === 3 ? byMac.get(asMac(id)) : null) ?? (type === 1 ? byAlias.get(text) : null);
+    const index = known?.index ?? (/^\d+$/.test(text) && sockets.has(Number(text)) ? Number(text) : null);
     if (index !== null) found.set(Number(row), index);
   }
   return (port) => found.get(port) ?? (sockets.has(port) ? port : bridgeToInterface(port));
@@ -116,7 +120,7 @@ export function onlyNeighbour(heard: Heard[]): Heard | null {
   const groups: Heard[][] = [];
   for (const h of heard) {
     const mine = groups.find((g) => g.some((x) => sameDevice(x.neighbour, h.neighbour)));
-    if (mine) mine.push(h); else groups.push([h]);
+    if (mine) mine.push(h); else if (groups.push([h]) > 2) return null;
   }
   const devices = groups.map(combine);
   if (devices.length <= 1) return devices[0] ?? null;
@@ -128,11 +132,17 @@ export function onlyNeighbour(heard: Heard[]): Heard | null {
  * Many devices announce themselves with one hardware address and talk with the next one along. When nothing else says who
  * it is, and exactly one address on the port is that close, that is the one everybody else knows it by.
  */
-export function usualMac({ mac, ip }: Pick<Neighbour, 'mac' | 'ip'>, macs: string[]): string {
-  if (!mac || ip || macs.includes(mac)) return mac;
+export function usualMac(macs: string[]): (who: Pick<Neighbour, 'mac' | 'ip'>) => string {
+  const NEAR = 64; // a big switch has one for every port
   const number = (x: string): number => Number.parseInt(x.replaceAll(':', ''), 16);
-  const near = macs.filter((x) => Math.abs(number(x) - number(mac)) <= 64); // a big switch has one for every port
-  return near.length === 1 ? near[0] : mac;
+  const heard = new Set(macs);
+  const blocks = Map.groupBy(macs, (x) => Math.floor(number(x) / NEAR)); // so only the ones close by have to be looked at
+  return ({ mac, ip }) => {
+    if (!mac || ip || heard.has(mac)) return mac;
+    const block = Math.floor(number(mac) / NEAR);
+    const near = [block - 1, block, block + 1].flatMap((b) => blocks.get(b) ?? []).filter((x) => Math.abs(number(x) - number(mac)) <= NEAR);
+    return near.length === 1 ? near[0] : mac;
+  };
 }
 
 /** 'Core-SW1.example.net' and 'core-sw1' are the same device. */
@@ -144,24 +154,26 @@ function sameDevice(a: Neighbour, b: Neighbour): boolean {
   return a.source !== b.source; // LLDP gave one half of the story and CDP the other
 }
 
-/** Finds a port by what others call it. The same one can be 'Gi1/0/47', 'GigabitEthernet1/0/47', '0/47' or 'Port 47'. */
-export function portCalled(ports: SwitchPort[], name: string): SwitchPort | undefined {
-  if (!name) return undefined;
-  const only = (test: (p: SwitchPort) => boolean): SwitchPort | undefined => { const list = ports.filter(test); return list.length === 1 ? list[0] : undefined; };
-  type Parts = { n: number; unit: number; type: string; path: string };
-  const take = (text: string): Parts | null => {
-    const read = readPortName(text);
-    if (!read) return null;
-    const [, type, path] = /^(.*?)((?:\d+\/?)*)$/.exec(read.series)!;
-    return { n: read.n, unit: read.unit, type: type === 'port' ? '' : type.replace(/\d/g, ''), path };
+type Parts = { n: number; unit: number; type: string; path: string };
+function takeApart(name: string): Parts | null {
+  const read = readPortName(name);
+  if (!read) return null;
+  const [, type, path] = /^(.*?)(\d+(?:\/\d+)*|)$/.exec(read.series)!;
+  return { n: read.n, unit: read.unit, type: type === 'port' ? '' : type.replace(/\d/g, ''), path };
+}
+
+/** Finds a switch's ports by what others call them. The same one can be 'Gi1/0/47', 'GigabitEthernet1/0/47', '0/47' or 'Port 47'. */
+export function portFinder(ports: SwitchPort[]): (name: string) => SwitchPort | undefined {
+  const byName = whichOne(ports, (p) => [p.name.toLowerCase(), p.alias.toLowerCase()]);
+  const byNumber = Map.groupBy(ports.flatMap((port) => { const parts = takeApart(port.name); return parts ? [{ port, parts }] : []; }), (x) => x.parts.n);
+  return (name) => {
+    const exact = byName.get(name.trim().toLowerCase());
+    if (exact) return exact;
+    const said = takeApart(name);
+    const alike = said ? (byNumber.get(said.n) ?? []).filter(({ parts: { type } }) => !type || !said.type || type[0] === said.type[0]) : [];
+    const only = (agree: (mine: Parts) => boolean): SwitchPort | undefined => { const list = alike.filter((x) => agree(x.parts)); return list.length === 1 ? list[0].port : undefined; };
+    return only((mine) => mine.path === said!.path) ?? only((mine) => !mine.unit || !said!.unit);
   };
-  const said = take(name);
-  const like = (agree: (mine: Parts, said: Parts) => boolean) => (p: SwitchPort): boolean => {
-    const mine = take(p.name);
-    return !!mine && !!said && mine.n === said.n && (!mine.type || !said.type || mine.type[0] === said.type[0]) && agree(mine, said);
-  };
-  return only((p) => [p.name, p.alias].some((x) => x.toLowerCase() === name.trim().toLowerCase()))
-    ?? only(like((x, y) => x.path === y.path)) ?? only(like((x, y) => !x.unit || !y.unit));
 }
 
 /** The same device heard two ways: LLDP first, with the gaps filled from the other. */

@@ -18,6 +18,10 @@ describe('reading XML from devices', () => {
     expect(first(list, 'friendlyName')).toBe('Hub');
     expect(list.filter((l) => l.tag === 'friendlyName').map((l) => l.inside.length)).toEqual([1, 3]);
   });
+  it('cuts endless text short, with more room for a list', () => {
+    const list = leaves(`<name>${'x'.repeat(9000)}</name>`);
+    expect([first(list, 'name').length, first(list, 'name', 4000).length]).toEqual([300, 4000]);
+  });
   it('is quick and calm about broken, endless and hostile input', () => {
     for (const x of ['', '<', '<a', '<a>', '</a></a>', '<a><b>text', '&&&&', '<![CDATA[', '<!--', '<a>&bogus;&#0;&#x110000;</a>', `${'<a>'.repeat(50_000)}deep`, '<!ENTITY x SYSTEM "file:///etc/passwd"><a>&x;</a>', '<a>'.concat('&amp;'.repeat(100_000), '</a>')]) {
       const start = performance.now();

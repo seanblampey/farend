@@ -73,8 +73,9 @@ export async function askNames(o: NamesOptions): Promise<Names> {
     told.set(c.ip, soFar + 1);
     o.onClue(c);
   };
-  /** Each page once, and only a few from any device. */
+  /** Each page once, and only a few from any device. Anyone at all may answer a question to everyone, so strangers get no visit. */
   const fetchOnce = (ip: string, where: string, job: () => Promise<void>): void => {
+    if (!live.has(ip)) return;
     const pages = fetched.get(ip) ?? new Set();
     fetched.set(ip, pages);
     if (pages.has(where) || pages.size >= PAGES_PER_DEVICE) return;

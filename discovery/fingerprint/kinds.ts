@@ -35,6 +35,8 @@ const ALSO: Partial<Record<DeviceKind, DeviceKind[]>> = {
   sensor: ['iot'], speaker: ['tv'], till: ['computer', 'mobile', 'tv'], controller: ['computer'],
 };
 const LOOKS_LIKE_ONE = 5;
+/** Doors a phone or tablet may have open: AirPlay, and syncing with a computer. */
+const ON_A_PHONE = new Set([5000, 62_078]);
 /** The way out of a network is a fact, not a guess. */
 const WAY_OUT = 20;
 const MOST_REASONS = 6;
@@ -82,13 +84,15 @@ export function decideKind(e: Evidence): Verdict {
   for (const t of e.told) add(t.kind, 14, t.because);
   const before = new Map([...tally].map(([kind, t]) => [kind, [...t.reasons]])); // so nothing is passed on twice
   for (const [kind, general] of Object.entries(ALSO) as [DeviceKind, DeviceKind[]][]) {
-    if ((tally.get(kind)?.points ?? 0) < LOOKS_LIKE_ONE) continue;
+    // At the way out, a firewall maker's box is a firewall, whatever else they make.
+    if ((tally.get(kind)?.points ?? 0) < (kind === 'firewall' && e.gateway ? 1 : LOOKS_LIKE_ONE)) continue;
     for (const g of general) for (const r of before.get(g) ?? []) add(kind, r.points, r.text, true);
   }
   // Weak on their own, so only when there is nothing better to go on.
   const strongest = Math.max(0, ...[...tally.values()].map((t) => t.points));
   if (e.self && strongest < ENOUGH) add('computer', 4, 'Farend is running on it');
-  if (e.privateMac && strongest < ENOUGH) add('mobile', 3, 'It hides its real hardware address, as phones and tablets do');
+  // Containers make their hardware address up too, but they have a website or a login to offer.
+  if (e.privateMac && strongest < ENOUGH && e.ports.every((p) => ON_A_PHONE.has(p))) add('mobile', 3, 'It hides its real hardware address, as phones and tablets do');
 
   const [best, second] = [...tally].sort(([, a], [, b]) => b.points - a.points);
   if (!best || best[1].points < ENOUGH) return { kind: 'other', confidence: best ? 0.15 : 0, because: [] };

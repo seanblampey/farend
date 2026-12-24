@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type Clues, type Interface, isSocket, readNumber, readSockets } from './interfaces.ts';
+import { type Clues, type Interface, isSocket, namesOf, readNumber, readSockets } from './interfaces.ts';
 
 const make = (index: number, name: string, about = '', p: Partial<Interface> = {}): Interface =>
   ({ index, name, about, alias: '', type: 6, mac: '', enabled: true, up: true, missing: false, speed: 1000, errors: null, ...p });
 const many = (n: number, name: (i: number) => string, p: Partial<Interface> = {}, from = 1): Interface[] => Array.from({ length: n }, (_, i) => make(from + i, name(from + i), '', p));
 const NONE: Clues = { poe: new Set(), sfp: new Set(), bridged: new Set() };
+const NOTHING = new Set<string>();
 const read = (all: Interface[], clues: Partial<Clues> = {}) => readSockets(all, { ...NONE, ...clues });
 const kinds = (all: Interface[], clues?: Partial<Clues>): string => read(all, clues).map((s) => s.kind).join(' ');
 
@@ -12,23 +13,23 @@ describe('which interfaces are sockets', () => {
   it.each([
     'Vlan10', 'Vl1', 'VLAN 20', 'Loopback0', 'lo', 'Null0', 'Tunnel1', 'Port-channel1', 'Po1', 'Trk1', 'lag 1', 'Link Aggregate 1', 'bond0', 'ae0', 'Eth-Trunk1',
     'Bridge-Aggregation1', 'br0', 'br-lan', 'bridge1', 'switch0', 'CPU Interface for Slot: 5 Port: 1', 'wlan0', 'ath1', 'wlp3s0', 'StackPort1', 'AppGigabitEthernet1/0/1', 'veth12ab', 'docker0', 'pppoe-out1', 'irb', 'vme',
-  ])('%s is not', (name) => { expect(isSocket(make(1, name), [], NONE.bridged)).toBe(false); });
+  ])('%s is not', (name) => { expect(isSocket(make(1, name), NOTHING, NONE.bridged)).toBe(false); });
 
   it.each([
     'GigabitEthernet1/0/17', 'Gi1/0/17', '17', 'A1', 'Port 17', 'port17', 'Slot: 0 Port: 17 Gigabit - Level', 'ge-0/0/16', 'ether1', 'sfp-sfpplus1', 'eth0', 'swp17', 'lan3', 'wan', 'mgmt0', 'X17', 'Ethernet1/17', 'Switch  1 - Port 17',
-  ])('%s is', (name) => { expect(isSocket(make(1, name), [], NONE.bridged)).toBe(true); });
+  ])('%s is', (name) => { expect(isSocket(make(1, name), NOTHING, NONE.bridged)).toBe(true); });
 
   it('goes by type as well as name, and leaves out parts that are not fitted', () => {
-    expect(isSocket(make(1, 'x1', '', { type: 53 }), [], NONE.bridged)).toBe(false);
-    expect(isSocket(make(1, 'x1', '', { type: 117 }), [], NONE.bridged)).toBe(true);
-    expect(isSocket(make(1, 'Te1/1/1', '', { missing: true }), [], NONE.bridged)).toBe(false);
-    expect(isSocket(make(4, 'x4', '', { type: 1 }), [], NONE.bridged)).toBe(false);
-    expect(isSocket(make(4, 'x4', '', { type: 1 }), [], new Set([4]))).toBe(true);
+    expect(isSocket(make(1, 'x1', '', { type: 53 }), NOTHING, NONE.bridged)).toBe(false);
+    expect(isSocket(make(1, 'x1', '', { type: 117 }), NOTHING, NONE.bridged)).toBe(true);
+    expect(isSocket(make(1, 'Te1/1/1', '', { missing: true }), NOTHING, NONE.bridged)).toBe(false);
+    expect(isSocket(make(4, 'x4', '', { type: 1 }), NOTHING, NONE.bridged)).toBe(false);
+    expect(isSocket(make(4, 'x4', '', { type: 1 }), NOTHING, new Set([4]))).toBe(true);
   });
 
   it('does not count a VLAN riding on a port as another port', () => {
     const all = [make(1, 'eth0'), make(2, 'eth0.10'), make(3, '1.17')];
-    expect(all.filter((i) => isSocket(i, all, NONE.bridged)).map((i) => i.name)).toEqual(['eth0', '1.17']);
+    expect(all.filter((i) => isSocket(i, namesOf(all), NONE.bridged)).map((i) => i.name)).toEqual(['eth0', '1.17']);
   });
 });
 

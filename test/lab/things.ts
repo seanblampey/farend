@@ -20,6 +20,12 @@ export type Thing = {
   deaf?: boolean;
   /** Switched off: not even ARP. */
   away?: boolean;
+  /** This computer has only just spoken to it, so it is still in its table of neighbours. 'left' has been unplugged since. */
+  met?: 'stayed' | 'left';
+  /** Answers questions to everyone from these addresses as well, though none of them is its own. */
+  poses?: string[];
+  /** The address it gives for itself in what it says, when that is not the truth. */
+  claims?: string;
   web?: Record<number, Web>;
   /** Ports that speak first, and what they say. */
   says?: Record<number, string>;

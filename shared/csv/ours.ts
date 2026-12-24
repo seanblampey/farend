@@ -5,7 +5,8 @@ import type { About } from './columns.ts';
 export const CABLE_HEADS = ['From device', 'From port', 'To device', 'To port', 'Label', 'Type', 'Colour', 'Length (m)', 'Speed', 'Power (W)', 'VLAN', 'Status', 'Flagged because', 'Notes', 'From place', 'To place'] as const;
 export const DEVICE_HEADS = ['Name', 'Kind', 'Maker', 'Model', 'Place', 'Status', 'Flagged because', 'IP', 'Hardware address (MAC)', 'Hostname', 'Serial number', 'Asset tag', 'Firmware', 'Web page', 'Notes'] as const;
 
-const [KINDS, STATUSES, LEADS] = [Object.values(DEVICE_KINDS).map((k) => k.one), Object.values(STATUS_WORDS), Object.values(CABLE_KINDS)].map((all) => new Set<string>(all));
+// A cable nobody has said the type of has nothing in that cell.
+const [KINDS, STATUSES, LEADS] = [Object.values(DEVICE_KINDS).map((k) => k.one), Object.values(STATUS_WORDS), [...Object.values(CABLE_KINDS), '']].map((all) => new Set<string>(all));
 
 /** Which of Farend's own two sheets this is, going by its headings. Columns can have been moved, added or taken out. */
 export function oursOf(heads: string[]): About | null {

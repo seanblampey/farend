@@ -18,9 +18,9 @@ export type CableLabel = {
   around: number;
 };
 
-/** Usual thickness of each cable, in millimetres. */
+/** Usual thickness of each cable, in millimetres. One of no known type gets room for a thick network cable: a flag meets round anything thinner than it was made for. */
 const THICK: Record<CableKind, number> = {
-  cat5e: 5.5, cat6: 6, cat6a: 7.5, cat7: 7.5, cat8: 8, 'fiber-single': 3, 'fiber-multi': 3, dac: 5, coax: 7, phone: 4.5, console: 5, power: 8, other: 6,
+  cat5e: 5.5, cat6: 6, cat6a: 7.5, cat7: 7.5, cat8: 8, 'fiber-single': 3, 'fiber-multi': 3, dac: 5, coax: 7, phone: 4.5, console: 5, power: 8, other: 6, unknown: 7.5,
 };
 export const around = (kind: CableKind): number => Math.round((THICK[kind] * Math.PI + 1) * 2) / 2; // a millimetre to spare, so the two halves meet
 

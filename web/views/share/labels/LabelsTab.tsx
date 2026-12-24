@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { lookup } from '../../../../shared/lookup.ts';
 import { nowIso } from '../../../../shared/make.ts';
 import type { Site } from '../../../../shared/schema.ts';
-import { count } from '../../../../shared/words.ts';
+import { count, paintOf } from '../../../../shared/words.ts';
 import { useSession } from '../../../app/session.tsx';
 import { useCanEdit, useSite } from '../../../app/site.tsx';
 import { ago, useNow } from '../../../app/time.ts';
@@ -103,6 +103,7 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
   const cure = grid ? `${flag}Choose a wider label${flag && ', or make them flat'}.` : habits.pieceLength ? `${flag}Let each one be as long as needed.` : 'Choose a wider tape.';
   // Something to show in the choices even when there is nothing left to print.
   const one = (cables.length ? cables : site.cables).slice(0, 1);
+  const jacket = one[0] && paintOf(one[0].color);
   const example = texts[0] ?? labelsFor(site, one, habits.wording, habits.whatFor)[0];
   const racks = [...site.racks].sort((a, b) => a.order - b.order);
   return (
@@ -126,8 +127,8 @@ export function LabelsTab({ first }: { /** Where to start when the address says 
           ]} />
           <Check label="Say what each lead is for" hint={example?.small.at(-1)?.startsWith('for ') ? `Adds “${example.small.at(-1)}” to leads that go to a panel.` : 'Adds the device behind the panel to leads that go to one.'} checked={habits.whatFor} onChange={(e) => change({ whatFor: e.target.checked })} />
           <Choices title="How they go on" side value={habits.look} onChange={(look) => change({ look })} options={[
-            { value: 'flag', name: 'Flag', about: 'Folds round the cable and sticks to itself', picture: <LookPicture look="flag" along={labels[0]?.design.sides[0]?.turned} words={example?.big ?? ''} color={one[0]?.color} /> },
-            { value: 'flat', name: 'Flat', about: 'Sticks along a thick cable, or beside a port', picture: <LookPicture look="flat" words={example?.big ?? ''} color={one[0]?.color} /> },
+            { value: 'flag', name: 'Flag', about: 'Folds round the cable and sticks to itself', picture: <LookPicture look="flag" along={labels[0]?.design.sides[0]?.turned} words={example?.big ?? ''} color={jacket} /> },
+            { value: 'flat', name: 'Flat', about: 'Sticks along a thick cable, or beside a port', picture: <LookPicture look="flat" words={example?.big ?? ''} color={jacket} /> },
           ]} />
           <StockFields habits={habits} onChange={change} />
           {grid && !problem && (

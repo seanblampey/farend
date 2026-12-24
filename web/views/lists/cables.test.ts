@@ -4,7 +4,7 @@ import { demoSite } from '../../../shared/demo/site.ts';
 import { emptyLive } from '../../../shared/make.ts';
 import { applyOps } from '../../../shared/ops.ts';
 import type { Site } from '../../../shared/schema.ts';
-import { EVERY_CABLE, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables } from './cables.ts';
+import { EVERY_CABLE, UNSAID, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables } from './cables.ts';
 
 const site = demoSite();
 const live = emptyLive(site.id);
@@ -50,6 +50,26 @@ describe('filters', () => {
     const green = siftCables(rows, { ...EVERY_CABLE, colour: '#2e9b57' }, null);
     expect([green.rows.length, green.flagged, green.bare]).toEqual([7, 1, 0]);
     expect(ids(siftCables(rows, { ...EVERY_CABLE, bare: true }, null).rows)).toEqual(['desk-front', 'desk-manager']);
+  });
+});
+
+describe('cables that nobody has said the type or colour of', () => {
+  const two = ['run-a-17', 'lead-core-17'];
+  const bare = cableRows(applyOps(site, two.map((id) => ({ op: 'cable.update', id, patch: { kind: 'unknown', color: null } }))).site, live);
+  it('can be found, and come last', () => {
+    const all = siftCables(bare, EVERY_CABLE, null);
+    expect(all.colours.at(-1)).toEqual({ value: UNSAID, label: 'Not written down', count: 2 });
+    expect(all.kinds.at(-1)).toEqual({ value: 'unknown', label: 'Not written down', count: 2 });
+    expect(ids(siftCables(bare, { ...EVERY_CABLE, colour: UNSAID }, null).rows).sort()).toEqual([...two].sort());
+    expect(ids(siftCables(bare, { ...EVERY_CABLE, kind: 'unknown' }, null).rows).sort()).toEqual([...two].sort());
+    // Still on offer once the last of them has been filled in.
+    expect(siftCables(rows, { ...EVERY_CABLE, colour: UNSAID }, null).colours.at(-1)).toEqual({ value: UNSAID, label: 'Not written down', count: 0 });
+  });
+  it('are filled in together, and can be cleared again', () => {
+    const some = bare.filter((r) => two.includes(r.id));
+    expect(colourCables(some, '#2563c9')).toMatchObject({ said: '2 cables changed to blue', ops: [{ patch: { color: '#2563c9' } }, { patch: { color: '#2563c9' } }] });
+    expect(colourCables(bare, null)).toMatchObject({ said: `Cleared the colour of ${bare.length - 2} cables` });
+    expect(retypeCables(bare, 'unknown')).toMatchObject({ said: `Cleared the type of ${bare.length - 2} cables` });
   });
 });
 

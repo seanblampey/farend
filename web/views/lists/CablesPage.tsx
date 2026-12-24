@@ -5,7 +5,7 @@ import { Link } from 'wouter';
 import { cablesToCsv } from '../../../shared/csv.ts';
 import { endKey, lookup } from '../../../shared/lookup.ts';
 import type { CableKind } from '../../../shared/schema.ts';
-import { CABLE_KINDS, JACKETS, count, fileName } from '../../../shared/words.ts';
+import { CABLE_KINDS, JACKETS, count, fileName, jacketName } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { siteLink } from '../../app/where.ts';
@@ -14,7 +14,7 @@ import { Button, CableIcon, Empty, IconButton, Menu, MenuItem, MenuRule, Page, S
 import { openEditor } from '../edit/open.ts';
 import { WithPanel } from '../inspect/Inspector.tsx';
 import { cableBlock, cableCols, cableName } from './cable-cells.tsx';
-import { EVERY_CABLE, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables, type CableRow } from './cables.ts';
+import { EVERY_CABLE, UNSAID, cableRows, checkCables, colourCables, matchCables, removeCables, retypeCables, siftCables, type CableRow } from './cables.ts';
 import { Finding, NothingFits, Only, Pick } from './Finding.tsx';
 import s from './list.module.css';
 import { sortBy } from './lists.ts';
@@ -78,7 +78,7 @@ function Cables() {
         <div className={s.whole} data-open={open !== null || undefined}>
           <Finding ref={l.search} label="Find a cable" hint="Label, port or device" q={f.q} onReady={l.onReady} onType={(text) => l.set({ q: text })} onInto={l.onInto} showing={showing} onAll={less && rows.length > 0 ? l.clear : null}
             end={l.stacked && <SortMenu cols={cols} sort={order} onSort={l.onSort} onBest={l.onBest} />}>
-            <Pick name="Colour" any="Every colour" options={colours.map((c) => ({ ...c, icon: <Swatch color={c.value} /> }))} value={f.colour} onChange={(colour) => l.set({ colour })} />
+            <Pick name="Colour" any="Every colour" options={colours.map((c) => ({ ...c, icon: <Swatch color={c.value === UNSAID ? null : c.value} /> }))} value={f.colour} onChange={(colour) => l.set({ colour })} />
             <Pick name="Type" any="Every type" options={kinds} value={f.kind} onChange={(kind) => l.set({ kind })} />
             <Only on={f.flagged} count={flagged} onChange={(on) => l.set({ flagged: on })}>Flagged</Only>
             <Only on={f.stops} count={stops} onChange={(on) => l.set({ stops: on })}>Stops at a panel</Only>
@@ -92,9 +92,10 @@ function Cables() {
               <Button size="small" icon={<CircleCheck size={16} />} disabled={!chosen.length} onClick={() => bulk(checkCables(chosen), 'They were all checked already')}>Mark as checked</Button>
               <Menu label="Change the colour" button={<Button size="small" icon={<Palette size={16} />} disabled={!chosen.length}>Colour<ChevronDown size={14} aria-hidden="true" /></Button>}>
                 {JACKETS.map((j) => <MenuItem key={j.hex} icon={<Swatch color={j.hex} />} onSelect={() => bulk(colourCables(chosen, j.hex), `They are all ${j.name.toLowerCase()} already`)}>{j.name}</MenuItem>)}
+                <MenuItem icon={<Swatch color={null} />} onSelect={() => bulk(colourCables(chosen, null), 'None of them has a colour written down')}>{jacketName(null)}</MenuItem>
               </Menu>
               <Menu label="Change the type" button={<Button size="small" icon={<CableIcon size={16} />} disabled={!chosen.length}>Type<ChevronDown size={14} aria-hidden="true" /></Button>}>
-                {(Object.keys(CABLE_KINDS) as CableKind[]).map((k) => <MenuItem key={k} onSelect={() => bulk(retypeCables(chosen, k), 'They are all that type already')}>{CABLE_KINDS[k]}</MenuItem>)}
+                {(Object.keys(CABLE_KINDS) as CableKind[]).map((k) => <MenuItem key={k} onSelect={() => bulk(retypeCables(chosen, k), k === 'unknown' ? 'None of them has a type written down' : 'They are all that type already')}>{CABLE_KINDS[k]}</MenuItem>)}
               </Menu>
               <Button size="small" look="danger" icon={<Trash2 size={16} />} disabled={!chosen.length} onClick={() => bulk(removeCables(chosen), '')}>Remove</Button>
             </Picked>

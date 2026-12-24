@@ -8,6 +8,7 @@ import { lossWithout } from '../../../shared/power.ts';
 import { farEnd, wholeRun } from '../../../shared/trace.ts';
 import { count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
+import { plugOf } from '../../draw/lead.ts';
 import { Socket } from '../../draw/Socket.tsx';
 import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
@@ -51,7 +52,7 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const seen = isOwn ? now.seen.map((h) => hostName(site, live, h)).filter((name, _, all) => all.length > 1 || name !== title) : [];
 
   return (
-    <Card subject={`${deviceId}/${portId}`} icon={<Socket kind={info.kind} plug={cable?.color} light={panel ? null : light.light} />} title={title}
+    <Card subject={`${deviceId}/${portId}`} icon={<Socket kind={info.kind} plug={plugOf(cable)} light={panel ? null : light.light} />} title={title}
       sub={<><Tape look={cable?.status === 'flagged'}>{portName(site, deviceId, portId)}</Tape> on <Jump to={{ type: 'device', id: deviceId }}>{d.name}</Jump></>}
       menu={(
         <MoreMenu of={of} flagged={cable?.status === 'flagged'} onFlag={cable && (() => setFlagging(true))} onRemove={cable && (() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged'))} removeWords="Unplug it">

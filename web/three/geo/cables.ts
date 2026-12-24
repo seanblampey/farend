@@ -1,6 +1,7 @@
 // Draws every cable along its route: a round jacket, moulded plugs, straps round the bundles, and small white flags with the
 // words written on each cable, which only unfold once you are close enough to read them.
 import { BufferAttribute, BufferGeometry } from 'three';
+import { paintOf } from '../../../shared/words.ts';
 import { heading, thin } from '../curve.ts';
 import { FLAG, FlagRoom, type Flag } from '../flags.ts';
 import { TAPE_INK, STEEL } from '../palette.ts';
@@ -15,7 +16,7 @@ const TUCK = 3;
 const LIGHT = { sides: 8, slack: 0.2 };
 
 /** What it takes to draw a jacket: `ends` says which ends have a plug on them, and the others fade away. */
-export type Jacket = Pick<Route, 'line' | 'thick' | 'length'> & { cable: { id: string; color: string }; ends: [unknown, unknown] };
+export type Jacket = Pick<Route, 'line' | 'thick' | 'length'> & { cable: { id: string; color: string | null }; ends: [unknown, unknown] };
 
 /** All the pieces of cable in one spot: where they are, and which stretch of the mesh's triangles draws them. */
 export type Patch = { box: Box; start: number; count: number };
@@ -37,8 +38,9 @@ export function tubes(routes: Jacket[], objectOf: (cableId: string) => number, s
   for (const r of routes) {
     const { line, thick, length, ends } = r;
     const object = objectOf(r.cable.id);
-    const [cr, cg, cb] = bytes(r.cable.color.toLowerCase());
+    const [cr, cg, cb] = bytes(paintOf(r.cable.color).toLowerCase());
     const half = thick / 2;
+    const look = r.cable.color === null ? PATTERN.rings : PATTERN.plain;
     const last = line.length - 1;
     let along = 0;
     let up: V3 | null = null;
@@ -59,7 +61,7 @@ export function tubes(routes: Jacket[], objectOf: (cableId: string) => number, s
         for (let e = 0; e < 3; e++) { const m = up[e] * cos[k] + over[e] * sin[k]; nor[at + e] = m; pos[at + e] = p[e] + m * half; }
         uv[v * 2] = along; uv[v * 2 + 1] = shown;
         col[by] = cr; col[by + 1] = cg; col[by + 2] = cb; col[by + 3] = 255;
-        mat[by] = 96; mat[by + 2] = PATTERN.plain; mat[by + 3] = 255;
+        mat[by] = 96; mat[by + 2] = look; mat[by + 3] = 255;
         obj[v] = object;
       }
       if (i === last) break;
@@ -160,8 +162,9 @@ export function addCables(out: Parts, routes: Routes, objectOf: (cableId: string
   const hung: Flag[] = [];
   for (const r of routes.list) {
     const object = objectOf(r.cable.id);
+    const tint = paintOf(r.cable.color).toLowerCase();
     r.ends.forEach((e, i) => {
-      if (e) out.repeat(`plug:${e.plug}`, { at: e.port.at, turn: e.port.out, flip: e.port.jack.flip, object, tint: r.cable.color.toLowerCase(), end: i as 0 | 1 });
+      if (e) out.repeat(`plug:${e.plug}`, { at: e.port.at, turn: e.port.out, flip: e.port.jack.flip, object, tint, end: i as 0 | 1 });
     });
     hung.push(...flags(out, room, r, object));
   }

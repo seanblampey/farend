@@ -169,6 +169,8 @@ describe('cables', () => {
     expect(say([set(lead, { meters: 2.5 })])[0]).toBe(`Set the length of ${it} to 2.5 m`);
     expect(say([set(lead, { kind: 'cat6a', color: '#7a4fbf' })])[0]).toBe(`Changed the type and colour of ${it}`);
     expect(say([set(lead, { kind: 'fiber-multi' })])[0]).toBe(`Set the type of ${it} to fibre, multi-mode`);
+    expect(say([set(lead, { kind: 'unknown' })])).toEqual([`Cleared the type of ${it}`, `Set the type of ${it} to Cat 6`]);
+    expect(say([set(lead, { color: null })])).toEqual([`Cleared the colour of ${it}`, `Set the colour of ${it} to yellow`]);
     expect(say(ids.map((id) => set(id, { color: '#7a4fbf' })))).toEqual(['Set the colour of 12 cables to purple', 'Changed the colour of 12 cables']);
     expect(say(ids.map((id) => set(id, { status: 'flagged', flag: 'Check these' })))[0]).toBe('Flagged 12 cables: Check these');
   });

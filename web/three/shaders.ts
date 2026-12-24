@@ -178,6 +178,10 @@ void dress(int pattern, vec2 at, vec2 seen, float w, inout vec3 base, inout floa
     float rings = noise(vec2(at.x * 0.006, at.y * 0.16 + noise(at * vec2(0.004, 0.05)) * 3.0));
     float grain = noise(vec2(at.x * 0.05, at.y * 2.6));
     base *= vec3(0.93, 0.9, 0.86) + vec3(0.12, 0.13, 0.15) * rings + 0.05 * (grain - 0.5) * (1.0 - smoothstep(0.4, 2.0, w));
+  } else if (pattern == 11) {
+    // Rings round a jacket that nobody has said the colour of. 'at.x' runs along the cable.
+    float from = abs(fract(at.x / 22.0) - 0.5) * 22.0;
+    base *= mix(1.0, 0.42, mix(1.0 - smoothstep(2.1 - w, 2.1 + w, from), 0.19, smoothstep(1.1, 2.6, w)));
   }
 }
 `;

@@ -1,6 +1,7 @@
 // Edit one cable: move either end, or put right what is written down about it.
 import { CircleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { usualBetween } from '../../../../shared/joins.ts';
 import { portLive } from '../../../../shared/live.ts';
 import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import type { Cable, CableEnd, CablePatch, Site } from '../../../../shared/schema.ts';
@@ -9,7 +10,7 @@ import { useSite, useSiteStore } from '../../../app/site.tsx';
 import { Button, Dialog, Field, Select, TextArea, TextInput } from '../../../ui/index.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
-import { misfit, troubleAt, usualBetween } from './ends.ts';
+import { misfit, troubleAt } from './ends.ts';
 import f from './fields.module.css';
 import { changes, readMeters, readWatts, speedChoices } from './fields.ts';
 import { Gone } from './Gone.tsx';

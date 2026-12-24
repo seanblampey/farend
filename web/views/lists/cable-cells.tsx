@@ -1,13 +1,15 @@
 // How a cable looks in the list: as columns on a big screen, and on a phone as the lead itself, drawn between its two ends.
 import { CircleCheck, Flag } from 'lucide-react';
 import { CABLE_KINDS, STATUS_WORDS, leadWords, speedText } from '../../../shared/words.ts';
+import { leadStyle } from '../../draw/lead.ts';
 import { PortLight, RecordStatus, Swatch, Tape } from '../../ui/index.ts';
 import type { CableRow } from './cables.ts';
 import { EndText } from './EndText.tsx';
 import s from './list.module.css';
 import type { Col } from './ListTable.tsx';
 
-const typeText = (r: CableRow): string => leadWords(r.c.kind, r.c.color);
+/** 'Blue Cat 6', or as much of that as anybody has written down. */
+const typeText = (r: CableRow): string => (r.c.kind === 'unknown' && !r.c.color ? '' : leadWords(r.c.kind, r.c.color));
 const lengthText = (r: CableRow): string => (r.c.meters == null ? '' : `${r.c.meters} m`);
 /** What the switch says now, or else what somebody wrote down. */
 const speedWords = (r: CableRow): string => r.now?.short ?? speedText(r.c.speed);
@@ -31,7 +33,7 @@ export function cableCols(why: boolean): Col<CableRow>[] {
     from: { key: 'from', title: 'From', width: 'minmax(0, 2.5fr)', text: (r) => r.from, cell: (r) => <EndText text={r.from} /> },
     to: { key: 'to', title: 'To', width: 'minmax(0, 2.5fr)', text: (r) => r.to, cell: (r) => <EndText text={r.to} /> },
     why: { key: 'why', title: 'Why', width: 'minmax(0, 3.4fr)', from: 640, text: flagText, cell: (r) => <Why r={r} /> },
-    type: { key: 'type', title: 'Type', width: 'minmax(0, 2.3fr)', from: 760, text: typeText, cell: (r) => <><Swatch color={r.c.color} /><span className={`clip ${s.beside}`}>{typeText(r)}</span></>, sort: (r) => `${CABLE_KINDS[r.c.kind]} ${r.colour}` },
+    type: { key: 'type', title: 'Type', width: 'minmax(0, 2.3fr)', from: 760, text: typeText, cell: (r) => <><Swatch color={r.c.color} /><span className={`clip ${s.beside}`}>{typeText(r) || <span className="quiet">{CABLE_KINDS.unknown}</span>}</span></>, sort: (r) => (r.c.kind === 'unknown' ? '' : `${CABLE_KINDS[r.c.kind]} ${r.colour}`) },
     length: { key: 'length', title: 'Length', width: '96px', from: 900, number: true, text: lengthText, sort: (r) => r.c.meters },
     speed: { key: 'speed', title: 'Speed', width: '108px', from: 560, text: speedWords, cell: (r) => <Speed r={r} />, sort: (r) => r.now?.mbps ?? (r.now ? 0 : r.c.speed) },
     record: { key: 'record', title: 'Record', width: '118px', from: 880, text: (r) => STATUS_WORDS[r.c.status], cell: (r) => <RecordCell r={r} />, sort: (r) => PRESSING[r.c.status] },
@@ -43,9 +45,9 @@ export const cableBlock = (why: boolean) => (r: CableRow) => (
   <span className={s.lines}>
     <span className={s.lineTop}><Label r={r} /><span className={s.lineEnd}>{r.c.status !== 'confirmed' && !why ? <RecordCell r={r} /> : <Speed r={r} />}</span></span>
     <span className={s.lead}>
-      <i style={{ background: r.c.color }} aria-hidden="true" />
+      <i style={leadStyle(r.c.color)} aria-hidden="true" />
       <EndText text={r.from} />
-      <span className={s.line}><span className="only-read-aloud">to </span><EndText text={r.to} />{why && r.c.status === 'flagged' ? null : <span className={`${s.lineEnd} quiet`}>{CABLE_KINDS[r.c.kind]}{r.c.meters != null && `, ${r.c.meters} m`}</span>}</span>
+      <span className={s.line}><span className="only-read-aloud">to </span><EndText text={r.to} />{why && r.c.status === 'flagged' ? null : <span className={`${s.lineEnd} quiet`}>{[r.c.kind !== 'unknown' && CABLE_KINDS[r.c.kind], lengthText(r)].filter(Boolean).join(', ')}</span>}</span>
     </span>
     {why && <Why r={r} />}
   </span>

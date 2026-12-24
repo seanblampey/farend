@@ -75,27 +75,30 @@ export function matchCables(site: Site, live: SiteLive, q: string): Map<string, 
   return rank;
 }
 
+/** Stands for 'nobody has written the colour down' among the colours to choose from. */
+export const UNSAID = 'unsaid';
 export type CableFilter = { q: string; colour: string | null; kind: CableKind | null; flagged: boolean; stops: boolean; bare: boolean };
 export const EVERY_CABLE: CableFilter = { q: '', colour: null, kind: null, flagged: false, stops: false, bare: false };
 
+const colourOf = (r: CableRow): string => r.c.color ?? UNSAID;
 /** The rows that are left, best match first while something is typed, and what each filter would leave if it were chosen. */
 export function siftCables(rows: CableRow[], f: CableFilter, found: Map<string, number> | null) {
   const { rows: left, but } = sift(found ? rows.filter((r) => found.has(r.id)) : rows, {
-    colour: (r) => !f.colour || r.c.color === f.colour,
+    colour: (r) => !f.colour || colourOf(r) === f.colour,
     kind: (r) => !f.kind || r.c.kind === f.kind,
     flagged: (r) => !f.flagged || r.c.status === 'flagged',
     stops: (r) => !f.stops || r.stops,
     bare: (r) => !f.bare || !r.c.label,
   });
   if (found) left.sort((a, b) => (found.get(a.id) as number) - (found.get(b.id) as number));
-  const colours = tally(but.colour, (r) => r.c.color);
+  const colours = tally(but.colour, colourOf);
   const kinds = tally(but.kind, (r) => r.c.kind);
-  const place = (hex: string): number => { const i = JACKETS.findIndex((j) => j.hex === hex); return i < 0 ? JACKETS.length : i; };
+  const place = (hex: string): number => { const i = JACKETS.findIndex((j) => j.hex === hex); return hex === UNSAID ? JACKETS.length + 1 : i < 0 ? JACKETS.length : i; };
   // The one that is chosen stays on offer even when the last of them has just been changed or removed.
   return {
     rows: left,
-    colours: [...new Set([...rows.map((r) => r.c.color), ...(f.colour ? [f.colour] : [])])].map((hex) => ({ value: hex, label: jacketName(hex), count: colours.get(hex) ?? 0 })).sort((a, b) => place(a.value) - place(b.value) || byWords(a.label, b.label)),
-    kinds: [...new Set([...rows.map((r) => r.c.kind), ...(f.kind ? [f.kind] : [])])].map((k) => ({ value: k, label: CABLE_KINDS[k], count: kinds.get(k) ?? 0 })).sort((a, b) => byWords(a.label, b.label)),
+    colours: [...new Set([...rows.map(colourOf), ...(f.colour ? [f.colour] : [])])].map((hex) => ({ value: hex, label: jacketName(hex === UNSAID ? null : hex), count: colours.get(hex) ?? 0 })).sort((a, b) => place(a.value) - place(b.value) || byWords(a.label, b.label)),
+    kinds: [...new Set([...rows.map((r) => r.c.kind), ...(f.kind ? [f.kind] : [])])].map((k) => ({ value: k, label: CABLE_KINDS[k], count: kinds.get(k) ?? 0 })).sort((a, b) => Number(a.value === 'unknown') - Number(b.value === 'unknown') || byWords(a.label, b.label)),
     flagged: but.flagged.filter((r) => r.c.status === 'flagged').length,
     stops: but.stops.filter((r) => r.stops).length,
     bare: but.bare.filter((r) => !r.c.label).length,
@@ -111,12 +114,14 @@ export function checkCables(rows: CableRow[]): Bulk {
   const ops = rows.filter(({ c }) => c.status !== 'confirmed' || c.flag).map(({ id }) => update(id, { status: 'confirmed', flag: '' }));
   return { ops, said: `${cables(ops.length)} marked as checked` };
 }
-export function colourCables(rows: CableRow[], hex: string): Bulk {
+/** null takes the colour out of the record again. */
+export function colourCables(rows: CableRow[], hex: string | null): Bulk {
   const ops = rows.filter(({ c }) => c.color !== hex).map(({ id }) => update(id, { color: hex }));
-  return { ops, said: `${cables(ops.length)} changed to ${jacketName(hex).toLowerCase()}` };
+  return { ops, said: hex === null ? `Cleared the colour of ${cables(ops.length)}` : `${cables(ops.length)} changed to ${jacketName(hex).toLowerCase()}` };
 }
 export function retypeCables(rows: CableRow[], kind: CableKind): Bulk {
   const ops = rows.filter(({ c }) => c.kind !== kind).map(({ id }) => update(id, { kind }));
+  if (kind === 'unknown') return { ops, said: `Cleared the type of ${cables(ops.length)}` };
   return { ops, said: `${cables(ops.length)} changed to ${kind === 'other' ? 'another type' : kind.startsWith('cat') ? CABLE_KINDS[kind] : CABLE_KINDS[kind].toLowerCase()}` };
 }
 export const removeCables = (rows: CableRow[]): Bulk => ({ ops: rows.map(({ id }): Op => ({ op: 'cable.remove', id })), said: `${cables(rows.length)} removed` });

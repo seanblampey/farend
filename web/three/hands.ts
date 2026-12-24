@@ -1,9 +1,10 @@
 // Moving equipment about and pulling a cable from one jack to another. Both only show what would happen and report it;
 // the site changes when the page says so.
 import type { BufferGeometry } from 'three';
-import { usualColour, whyNotConnect, whyTaken } from '../../shared/joins.ts';
+import { handLead, usualCable, whyNotConnect, whyTaken } from '../../shared/joins.ts';
 import { lookup } from '../../shared/lookup.ts';
-import type { CableKind, PortKind, Site } from '../../shared/schema.ts';
+import type { Site } from '../../shared/schema.ts';
+import { paintOf } from '../../shared/words.ts';
 import { LOOSE, cableName, deviceName, type Built } from './build.ts';
 import { length, soften } from './curve.ts';
 import { tubes } from './geo/cables.ts';
@@ -132,17 +133,14 @@ export function hang(from: V3, out: 1 | -1, to: V3, toOut: 1 | -1 | 0): V3[] {
   return soften([from, a, turn(a, 1), turn(b, -1), b, to], Math.min(34, 13 + far * 0.1), 4);
 }
 
-/** What sort of cable people plug into each kind of jack, for drawing the right plug while it is in the hand. */
-const USUAL: Partial<Record<PortKind, CableKind>> = { sfp: 'dac', qsfp: 'dac', fiber: 'fiber-multi', coax: 'coax', rj11: 'phone', outlet: 'power', inlet: 'power', dc: 'power', usb: 'other', console: 'console' };
-
 /** A cable being pulled out of a jack, with its other plug in hand. */
 export class Lead {
   readonly from: PortSpot;
   to: PortSpot | null = null;
   private site: Site;
   private objects: Objects;
-  private color: string;
-  constructor(from: PortSpot, { site, objects }: Pick<Built, 'site' | 'objects'>, color: string) { this.from = from; this.site = site; this.objects = objects; this.color = color; }
+  private color: string | null;
+  constructor(from: PortSpot, { site, objects }: Pick<Built, 'site' | 'objects'>, color: string | null) { this.from = from; this.site = site; this.objects = objects; this.color = color; }
 
   /** Holds it to a jack, or lets it hang from the pointer. Returns true when that is another place than before. */
   hold(to: PortSpot | null): boolean {
@@ -156,7 +154,9 @@ export class Lead {
   /** Draws it from its jack to the other one, or to wherever the pointer is. */
   draw(ray: Ray, print: Print, sides: number): { cable: BufferGeometry; plugs: Parts } | null {
     const { from, to: jack } = this;
-    const kind = USUAL[from.jack.kind] ?? 'cat6';
+    // Until it is held to a jack, the loose end is the same as the one that is in.
+    const sockets = [from.jack.kind, (jack ?? from).jack.kind] as const;
+    const kind = usualCable(...sockets);
     const [plug, far] = [plugFor(from.jack.kind, kind, from.side === 'back'), jack ? plugFor(jack.jack.kind, kind, jack.side === 'back') : plugFor(from.jack.kind, kind, false)];
     const start = add(from.at, [0, 0, from.out * REACH[plug]]);
     const loose = hitPlane(ray, from.at[2] + from.out * 78);
@@ -164,7 +164,8 @@ export class Lead {
     if (!end) return null;
     const n = this.objects.id(LOOSE);
     const plugs = new Parts(new Ink(print));
-    const tint = usualColour(kind) ?? this.color;
+    const { color } = handLead(...sockets, this.color);
+    const tint = paintOf(color);
     plugs.repeat(`plug:${plug}`, { at: from.at, turn: from.out, flip: from.jack.flip, object: n, tint });
     // In the hand, the plug hangs where the pointer is and faces the rack.
     plugs.repeat(`plug:${far}`, jack ? { at: jack.at, turn: jack.out, flip: jack.jack.flip, object: n, tint, end: 1 } : { at: sub(end, [0, 0, from.out * REACH[far]]), turn: from.out, object: n, tint, end: 1 });
@@ -172,7 +173,7 @@ export class Lead {
     const long = length(line);
     this.objects.set(n, 'length', long);
     this.objects.set(n, 'lamp', 1, true);
-    return { cable: tubes([{ cable: { id: LOOSE, color: tint }, thick: thickOf(kind, [from.jack.kind, jack?.jack.kind]), line, length: long, ends: [true, true] }], () => n, sides).mesh, plugs };
+    return { cable: tubes([{ cable: { id: LOOSE, color }, thick: thickOf(kind, [...sockets]), line, length: long, ends: [true, true] }], () => n, sides).mesh, plugs };
   }
   get ends(): { from: Jack3D; to: Jack3D | null } { return { from: refOf(this.from), to: this.to && refOf(this.to) }; }
 }

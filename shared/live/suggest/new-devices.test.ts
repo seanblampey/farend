@@ -29,7 +29,7 @@ describe('things on the network that nobody has written down', () => {
   });
   it('draws the cable when a switch has proved which port it is on', () => {
     const [s] = find(bare, { hosts: [HUB], switches: on(9, 60, { speed: 100, watts: 4.2, poe: 'at' }) });
-    expect(s.ops.at(-1)).toMatchObject({ op: 'cable.add', cable: { a: { type: 'port', deviceId: 'sw', portId: 'lan-9', side: 'front' }, b: { type: 'port', deviceId: added(s).id, portId: 'lan-1', side: 'front' }, origin: 'network', status: 'to-confirm', kind: 'cat6', speed: 100, watts: 4.2 } });
+    expect(s.ops.at(-1)).toMatchObject({ op: 'cable.add', cable: { a: { type: 'port', deviceId: 'sw', portId: 'lan-9', side: 'front' }, b: { type: 'port', deviceId: added(s).id, portId: 'lan-1', side: 'front' }, origin: 'network', status: 'to-confirm', kind: 'unknown', color: null, speed: 100, watts: 4.2 } });
     expect(s.detail).toContain('It is plugged into Core switch port 9, where the record has nothing.');
     expect(s.because[0]).toBe('The switch hears only this device on port 9');
   });

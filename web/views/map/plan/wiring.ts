@@ -2,7 +2,7 @@
 import { canAnswer, lookup, portInfo, portName, portsOf, templateOf } from '../../../../shared/lookup.ts';
 import type { Cable, Device, DeviceKind, Site } from '../../../../shared/schema.ts';
 import { followFrom, isNetworkRun, networkMap, type Link } from '../../../../shared/trace.ts';
-import { DEVICE_KINDS } from '../../../../shared/words.ts';
+import { DEVICE_KINDS, paintOf } from '../../../../shared/words.ts';
 
 /** 'internet' is where a cable comes in from the street; 'place' is a far end known only in words, such as a wall jack. */
 export type ThingKind = DeviceKind | 'internet' | 'place';
@@ -92,7 +92,7 @@ function read(site: Site): Wiring {
   }
   const connect = (id: string, role: Role, from: End, to: End, cables: string[]): Lead => {
     const run = cables.map((c) => l.cable.get(c) as Cable);
-    const lead: Lead = { id, role, from, to, cables, color: run[0].color, look: run.some((c) => c.status === 'flagged') };
+    const lead: Lead = { id, role, from, to, cables, color: paintOf(run[0].color), look: run.some((c) => c.status === 'flagged') };
     w.leads.set(id, lead);
     for (const e of [from, to]) { const list = w.leadsOf.get(e.thing); if (list) list.push(id); else w.leadsOf.set(e.thing, [id]); }
     return lead;

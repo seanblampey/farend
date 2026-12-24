@@ -1,6 +1,7 @@
 // What goes into the sockets: moulded plugs, slide-in modules and power leads. Modelled facing out of the jack, with z = 0 at
 // its mouth, the clip at the bottom, and the cable starting `reach` millimetres out.
-import type { CableKind, PortKind } from '../../../shared/schema.ts';
+import type { KnownKind } from '../../../shared/joins.ts';
+import type { PortKind } from '../../../shared/schema.ts';
 import { STEEL } from '../palette.ts';
 import { Solid } from './solid.ts';
 
@@ -8,7 +9,7 @@ export type PlugKind = 'rj45' | 'rj11' | 'fibre' | 'module' | 'dac' | 'coax' | '
 /** How far each plug sticks out before its cable starts. */
 export const REACH: Record<PlugKind, number> = { rj45: 26, rj11: 17, fibre: 31, module: 34, dac: 30, coax: 24, usb: 32, power: 46, barrel: 26, punched: 15, loose: 6 };
 
-export function plugFor(port: PortKind, cable: CableKind, back: boolean): PlugKind {
+export function plugFor(port: PortKind, cable: KnownKind, back: boolean): PlugKind {
   if (back) return 'punched';
   if (port === 'sfp' || port === 'qsfp') return cable === 'dac' ? 'dac' : cable === 'fiber-single' || cable === 'fiber-multi' || cable === 'other' ? 'module' : 'dac';
   const plain: Partial<Record<PortKind, PlugKind>> = { rj45: 'rj45', console: 'rj45', rj11: 'rj11', fiber: 'fibre', coax: 'coax', usb: 'usb', outlet: 'power', inlet: 'power', dc: 'barrel' };

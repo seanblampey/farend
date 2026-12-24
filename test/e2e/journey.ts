@@ -54,6 +54,8 @@ await step('What was found goes into the rack, comes out with one Undo, and goes
   await sam.sees('8 devices to put in a rack');
   await sam.presses('Put all 8 in Main rack');
   await sam.sees(/^10 devices, \d+ units? free$/); // the recorder and the storage each stand on a shelf, which counts as one
+  await sam.presses('Done');
+  await sam.seesNo('Drag gear to move it. Pick an empty unit to fill it.');
 });
 
 await step('They search for the access point in the taproom, and follow its cable to the switch', async () => {
@@ -86,7 +88,20 @@ await step('They unplug it by mistake, and one Undo plugs it back in', async () 
   await sam.sees(/but no cable is recorded\./, panel);
   await sam.presses('Undo', sam.page.getByRole('status'));
   await sam.sees('Linked at 1 Gb', panel);
-  await sam.sees('Blue Cat 6', panel);
+});
+
+await step('They write down what that cable looks like, which no scan can tell', async () => {
+  const panel = sam.page.getByRole('complementary');
+  await sam.seesNo('Cat 6');
+  await sam.presses(/^Cable/, panel);
+  await sam.sees('Not written down', panel);
+  await sam.presses('Edit', panel);
+  const box = sam.page.getByRole('dialog', { name: /^Edit/ });
+  await box.getByLabel('Type').selectOption({ label: 'Cat 6' });
+  await box.getByRole('radio', { name: 'Yellow' }).check({ force: true });
+  await sam.presses('Save the changes', box);
+  await sam.sees('Yellow Cat 6', panel);
+  await sam.seesNo('Not written down');
 });
 
 await step('They run a new lead to a jack in the wall, and write it down', async () => {

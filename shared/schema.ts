@@ -201,6 +201,8 @@ export type CableEnd = z.infer<typeof CableEnd>;
 
 export const CableKind = z.enum([
   'cat5e', 'cat6', 'cat6a', 'cat7', 'cat8', 'fiber-single', 'fiber-multi', 'dac', 'coax', 'phone', 'console', 'power', 'other',
+  /** Nobody has said. */
+  'unknown',
 ]);
 export type CableKind = z.infer<typeof CableKind>;
 
@@ -209,7 +211,8 @@ const CableShape = {
   a: CableEnd,
   b: CableEnd,
   kind: CableKind,
-  color: Hex,
+  /** The jacket's, or null when nobody has said. A made-up one would send somebody looking for the wrong lead. */
+  color: Hex.nullable(),
   /** What is printed on the cable's label. */
   label: z.string().trim().max(60),
   meters: z.number().min(0).max(100_000).nullable(),

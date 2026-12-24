@@ -78,6 +78,10 @@ describe('gear bolted to the back of a rack', () => {
     expect([across(small, 'front', 'Near'), across(small, 'rear', 'Far')]).toEqual([40, 40]);
     for (const x of [across(small, 'rear', 'Near'), across(small, 'front', 'Far')]) expect(x).toBeCloseTo(inside - 40);
   });
+  test('shows a lead of a colour nobody has said as plugged in, not as an empty jack', () => {
+    const plugged = (color: string | null): number => (drawn(rackWith([{ id: 'sw', name: 'Switch', place: at(5, 'front') }], 'floor', [{ op: 'cable.add', cable: makeCable({ a: portEnd('sw', 'lan-1'), b: placeEnd('Desk'), color }) }]), 'front').match(/class="[^"]*plug/g) ?? []).length;
+    expect([plugged('#c8322b'), plugged(null)]).toEqual([1, 1]);
+  });
   test('shows the lead in the front of a panel to whoever is in front of the panel', () => {
     const panel = rackWith([{ id: 'p', name: 'Panel', kind: 'patch-panel', templateId: 'gen-panel-24', place: at(5, 'rear') }], 'floor', [
       { op: 'cable.add', cable: makeCable({ id: 'lead', a: portEnd('p', 'p-1'), b: placeEnd('Desk'), color: '#c8322b' }) }, { op: 'cable.add', cable: makeCable({ id: 'wall', a: portEnd('p', 'p-1', 'back'), b: placeEnd('Wall'), color: '#2563c9' }) },

@@ -145,7 +145,7 @@ describe('finding things', () => {
       { op: 'cable.add', cable: makeCable({ id: 'bar', a: portEnd('panel-a', 'p-20', 'back'), b: placeEnd('Wall jack behind the bar') }) },
       { op: 'cable.add', cable: makeCable({ id: 'bar-lead', a: portEnd('panel-a', 'p-20'), b: portEnd('core', 'lan-20') }) },
     ]).site;
-    expect(first('wall jack', more)).toMatchObject({ type: 'cable', title: 'Core switch port 20 to Wall jack behind the bar', detail: 'Blue Cat 6 cable with no label' });
+    expect(first('wall jack', more)).toMatchObject({ type: 'cable', title: 'Core switch port 20 to Wall jack behind the bar', detail: 'Cable with no label' });
   });
   it('finds things on the network that nobody has written down', () => {
     const live: SiteLive = {

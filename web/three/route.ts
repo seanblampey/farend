@@ -1,5 +1,6 @@
 // Works out how every cable runs, the way a careful person would lay them: out of the jack, into the tidy or down to the next
 // unit, along the side of the rack in a bundle, and away through the roof. The same site always gives the same picture.
+import { drawnAs, type KnownKind } from '../../shared/joins.ts';
 import { endKey } from '../../shared/lookup.ts';
 import type { Cable, Site } from '../../shared/schema.ts';
 import { pushApart } from './apart.ts';
@@ -37,7 +38,7 @@ type Use = {
   /** The plugs it meets reach this far into the room. */
   clear: number;
 };
-type Plan = { cable: Cable; thick: number; ends: [RouteEnd | null, RouteEnd | null]; start: V3; end: V3; legs: Leg[]; flip: boolean; near: boolean };
+type Plan = { cable: Cable; /** What it is drawn as. */ kind: KnownKind; thick: number; ends: [RouteEnd | null, RouteEnd | null]; start: V3; end: V3; legs: Leg[]; flip: boolean; near: boolean };
 
 /** How long a cable takes to fade away where it leaves the picture. */
 export const FADE = 150;
@@ -104,11 +105,11 @@ class Planner {
     });
   }
 
-  plan(cable: Cable, ends: [RouteEnd | null, RouteEnd | null]): Plan | null {
+  plan(cable: Cable, kind: KnownKind, ends: [RouteEnd | null, RouteEnd | null]): Plan | null {
     const flip = !ends[0];
     const [from, to] = flip ? [ends[1], ends[0]] : ends;
     if (!from) return null;
-    const thick = thickOf(cable.kind, ends.map((e) => e?.port.jack.kind));
+    const thick = thickOf(kind, ends.map((e) => e?.port.jack.kind));
     const start = this.tail(from);
     const a = this.stops(from, thick);
     let best: { cost: number; by: Track[]; head: Leg[]; tail: Leg[] } | null = null;
@@ -134,7 +135,7 @@ class Planner {
         near = false; short = null;
       }
     } else {
-      const down = cable.kind === 'power';
+      const down = kind === 'power';
       const way = this.ways.between(a, [{ node: down ? this.ways.ground : this.ways.away, cost: 0, by: [] }]);
       if (way) best = { cost: way.cost, by: way.by, head: a.find((s) => s.by[0] === way.by[0])?.legs ?? [], tail: [] };
     }
@@ -150,9 +151,9 @@ class Planner {
       // It fades out along the last run, wherever its place in that bundle turns out to be.
       const last = best.by[best.by.length - 1];
       end = [...last.at];
-      end[last.axis] = ((cable.kind === 'power' ? last.leave?.down : last.leave?.up) ?? 0) + (seeded(cable.id)() - 0.5) * 40;
+      end[last.axis] = ((kind === 'power' ? last.leave?.down : last.leave?.up) ?? 0) + (seeded(cable.id)() - 0.5) * 40;
     }
-    const plan = { cable, thick, ends, start, end, legs, flip, near };
+    const plan = { cable, kind, thick, ends, start, end, legs, flip, near };
     // The runs along the front of the gear stay clear of the plugs they lead to.
     const front = (e: RouteEnd | null, leg: Leg | undefined, at: V3): void => { if (e?.port.out === 1 && leg?.use && leg.axis === 0) leg.use.clear = Math.max(leg.use.clear, at[2] + ease(thick)); };
     front(from, legs[1], start);
@@ -280,10 +281,10 @@ function* turnings(p: Plan): Generator<V3[]> {
 }
 /** Lines a cable could take: bends spread out more where corners are close together, and less where it is tight. */
 function* shapes(p: Plan): Generator<V3[]> {
-  const { cable, thick, start, end } = p;
+  const { cable, kind, thick, start, end } = p;
   const loose = p.near ? 2.2 : 1.1;
   if (p.near && distance(start, end) < CLOSE) for (const aside of [false, true]) yield liven(loop(start, end, p.ends[0]?.port.out ?? 1, aside), cable.id, loose);
-  const bend = cable.kind.startsWith('fiber') ? BEND.fibre : thick > 6.5 || cable.kind === 'dac' ? BEND.thick : BEND.lead;
+  const bend = kind.startsWith('fiber') ? BEND.fibre : thick > 6.5 || kind === 'dac' ? BEND.thick : BEND.lead;
   for (const corners of turnings(p)) for (const k of [1, 1.25, 1.55, 1.9, 2.4, 0.75, 0.55]) yield liven(soften(corners, bend * k), cable.id, loose);
 }
 
@@ -299,12 +300,13 @@ function settle(alone: V3[], apart: V3[], thick: number, blocked: Blocked): V3[]
 
 export function routeAll(site: Site, layout: Layout): Routes {
   const planner = new Planner(new Ways(site, layout), layout);
-  const endOf = (c: Cable, e: Cable['a']): RouteEnd | null => {
+  const endOf = (kind: KnownKind, e: Cable['a']): RouteEnd | null => {
     if (e.type !== 'port') return null;
     const port = layout.ports.get(endKey(e.deviceId, e.portId, e.side));
-    return port ? { port, plug: plugFor(port.jack.kind, c.kind, e.side === 'back') } : null;
+    return port ? { port, plug: plugFor(port.jack.kind, kind, e.side === 'back') } : null;
   };
-  const plans = [...site.cables].sort((a, b) => (a.id < b.id ? -1 : 1)).map((c) => planner.plan(c, [endOf(c, c.a), endOf(c, c.b)])).filter((p) => p !== null);
+  const planOf = (c: Cable): Plan | null => { const kind = drawnAs(site, c); return planner.plan(c, kind, [endOf(kind, c.a), endOf(kind, c.b)]); };
+  const plans = [...site.cables].sort((a, b) => (a.id < b.id ? -1 : 1)).map(planOf).filter((p) => p !== null);
   // Rows across the rack first, then the bundles they run into, which follow the order of the rows.
   for (const axis of [0, 1, 2]) for (const [track, uses] of planner.uses) if (track.axis === axis) pack(track, uses);
   for (const { ends, legs, end } of plans) {

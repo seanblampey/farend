@@ -69,6 +69,7 @@ Write the way you would explain it to a mate at the rack. Sentence case everywhe
 | hardware address (MAC) the first time, MAC after | physical address |
 | Internet box, Battery backup, Power strip | CPE, UPS (fine in brackets), PDU |
 | Lights off | X-ray |
+| Not written down | Unknown, None, N/A, or a likely guess |
 
 - Buttons say what happens: *Add to the record*, then the message says *Added to the record*.
 - Errors say what went wrong and what to do. They don't apologise and never show a code on its own.
@@ -106,6 +107,11 @@ Tokens live in `web/styles/tokens.css`. Never write a raw colour in a view; use 
 **Type: Mona Sans, one family in three widths**, the way a label maker has three widths. Wide (`--wide`) for headlines,
 normal for everything, narrow (`--narrow`) for label tape and dense port numbers. Numbers are tabular with a slashed
 zero wherever they line up or could be misread (`.num`). No other typeface.
+
+**A colour nobody has said** is never shown as one somebody might have. A swatch is a dashed outline. A lead that is drawn is
+pale with fine dark rings (`leadStyle` in `web/draw/lead.ts`, the pattern `rings` in the 3D view), because plain pale would
+pass for a white or grey lead. Lines on the map stay plain, because dashes there mean something else. On paper there is nothing.
+*Not written down* comes first in a form and last in a filter.
 
 **Label tape** (`<Tape>`) is for text that is really printed on a label: cable labels and port names. White tape by
 default, yellow tape when it needs a look. Not a general badge.
@@ -163,6 +169,12 @@ One TypeScript package. Node 22.18 or newer runs the server's `.ts` files direct
 server, the website and the sample site run the same function, which gives instant edits, undo and history for free.
 
 **What the network says is kept apart** (`SiteLive`). Nothing from a scan touches the record until a person says yes.
+
+**The record holds only what somebody said, or what the sockets settle.** A switch can tell what a cable joins, never what it
+looks like, and a spreadsheet may leave that out too. So a cable's `color` can be `null` and its `kind` can be `'unknown'`. Two
+power sockets can only be joined by a power lead, so that much is filled in (`sureBetween` in `shared/joins.ts`). A form may say
+what most people would use, but doesn't choose it for them. A picture has to draw something, so it draws the usual cable for the
+sockets (`drawnAs`), which `KnownKind` makes sure of.
 
 **The website talks to a `Backend`** (`web/app/backend.ts`). `HttpBackend` calls the server through `shared/routes.ts`;
 `DemoBackend` keeps the sample site in memory and plays a pretend scan, so the front page demo needs no server.

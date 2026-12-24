@@ -53,6 +53,25 @@ describe('the panel, for every single thing in the sample', () => {
 
 const at = (deviceId: string, portId: string): Target => ({ type: 'port', deviceId, portId });
 
+describe('cables that nobody has said the type or colour of', () => {
+  const bare: Site = { ...site, cables: site.cables.map((c) => ({ ...c, kind: 'unknown', color: null })) };
+  const plugs = (page: string): number => (page.match(/class="[^"]*plug/g) ?? []).length;
+  it('read as well as any others', () => {
+    expect(read({ site: bare })).toEqual([]);
+    expect(everything.filter((t) => /null|undefined|Another colour|unknown/i.test(draw(t, { site: bare })))).toEqual([]);
+  });
+  it('are never drawn as an empty socket', () => {
+    expect(everything.filter((t) => plugs(draw(t, { site: bare })) !== plugs(draw(t)))).toEqual([]);
+    expect(plugs(draw({ type: 'device', id: 'core' }, { site: bare }))).toBeGreaterThan(20);
+  });
+  it('say what is missing, and claim nothing', () => {
+    const page = words(draw({ type: 'cable', id: 'lead-core-17' }, { site: bare }));
+    expect(page).toMatch(/Type\s*Not written down/);
+    expect(page).toMatch(/Colour\s*Not written down/);
+    expect(page).not.toMatch(/Cat 6|Blue|Yellow/);
+  });
+});
+
 describe('the list of ports while two of them are being connected', () => {
   const list = (from: string | null, id = 'core'): string => {
     draw({ type: 'device', id }); // sets the stage

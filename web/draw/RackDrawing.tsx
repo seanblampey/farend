@@ -10,6 +10,7 @@ import { DEVICE_KINDS, capital, isRackBit } from '../../shared/words.ts';
 import s from './draw.module.css';
 import { Face, type Jack } from './Face.tsx';
 import { boxesOf, type Side } from './flat.ts';
+import { plugOf } from './lead.ts';
 import { inView, type InView } from './side.ts';
 import { spreadOut } from './spread.ts';
 
@@ -69,7 +70,7 @@ export function RackDrawing({ site, rackId, live = null, side = 'front', selecte
     const isIt = selected?.type === 'port' && selected.deviceId === d.id && selected.portId === portId;
     const lit = !panel && DEVICE_KINDS[d.kind].steady && d.kind !== 'pdu' && d.kind !== 'ups';
     return {
-      plug: cable?.color ?? null, light: lit ? portLight(site, live, d.id, portId).light : null,
+      plug: plugOf(cable), light: lit ? portLight(site, live, d.id, portId).light : null,
       state: isIt ? 'selected' : chosen ? (cable && chosen.has(cable.id) ? 'followed' : 'dim') : null,
     };
   };

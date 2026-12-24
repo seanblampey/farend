@@ -19,8 +19,8 @@ export class Grip {
   /** Whether the page knows that a cable is being pulled. */
   private told = false;
   private built: Built | null = null;
-  /** The colour of the cable being pulled. */
-  color = JACKET_YELLOW;
+  /** The colour of the cable being pulled, or null when they haven't picked one. */
+  color: string | null = JACKET_YELLOW;
   private viewer: Viewer;
   private say: Say;
   /** Called when the outlines need doing again. */

@@ -84,6 +84,7 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 .state[data-tone='bad'] { color: var(--bad); }
 .state[data-tone='plain'] { color: var(--ink-3); }
 .swatch { display: inline-block; flex: none; width: 22px; height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); }
+.swatch[data-unsaid] { border: 1px dashed var(--ink-3); box-shadow: none; }
 
 /* ---------------------------------------------------------------- floating things */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }

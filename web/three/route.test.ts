@@ -136,6 +136,19 @@ describe('taking cables from one rack to the next', () => {
   });
 });
 
+describe('a cable of no known type', () => {
+  it('is laid and plugged in like the usual one for its sockets', () => {
+    for (const [from, to, usual] of [['a/lan-3', 'b/lan-2', 'cat6'], ['a/sfp-1', 'b/sfp-1', 'dac'], ['a/sfp-2', 'c/lan-4', 'fiber-multi'], ['a/power-1', null, 'power']] as const) {
+      const laid = (kind: Cable['kind']) => {
+        const { r } = lay([{ kind: 'open', units: 20 }], [put('a', 'switch-24', 'r0', 14), put('b', 'switch-24', 'r0', 9), put('c', 'panel-fibre', 'r0', 12)], [lead('x', from, to, kind)]);
+        const { line, thick, ends, by } = route(r, 'x');
+        return { line, thick, plugs: ends.map((e) => e?.plug), by };
+      };
+      expect(laid('unknown'), usual).toEqual(laid(usual));
+    }
+  });
+});
+
 describe('power', () => {
   it('leaves a cabinet on the wall straight down through its floor', () => {
     const { l, line } = lay([{ kind: 'wall', units: 12, depth: 450 }], [put('a', 'switch-24', 'r0', 9)], [lead('x', 'a/power-1', null, 'power')]);

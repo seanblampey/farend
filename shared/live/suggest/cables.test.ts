@@ -28,7 +28,9 @@ describe('cables nobody wrote down', () => {
     const [s, ...more] = find(site, ports({ 9: [1] }, { 9: { speed: 100, watts: 5 } }));
     expect(more).toEqual([]);
     expect(s).toMatchObject({ id: 'new-cable:sw:lan-9:cam-1', kind: 'new-cable', title: 'Camera 1 is plugged into Core switch port 9', detail: 'The record has nothing in that port.', confidence: 'likely', tone: 'tidy', action: 'Add to the record', about: { type: 'port', deviceId: 'sw', portId: 'lan-9' } });
-    expect(s.ops).toEqual([{ op: 'cable.add', cable: expect.objectContaining({ a: { type: 'port', deviceId: 'sw', portId: 'lan-9', side: 'front' }, b: { type: 'port', deviceId: 'cam-1', portId: 'lan-1', side: 'front' }, origin: 'network', status: 'to-confirm', kind: 'cat6', speed: 100, watts: 5 }) }]);
+    expect(s.ops).toEqual([{ op: 'cable.add', cable: expect.objectContaining({ a: { type: 'port', deviceId: 'sw', portId: 'lan-9', side: 'front' }, b: { type: 'port', deviceId: 'cam-1', portId: 'lan-1', side: 'front' }, origin: 'network', status: 'to-confirm', speed: 100, watts: 5 }) }]);
+    // A switch can’t see what sort of cable it is, or its colour, so nothing is written down about those.
+    expect(s.ops).toMatchObject([{ cable: { kind: 'unknown', color: null } }]);
     settle(site, ports({ 9: [1] }));
   });
   it('is certain when the device introduced itself', () => {

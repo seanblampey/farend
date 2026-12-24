@@ -8,6 +8,7 @@ import { isPowerPort, speedText } from '../../../shared/words.ts';
 import { useSite } from '../../app/site.tsx';
 import { useNow } from '../../app/time.ts';
 import { targetToText } from '../../app/where.ts';
+import { plugOf } from '../../draw/lead.ts';
 import { Socket } from '../../draw/Socket.tsx';
 import { Button, DeviceIcon, Fact, Facts, IconButton, PortLight, Swatch, Tape } from '../../ui/index.ts';
 import { Find, useFrame } from '../inspect/Card.tsx';
@@ -80,8 +81,8 @@ function PortPicture({ deviceId, portId }: { deviceId: string; portId: string })
   const live = useSite((x) => x.live);
   const l = lookup(site);
   const panel = isPanel(l.device.get(deviceId));
-  const plug = l.cableAt.get(endKey(deviceId, portId)) ?? (panel ? l.cableAt.get(endKey(deviceId, portId, 'back')) : undefined);
-  return <Socket kind={portInfo(site, deviceId, portId)?.kind ?? 'rj45'} plug={plug?.color} light={panel ? null : portLight(site, live, deviceId, portId).light} />;
+  const cable = l.cableAt.get(endKey(deviceId, portId)) ?? (panel ? l.cableAt.get(endKey(deviceId, portId, 'back')) : undefined);
+  return <Socket kind={portInfo(site, deviceId, portId)?.kind ?? 'rj45'} plug={plugOf(cable)} light={panel ? null : portLight(site, live, deviceId, portId).light} />;
 }
 
 function PortFacts({ deviceId, portId }: { deviceId: string; portId: string }) {

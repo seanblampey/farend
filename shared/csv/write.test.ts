@@ -18,6 +18,13 @@ describe('writing spreadsheets', () => {
     expect(text).toContain('Patch panel A,17 back,Taproom access point,LAN,A-17,Cat 6,Blue,26,,,,Confirmed,,,"Main rack, unit 24","Taproom, Ceiling, above the bar"\r\n');
     expect(text).toContain('Fibre box,Fibre,Internet,,STREET FIBRE,"Fibre, single-mode",Yellow,40,,,,Confirmed,,,"Main rack, unit 16","Fibre to the premises, 250/100"\r\n');
   });
+  it('leaves the cell empty where nobody has said, and reads that back as nobody having said', () => {
+    const bare = applyOps(site, [{ op: 'cable.update', id: 'lead-core-17', patch: { kind: 'unknown', color: null } }]).site;
+    const text = cablesToCsv(bare);
+    expect(text).toContain('Core switch,17,Patch panel A,17,A-17,,,0.5,1 Gb,11.4,,Confirmed,,,"Main rack, unit 22","Main rack, unit 24"\r\n');
+    expect(load({ ...bare, cables: [] }, text).site.cables.find((c) => c.label === 'A-17' && c.meters === 0.5)).toMatchObject({ kind: 'unknown', color: null });
+    expect(load(bare, text).plan).toMatchObject({ ops: [], problems: [] });
+  });
   it('lists every device with its details in words', () => {
     const rows = devicesToCsv(site).split('\r\n');
     expect(rows[0]).toBe('\uFEFFName,Kind,Maker,Model,Place,Status,Flagged because,IP,Hardware address (MAC),Hostname,Serial number,Asset tag,Firmware,Web page,Notes');

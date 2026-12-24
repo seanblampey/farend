@@ -1,10 +1,12 @@
 // The cable in this window, drawn as what it is: a jack at each end and the lead between them. Choosing an end plugs it in.
 import { CircleAlert, Globe } from 'lucide-react';
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { drawnAs, type KnownKind } from '../../../../shared/joins.ts';
 import { isPanel, lookup, portName, templateOf, whereIs } from '../../../../shared/lookup.ts';
 import type { CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
 import { leadWords } from '../../../../shared/words.ts';
 import { FINISH } from '../../../draw/finish.ts';
+import { leadStyle } from '../../../draw/lead.ts';
 import { Button, Tape } from '../../../ui/index.ts';
 import s from './picture.module.css';
 import { bringIntoView } from './useArrive.ts';
@@ -17,7 +19,7 @@ type Props = {
   ends: Ends;
   /** The end being chosen or moved. Its plug is out. */
   active: Which | null;
-  color: string;
+  color: string | null;
   kind: CableKind;
   label: string;
   meters: number | null;
@@ -33,13 +35,14 @@ export function LeadPicture({ site, ends, active, color, kind, label, meters, tr
   // Plugging an end in is the point of the picture, so it is on show when that happens.
   useEffect(() => { if (box.current) bringIntoView(box.current, 'nearest'); }, [active]);
   const words = [leadWords(kind, color), meters !== null && `${meters} m`].filter(Boolean).join(', ');
+  const plug = drawnAs(site, { kind, ...ends });
   const end = (which: Which): ReactNode => {
     const e = ends[which];
     const on = active === which;
     const name = which === 'a' ? 'The near end' : 'The far end';
     return (
       <>
-        <Socket site={site} end={e} kind={kind} which={which} inside={!!e && !on} />
+        <Socket site={site} end={e} plug={plug} which={which} inside={!!e && !on} />
         <div className={s.end} data-which={which} data-on={on || undefined}>
           <div className={s.what}>
             <EndWords site={site} end={e} name={name} on={on} />
@@ -51,9 +54,9 @@ export function LeadPicture({ site, ends, active, color, kind, label, meters, tr
     );
   };
   return (
-    <section ref={box} className={s.picture} style={{ '--c': color } as CSSProperties} aria-label="The cable">
+    <section ref={box} className={s.picture} style={leadStyle(color)} aria-label="The cable">
       <svg className={s.across} viewBox="0 0 100 104" preserveAspectRatio="none" aria-hidden="true">
-        {(['edge', 'jacket'] as const).map((x) => <path key={x} className={s[x]} d="M0 40H9C27 40 32 88 50 88S73 40 91 40H100" vectorEffect="non-scaling-stroke" />)}
+        {(['edge', 'jacket', ...(color === null ? ['rings'] as const : [])] as const).map((x) => <path key={x} className={s[x]} d="M0 40H9C27 40 32 88 50 88S73 40 91 40H100" vectorEffect="non-scaling-stroke" />)}
       </svg>
       <span className={s.down} aria-hidden="true" />
       {end('a')}
@@ -84,7 +87,7 @@ function EndWords({ site, end, name, on }: { site: Site; end: CableEnd | null; /
 const WALL = FINISH.white;
 
 /** A piece of whatever the lead goes into, with the plug in its jack or hanging just out of it. */
-function Socket({ site, end, kind, which, inside }: { site: Site; end: CableEnd | null; kind: CableKind; which: Which; inside: boolean }) {
+function Socket({ site, end, plug, which, inside }: { site: Site; end: CableEnd | null; plug: KnownKind; which: Which; inside: boolean }) {
   const d = end?.type === 'port' ? lookup(site).device.get(end.deviceId) : undefined;
   const paint = !end ? null : d ? FINISH[templateOf(site, d).finish] : WALL;
   const street = end?.type === 'internet';
@@ -96,7 +99,7 @@ function Socket({ site, end, kind, which, inside }: { site: Site; end: CableEnd 
         {!street && <rect x={-23} y={-21} width={46} height={42} rx={3} className={s.hole} />}
         <g className={s.plug} data-in={inside || undefined}>
           {[s.stubEdge, s.stub].map((x) => <path key={x} d={`M0 -46V${street ? -22 : -18}`} className={x} />)}
-          {!street && PLUGS[kind]}
+          {!street && PLUGS[plug]}
         </g>
       </g>
       {street && <g className={s.globe} transform="translate(-14 -14)" style={{ color: WALL.quiet }}><Globe size={28} strokeWidth={1.7} /></g>}
@@ -148,9 +151,9 @@ const POWER = (
   </>
 );
 /** One plug on its own, 40 by 50 with the tip pointing down. Takes the lead's colour from --c and --edge. */
-export const Plug = ({ kind }: { kind: CableKind }) => PLUGS[kind];
+export const Plug = ({ kind }: { kind: KnownKind }) => PLUGS[kind];
 // Single-mode connectors are blue and multi-mode ones are beige, whatever colour the lead is.
-const PLUGS: Record<CableKind, ReactNode> = {
+const PLUGS: Record<KnownKind, ReactNode> = {
   cat5e: NETWORK, cat6: NETWORK, cat6a: NETWORK, cat7: NETWORK, cat8: NETWORK, phone: NETWORK, console: NETWORK, other: NETWORK,
   'fiber-single': fibre('#2563c9'), 'fiber-multi': fibre('#d9d2c0'), dac: METAL, coax: ROUND, power: POWER,
 };

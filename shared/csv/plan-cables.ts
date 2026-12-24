@@ -1,5 +1,5 @@
 // The changes a sheet with one cable on each row would make, without making them.
-import { usualCable, usualColour, whyNotJoin } from '../joins.ts';
+import { sureCable, whyNotJoin } from '../joins.ts';
 import type { PortInfo } from '../faceplate.ts';
 import { plainIp } from '../live/names.ts';
 import { describeEnd, isPanel, otherEnd, type PortRef } from '../lookup.ts';
@@ -43,15 +43,14 @@ const remark = (device: string): string => `The spreadsheet did not say which po
 const joinLines = (...all: string[]): string => all.filter(Boolean).join('\n').slice(0, 4000);
 /** The cable with everything its rows say. */
 function finish({ cable, was, said, notes, labels, ours }: Entry): Cable {
-  const kind = said.kind ?? cable.kind;
   // A cable can have a different label on each end. The one on record stays where it is.
   const [label = cable.label, ...others] = labels.includes(cable.label) ? [cable.label, ...labels.filter((x) => x !== cable.label)] : labels;
   const more = others.map((x) => `Also labelled ${x}.`).filter((x) => !cable.notes.includes(x));
   const old = cable.notes.replace(/\r\n?/g, '\n');
   const isThere = (words: string): boolean => (ours ? old === words : old.includes(words));
-  // A new one takes its usual colour from its type. On record, what the sheet says goes in place of other words, but words that are in there already stay as they are.
+  // On record, what the sheet says goes in place of other words, but words that are in there already stay as they are.
   const text = !was ? joinLines(...notes, ...more, cable.notes) : notes.every(isThere) ? (more.length ? joinLines(cable.notes, ...more) : cable.notes) : joinLines(...notes, ...more);
-  return { ...cable, ...said, kind, color: said.color ?? (was ? cable.color : usualColour(kind) || cable.color), label, notes: text };
+  return { ...cable, ...said, label, notes: text };
 }
 /** What that changes about one on record. */
 function changesTo(e: Entry): Partial<Cable> {
@@ -65,7 +64,7 @@ function asItWas(was: Cable, read: Partial<Cable>): Partial<Cable> {
   return { ...read, ...same };
 }
 
-const usual = (p: PortInfo | undefined, q: PortInfo | undefined): CableKind => usualCable((p ?? q)?.kind as PortKind, (q ?? p)?.kind as PortKind);
+const sure = (p: PortInfo | undefined, q: PortInfo | undefined): CableKind => sureCable((p ?? q)?.kind as PortKind, (q ?? p)?.kind as PortKind);
 
 export type CableChanges = { ops: Op[]; problems: Problem[]; /** Cables on record that the sheet has nothing new about. */ already: number; stopsAt: number | null };
 export function planCables(site: Site, rows: Row[]): CableChanges {
@@ -199,7 +198,7 @@ export function planCables(site: Site, rows: Row[]): CableChanges {
       if (end.type === 'port') taken.set(jackOf(end), known);
       const { cable, picked, was } = known;
       const notes = picked === side && y.gear ? cable.notes.replace(remark(y.gear.device.name), '').replace(/\n{2,}/g, '\n').trim() : cable.notes;
-      known.cable = { ...cable, [side]: end, notes, ...(!was && { kind: usual(portAt(x, x.jacks[0]), portAt(y, end)) }) };
+      known.cable = { ...cable, [side]: end, notes, ...(!was && { kind: sure(portAt(x, x.jacks[0]), portAt(y, end)) }) };
       known.picked = picked === side ? null : picked;
       return done(known);
     }
@@ -218,7 +217,7 @@ export function planCables(site: Site, rows: Row[]): CableChanges {
     const unsaid = [near, away].filter((x) => !x.said && x.jacks.length > 1);
     const remarks = unsaid.flatMap((x) => (x.gear && !x.gear.fresh ? [remark(x.gear.device.name)] : []));
     const entry = entryFor(
-      makeCable({ a: from, b: to, origin: 'import', kind: usual(portAt(near, from), portAt(away, to)), notes: remarks.join('\n') }),
+      makeCable({ a: from, b: to, origin: 'import', kind: sure(portAt(near, from), portAt(away, to)), notes: remarks.join('\n') }),
       { row: r.n, picked: unsaid.includes(near) ? 'a' : unsaid.includes(away) ? 'b' : null },
     );
     added++;

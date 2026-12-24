@@ -54,9 +54,10 @@ export const portEnd = (deviceId: string, portId: string, side: 'front' | 'back'
 export const placeEnd = (text: string): CableEnd => ({ type: 'place', text });
 export const internetEnd = (text: string): CableEnd => ({ type: 'internet', text });
 
+/** Its type and colour stay open until somebody says. */
 export function makeCable(p: Partial<Cable> & { a: CableEnd; b: CableEnd }): Cable {
   return {
-    id: newId('c'), kind: 'cat6', color: '#2563c9', label: '', meters: null, speed: null, watts: null,
+    id: newId('c'), kind: 'unknown', color: null, label: '', meters: null, speed: null, watts: null,
     status: 'to-confirm', flag: '', notes: '', origin: 'person', ...p,
   };
 }

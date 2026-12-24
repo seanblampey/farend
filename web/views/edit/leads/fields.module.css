@@ -20,6 +20,8 @@
 .jackets label:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .jackets input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .piece { flex: none; width: 30px; height: 11px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 34%, transparent); }
+.jackets label:has([data-unsaid]) { grid-column: 1 / -1; justify-self: start; }
+.piece[data-unsaid] { border: 1px dashed var(--ink-3); box-shadow: none; }
 .jackets p { margin-top: 6px; font-size: var(--t-small); color: var(--ink-3); }
 
 @media (max-width: 760px) {

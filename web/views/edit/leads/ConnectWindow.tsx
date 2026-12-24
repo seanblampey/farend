@@ -1,7 +1,7 @@
 // Connect two things. The window is the cable: choose where each end goes, then say what sort of lead it is.
 import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { usualColour } from '../../../../shared/joins.ts';
+import { sureBetween, usualBetween, usualColour } from '../../../../shared/joins.ts';
 import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import { makeCable } from '../../../../shared/make.ts';
 import type { CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
@@ -9,7 +9,7 @@ import { useSite, useSiteStore } from '../../../app/site.tsx';
 import { Button, Check, Dialog } from '../../../ui/index.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
-import { misfit, suits, troubleAt, usualBetween } from './ends.ts';
+import { misfit, suits, troubleAt } from './ends.ts';
 import { readMeters } from './fields.ts';
 import { nextLabel } from './labels.ts';
 import { LeadFields } from './LeadFields.tsx';
@@ -32,23 +32,25 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
   const site = held ?? now;
   const [ends, setEnds] = useState<Ends>({ a: from ?? null, b: to ?? null });
   const [active, setActive] = useState<Which | null>(!from ? 'a' : !to ? 'b' : null);
-  // null until someone chooses. Until then they follow the ends, or the lead before this one.
+  // Nothing here until someone chooses. Until then they follow what the ends give away, or the lead before this one.
   const [ownKind, setOwnKind] = useState<CableKind | null>(null);
-  const [ownColor, setOwnColor] = useState<string | null>(null);
+  const [ownColor, setOwnColor] = useState<string | null | undefined>(undefined); // null is a choice as well: leave it open
   const [ownLabel, setOwnLabel] = useState<string | null>('');
   const [length, setLength] = useState('');
   const [again, setAgain] = useState(false);
   /** The lead that went in just before this one, when several go in one after another. `out` once Undo has taken it out again. */
-  const [last, setLast] = useState<{ id: string; ends: Ends; kind: CableKind; color: string; label: string; length: string; words: string; out: boolean } | null>(null);
+  const [last, setLast] = useState<{ id: string; ends: Ends; kind: CableKind; color: string | null; label: string; length: string; words: string; out: boolean } | null>(null);
   const [undoing, setUndoing] = useState(false);
   /** How many have gone in and stayed in. */
   const [made, setMade] = useState(0);
 
   const { a, b } = ends;
   const usual = usualBetween(site, a, b);
-  const kept = last && suits(last.kind, usual) ? last : null;
-  const kind = ownKind ?? kept?.kind ?? usual;
-  const color = ownColor ?? kept?.color ?? usualColour(kind) ?? '#2563c9';
+  const sure = sureBetween(site, a, b);
+  // A lead that was left open has nothing to say about the next one, if these two ends do.
+  const kept = last && suits(last.kind, usual) && (last.kind !== 'unknown' || sure === 'unknown') ? last : null;
+  const kind = ownKind ?? kept?.kind ?? sure;
+  const color = ownColor !== undefined ? ownColor : kept ? kept.color : usualColour(kind);
   const suggest = useMemo(() => (a && b ? nextLabel(site, [a, b], kind === 'power') : ''), [site, a, b, kind]);
   const label = ownLabel ?? suggest;
   const meters = readMeters(length);
@@ -87,7 +89,7 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
     setEnds(NEITHER);
     setActive('a');
     setOwnKind(null);
-    setOwnColor(null);
+    setOwnColor(undefined);
     setOwnLabel(label.trim() ? null : ''); // someone who is labelling leads as they go gets the next label ready
     setLength('');
   };

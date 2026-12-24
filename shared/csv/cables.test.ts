@@ -93,7 +93,7 @@ describe('reading spreadsheets', () => {
   });
   it('understands lengths with the unit beside them, and colours without a hash', () => {
     const { site: s } = load(empty, 'From device,From port,To device,Color,Length,Length unit\nSW1,1,Printer,2BB3B8,50,cm\nSW1,2,Till,,10,ft');
-    expect(s.cables.map((c) => [c.color, c.meters])).toEqual([['#2bb3b8', 0.5], ['#2563c9', 3.05]]);
+    expect(s.cables.map((c) => [c.color, c.meters])).toEqual([['#2bb3b8', 0.5], [null, 3.05]]);
   });
   it('gives a room or an address to the thing it is about, never to the switch', () => {
     const sheets = [
@@ -135,10 +135,10 @@ describe('reading spreadsheets', () => {
     ]);
     expect(s.devices.map((d) => [d.name, d.kind])).toEqual([['SW1', 'switch'], ['PP1', 'patch-panel']]);
     expect(named(s, 'SW1').ports).toMatchObject({ 'lan-1': { vlan: '10' }, 'lan-2': { vlan: '10' } });
-    // The colour is the lead's. What is written down is about the far end, unless there isn't one.
+    // The colour is the lead's, and says nothing about the wiring behind the panel. What is written down is about the far end, unless there isn't one.
     expect(s.cables.map((c) => [c.label, c.color, c.notes])).toEqual([
-      ['L-1', '#f5b80c', ''], ['L-1', '#2563c9', 'Front desk'], ['L-2', '#f5b80c', ''], ['L-2', '#2563c9', ''],
-      ['L-3', '#2563c9', 'Not patched in'], ['L-4', '#c8322b', 'Nobody knows where this goes'], ['L-6', '#2563c9', ''],
+      ['L-1', '#f5b80c', ''], ['L-1', null, 'Front desk'], ['L-2', '#f5b80c', ''], ['L-2', null, ''],
+      ['L-3', null, 'Not patched in'], ['L-4', '#c8322b', 'Nobody knows where this goes'], ['L-6', null, ''],
     ]);
     expect(planCsv(s, text).ops).toEqual([]); // the same file again changes nothing
   });
@@ -299,7 +299,7 @@ describe('reading spreadsheets', () => {
       'Core switch,2,PDU left,5,', // a mix-up
     ));
     expect(s.devices.map((d) => d.kind)).toEqual(['ups', 'pdu', 'server', 'switch']);
-    expect(s.cables.map((c) => c.kind)).toEqual(['power', 'power', 'power', 'cat6']);
+    expect(s.cables.map((c) => c.kind)).toEqual(['power', 'power', 'power', 'unknown']);
     expect(wired(s)).toEqual(['Battery backup outlet 1 to PDU left', 'Core switch port 1 to Server port NIC 1', 'PDU left outlet 3 to Server Power 1', 'PDU left outlet 4 to Server Power 2']);
     expect(plan.problems).toEqual([{ row: 6, message: 'Core switch port 2 can’t be joined to PDU left port 5. One of those is for power and the other isn’t.' }]);
     const outlets = load(empty, 'Device,Port,Far end,Far port\nPDU,Outlet 3,Server,PSU 2\nPDU,Socket 4,Server,\nSwitch,1,Server,Port 1').site;
@@ -326,9 +326,16 @@ describe('reading spreadsheets', () => {
     expect(plan.problems).toEqual([{ row: 2, message: 'Taproom access point is drawn without anywhere to plug in power.' }]);
     expect(plan.summary).toBe('1 cable');
   });
-  it('picks the usual cable when the sheet does not say', () => {
-    const { site: s } = load(site, 'Device,Port,Far end,Far port,Colour\nCore switch,SFP+ 3,Office switch,SFP+ 2,\nCore switch,SFP+ 4,Packaging switch,SFP+ 2,Purple\nCore switch,30,Backup storage,LAN 2,');
-    expect(s.cables.slice(-3).map((c) => [c.kind, c.color])).toEqual([['dac', '#2b3032'], ['dac', '#7a4fbf'], ['cat6', '#2563c9']]);
+  it('makes up neither a type nor a colour when the sheet does not say', () => {
+    const { site: s, plan } = load(site, 'Device,Port,Far end,Far port,Colour\nCore switch,SFP+ 3,Office switch,SFP+ 2,\nCore switch,SFP+ 4,Packaging switch,SFP+ 2,Purple\nCore switch,30,Backup storage,LAN 2,');
+    expect(plan.problems).toEqual([]);
+    expect(s.cables.slice(-3).map((c) => [c.kind, c.color])).toEqual([['unknown', null], ['unknown', '#7a4fbf'], ['unknown', null]]);
+    // Only one sort of lead goes into a power outlet, but it can still be any colour.
+    expect(load(empty, 'Device,Port,Far end,Far port\nPDU,Outlet 3,Server,PSU 2').site.cables[0]).toMatchObject({ kind: 'power', color: null });
+  });
+  it('keeps what is on record when the sheet does not say', () => {
+    const { site: s } = load(site, 'Device,Port,Far end,Far port,Type,Colour,Length\nCore switch,17,Patch panel A,17,,,0.75');
+    expect(s.cables.find((c) => c.id === 'lead-core-17')).toMatchObject({ kind: 'cat6', color: '#f5b80c', meters: 0.75 });
   });
   it('tells apart new devices that share a name but not a place', () => {
     const { site: s } = load(empty, 'Switch,Port,Device,Location\nSW1,1,Printer,Office\nSW1,2,Printer,Warehouse\nSW1,3,Till,Shop\nSW2,1,Phone,');

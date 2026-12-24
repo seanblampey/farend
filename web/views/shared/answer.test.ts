@@ -91,6 +91,8 @@ describe('a cable', () => {
   });
   test('without a label is known by its colour', () => {
     expect(says(sample, { type: 'cable', id: 'desk-front' })).toMatch(/^This blue cable joins Front desk phone and Front desk computer\./);
+    const bare: Site = { ...sample, cables: sample.cables.map((c) => (c.id === 'desk-front' ? { ...c, color: null } : c)) };
+    expect(says(bare, { type: 'cable', id: 'desk-front' })).toMatch(/^This cable joins Front desk phone and Front desk computer\./);
   });
   test('that ends at a place in words, or at the internet', () => {
     const site = build([['sw', 'Switch', 'switch', inRack(4)]], [{ id: 'a', label: '7', a: portEnd('sw', 'lan-1'), b: placeEnd('Wall by the window') }, { id: 'b', a: portEnd('sw', 'lan-2'), b: internetEnd('Fibre') }]);

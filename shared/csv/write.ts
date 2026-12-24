@@ -48,7 +48,7 @@ function cables(site: Site): string {
   };
   return write([[...CABLE_HEADS], ...site.cables.map((c) => {
     const [a, b] = [end(c.a), end(c.b)];
-    return [a.device, a.port, b.device, b.port, c.label, CABLE_KINDS[c.kind], isUsualJacket(c.color) ? jacketName(c.color) : c.color, `${c.meters ?? ''}`, speedCell(c.speed), `${c.watts ?? ''}`, vlanEnd(a, b).vlan, STATUS_WORDS[c.status], c.flag, c.notes, a.place, b.place];
+    return [a.device, a.port, b.device, b.port, c.label, c.kind === 'unknown' ? '' : CABLE_KINDS[c.kind], isUsualJacket(c.color) ? jacketName(c.color) : c.color ?? '', `${c.meters ?? ''}`, speedCell(c.speed), `${c.watts ?? ''}`, vlanEnd(a, b).vlan, STATUS_WORDS[c.status], c.flag, c.notes, a.place, b.place];
   })]);
 }
 

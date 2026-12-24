@@ -73,7 +73,7 @@ export const isPowerPort = (k: PortKind): boolean => k === 'outlet' || takesPowe
 export const CABLE_KINDS: Record<CableKind, string> = {
   cat5e: 'Cat 5e', cat6: 'Cat 6', cat6a: 'Cat 6A', cat7: 'Cat 7', cat8: 'Cat 8',
   'fiber-single': 'Fibre, single-mode', 'fiber-multi': 'Fibre, multi-mode', dac: 'Direct attach',
-  coax: 'Coax', phone: 'Phone', console: 'Console', power: 'Power', other: 'Other',
+  coax: 'Coax', phone: 'Phone', console: 'Console', power: 'Power', other: 'Other', unknown: 'Not written down',
 };
 
 export const STATUS_WORDS: Record<Status, string> = {
@@ -96,19 +96,21 @@ export const JACKETS = [
   { name: 'Brown', hex: '#7b5537' },
 ] as const;
 
-/** Whether leads are sold in it. A colour from a spreadsheet can be anything, and then it has no name. */
-export const isUsualJacket = (hex: string): boolean => JACKETS.some((j) => j.hex === hex.toLowerCase());
-export function jacketName(hex: string): string {
-  return JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? 'Another colour';
+/** Whether leads are sold in it. A colour from a spreadsheet can be anything, and then it has no name. Nor has one that nobody has said. */
+export const isUsualJacket = (hex: string | null): boolean => JACKETS.some((j) => j.hex === hex?.toLowerCase());
+export function jacketName(hex: string | null): string {
+  return hex === null ? 'Not written down' : JACKETS.find((j) => j.hex === hex.toLowerCase())?.name ?? 'Another colour';
 }
+/** What to draw a lead in. Until somebody says what colour it is, that is one no lead is sold in, so it can't be taken for a fact. */
+export const paintOf = (color: string | null): string => color ?? '#b4bdba';
 
 const needsNoun = (k: CableKind): boolean => k === 'power' || k === 'phone' || k === 'console' || k === 'dac';
-/** A type of lead in the middle of a sentence: 'Cat 6', 'fibre, multi-mode', 'power lead'. */
-const typeWords = (k: CableKind): string => (k === 'other' ? 'lead' : k.startsWith('cat') ? CABLE_KINDS[k] : `${CABLE_KINDS[k].toLowerCase()}${needsNoun(k) ? ' lead' : ''}`);
+/** A type of lead in the middle of a sentence: 'Cat 6', 'fibre, multi-mode', 'power lead', or just 'cable' when nobody has said. */
+const typeWords = (k: CableKind): string => (k === 'unknown' ? 'cable' : k === 'other' ? 'lead' : k.startsWith('cat') ? CABLE_KINDS[k] : `${CABLE_KINDS[k].toLowerCase()}${needsNoun(k) ? ' lead' : ''}`);
 /** 'Cat 6', or 'a power lead'. */
-export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' ? 'a ' : ''}${typeWords(k)}`;
-/** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out. */
-export function leadWords(k: CableKind, color: string): string {
+export const aLead = (k: CableKind): string => `${needsNoun(k) || k === 'other' || k === 'unknown' ? 'a ' : ''}${typeWords(k)}`;
+/** 'Blue Cat 6', 'Black power lead'. A colour with no name is left out, and so is whatever nobody has said, down to just 'Cable'. */
+export function leadWords(k: CableKind, color: string | null): string {
   const words = `${isUsualJacket(color) ? `${jacketName(color)} ` : ''}${typeWords(k)}`;
   return capital(words);
 }

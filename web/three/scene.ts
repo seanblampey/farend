@@ -128,8 +128,8 @@ class Rack3D implements RackScene {
   }
   setFollowProgress(t: number): void { this.drawn = clamp(t, 0, 1); this.reach.jump(this.drawn); this.dirty = true; this.ask(); }
   select(pick: Pick3D | null): void { if (samePick(pick, this.picked)) return; this.picked = pick; this.due.marks = true; this.ask(); }
-  setMode(mode: 'look' | 'edit' | 'connect', lead?: string): void {
-    if (lead) this.grip.color = lead;
+  setMode(mode: 'look' | 'edit' | 'connect', lead?: string | null): void {
+    if (lead !== undefined) this.grip.color = lead;
     if (mode === this.mode) return;
     this.hands?.cancel();
     this.mode = mode; this.pointed = true;

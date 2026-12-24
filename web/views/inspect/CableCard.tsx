@@ -40,7 +40,7 @@ export function CableCard({ id }: { id: string }) {
       <Section title="The whole run"><RunView run={run} /></Section>
       <Section>
         <Facts>
-          <Fact name="Type">{CABLE_KINDS[c.kind]}</Fact>
+          <Fact name="Type">{c.kind === 'unknown' ? <span className="quiet">{CABLE_KINDS.unknown}</span> : CABLE_KINDS[c.kind]}</Fact>
           <Fact name="Colour"><Swatch color={c.color} named /></Fact>
           <Fact name="Length">{c.meters != null && `${c.meters} m`}</Fact>
           <Fact name="Speed">{speed ? `${speed} right now` : speedText(c.speed)}</Fact>

@@ -6,7 +6,7 @@ import { spareOn, spareWords } from '../../../../shared/live.ts';
 import { lookup } from '../../../../shared/lookup.ts';
 import { emptyLive, internetEnd, placeEnd, portEnd } from '../../../../shared/make.ts';
 import { applyOps } from '../../../../shared/ops.ts';
-import { easyOnes, endFor, hasOther, isFull, isOpen, jacksOf, likely, misfit, nextJack, onlyJack, portLine, roomLine, roomOn, roomWords, sortOut, suits, troubleAt, usualBetween, usualSide, wayTo, type Room } from './ends.ts';
+import { easyOnes, endFor, hasOther, isFull, isOpen, jacksOf, likely, misfit, nextJack, onlyJack, portLine, roomLine, roomOn, roomWords, sortOut, suits, troubleAt, usualSide, wayTo, type Room } from './ends.ts';
 
 const site = demoSite();
 const live = demoLive('2026-12-23T06:00:00.000Z');
@@ -164,15 +164,8 @@ describe('an end that has changed since', () => {
 });
 
 describe('the type of cable', () => {
-  it('goes by the ports', () => {
-    expect(usualBetween(site, core19, till)).toBe('cat6');
-    expect(usualBetween(site, portEnd('core', 'sfp-3'), portEnd('office-switch', 'sfp-2'))).toBe('dac');
-    expect(usualBetween(site, portEnd('ups', 'out-2'), portEnd('server', 'psu-1'))).toBe('power');
-    expect(usualBetween(site, portEnd('core', 'sfp-3'), placeEnd('Brewhouse wall'))).toBe('fiber-multi');
-    expect(usualBetween(site, placeEnd('Roof'), portEnd('lte', 'ant-1'))).toBe('coax');
-    expect(usualBetween(site, null, null)).toBe('cat6');
-  });
   it('is questioned only when it makes no sense', () => {
+    for (const usual of ['cat6', 'power', 'dac', 'fiber-multi'] as const) expect(suits('unknown', usual)).toBe(true); // it says nothing, so it can’t be wrong
     expect(suits('cat5e', 'cat6')).toBe(true);
     expect(suits('fiber-single', 'fiber-multi')).toBe(true);
     expect(suits('power', 'cat6')).toBe(false);

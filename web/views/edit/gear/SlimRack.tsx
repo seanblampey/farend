@@ -5,6 +5,7 @@ import { RACK_UNIT, RACK_WIDTH } from '../../../../shared/make.ts';
 import type { Rack, Site, Template } from '../../../../shared/schema.ts';
 import { isRackBit } from '../../../../shared/words.ts';
 import { Face } from '../../../draw/Face.tsx';
+import { plugOf } from '../../../draw/lead.ts';
 import s from './slim.module.css';
 import type { RackSide } from './spots.ts';
 
@@ -70,7 +71,7 @@ export function SlimRack({ site, rack, side = 'front', open, without = '', child
       if (d.place.side !== side) return <rect key={d.id} x={x + 1} y={y + 1} width={t.width - 2} height={t.height - 2} rx={2} className={s.behind} />;
       return (
         <g key={d.id} transform={`translate(${x} ${y})`} className={s.gear}>
-          <Face template={t} name={d.name} kind={d.kind} jack={(portId) => ({ plug: l.cableAt.get(endKey(d.id, portId))?.color ?? null, light: null })} />
+          <Face template={t} name={d.name} kind={d.kind} jack={(portId) => ({ plug: plugOf(l.cableAt.get(endKey(d.id, portId))), light: null })} />
         </g>
       );
     });

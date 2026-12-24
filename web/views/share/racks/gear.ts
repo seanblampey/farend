@@ -8,7 +8,7 @@ import { runsOf } from '../print/flow.ts';
 export type PortRow = {
   key: string;
   port: string;
-  /** The label on the cable in it, and the colour of its jacket. '' and null when there is no cable. */
+  /** The label on the cable in it, and the colour of its jacket. '' and null when nobody has said. */
   label: string;
   color: string | null;
   /** Where it goes, in the plainest words there are. */

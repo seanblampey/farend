@@ -21,7 +21,7 @@ export type Reading = {
   columns: { i: number; letter: string; heading: string; as: Column | null; example: string }[];
   /** The first few rows, the way they are in the sheet. */
   first: { n: number; cells: string[] }[];
-  leads: { id: string; a: EndWords; b: EndWords; color: string; label: string }[];
+  leads: { id: string; a: EndWords; b: EndWords; color: string | null; label: string }[];
   devices: { id: string; name: string; kind: DeviceKind; /** '' when the sheet doesn't say. */ where: string }[];
   /** Nothing in the sheet says what the new devices are, so that was guessed from their names. */
   guessed: boolean;
@@ -94,8 +94,8 @@ function cableChange(was: Cable, is: CablePatch, endName: (e: CableEnd) => strin
   return sentence([
     end && `goes to ${turn(endName(is[end] as CableEnd), endName(was[end]))}`,
     is.label !== undefined && `label ${turn(is.label, was.label)}`,
-    is.kind && turn(CABLE_KINDS[is.kind], CABLE_KINDS[was.kind]),
-    is.color && turn(jacketName(is.color).toLowerCase(), jacketName(was.color).toLowerCase()),
+    is.kind && turn(CABLE_KINDS[is.kind], was.kind === 'unknown' ? '' : CABLE_KINDS[was.kind]),
+    !!is.color && turn(jacketName(is.color).toLowerCase(), was.color === null ? '' : jacketName(was.color).toLowerCase()),
     is.meters != null && turn(`${is.meters} m`, was.meters === null ? '' : `${was.meters} m`),
     is.speed != null && turn(speedText(is.speed), speedText(was.speed)),
     is.watts != null && turn(wattsText(is.watts), wattsText(was.watts)),

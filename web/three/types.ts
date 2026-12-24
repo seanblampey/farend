@@ -73,8 +73,8 @@ export interface RackScene {
   /** For scroll-driven pages: how much of the followed run is drawn in, 0 to 1. */
   setFollowProgress(t: number): void;
   select(pick: Pick3D | null): void;
-  /** `lead` is the colour of the cable people pull while connecting. */
-  setMode(mode: 'look' | 'edit' | 'connect', lead?: string): void;
+  /** `lead` is the colour of the cable people pull while connecting, or null when they haven't picked one. */
+  setMode(mode: 'look' | 'edit' | 'connect', lead?: string | null): void;
   on<K extends keyof Events3D>(event: K, fn: (value: Events3D[K]) => void): () => void;
   /** Where something is on the canvas, in CSS pixels. null when it is behind the camera or not shown. */
   locate(pick: Pick3D): { x: number; y: number } | null;

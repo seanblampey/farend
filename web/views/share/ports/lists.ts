@@ -6,7 +6,7 @@ import { CABLE_KINDS } from '../../../../shared/words.ts';
 import { endWords, portIds, throughWords } from '../racks/gear.ts';
 
 /** What is plugged into one side of a jack. */
-export type Plug = { label: string; color: string; /** 'Cat 6, 2 m' */ cable: string; far: string; through: string };
+export type Plug = { label: string; /** null when nobody has said. */ color: string | null; /** 'Cat 6, 2 m', or as much of that as anybody has written down. */ cable: string; far: string; through: string };
 export type ListRow = { key: string; port: string; front: Plug | null; /** Only on patch panels: the cable in the wall. */ back: Plug | null; vlan: string; note: string; off: boolean };
 export type PortList = { device: Device; panel: boolean; rows: ListRow[]; used: number; vlans: boolean };
 
@@ -16,7 +16,7 @@ function plug(site: Site, d: Device, portId: string, side: 'front' | 'back', c: 
   if (!c) return null;
   const end = farEnd(site, { deviceId: d.id, portId, side });
   const stops = end.run.end.type === 'open';
-  return { label: c.label, color: c.color, cable: [CABLE_KINDS[c.kind], metres(c.meters)].filter(Boolean).join(', '), far: endWords(site, end), through: stops ? 'Nothing recorded past there' : throughWords(site, end, d.id) };
+  return { label: c.label, color: c.color, cable: [c.kind !== 'unknown' && CABLE_KINDS[c.kind], metres(c.meters)].filter(Boolean).join(', '), far: endWords(site, end), through: stops ? 'Nothing recorded past there' : throughWords(site, end, d.id) };
 }
 
 export function portList(site: Site, d: Device): PortList {

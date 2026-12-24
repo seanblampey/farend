@@ -90,14 +90,14 @@
 
 /* each new lead, drawn between what it joins */
 .leads { display: grid; grid-template-columns: fit-content(36%) auto minmax(110px, 1fr) auto fit-content(36%); }
-.leads > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 38px; }
+.leads > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 38px; --way: to right; }
 .leads > li + li { border-top: 1px solid var(--line); }
 .end { display: contents; }
 .endName { font-weight: 560; overflow-wrap: anywhere; line-height: 1.35; }
 .endPort { display: grid; place-items: center; color: var(--ink-2); }
 .end[data-which='a'] .endName { grid-column: 1; padding-right: var(--s3); }
 .end[data-which='a'] .endPort { grid-column: 2; grid-row: 1; justify-self: end; }
-.lead { grid-column: 3; grid-row: 1; display: grid; place-items: center; height: 9px; background: var(--c); border-block: 1px solid color-mix(in srgb, var(--ink) 48%, var(--c)); }
+.lead { grid-column: 3; grid-row: 1; display: grid; place-items: center; height: 9px; background: var(--rings, none) var(--c); border-block: 1px solid color-mix(in srgb, var(--ink) 48%, var(--c)); }
 .lead > * { max-width: 78%; }
 .end[data-which='b'] .endPort { grid-column: 4; grid-row: 1; justify-self: start; }
 .end[data-which='b'] .endName { grid-column: 5; grid-row: 1; padding-left: var(--s3); }
@@ -132,8 +132,8 @@
   .choice > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--s2); align-items: baseline; }
   /* the ends stack, with the lead running down between them */
   .leads { grid-template-columns: 9px minmax(0, 1fr) auto; column-gap: var(--s3); }
-  .leads > li { grid-template-rows: auto auto; row-gap: 2px; padding-block: var(--s2); }
-  .leads > li::before { content: ''; grid-column: 1; grid-row: 1 / span 2; align-self: stretch; background: var(--c); border-inline: 1px solid color-mix(in srgb, var(--ink) 48%, var(--c)); }
+  .leads > li { grid-template-rows: auto auto; row-gap: 2px; padding-block: var(--s2); --way: to bottom; }
+  .leads > li::before { content: ''; grid-column: 1; grid-row: 1 / span 2; align-self: stretch; background: var(--rings, none) var(--c); border-inline: 1px solid color-mix(in srgb, var(--ink) 48%, var(--c)); }
   .end { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
   .end[data-which='a'] { grid-column: 2; grid-row: 1; }
   .end[data-which='b'] { grid-column: 2; grid-row: 2; }

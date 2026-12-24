@@ -1,6 +1,6 @@
 // A cable run drawn as what it is: jack, lead, jack, lead, jack, in the leads' real colours.
 import { CircleHelp, Globe, MapPin, Repeat } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { portLight } from '../../../shared/light.ts';
 import { sameTarget } from '../../app/where.ts';
 import { useSite } from '../../app/site.tsx';
@@ -8,6 +8,7 @@ import { endKey, isPanel, lookup, portInfo, portName, whereIs } from '../../../s
 import type { Cable } from '../../../shared/schema.ts';
 import { networkMap, pathToInternet, type Run } from '../../../shared/trace.ts';
 import { DEVICE_KINDS, capital, leadWords } from '../../../shared/words.ts';
+import { leadStyle, plugOf } from '../../draw/lead.ts';
 import { Socket } from '../../draw/Socket.tsx';
 import { DeviceIcon, Tape } from '../../ui/index.ts';
 import s from './run.module.css';
@@ -20,8 +21,8 @@ const Stop = ({ mark, on, onClick, children, detail }: { mark: ReactNode; on?: b
   return <li className={s.stop} data-on={on || undefined}>{onClick ? <button type="button" onClick={onClick} aria-current={on || undefined}>{inside}</button> : <div>{inside}</div>}</li>;
 };
 
-const Lead = ({ color, on, onClick, children }: { color: string; on?: boolean; onClick?: () => void; children?: ReactNode }) => (
-  <li className={s.lead} data-on={on || undefined} style={{ '--c': color } as CSSProperties}>
+const Lead = ({ color, on, onClick, children }: { color: string | null; on?: boolean; onClick?: () => void; children?: ReactNode }) => (
+  <li className={s.lead} data-on={on || undefined} style={leadStyle(color)}>
     {children ? <button type="button" onClick={onClick} aria-current={on || undefined}><span className={s.line} /><span className={s.leadWords}>{children}</span></button> : <span className={s.line} />}
   </li>
 );
@@ -51,7 +52,7 @@ export function RunView({ run }: { run: Run }) {
         const cable = l.cableAt.get(endKey(st.deviceId, st.portId, st.side)) ?? l.cableAt.get(endKey(st.deviceId, st.portId, st.side === 'front' ? 'back' : 'front'));
         const at = { type: 'port', deviceId: d.id, portId: st.portId } as const;
         return (
-          <Stop key={`${st.deviceId}/${st.portId}/${i}`} mark={<Socket kind={portInfo(site, d.id, st.portId)?.kind ?? 'rj45'} plug={cable?.color} light={panel ? null : portLight(site, live, d.id, st.portId).light} />} on={sameTarget(selected, at)} onClick={() => select(at)} detail={panel ? undefined : whereIs(site, d)}>
+          <Stop key={`${st.deviceId}/${st.portId}/${i}`} mark={<Socket kind={portInfo(site, d.id, st.portId)?.kind ?? 'rj45'} plug={plugOf(cable)} light={panel ? null : portLight(site, live, d.id, st.portId).light} />} on={sameTarget(selected, at)} onClick={() => select(at)} detail={panel ? undefined : whereIs(site, d)}>
             {d.name} <Tape>{portName(site, d.id, st.portId)}</Tape>
           </Stop>
         );

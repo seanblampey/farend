@@ -218,7 +218,7 @@ function describeRun(site: Site, run: Run): string {
 
 function cableLooks(c: Cable): string {
   const [main, sort] = CABLE_KINDS[c.kind].split(', ');
-  const kind = c.kind === 'other' ? '' : sort ? `${sort} ${main.toLowerCase()}` : main.startsWith('Cat') ? main : main.toLowerCase();
+  const kind = c.kind === 'other' || c.kind === 'unknown' ? '' : sort ? `${sort} ${main.toLowerCase()}` : main.startsWith('Cat') ? main : main.toLowerCase();
   return capital([isUsualJacket(c.color) && jacketName(c.color), kind, 'cable'].filter(Boolean).join(' '));
 }
 

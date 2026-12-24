@@ -46,8 +46,8 @@ export function bigSite({ racks = 12, devices = 1000, name = 'Everything Everywh
     const first = k.t.groups.find((g) => g.kind === 'rj45');
     if (!first) continue;
     const color = COLOURS[i % COLOURS.length];
-    ops.push({ op: 'cable.add', cable: makeCable({ id: `run-${i}`, a: portEnd(j.panel, j.port, 'back'), b: portEnd(id, `${first.id}-1`), color, meters: 10 + (i % 60) }) });
-    ops.push({ op: 'cable.add', cable: makeCable({ id: `lead-${i}`, a: portEnd(j.sw, j.swPort), b: portEnd(j.panel, j.port, 'front'), color, meters: 0.5 }) });
+    ops.push({ op: 'cable.add', cable: makeCable({ id: `run-${i}`, kind: 'cat6', a: portEnd(j.panel, j.port, 'back'), b: portEnd(id, `${first.id}-1`), color, meters: 10 + (i % 60) }) });
+    ops.push({ op: 'cable.add', cable: makeCable({ id: `lead-${i}`, kind: 'cat6', a: portEnd(j.sw, j.swPort), b: portEnd(j.panel, j.port, 'front'), color, meters: 0.5 }) });
   }
   return { ...applyOps(makeSite({ id: 'big-site', name, code: 'BIG' }), ops).site, version: 1 };
 }

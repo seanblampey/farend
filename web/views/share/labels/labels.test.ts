@@ -137,6 +137,7 @@ describe('what a label says', () => {
     expect(ports).toEqual(['A-01', 'A-02', 'A-03', 'A-05', 'A-06']);
   });
   test('leaves enough bare to go round the cable', () => { expect(around('cat6')).toBeGreaterThan(Math.PI * 6); expect(around('cat6a')).toBeGreaterThan(around('fiber-single')); });
+  test('goes round any network cable when nobody has written down the type', () => { for (const kind of ['cat5e', 'cat6', 'cat6a', 'cat7'] as const) expect(around('unknown')).toBeGreaterThanOrEqual(around(kind)); });
 });
 
 describe('which cables', () => {

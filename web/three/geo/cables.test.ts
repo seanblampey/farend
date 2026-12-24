@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BufferGeometry } from 'three';
 import { demoSite } from '../../../shared/demo/site.ts';
+import { JACKETS, paintOf } from '../../../shared/words.ts';
 import { layoutSite } from '../layout.ts';
 import { Ink, type Print } from '../print.ts';
 import { routeAll } from '../route.ts';
@@ -8,6 +9,7 @@ import { distance, inside, type Box, type V3 } from '../vec.ts';
 import { addCables, drawOnly } from './cables.ts';
 import { insideOut } from './inside-out.ts';
 import { Parts } from './parts.ts';
+import { PATTERN } from './solid.ts';
 
 const demo = demoSite();
 // Words need a browser to draw them, so these cables go without.
@@ -30,6 +32,20 @@ function off(p: V3, line: V3[]): number {
 }
 
 describe('drawing cables', () => {
+  it('gives one of no known colour rings, and a plain colour that no lead is sold in', () => {
+    const plain = { ...site, cables: site.cables.map((c) => (c.id === 'lead-core-17' ? { ...c, color: null } : c)) };
+    const parts = new Parts(new Ink(null as unknown as Print));
+    const { near } = addCables(parts, routeAll(plain, layoutSite(plain)), (id) => names.get(id) ?? 0, 8)!;
+    const mine = names.get('lead-core-17')!;
+    const [of, col, mat] = [near.getAttribute('aObj').array, near.getAttribute('aCol').array, near.getAttribute('aMat').array];
+    const at = of.indexOf(mine) * 4;
+    const hex = `#${[...col.slice(at, at + 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+    expect(hex).toBe(paintOf(null));
+    const ringed = new Set([...of].flatMap((n, v) => (mat[v * 4 + 2] === PATTERN.rings ? [n] : [])));
+    expect([...ringed]).toEqual([mine]);
+    expect(JACKETS.map((j) => j.hex)).not.toContain(hex);
+    expect([...parts.copies.values()].flat().filter((c) => c.object === mine).map((c) => c.tint)).toEqual([hex, hex]);
+  });
   it('has a much lighter shape for far away, which keeps to the same line', () => {
     expect(weight(shape.far)).toBeLessThan(weight(shape.near) / 4);
     for (const g of [shape.near, shape.far]) {

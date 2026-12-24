@@ -107,7 +107,7 @@ function build(): Site {
 
   const cables: Cable[] = [];
   type Lead = { color: string; label?: string; status?: Status; flag?: string; notes?: string; watts?: number; speed?: number };
-  const cable = (id: string, a: CableEnd, b: CableEnd, p: Partial<Cable>): void => { cables.push(makeCable({ id, a, b, status: 'confirmed', ...p })); };
+  const cable = (id: string, a: CableEnd, b: CableEnd, p: Partial<Cable>): void => { cables.push(makeCable({ id, a, b, kind: 'cat6', status: 'confirmed', ...p })); };
   /** A patch lead from a switch port to a panel jack, and the fixed cable from the back of that jack out to the device. */
   const run = (sw: string, swPort: number, panel: string, jack: number, device: string | null, lead: Lead, meters = 25, devicePort = 'lan-1'): void => {
     const code = `${panel.slice(-1).toUpperCase()}-${String(jack).padStart(2, '0')}`;

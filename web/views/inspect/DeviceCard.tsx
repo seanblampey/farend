@@ -10,6 +10,7 @@ import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
 import { DeviceFace } from '../../draw/Face.tsx';
 import { boxesOf, socketSide } from '../../draw/flat.ts';
+import { plugOf } from '../../draw/lead.ts';
 import { Button, Confirm, Copy, DeviceIcon, Fact, Facts, MenuItem, State, say } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { hasPortList } from '../share/ports/which.ts';
@@ -94,7 +95,7 @@ export function DeviceCard({ id }: { id: string }) {
         <Section title="Ports" end={<span className="quiet num">{used.length} of {all.length} in use</span>}>
           {t.form === 'rack' && boxesOf(t, side).length > 4 && (
             <figure className={s.face}>
-              <DeviceFace template={t} side={side} label={`The ${side === 'rear' ? 'back' : 'front'} of ${d.name}`} jack={(portId) => ({ plug: l.cableAt.get(endKey(id, portId))?.color ?? null, light: null })} />
+              <DeviceFace template={t} side={side} label={`The ${side === 'rear' ? 'back' : 'front'} of ${d.name}`} jack={(portId) => ({ plug: plugOf(l.cableAt.get(endKey(id, portId))), light: null })} />
               {side === 'rear' && <figcaption className="quiet">Seen from the back</figcaption>}
             </figure>
           )}

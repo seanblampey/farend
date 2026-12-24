@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { demoSite } from '../../shared/demo/site.ts';
+import { paintOf } from '../../shared/words.ts';
 import { length, tightest } from './curve.ts';
-import { hang } from './hands.ts';
+import { PATTERN } from './geo/solid.ts';
+import { Lead, hang } from './hands.ts';
+import { layoutSite } from './layout.ts';
+import { Objects } from './objects.ts';
+import type { Print } from './print.ts';
 import { distance, type V3 } from './vec.ts';
 
 describe('a cable in the hand', () => {
@@ -43,5 +49,26 @@ describe('a cable in the hand', () => {
       expect(tightest(line)).toBeGreaterThan(5);
       expect(length(line)).toBeLessThan(distance(from, to) * 1.6 + 160);
     }
+  });
+});
+
+describe('the lead that is about to go in', () => {
+  const site = demoSite();
+  const layout = layoutSite(site);
+  const pulled = (from: string, to: string, color: string | null) => {
+    const lead = new Lead(layout.ports.get(from)!, { site, objects: new Objects() }, color);
+    lead.hold(layout.ports.get(to)!);
+    const { cable, plugs } = lead.draw({ from: [0, 900, 3000], way: [0, 0, -1] }, null as unknown as Print, 8)!;
+    const jacket = [...cable.getAttribute('aCol').array].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join('');
+    return { jacket: `#${jacket}${cable.getAttribute('aMat').getZ(0) === PATTERN.rings ? ' with rings' : ''}`, plugs: [...plugs.copies].flatMap(([name, copies]) => copies.map((c) => [name, c.tint])) };
+  };
+  it('looks the way it will be written down', () => {
+    expect(pulled('core/lan-33/front', 'panel-a/p-20/front', '#2e9b57')).toEqual({ jacket: '#2e9b57', plugs: [['plug:rj45', '#2e9b57'], ['plug:rj45', '#2e9b57']] });
+    // Nobody can tell what sort of lead goes between two of these, so it keeps the colour that was picked.
+    expect(pulled('core/sfp-3/front', 'office-switch/sfp-2/front', '#2e9b57')).toEqual({ jacket: '#2e9b57', plugs: [['plug:dac', '#2e9b57'], ['plug:dac', '#2e9b57']] });
+    // Nobody has picked a colour, and it says so before it is let go.
+    expect(pulled('core/lan-33/front', 'panel-a/p-20/front', null)).toEqual({ jacket: `${paintOf(null)} with rings`, plugs: [['plug:rj45', paintOf(null)], ['plug:rj45', paintOf(null)]] });
+    // Power leads are black, whatever is picked for the others.
+    expect(pulled('ups/out-6/front', 'server/psu-1/front', '#2e9b57')).toEqual({ jacket: '#2b3032', plugs: [['plug:power', '#2b3032'], ['plug:power', '#2b3032']] });
   });
 });

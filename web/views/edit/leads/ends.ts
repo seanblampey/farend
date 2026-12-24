@@ -1,5 +1,5 @@
 // What can be plugged in where: the facts behind choosing each end of a cable.
-import { usualCable, whyNotJoin } from '../../../../shared/joins.ts';
+import { kindAt, whyNotJoin } from '../../../../shared/joins.ts';
 import { portLive, spareOn, spareWords } from '../../../../shared/live.ts';
 import { endKey, isPanel, lookup, networkPorts, portInfo, portName, portsOf, templateOf, type Side } from '../../../../shared/lookup.ts';
 import { portEnd } from '../../../../shared/make.ts';
@@ -29,7 +29,6 @@ export type Jack = {
 };
 export const isOpen = (j: Jack): boolean => !j.cable && !j.misfit && !j.other;
 
-const kindAt = (site: Site, e: CableEnd | null): PortKind | undefined => (e?.type === 'port' ? portInfo(site, e.deviceId, e.portId)?.kind : undefined);
 const sameJack = (e: CableEnd | null, deviceId: string, portId: string, side: Side): boolean => e?.type === 'port' && e.deviceId === deviceId && e.portId === portId && e.side === side;
 
 /** Every jack on one side of a device, in printed order. `mine` is the cable being moved, whose own jacks count as free. */
@@ -197,16 +196,6 @@ export function misfit(site: Site, a: CableEnd | null, b: CableEnd | null): stri
   return x && y ? whyNotJoin(x, y) : null;
 }
 
-/** The cable most people would reach for between these two. */
-export function usualBetween(site: Site, a: CableEnd | null, b: CableEnd | null): CableKind {
-  const [x, y] = [kindAt(site, a), kindAt(site, b)];
-  const known = x ?? y;
-  if (!known) return 'cat6';
-  // An SFP slot with a wall or the street on the other end is taking fibre, not a short direct attach lead.
-  const unknown = known === 'sfp' || known === 'qsfp' ? 'fiber' : known;
-  return usualCable(x ?? unknown, y ?? unknown);
-}
-
 const family = (k: CableKind): string => (k.startsWith('cat') || k === 'phone' || k === 'console' ? 'copper' : k.startsWith('fiber') ? 'fibre' : k);
 /** False when a type makes no sense for these ports, such as a power lead in a network port. Cat 5e in place of Cat 6 is fine. */
-export const suits = (kind: CableKind, usual: CableKind): boolean => kind === 'other' || usual === 'other' || family(kind) === family(usual);
+export const suits = (kind: CableKind, usual: CableKind): boolean => kind === 'unknown' || kind === 'other' || usual === 'other' || family(kind) === family(usual);

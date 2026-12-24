@@ -16,7 +16,7 @@
 /* The lead runs up behind both jacks, so it looks plugged in. */
 .line { position: relative; justify-self: center; align-self: stretch; width: 7px; min-height: 18px; display: block; margin: 0 auto; }
 .lead > .line { width: 7px; margin-left: calc((var(--col) - 7px) / 2); height: 14px; min-height: 0; }
-.line::before { content: ''; position: absolute; inset: -13px 0; background: var(--c); border-inline: 1px solid color-mix(in srgb, var(--ink) 32%, var(--c)); } /* so a black lead still shows on a dark panel */
+.line::before { content: ''; position: absolute; inset: -13px 0; background: var(--rings, none) var(--c); border-inline: 1px solid color-mix(in srgb, var(--ink) 32%, var(--c)); } /* so a black lead still shows on a dark panel */
 .leadWords { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: var(--t-small); color: var(--ink-2); }
 
 /* Icons sit on a small plate so the lead doesn't show through them. */

@@ -6,7 +6,7 @@ import type { V3 } from '../vec.ts';
 
 /** Surface patterns worked out in the shader, so they stay sharp at any distance. */
 export const PATTERN = {
-  plain: 0, mesh: 1, slots: 2, powder: 3, brushed: 4, bristle: 5, screen: 6, timber: 7, tint: 8, dots: 9, led: 10,
+  plain: 0, mesh: 1, slots: 2, powder: 3, brushed: 4, bristle: 5, screen: 6, timber: 7, tint: 8, dots: 9, led: 10, rings: 11,
 } as const;
 export type Pattern = keyof typeof PATTERN;
 

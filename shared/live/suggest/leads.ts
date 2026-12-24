@@ -19,9 +19,9 @@ export function looseEnd(site: Site, from: Socket): LooseEnd | null {
   return end.type === 'place' && last ? { type: 'words', cable: last, end: last.a.type === 'place' ? 'a' : 'b', text: end.text } : null;
 }
 
-/** What the switch can say about the cable in one of its ports. */
-export function leadIn(port: SwitchPort): Pick<Cable, 'kind' | 'speed' | 'watts'> {
-  return { kind: port.kind === 'rj45' ? 'cat6' : 'other', speed: port.speed || null, watts: port.watts && port.watts <= 2000 ? port.watts : null };
+/** What the switch can say about the cable in one of its ports. Never what sort it is, or its colour. */
+export function leadIn(port: SwitchPort): Pick<Cable, 'speed' | 'watts'> {
+  return { speed: port.speed || null, watts: port.watts && port.watts <= 2000 ? port.watts : null };
 }
 
 /** Puts one end of a cable somewhere else. Nobody has looked at it yet, so it needs confirming, unless it is already flagged for something worse. */

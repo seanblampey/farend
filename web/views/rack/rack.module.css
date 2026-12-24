@@ -21,6 +21,7 @@
 .colours label { position: relative; display: grid; place-items: center; width: 24px; height: 30px; cursor: pointer; }
 .colours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .jacket { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(10 14 15 / 0.3); }
+.jacket[data-unsaid] { border: 1.5px dashed var(--ink-3); }
 .colours input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .colours input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 4px; }
 

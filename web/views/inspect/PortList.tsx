@@ -9,6 +9,7 @@ import { farEnd, wholeRun } from '../../../shared/trace.ts';
 import { count, isPowerPort, speedText, wattsText } from '../../../shared/words.ts';
 import { sameTarget } from '../../app/where.ts';
 import { useSite } from '../../app/site.tsx';
+import { plugOf } from '../../draw/lead.ts';
 import { Socket } from '../../draw/Socket.tsx';
 import { Button, Tape } from '../../ui/index.ts';
 import s from './inspect.module.css';
@@ -61,7 +62,7 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
           return (
             <li key={r.id}>
               <button type="button" className={s.port} data-on={on || undefined} data-free={!r.used || undefined} aria-current={on || undefined} onClick={() => (joining ? joining.pick({ ...at, side: sideToPlug(site, at) }) : select(at))}>
-                <Socket kind={r.kind} plug={r.cable?.color} light={r.light?.light} />
+                <Socket kind={r.kind} plug={plugOf(r.cable)} light={r.light?.light} />
                 <Tape>{r.name}</Tape>
                 <span className={s.rowText}><span className={s.rowTitle}>{r.title}</span>{r.detail && <span className={s.rowDetail}>{r.detail}</span>}{r.light && <span className="only-read-aloud">{r.light.words}</span>}</span>
                 {(r.speed || r.watts) && <span className={`${s.rowEnd} num`}>{r.speed}{r.watts && <span>{r.watts}</span>}</span>}

@@ -9,7 +9,9 @@ const COLOUR_WORDS = new Map(Object.entries({ gray: 'grey', silver: 'grey', viol
 function readColour(s: string): string | null {
   if (/^#?[0-9a-f]{6}$/i.test(s)) return `#${s.replace('#', '').toLowerCase()}`;
   const words = s.toLowerCase().split(/[^a-z]+/).map((w) => COLOUR_WORDS.get(w) ?? w);
-  return JACKETS.find((j) => words.includes(j.name.toLowerCase()))?.hex ?? null;
+  // 'Grey/Blue' is one or the other, or both. Only a person can say which, so the words are kept instead.
+  const named = JACKETS.filter((j) => words.includes(j.name.toLowerCase()));
+  return named.length === 1 ? named[0].hex : null;
 }
 
 const CABLE_WORDS: [RegExp, CableKind][] = [

@@ -20,8 +20,8 @@ type RackViewProps = {
   followed?: string[] | null;
   lights?: boolean;
   mode?: 'look' | 'edit' | 'connect';
-  /** The colour of the cable people pull while connecting. */
-  leadColor?: string;
+  /** The colour of the cable people pull while connecting, or null when they haven't picked one. */
+  leadColor?: string | null;
   /** The camera moves whenever this becomes a different object. */
   view?: View3D;
   /** Space kept clear for panels over the picture. */

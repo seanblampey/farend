@@ -48,7 +48,7 @@ export function Kit() {
             <Tape>A-17</Tape><Tape look>WAN 2</Tape><PortLight state="good" /><PortLight state="slow" /><PortLight state="bad" /><PortLight state="off" />
             <State tone="good">Answering</State><State tone="slow">Slow link</State><State tone="bad">Gone quiet</State><State tone="plain">Not known</State>
             <RecordStatus status="confirmed" /><RecordStatus status="to-confirm" /><RecordStatus status="flagged" />
-            {JACKETS.map((j) => <Swatch key={j.hex} color={j.hex} named />)}<Key>Ctrl K</Key>
+            {JACKETS.map((j) => <Swatch key={j.hex} color={j.hex} named />)}<Swatch color={null} named /><Key>Ctrl K</Key>
           </div>
           <Facts><Fact name="IP address"><Copy text="10.20.0.2" what="IP address" /></Fact><Fact name="MAC"><Copy text="00:00:5e:00:53:01" what="MAC" /></Fact><Fact name="Where">Main rack, unit 22</Fact></Facts>
         </Panel>

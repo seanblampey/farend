@@ -6,6 +6,7 @@ import { endKey, isPanel, lookup, portInfo, templateOf } from '../../../../share
 import type { Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { isPowerPort } from '../../../../shared/words.ts';
 import { Face } from '../../../draw/Face.tsx';
+import { plugOf } from '../../../draw/lead.ts';
 import { cropAround } from './port-facts.ts';
 import s from './port.module.css';
 
@@ -19,7 +20,7 @@ export function PortPicture({ site, live, device: d, box: b, side, label, off }:
     const l = lookup(site);
     const cable = l.cableAt.get(endKey(d.id, id)) ?? l.cableAt.get(endKey(d.id, id, 'back'));
     const unlit = isPanel(d) || isPowerPort(portInfo(site, d.id, id)?.kind ?? 'rj45');
-    return { plug: cable?.color ?? null, light: unlit ? null : id === b.id && off ? 'off' as const : portLight(site, live, d.id, id).light };
+    return { plug: plugOf(cable), light: unlit ? null : id === b.id && off ? 'off' as const : portLight(site, live, d.id, id).light };
   }, [site, live, d, b, off]);
 
   // Jacks in the bottom row are labelled underneath, so the line to the tape never crosses another jack.

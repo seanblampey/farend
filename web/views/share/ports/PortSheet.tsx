@@ -4,6 +4,7 @@ import type { Site, Template } from '../../../../shared/schema.ts';
 import { RACK_WIDTH } from '../../../../shared/make.ts';
 import { DeviceFace } from '../../../draw/Face.tsx';
 import { socketSide } from '../../../draw/flat.ts';
+import { plugOf } from '../../../draw/lead.ts';
 import { PLAIN, clipTo, titleSize, widthOf } from '../labels/fit.ts';
 import type { Area, Piece } from '../print/flow.ts';
 import type { Size } from '../print/paper.ts';
@@ -37,7 +38,7 @@ export function PortSheet({ site, list, rows, paper, row, piece, page, pages, pr
   const face = faceOf(t, paper);
   const { first, later } = areas(t, paper);
   const side = socketSide(t);
-  const colors = new Map(list.rows.map((r) => [r.key, (r.front ?? r.back)?.color ?? null]));
+  const plugs = new Map(list.rows.map((r) => [r.key, plugOf(r.front ?? r.back)]));
   // The unit and the address are what someone needs at the rack, so on a line that is too long the name of the rack gives way to them.
   const rack = d.place.type === 'rack' ? lookup(site).rack.get(d.place.rackId) : undefined;
   const what = [t.model.toLowerCase() === d.name.toLowerCase() ? '' : [t.maker, t.model].filter(Boolean).join(' '), rack ? rack.name : whereIs(site, d)].filter(Boolean).join(', ');
@@ -55,7 +56,7 @@ export function PortSheet({ site, list, rows, paper, row, piece, page, pages, pr
           </header>
         )
         : <header className={s.head} data-later><div><h2>{d.name}<small> continued</small></h2><p>Printed {printed}</p></div></header>}
-      {page === 0 && <div className={s.face} style={{ top: `${MARGIN + HEAD + 4}mm`, width: `${face.width}mm`, height: `${face.height}mm` }}><DeviceFace template={t} side={side} name={d.name} label="" jack={(id) => ({ plug: colors.get(id) ?? null, light: null })} />{side === 'rear' && <p>Seen from the back</p>}</div>}
+      {page === 0 && <div className={s.face} style={{ top: `${MARGIN + HEAD + 4}mm`, width: `${face.width}mm`, height: `${face.height}mm` }}><DeviceFace template={t} side={side} name={d.name} label="" jack={(id) => ({ plug: plugs.get(id) ?? null, light: null })} />{side === 'rear' && <p>Seen from the back</p>}</div>}
       <table className={s.ports} data-panel={panel || undefined} style={{ top: `${(page === 0 ? first : later).top}mm`, '--row': `${row}mm`, '--type': `${Math.min(3.3, row * 0.62)}mm` } as React.CSSProperties}>
         {panel
           ? <colgroup><col style={{ width: '10mm' }} /><col style={{ width: '20mm' }} /><col style={{ width: '43mm' }} /><col style={{ width: '20mm' }} /><col style={{ width: '49mm' }} /><col /></colgroup>
@@ -80,4 +81,4 @@ export function PortSheet({ site, list, rows, paper, row, piece, page, pages, pr
   );
 }
 
-const Label = ({ plug }: { plug: Plug | null }) => <td>{plug && <><i style={{ background: plug.color }} /><b>{plug.label}</b></>}</td>;
+const Label = ({ plug }: { plug: Plug | null }) => <td>{plug && <>{plug.color && <i style={{ background: plug.color }} />}<b>{plug.label}</b></>}</td>;

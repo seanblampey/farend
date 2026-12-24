@@ -1,5 +1,6 @@
 // Every colour and thickness in the 3D picture. Room colours match web/styles/tokens.css.
-import type { CableKind, PortKind, Template } from '../../shared/schema.ts';
+import type { KnownKind } from '../../shared/joins.ts';
+import type { PortKind, Template } from '../../shared/schema.ts';
 import type { Paint } from './geo/solid.ts';
 
 export type Theme = 'light' | 'dark';
@@ -37,12 +38,12 @@ export const STEEL = {
 export const TAPE_INK = '#15191a';
 
 /** Jacket thickness in millimetres. */
-const THICK: Record<CableKind, number> = {
+const THICK: Record<KnownKind, number> = {
   cat5e: 5.2, cat6: 5.8, cat6a: 7, cat7: 7.4, cat8: 8, 'fiber-single': 3.4, 'fiber-multi': 3.4, dac: 4.8,
   coax: 6.9, phone: 4, console: 4.6, power: 7.8, other: 5.6,
 };
 /** How thick a cable between these sockets is. The lead from a plug pack is much thinner than one straight from the wall. */
-export const thickOf = (kind: CableKind, sockets: (PortKind | undefined)[]): number => (kind === 'power' && sockets.includes('dc') ? 4.6 : THICK[kind]);
+export const thickOf = (kind: KnownKind, sockets: (PortKind | undefined)[]): number => (kind === 'power' && sockets.includes('dc') ? 4.6 : THICK[kind]);
 
 /** Port lights. */
 export const LAMP: Record<Theme, { good: string; slow: string; bad: string }> = {

@@ -1,6 +1,6 @@
 // Connecting two ports by picking or dragging between them. The colour stays put, so forty leads can go in quickly.
 import { useState } from 'react';
-import { usualCable, usualColour, whyNotConnect, whyTaken } from '../../../shared/joins.ts';
+import { handLead, whyNotConnect, whyTaken } from '../../../shared/joins.ts';
 import { describeEnd, lookup, portInfo } from '../../../shared/lookup.ts';
 import { makeCable, portEnd } from '../../../shared/make.ts';
 import type { Site } from '../../../shared/schema.ts';
@@ -37,16 +37,16 @@ export function useJoin(onJoined: (cableId: string) => void) {
   const store = useSiteStore();
   const [from, setFrom] = useState<End | null>(null);
   const [pulled, setPulled] = useState<Events3D['connect'] | null>(null);
-  const [color, setColor] = useState('#2563c9');
+  /** null leaves the colour open. */
+  const [color, setColor] = useState<string | null>(null);
 
   const join = async (a: End, b: End) => {
     const { site, change } = store.getState();
     const no = whyNotConnect(site, a, b);
     if (no) { refuse(no); return; }
     const [ka, kb] = [a, b].map((e) => portInfo(site, e.deviceId, e.portId)!.kind);
-    const kind = usualCable(ka, kb);
     const [ea, eb] = [portEnd(a.deviceId, a.portId, a.side), portEnd(b.deviceId, b.portId, b.side)];
-    const cable = makeCable({ a: ea, b: eb, kind, color: usualColour(kind) ?? color, status: 'confirmed' });
+    const cable = makeCable({ a: ea, b: eb, ...handLead(ka, kb, color), status: 'confirmed' });
     if (await change([{ op: 'cable.add', cable }], `${describeEnd(site, ea)} now goes to ${describeEnd(site, eb)}`)) { setFrom(null); onJoined(cable.id); }
   };
   /** The first pick starts a cable, the second finishes it. Picking the same port again lets go. */

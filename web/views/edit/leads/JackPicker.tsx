@@ -6,6 +6,7 @@ import { portEnd } from '../../../../shared/make.ts';
 import type { CableEnd, Device, Site, SiteLive } from '../../../../shared/schema.ts';
 import { DeviceFace } from '../../../draw/Face.tsx';
 import { boxesOf } from '../../../draw/flat.ts';
+import { plugOf } from '../../../draw/lead.ts';
 import { Button, DeviceIcon, Tape } from '../../../ui/index.ts';
 import { aboutJack, hasPoe } from './about-jack.ts';
 import { isOpen, jacksOf, nextJack, roomWords, sortOut, type Jack } from './ends.ts';
@@ -38,10 +39,9 @@ export function JackPicker({ site, live, device: d, side, onSide, other, mine, a
   const sayPoe = useMemo(() => new Set(jacks.filter((j) => j.kind === 'rj45').map((j) => hasPoe(site, d, j))).size > 1, [jacks, site, d]);
   const room = useMemo(() => sortOut(site, live, d, jacks), [site, live, d, jacks]);
   const about = useCallback((j: Jack) => aboutJack(site, live, d, side, j, { sayPoe, shared: room.shared.includes(j) }), [site, live, d, side, sayPoe, room]);
-  const drawn = useCallback((id: string) => {
-    const cable = byId.get(id)?.cable;
-    return { plug: cable?.color ?? null, light: panel ? null : portLight(site, live, d.id, id).light, state: id === near ? 'followed' as const : id === asked ? 'selected' as const : null };
-  }, [byId, site, live, d.id, panel, asked, near]);
+  const drawn = useCallback((id: string) => ({
+    plug: plugOf(byId.get(id)?.cable), light: panel ? null : portLight(site, live, d.id, id).light, state: id === near ? 'followed' as const : id === asked ? 'selected' as const : null,
+  }), [byId, site, live, d.id, panel, asked, near]);
   const choose = useCallback((id: string) => { const j = byId.get(id); if (j && isOpen(j)) onChoose(portEnd(d.id, id, side)); else setOver(id); }, [byId, d.id, side, onChoose]);
 
   const faces = (panel ? [side === 'front' ? 'front' as const : 'rear' as const] : (['front', 'rear'] as const).filter((f) => boxesOf(t, f).some((b) => !byId.get(b.id)?.misfit)));

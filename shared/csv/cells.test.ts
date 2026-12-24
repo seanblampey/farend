@@ -12,4 +12,10 @@ describe('what people write in a cell', () => {
     });
     expect([speed('10', 'Speed (Mbps)'), speed('10', 'Speed (Gb/s)')]).toEqual([10, 10_000]);
   });
+  it('reads a colour when there is one, and keeps the words when there are two', () => {
+    const colour = (cell: string): [string | null, string] => { const { color, notes } = load(empty, `Device,Port,Far end,Colour\nSW1,1,Laptop,${cell}`).site.cables[0]; return [color, notes]; };
+    expect(['Blue', 'light blue', 'DARK GREY', 'grey (gray)', 'Blue boot, blue jacket', '2563C9'].map(colour)).toEqual([['#2563c9', ''], ['#2563c9', ''], ['#8c9594', ''], ['#8c9594', ''], ['#2563c9', ''], ['#2563c9', '']]);
+    // Which of the two it is, only a person can say.
+    expect(['Grey/Blue', 'white with orange stripe', 'mauve'].map(colour)).toEqual([[null, 'Colour: Grey/Blue.'], [null, 'Colour: white with orange stripe.'], [null, 'Colour: mauve.']]);
+  });
 });

@@ -106,7 +106,7 @@ describe('what a spreadsheet leaves behind', () => {
   it('fills in the marks for “the same as above”', () => {
     const { site: done, plan } = load(site, lines('Switch,Port,Device,Room,Type', 'Core switch,25,Laptop 1,Office,Cat 6A', '"""",26,Laptop 2,"""",ditto', '〃,27,Laptop 3,as above,'));
     expect(plan.problems).toEqual([]);
-    expect(done.cables.slice(-3).map((c) => c.kind)).toEqual(['cat6a', 'cat6a', 'cat6']);
+    expect(done.cables.slice(-3).map((c) => c.kind)).toEqual(['cat6a', 'cat6a', 'unknown']);
     expect(wired(done).filter((w) => w.includes('Laptop'))).toEqual(['Core switch port 25 to Laptop 1', 'Core switch port 26 to Laptop 2', 'Core switch port 27 to Laptop 3']);
     expect(['Laptop 1', 'Laptop 2', 'Laptop 3'].map((n) => named(done, n).place)).toEqual(Array(3).fill({ type: 'room', roomId: 'room-office', spot: '' }));
   });

@@ -1,6 +1,6 @@
 // The facts about a lead: its label, type, length and colour. Shared by the window that connects one and the one that edits it.
 import type { ReactNode } from 'react';
-import { usualColour } from '../../../../shared/joins.ts';
+import { usualColour, type KnownKind } from '../../../../shared/joins.ts';
 import type { CableKind } from '../../../../shared/schema.ts';
 import { CABLE_KINDS, JACKETS, aLead, jacketName } from '../../../../shared/words.ts';
 import { Field, Select, TextInput } from '../../../ui/index.ts';
@@ -12,9 +12,10 @@ type Props = {
   kind: CableKind;
   onKind: (k: CableKind) => void;
   /** What most people would use between these two ends. */
-  usual: CableKind;
-  color: string;
-  onColor: (hex: string) => void;
+  usual: KnownKind;
+  /** null when nobody has said. */
+  color: string | null;
+  onColor: (hex: string | null) => void;
   label: string;
   onLabel: (text: string) => void;
   /** The next label in this site's pattern, or ''. */
@@ -26,16 +27,23 @@ type Props = {
   children?: ReactNode;
 };
 
+const KNOWN = (Object.keys(CABLE_KINDS) as CableKind[]).filter((k) => k !== 'unknown');
+
 export function LeadFields({ kind, onKind, usual, color, onColor, label, onLabel, suggest, length, onLength, lengthError, children }: Props) {
   const normal = usualColour(kind);
+  // Worth a word when the type makes no sense, or when nobody has said and the sockets give a good idea of it.
+  const advise = !suits(kind, usual) || (kind === 'unknown' && usual !== 'other');
   return (
     <div className={s.fields}>
       <div className={s.label}>
         <Field label="Label"><TextInput className="num" maxLength={60} value={label} onChange={(e) => onLabel(e.target.value)} placeholder="Nothing printed on it" data-arrive /></Field>
         {suggest && suggest !== label.trim() && <Suggest offer="Use the next one here," words={suggest} onUse={onLabel} />}
       </div>
-      <Field label="Type" hint={suits(kind, usual) ? undefined : `Most people would use ${aLead(usual)} between these two.`}>
-        <Select value={kind} onChange={(e) => onKind(e.target.value as CableKind)}>{(Object.keys(CABLE_KINDS) as CableKind[]).map((k) => <option key={k} value={k}>{CABLE_KINDS[k]}</option>)}</Select>
+      <Field label="Type" hint={advise ? `Most people would use ${aLead(usual)} here.` : undefined}>
+        <Select value={kind} onChange={(e) => onKind(e.target.value as CableKind)}>
+          <option value="unknown">{CABLE_KINDS.unknown}</option>
+          {KNOWN.map((k) => <option key={k} value={k}>{CABLE_KINDS[k]}</option>)}
+        </Select>
       </Field>
       <Field label="Length in metres" error={lengthError}><TextInput className="num" inputMode="decimal" value={length} onChange={(e) => onLength(e.target.value)} placeholder="Not measured" /></Field>
       <JacketPicker value={color} onChange={onColor} hint={normal && normal !== color ? `This type is usually ${jacketName(normal).toLowerCase()}.` : ''} />
@@ -44,11 +52,12 @@ export function LeadFields({ kind, onKind, usual, color, onColor, label, onLabel
   );
 }
 
-/** Every colour leads come in, each shown as a piece of one. */
-function JacketPicker({ value, onChange, hint }: { value: string; onChange: (hex: string) => void; hint: string }) {
-  const own = value.toLowerCase();
+/** Every colour leads come in, each shown as a piece of one. Leaving it open comes first, because that is how a new lead starts. */
+function JacketPicker({ value, onChange, hint }: { value: string | null; onChange: (hex: string | null) => void; hint: string }) {
+  const own = value && value.toLowerCase();
+  const all: { name: string; hex: string | null }[] = [{ name: jacketName(null), hex: null }, ...JACKETS];
   // A colour from an import may not be one that leads are sold in, so it stays on offer as it is.
-  const all: { name: string; hex: string }[] = JACKETS.some((j) => j.hex === own) ? [...JACKETS] : [...JACKETS, { name: jacketName(own), hex: own }];
+  if (own && !JACKETS.some((j) => j.hex === own)) all.push({ name: jacketName(own), hex: own });
   return (
     <fieldset className={s.jackets}>
       <legend>Colour</legend>
@@ -56,7 +65,7 @@ function JacketPicker({ value, onChange, hint }: { value: string; onChange: (hex
         {all.map((j) => (
           <label key={j.hex}>
             <input type="radio" name="jacket" checked={j.hex === own} onChange={() => onChange(j.hex)} />
-            <span className={s.piece} style={{ background: j.hex }} /><span>{j.name}</span>
+            <span className={s.piece} data-unsaid={j.hex === null || undefined} style={{ background: j.hex ?? undefined }} /><span>{j.name}</span>
           </label>
         ))}
       </div>

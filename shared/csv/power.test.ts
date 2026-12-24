@@ -39,7 +39,7 @@ describe('what a power supply is called', () => {
       const { site: s, plan } = load(empty, lines(`${HEADS},Label`, `Strip X PDU,1,${who},${one},W1`, `Strip X PDU,2,${who},${two},W2`, `Core switch,5,${who},LAN 1,`));
       expect(plan.problems, who).toEqual([]);
       expect(inlets(s, who), who).toEqual([1, 2]);
-      expect(s.cables.map((c) => c.kind), who).toEqual(['power', 'power', 'cat6']);
+      expect(s.cables.map((c) => c.kind), who).toEqual(['power', 'power', 'unknown']);
     }
   });
   it.each(PAIRS)('takes “%s” and “%s” for the two on a server that is on record', (one, two) => {
@@ -165,7 +165,7 @@ describe('a list of what is plugged into each power strip', () => {
     for (const name of ['Network', 'Mgmt', 'Eth0', 'LAN 1']) {
       const { site: s, plan } = load(empty, lines('PDU,Outlet,Device,Port', 'PDU-A,1,SRV01,PSU 1', `PDU-A,${name},SW1,5`));
       expect(plan.problems, name).toEqual([]);
-      expect(s.cables.map((c) => c.kind), name).toEqual(['power', 'cat6']);
+      expect(s.cables.map((c) => c.kind), name).toEqual(['power', 'unknown']);
       expect(named(s, 'PDU-A').kind, name).toBe('pdu');
     }
   });

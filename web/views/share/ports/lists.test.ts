@@ -20,6 +20,11 @@ describe('a port list', () => {
     expect(list('core').rows.find((r) => r.key === 'lan-17')?.front).toMatchObject({ label: 'A-17', cable: 'Cat 6, 0.5 m', far: 'Taproom access point', through: 'Patch panel A 17' });
     expect(list('core').rows.find((r) => r.key === 'lan-4')?.front).toBeNull();
   });
+  test('says nothing about a type or a length that nobody has written down', () => {
+    const cable = (p: object) => list('core', { ...site, cables: site.cables.map((c) => (c.id === 'lead-core-17' ? { ...c, ...p } : c)) }).rows.find((r) => r.key === 'lan-17')?.front;
+    expect(cable({ kind: 'unknown' })?.cable).toBe('0.5 m');
+    expect(cable({ kind: 'unknown', color: null, meters: null })).toMatchObject({ cable: '', color: null, label: 'A-17', far: 'Taproom access point' });
+  });
   test('of a panel has both sides, and owns up to what nobody has written down', () => {
     const b = list('panel-b');
     expect(b.panel).toBe(true);

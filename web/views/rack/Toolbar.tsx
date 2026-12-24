@@ -82,17 +82,21 @@ export const EditBar = ({ words, bad }: { words: string; bad: boolean }) => (
   </DoingBar>
 );
 
+/** The colours a lead can go in as. The first leaves it open, which is how it starts, so no colour is ever written down that nobody picked. */
+const PIECES: { name: string; hex: string | null }[] = [{ name: jacketName(null), hex: null }, ...JACKETS];
+const Piece = ({ hex }: { hex: string | null }) => <span className={s.jacket} data-unsaid={hex === null || undefined} style={{ background: hex ?? undefined }} />;
+
 export function ConnectBar({ from, pulled, color, setColor, angle, onAngle }: ReturnType<typeof useJoin> & Standing) {
   const site = useSite((x) => x.site);
   const narrow = useNarrow();
   return (
     <DoingBar doing="connect" label="Connecting ports" {...joinWords(site, from, pulled)} least={narrow ? 1 : 0}>
       {(less) => <>{less >= 1
-        ? <Menu label="Colour of the lead" button={<IconButton icon={<span className={s.jacket} style={{ background: color }} />} label={`Colour of the lead: ${jacketName(color)}`} />}>
-          {JACKETS.map((j) => <MenuItem key={j.hex} icon={<span className={s.jacket} style={{ background: j.hex }} />} checked={j.hex === color} onSelect={() => setColor(j.hex)}>{j.name}</MenuItem>)}
+        ? <Menu label="Colour of the lead" button={<IconButton icon={<Piece hex={color} />} label={`Colour of the lead: ${jacketName(color)}`} />}>
+          {PIECES.map((j) => <MenuItem key={j.hex} icon={<Piece hex={j.hex} />} checked={j.hex === color} onSelect={() => setColor(j.hex)}>{j.name}</MenuItem>)}
         </Menu>
         : <div role="radiogroup" aria-label="Colour of the lead" className={s.colours}>
-          {JACKETS.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => setColor(j.hex)} aria-label={j.name} /><span className={s.jacket} style={{ background: j.hex }} /></label>)}
+          {PIECES.map((j) => <label key={j.hex} title={j.name}><input type="radio" name="lead-colour" checked={j.hex === color} onChange={() => setColor(j.hex)} aria-label={j.name} /><Piece hex={j.hex} /></label>)}
         </div>}
       <Stand angle={angle} onAngle={onAngle} options={FRONT_BACK} /></>}
     </DoingBar>

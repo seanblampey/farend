@@ -1,6 +1,7 @@
 // The ports on a device as a list: the way in for the keyboard, screen readers and small screens.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { count } from '../../../../shared/words.ts';
+import { plugOf } from '../../../draw/lead.ts';
 import { Socket } from '../../../draw/Socket.tsx';
 import { Tape } from '../../../ui/index.ts';
 import { easyOnes, isOpen, type Jack, type Room } from './ends.ts';
@@ -53,7 +54,7 @@ export function JackList({ jacks, room, about, start, onChoose, onNear }: Props)
     return (
       <li key={j.id} data-wide={isLong(j) || undefined}>
         <button type="button" className={s.jack} data-jack={j.id} data-taken={!open || undefined} tabIndex={at === j.id ? 0 : -1} data-arrive={at === j.id || undefined} aria-disabled={!open || undefined} onFocus={() => setAt(j.id)} onClick={() => onChoose(j.id)}>
-          <Socket kind={j.kind} plug={j.cable?.color} /><Tape>{j.name}</Tape><span className={s.jackWords}>{brief}</span>
+          <Socket kind={j.kind} plug={plugOf(j.cable)} /><Tape>{j.name}</Tape><span className={s.jackWords}>{brief}</span>
         </button>
       </li>
     );

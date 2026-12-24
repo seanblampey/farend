@@ -24,8 +24,12 @@ export function RecordStatus({ status }: { status: Status }) {
   return <span className={s.state} data-tone={status === 'confirmed' ? 'plain' : status === 'flagged' ? 'bad' : 'slow'}><Icon size={14} aria-hidden="true" />{STATUS_WORDS[status]}</span>;
 }
 
-export const Swatch = ({ color, named = false }: { color: string; named?: boolean }) => (
-  <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span className={s.swatch} style={{ background: color }} aria-hidden="true" />{named && jacketName(color)}</span>
+/** A piece of a cable's jacket. Only an outline when nobody has said what colour it is, so nobody goes looking for that colour. */
+export const Swatch = ({ color, named = false }: { color: string | null; named?: boolean }) => (
+  <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+    <span className={s.swatch} data-unsaid={color === null || undefined} style={{ background: color ?? undefined }} aria-hidden="true" />
+    {named && (color === null ? <span className="quiet">{jacketName(color)}</span> : jacketName(color))}
+  </span>
 );
 
 export const Key = ({ children }: { children: ReactNode }) => <kbd className={s.key}>{children}</kbd>;

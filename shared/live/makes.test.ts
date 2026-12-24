@@ -91,7 +91,7 @@ describe('two sockets that share one port', () => {
     const { site, now } = bench([]);
     const [s, ...more] = suggestions(site, now);
     expect([s.kind, s.title, more.length]).toEqual(['new-cable', 'Backups is plugged into Bar switch port 9', 0]);
-    expect(s.ops[0]).toMatchObject({ op: 'cable.add', cable: { kind: 'cat6', a: { deviceId: 'sw', portId: jack } } });
+    expect(s.ops[0]).toMatchObject({ op: 'cable.add', cable: { kind: 'unknown', color: null, a: { deviceId: 'sw', portId: jack } } });
   });
   it('raises nothing new about a whole site of switches like that', () => {
     const [site, now] = [demoSite(), demoLive(AT)];

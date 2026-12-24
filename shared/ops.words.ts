@@ -95,7 +95,7 @@ const TOLD = {
   }),
   'port.update': words<Patch<'port.update'>>({ vlan: ['VLAN', inFull], note: ['note', untold] }),
   'cable.update': words<Patch<'cable.update'>>({
-    kind: ['type', (k) => (k.startsWith('cat') ? CABLE_KINDS[k] : midSentence(CABLE_KINDS[k]))], color: ['colour', (x) => (isUsualJacket(x) ? midSentence(jacketName(x)) : null)],
+    kind: ['type', (k) => (k === 'unknown' ? '' : k.startsWith('cat') ? CABLE_KINDS[k] : midSentence(CABLE_KINDS[k]))], color: ['colour', (x) => (x === null ? '' : isUsualJacket(x) ? midSentence(jacketName(x)) : null)],
     meters: ['length', (m) => (m === null ? '' : `${m} m`)], speed: ['speed', speedText], watts: ['power', wattsText], notes: ['notes', untold],
   }),
 };

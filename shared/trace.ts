@@ -240,12 +240,15 @@ const endAt = (k: Link, deviceId: string) => (k.a.deviceId === deviceId ? k.a : 
 const farFrom = (k: Link, deviceId: string): string => (k.a.deviceId === deviceId ? k.b : k.a).deviceId;
 const passesOn = (site: Site, deviceId: string): boolean => { const d = lookup(site).device.get(deviceId); return !!d && DEVICE_KINDS[d.kind].forwards; };
 
-/** Everything the internet still gets to with this cable out, or with this device gone and everything that was plugged into it. */
-function reached(site: Site, m: NetworkMap, without: { deviceId?: string; cableId?: string }): Set<string> {
-  const isWhole = (run: Link | Line): boolean => !run.cables.some((id) => id === without.cableId) && !run.panels.some((id) => id === without.deviceId);
-  const all = new Set([...m.lines].filter(([id, lines]) => id !== without.deviceId && lines.some(isWhole)).map(([id]) => id));
+/** What is missing: devices, with everything that was plugged into them, or one cable. */
+type Without = { gone?: ReadonlySet<string>; cableId?: string };
+
+/** Everything the internet still gets to without them. */
+function reached(site: Site, m: NetworkMap, { gone = new Set(), cableId }: Without): Set<string> {
+  const isWhole = (run: Link | Line): boolean => !run.cables.some((id) => id === cableId) && !run.panels.some((id) => gone.has(id));
+  const all = new Set([...m.lines].filter(([id, lines]) => !gone.has(id) && lines.some(isWhole)).map(([id]) => id));
   // Whatever is found is added at the end, so this goes on until there is nothing further out.
-  for (const id of all) if (passesOn(site, id)) for (const k of m.linksOf.get(id) ?? []) if (farFrom(k, id) !== without.deviceId && isWhole(k)) all.add(farFrom(k, id));
+  for (const id of all) if (passesOn(site, id)) for (const k of m.linksOf.get(id) ?? []) if (!gone.has(farFrom(k, id)) && isWhole(k)) all.add(farFrom(k, id));
   return all;
 }
 
@@ -262,7 +265,7 @@ function mainWays(site: Site, m: NetworkMap): Map<string, { up: Up | null; depth
     if (!holdsOutFor.has(id)) {
       const made = (m.linksOf.get(id) ?? []).filter((k) => isForInternet(portInfo(site, id, endAt(k, id).portId)) && passesOn(site, farFrom(k, id)));
       if (!made.some((k) => turnOf(id, k) < turnOf(id, up?.link))) return false;
-      const others = reached(site, m, { deviceId: id });
+      const others = reached(site, m, { gone: new Set([id]) });
       holdsOutFor.set(id, made.filter((k) => others.has(farFrom(k, id))).sort((x, y) => turnOf(id, x) - turnOf(id, y)));
     }
     const best = holdsOutFor.get(id)?.[0];
@@ -343,13 +346,14 @@ export function pathToInternet(site: Site, deviceId: string): InternetPath {
 }
 
 /** Every device that would lose the internet if this one stopped working. For a patch panel, that is when it comes out and takes every cable through it along. */
-export const dependsOn = (site: Site, deviceId: string): string[] => cutOff(site, { deviceId });
+export const dependsOn = (site: Site, deviceId: string): string[] => cutOff(site, { gone: new Set([deviceId]) });
 
 /** Every device that would lose the internet if this cable came out. Nothing, when there is another way round. */
 export const dependsOnCable = (site: Site, cableId: string): string[] => cutOff(site, { cableId });
 
-function cutOff(site: Site, without: { deviceId?: string; cableId?: string }): string[] {
+/** Every other device that has a way to the internet with them, and none without. */
+export function cutOff(site: Site, without: Without): string[] {
   const m = networkMap(site);
   const left = reached(site, m, without);
-  return [...m.parent.keys()].filter((id) => id !== without.deviceId && !left.has(id));
+  return [...m.parent.keys()].filter((id) => !without.gone?.has(id) && !left.has(id));
 }

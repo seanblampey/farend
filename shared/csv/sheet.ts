@@ -2,7 +2,7 @@
 import { readIp, readMac } from './addresses.ts';
 import { hasBothEnds, hasNames, put, type About, type Column, type Columns } from './columns.ts';
 import { readDeviceHeadings } from './device-headings.ts';
-import { readCableHeadings } from './headings.ts';
+import { isGiver, readCableHeadings } from './headings.ts';
 import { isTotal } from './marks.ts';
 import { oursOf, wroteThis } from './ours.ts';
 import { remembering, unguard } from './rules.ts';
@@ -85,9 +85,12 @@ function plainColumns(width: number, valuesOf: (i: number) => string[]): Columns
 }
 
 /** Cables when both ends of one can be found, unless the rest is what only a list of devices would have. */
-function aboutWhat(cables: Columns, devices: Columns): About {
+function aboutWhat(cables: Columns, devices: Columns, heads: string[]): About {
   const isInventory = hasNames(devices) && (['maker', 'model', 'serial', 'asset', 'firmware'] as const).some((fact) => devices.has(`device.${fact}`));
-  if (hasBothEnds(cables)) return isInventory && !(cables.has('to.device') && (cables.has('from.port') || cables.has('to.port'))) ? 'devices' : 'cables';
+  const hasPort = cables.has('from.port') || cables.has('to.port');
+  // What feeds each device is often only one more thing to know about it.
+  if (isGiver(heads[cables.get('to.device')?.[0] ?? -1] ?? '') && hasNames(devices) && (isInventory || devices.has('device.u') || (!hasPort && devices.size > 1))) return 'devices';
+  if (hasBothEnds(cables)) return isInventory && !(cables.has('to.device') && hasPort) ? 'devices' : 'cables';
   return hasNames(devices) && (devices.size > 1 || !cables.has('from.port')) ? 'devices' : 'cables';
 }
 
@@ -120,7 +123,7 @@ export function openSheet(input: string | Grid, options: SheetOptions = {}): Ope
   const chosen: Columns | null = options.columns ? new Map() : null;
   options.columns?.forEach((column, i) => { if (column) put(chosen as Columns, column, i); });
   const [cables, devices] = hasHeadings ? [readCableHeadings(heads), readDeviceHeadings(heads, valuesOf)] : [new Map() as Columns, plainColumns(width, valuesOf)];
-  const about = options.about ?? (chosen?.size ? ([...chosen.keys()][0].startsWith('device.') ? 'devices' : 'cables') : aboutWhat(cables, devices));
+  const about = options.about ?? (chosen?.size ? ([...chosen.keys()][0].startsWith('device.') ? 'devices' : 'cables') : aboutWhat(cables, devices, heads));
   return { about, top: hasHeadings ? top.row.n : 0, heads, columns: chosen ?? (about === 'cables' ? cables : devices), under, ours: !!ours, isOurs, examples, grid };
 }
 

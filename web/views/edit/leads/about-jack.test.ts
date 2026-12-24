@@ -21,7 +21,7 @@ const about = (id: string, port: string, o: { side?: Side; other?: CableEnd; min
 describe('what is said about a jack', () => {
   it('names the lead in it and where that goes', () => expect(about('core', 'lan-17')).toEqual({ is: 'Taken', full: 'Yellow lead A-17, going to Patch panel A port 17', brief: 'A-17, to Patch panel A port 17' }));
   it('says no more than the name of something with one port', () => expect(about('panel-a', 'p-17', { side: 'back' }).brief).toBe('A-17, to Taproom access point'));
-  it('says why a plug won’t fit', () => expect(about('pdu', 'out-3', { other: portEnd('core', 'lan-19') })).toMatchObject({ is: 'Can’t be used', full: expect.stringMatching(/power/) }));
+  it('says why a plug won’t fit', () => expect(about('pdu', 'out-8', { other: portEnd('core', 'lan-19') })).toMatchObject({ is: 'Can’t be used', full: expect.stringMatching(/power/) }));
   it('knows the other end of the same cable', () => expect(about('core', 'lan-19', { other: portEnd('core', 'lan-19') }).full).toMatch(/other end of this cable/));
   it('says what a panel jack leads to', () => {
     expect(about('panel-b', 'p-11', { side: 'back' }).full).toBe('Patched to Office switch port 11');

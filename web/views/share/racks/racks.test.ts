@@ -89,15 +89,20 @@ describe('the lists', () => {
     }
   });
   test('never call something free that is plainly in use: the gear is running, so its power comes from somewhere', () => {
-    const list = (id: string) => main.find((x) => x.id === id);
+    const list = (id: string, from = main) => from.find((x) => x.id === id);
     expect(list('core')?.free).toMatch(/SFP\+ 4$/);
-    expect(list('ups')).toMatchObject({ free: '2 to 6', unsaid: '' }); // one outlet is in the record, so the rest are likely right too
-    expect(list('pdu')).toMatchObject({ free: '', unsaid: '1 to 8' }); // not one of them is
-    expect(gearLists(site, 'rack-pack').find((x) => x.id === 'pack-ups')).toMatchObject({ rows: [], free: 'Network', unsaid: '1 to 6' });
+    expect(list('ups')).toMatchObject({ free: '3 to 6', unsaid: '' });
+    expect(list('pdu')).toMatchObject({ free: '8', unsaid: '' });
+    // The sample when one power lead was written down and the others weren't.
+    const early = { ...site, cables: site.cables.filter((c) => c.kind !== 'power' || c.id === 'power-1') };
+    expect(list('ups', gearLists(early, 'rack-main'))).toMatchObject({ free: '2 to 6', unsaid: '' }); // one outlet is in the record, so the rest are likely right too
+    expect(list('pdu', gearLists(early, 'rack-main'))).toMatchObject({ free: '', unsaid: '1 to 8' }); // not one of them is
+    expect(list('pack-ups', gearLists(early, 'rack-pack'))).toMatchObject({ rows: [], free: 'Network', unsaid: '1 to 6' });
   });
   test('say which outlet something is fed from', () => {
     expect(row('pdu', 'in-1')).toMatchObject({ port: 'In', far: 'Battery backup outlet 1' });
     expect(row('ups', 'out-1')).toMatchObject({ port: '1', far: 'Power strip' });
+    expect(row('server', 'psu-2')).toMatchObject({ port: 'Power 2', far: 'Wall socket 2, behind the rack' });
   });
   test('put power last', () => {
     const ups = l.device.get('ups')!;

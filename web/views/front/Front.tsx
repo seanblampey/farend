@@ -54,7 +54,7 @@ export function Front({ door = 'none' }: { door?: Door }) {
         <section className={s.part}>
           <i data-cable="" className={s.right} style={{ bottom: 0 }} />
           <h2>Know what stops before you unplug it</h2>
-          <p className={s.lead}>Farend knows the way from every device back to the internet. Pick something in the rack and see which rooms go dark without it.</p>
+          <p className={s.lead}>Farend knows the way from every device back to the internet, and where it gets its power. Pick something in the rack and see which rooms go dark without it.</p>
           <WhatStops site={site} />
         </section>
 

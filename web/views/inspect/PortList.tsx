@@ -69,7 +69,7 @@ export function PortList({ d, power = false }: { d: Device; /** List the power o
       {left > 0 && used.length > 0 && (
         <div className={s.free}>
           <span className="quiet">{free}</span>
-          <Button size="small" look="plain" onClick={() => setAll((x) => !x)}>{all ? 'Hide them' : 'Show them'}</Button>
+          <Button size="small" look="plain" onClick={() => setAll((x) => !x)}>{all ? 'Hide' : 'Show'} {left === 1 ? 'it' : 'them'}</Button>
         </div>
       )}
     </>

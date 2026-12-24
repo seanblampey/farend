@@ -21,7 +21,7 @@
 .choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
 .choice:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .choice:has(input:checked) { background: var(--solid); color: var(--on-solid); border-color: transparent; border-radius: var(--r-control); }
-.choice:has(input:checked) + .choice { border-color: transparent; }
+.choice:has(input:checked) + .choice { border-top-color: transparent; }
 .choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .howMany { margin-left: auto; font-size: var(--t-small); font-weight: 520; opacity: 0.78; white-space: nowrap; }
 .rooms { columns: 3 180px; column-gap: var(--s6); }

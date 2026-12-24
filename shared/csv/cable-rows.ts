@@ -1,8 +1,10 @@
 // The rows of a cable sheet: merged cells filled in, ports taken out of names, and both sides of a patch panel told apart.
 import { readIp, readMac } from './addresses.ts';
 import type { CableColumn, EndOf } from './columns.ts';
+import { readCableKind } from './cells.ts';
+import { isGiver, isSupplyHeading } from './headings.ts';
 import { isEmptyPort, isNothing, isUnsure } from './marks.ts';
-import { isSeveral } from './ports.ts';
+import { isNetworkCard, isSeveral } from './ports.ts';
 import { key, PANEL_SIDE, unguard } from './rules.ts';
 import type { Opened } from './sheet.ts';
 import { tidy } from './table.ts';
@@ -16,6 +18,8 @@ export type Row = {
   empty: boolean;
   /** Just as Farend wrote it, so every word in it is meant. */
   ours: boolean;
+  /** Whether it is about a power lead, going by its type or else by the headings over its two ends. null when nothing says so. */
+  power: boolean | null;
 };
 
 const NUMBERED = /^(building|floor|level|room|area|desk|outlet|point|rack|cabinet|(wall|data) \w+)$/i;
@@ -95,13 +99,22 @@ export function cableRows(sheet: Opened, isKnown: (name: string) => boolean): Ro
     return { n, ours: false, values, nothingAt };
   };
 
-  return sheet.under.flatMap((line) => sidesOf(read(line), heading));
+  const isPowerList = (['from', 'to'] as const).some((end) => isGiver(heading(`${end}.device`)) || isSupplyHeading(heading(`${end}.port`)));
+  const kinds = new Map<string, boolean | null>();
+  const isPower = ({ values }: Read): boolean | null => {
+    const kind = values.get('kind') ?? '';
+    // A power strip that is on the network has a cable of another sort among its leads.
+    if (!kind) return isPowerList ? !(['from', 'to'] as const).some((end) => isNetworkCard(values.get(`${end}.port`) ?? '')) : null;
+    if (!kinds.has(kind)) { const said = readCableKind(kind); kinds.set(kind, said && said === 'power'); }
+    return kinds.get(kind) ?? null;
+  };
+  return sheet.under.flatMap((line) => { const r = read(line); return sidesOf(r, heading, isPower(r)); });
 }
 
 /** A patch schedule says in one row what is on both sides of a panel. That is two cables: the lead in front and the wiring behind. */
-function sidesOf({ n, ours, values, nothingAt }: Read, heading: Row['heading']): Row[] {
+function sidesOf({ n, ours, values, nothingAt }: Read, heading: Row['heading'], power: Row['power']): Row[] {
   const cell = (column: CableColumn): string => values.get(column) ?? '';
-  const row = { n, ours, heading, cell, empty: nothingAt.has('from') || nothingAt.has('to') };
+  const row = { n, ours, power, heading, cell, empty: nothingAt.has('from') || nothingAt.has('to') };
   if (!cell('via.device')) return [row];
   const [lead, run] = [!!cell('from.device'), !!(cell('to.device') || cell('to.place'))];
   /** The row with the panel standing in for one of its ends. */
@@ -109,7 +122,7 @@ function sidesOf({ n, ours, values, nothingAt }: Read, heading: Row['heading']):
     const at = (column: CableColumn): CableColumn => column.replace(`${end}.`, 'via.') as CableColumn;
     const other = end === 'from' ? 'to' : 'from';
     return {
-      n, ours, empty: nothingAt.has(other), heading: (column) => heading(at(column)),
+      n, ours, power, empty: nothingAt.has(other), heading: (column) => heading(at(column)),
       cell: (column) => {
         const s = column.includes('.') || keeps(column) ? cell(at(column)) : '';
         return s && at(column) === 'via.port' && !PANEL_SIDE.test(s) ? `${s} ${side}` : s;

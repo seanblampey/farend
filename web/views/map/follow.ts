@@ -2,7 +2,8 @@
 import type { Target } from '../../../shared/live.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import type { Site } from '../../../shared/schema.ts';
-import { dependsOn, dependsOnCable, networkMap } from '../../../shared/trace.ts';
+import { NO_LOSS, lossWithout, lossWords, type Loss } from '../../../shared/power.ts';
+import { networkMap } from '../../../shared/trace.ts';
 import type { Hit } from './drawing/lines.ts';
 import { wayOut, type Lead, type Thing, type Wiring } from './plan/wiring.ts';
 
@@ -77,15 +78,17 @@ export type Stops = {
 export function whatStops(site: Site, w: Wiring, hit: Hit): Stops {
   const t = hit.type === 'thing' ? w.things.get(hit.id) : undefined;
   const cable = hit.type === 'lead' ? w.leads.get(hit.id)?.cables[0] : t?.cableId;
-  const lost = new Set((t?.device ? dependsOn(site, t.id) : cable ? dependsOnCable(site, cable) : []).filter((id) => w.things.has(id)));
+  const loss = t?.device ? lossWithout(site, { deviceId: t.id }) : cable ? lossWithout(site, { cableId: cable }) : NO_LOSS;
+  const lost = new Set([...loss.off, ...loss.cut].filter((id) => w.things.has(id)));
   const off = new Set(t ? [...lost, t.id] : lost);
   const leads = new Set([...w.leads.values()].filter((k) => k.id === hit.id || off.has(k.from.thing) || off.has(k.to.thing)).map((k) => k.id));
-  return { hit, things: lost, leads, words: sentence(site, w, t, lost.size) };
+  return { hit, things: lost, leads, words: sentence(site, w, t, loss) };
 }
 
-function sentence(site: Site, w: Wiring, t: Thing | undefined, n: number): string {
+function sentence(site: Site, w: Wiring, t: Thing | undefined, loss: Loss): string {
   const who = !t ? 'this cable comes out' : t.device ? `${t.name} stops` : t.kind === 'internet' ? `the internet stops coming in on ${t.name}` : `the cable to ${t.name} comes out`;
-  if (n) return `If ${who}, ${n === 1 ? `one ${t?.device ? 'other ' : ''}thing loses` : `${n} ${t?.device ? 'other ' : ''}things lose`} the internet.`;
+  const lost = lossWords(loss, t?.device ? 'other thing' : 'thing');
+  if (lost) return `If ${who}, ${lost}.`;
   if (t?.device && !networkMap(site).parent.has(t.id)) return `${t.name} has no way to the internet recorded, so nothing else loses it.`;
   const carries = !t || t.kind === 'internet' || t.kids.some((k) => w.leads.get(w.things.get(k)?.up?.lead ?? '')?.role === 'feed');
   return `If ${who}, nothing ${t?.device ? 'else ' : ''}loses the internet.${carries && t?.kind !== 'place' ? ' There is another way out.' : ''}`;

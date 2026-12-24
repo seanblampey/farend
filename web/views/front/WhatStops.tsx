@@ -1,26 +1,26 @@
 import { useMemo, useState } from 'react';
 import { canAnswer, lookup, templateOf } from '../../../shared/lookup.ts';
+import { lossWithout, lossWords } from '../../../shared/power.ts';
 import type { Site } from '../../../shared/schema.ts';
-import { dependsOn } from '../../../shared/trace.ts';
-import { count, listOf } from '../../../shared/words.ts';
+import { listOf } from '../../../shared/words.ts';
 import { DeviceIcon, PortLight } from '../../ui/index.ts';
 import s from './front.module.css';
 
-const CHOICES = ['nbn', 'firewall', 'core', 'office-switch', 'pack-switch', 'phone-front'];
+const CHOICES = ['nbn', 'firewall', 'core', 'office-switch', 'pack-switch', 'pdu', 'phone-front'];
 
 /** Choose something to unplug, and watch the lights go out room by room. */
 export function WhatStops({ site }: { site: Site }) {
   const [pick, setPick] = useState('pack-switch');
   const l = lookup(site);
-  const lost = useMemo(() => new Map(CHOICES.map((id) => [id, dependsOn(site, id)])), [site]);
-  const out = lost.get(pick) ?? [];
+  const lost = useMemo(() => new Map(CHOICES.map((id) => { const loss = lossWithout(site, { deviceId: id }); return [id, { loss, all: [...loss.off, ...loss.cut] }]; })), [site]);
+  const { loss, all: out = [] } = lost.get(pick) ?? {};
   const gone = new Set([pick, ...out]);
   const rooms = useMemo(() => site.rooms.map((room) => ({
     room, devices: site.devices.filter((d) => canAnswer(d, templateOf(site, d)) && (d.place.type === 'room' ? d.place.roomId : l.rack.get(d.place.rackId)?.roomId) === room.id),
   })).filter((x) => x.devices.length), [site, l]);
   const name = (id: string) => l.device.get(id)?.name ?? '';
-  const sentence = out.length
-    ? `Unplug the ${lower(name(pick))} and ${count(out.length, 'other thing', 'other things')} ${out.length === 1 ? 'loses' : 'lose'} the internet: ${listOf(out.map(name), 4)}.`
+  const sentence = loss && out.length
+    ? `Unplug the ${lower(name(pick))} and ${lossWords(loss, 'other thing')}: ${listOf(out.map(name), 4)}.`
     : `Unplug the ${lower(name(pick))} and nothing else stops, because the 4G backup modem takes over.`;
   return (
     <div className={s.stops}>
@@ -28,7 +28,7 @@ export function WhatStops({ site }: { site: Site }) {
         <legend className="only-read-aloud">Unplug one</legend>
         {CHOICES.map((id) => {
           const d = l.device.get(id);
-          const n = lost.get(id)?.length ?? 0;
+          const n = lost.get(id)?.all.length ?? 0;
           return d && (
             <label key={id} className={s.choice}>
               <input type="radio" name="unplug" checked={pick === id} onChange={() => setPick(id)} />

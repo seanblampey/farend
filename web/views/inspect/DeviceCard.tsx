@@ -1,8 +1,9 @@
 import { Cable, ExternalLink, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { deviceLive, portsInUse, spareOn, switchFor } from '../../../shared/live.ts';
-import { aboutDevice, canAnswer, endKey, isPanel, lookup, portName, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
-import { dependsOn, farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
+import { aboutDevice, canAnswer, endKey, isPanel, lookup, portsOf, templateOf, whereIs } from '../../../shared/lookup.ts';
+import { lossWithout } from '../../../shared/power.ts';
+import { farEnd, followFrom, pathToInternet } from '../../../shared/trace.ts';
 import { count, isPowerPort, takesPower } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { ago, useNow } from '../../app/time.ts';
@@ -13,11 +14,11 @@ import { openEditor } from '../edit/open.ts';
 import { hasPortList } from '../share/ports/which.ts';
 import { Card, Checked, Find, MoreMenu, useFrame } from './Card.tsx';
 import s from './inspect.module.css';
+import { Losses } from './Losses.tsx';
 import { Fold, Jump, Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
 import { PortList } from './PortList.tsx';
 import { PathView, RunView } from './RunView.tsx';
-import { StopsList } from './StopsList.tsx';
 import { WorthOn } from './Worth.tsx';
 
 export function DeviceCard({ id }: { id: string }) {
@@ -46,10 +47,9 @@ export function DeviceCard({ id }: { id: string }) {
   const firstFree = free[0] ?? ports.find((p) => !isPowerPort(p.kind) && !l.cableAt.has(endKey(id, p.id)));
   const side = socketSide(t);
   const path = pathToInternet(site, id);
-  const stops = dependsOn(site, id);
   // Nothing in a patch panel can stop: it only comes out, with every cable through it.
   const [ifGone, thing] = isPanel(d) ? ['Take it out and', 'thing'] : ['If this stops,', 'other thing'];
-  const fedBy = ports.filter((p) => takesPower(p.kind)).map((p) => farEnd(site, { deviceId: id, portId: p.id })).find((f) => f.title);
+  const fedBy = ports.filter((p) => takesPower(p.kind)).map((p) => farEnd(site, { deviceId: id, portId: p.id })).filter((f) => f.title);
   const read = switchFor(site, live, id)?.readAt;
   const isOldNews = state === 'up' && !!read && !!live.lastScan && Date.parse(read) < Date.parse(live.lastScan.finishedAt);
   const remove = () => change([{ op: 'device.remove', id }], `${d.name} removed`);
@@ -76,7 +76,7 @@ export function DeviceCard({ id }: { id: string }) {
           )}
           <Fact name="Address">{d.ip && <><Copy text={d.ip} what="address" />{d.link && <> <a href={d.link} target="_blank" rel="noreferrer" className={s.out}>Open its page<ExternalLink size={13} aria-hidden="true" /></a></>}</>}</Fact>
           <Fact name="Where">{d.place.type === 'rack' ? <Jump to={{ type: 'rack', id: d.place.rackId }}>{whereIs(site, d)}</Jump> : whereIs(site, d)}</Fact>
-          <Fact name="Power from">{fedBy?.deviceId ? <><Jump to={{ type: 'device', id: fedBy.deviceId }}>{fedBy.title}</Jump>{fedBy.portId && `, ${portName(site, fedBy.deviceId, fedBy.portId)}`}</> : fedBy?.title}</Fact>
+          <Fact name="Power from">{fedBy.length > 0 && fedBy.map((f, i) => <span key={i} className={s.supply}>{f.deviceId ? <Jump to={{ type: 'device', id: f.deviceId }}>{f.title}</Jump> : f.title}{f.detail && `, ${f.detail}`}</span>)}</Fact>
         </Facts>
         <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'device', id })}>Edit</Button>}</div>
       </Section>
@@ -99,7 +99,7 @@ export function DeviceCard({ id }: { id: string }) {
       {outlets.length > 0 && <Section title="Power outlets"><PortList d={d} power /></Section>}
 
       {path.stops.length > 1 && <Section title="Way to the internet" end={zoomTo && <LightsHint />}><PathView deviceId={id} /></Section>}
-      {stops.length > 0 && <Section title={`${ifGone} ${stops.length === 1 ? `one ${thing} loses` : `${count(stops.length, thing)} lose`} the internet`}><StopsList ids={stops} /></Section>}
+      <Losses start={ifGone} loss={lossWithout(site, { deviceId: id })} thing={thing} />
 
       <Photos on={{ type: 'device', deviceId: id }} />
       {d.notes && <Section title="Notes"><p className={s.notes}>{d.notes}</p></Section>}

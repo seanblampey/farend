@@ -1,7 +1,7 @@
 // The sample site: a made-up brewery. It is what people see before they add their own network,
 // and it doubles as the fixture for tests, so every id is fixed.
 import { GENERIC } from '../library/generic.ts';
-import { internetEnd, makeCable, makeDevice, makeRack, makeSite, portEnd } from '../make.ts';
+import { internetEnd, makeCable, makeDevice, makeRack, makeSite, placeEnd, portEnd } from '../make.ts';
 import type { Cable, CableEnd, Device, DeviceKind, PortNote, Site, Status } from '../schema.ts';
 import { JACKETS } from '../words.ts';
 
@@ -165,12 +165,28 @@ function build(): Site {
   cable('storage-1', portEnd('core', 'lan-43'), portEnd('storage', 'lan-1'), { color: c.servers, label: 'NAS LAN 1', meters: 2, speed: 1000 });
   cable('recorder-1', portEnd('core', 'lan-45'), portEnd('recorder', 'lan-1'), { color: c.cameras, label: 'RECORDER', meters: 2, speed: 1000 });
   cable('ups-1', portEnd('core', 'lan-46'), portEnd('ups', 'net-1'), { color: c.phones, label: 'UPS', meters: 3, speed: 100 });
-  cable('power-1', portEnd('ups', 'out-1'), portEnd('pdu', 'in-1'), { kind: 'power', color: c.servers, label: 'UPS TO STRIP', meters: 1.5 });
+
+  /** Everything that matters is on the battery, and the server has a second supply straight from the wall. */
+  const power = (id: string, from: CableEnd, to: CableEnd, label: string, meters: number, p: Partial<Cable> = {}): void => cable(`power-${id}`, from, to, { kind: 'power', color: c.servers, label, meters, ...p });
+  const strip = (outlet: number, device: string, inlet: string, label: string, p: Partial<Cable> = {}): void => power(device, portEnd('pdu', `out-${outlet}`), portEnd(device, inlet), label, 1.5, p);
+  power('ups', portEnd('ups', 'in-1'), placeEnd('Wall socket 1, behind the rack'), 'UPS IN', 2);
+  power('1', portEnd('ups', 'out-1'), portEnd('pdu', 'in-1'), 'UPS TO STRIP', 1.5);
+  strip(1, 'core', 'in-1', 'CORE POWER');
+  strip(2, 'office-switch', 'in-1', 'OFFICE POWER');
+  strip(3, 'firewall', 'in-1', 'FW POWER');
+  strip(4, 'nbn', 'dc-1', 'NBN POWER');
+  strip(5, 'lte', 'dc-1', '4G POWER', { status: 'to-confirm' });
+  strip(6, 'recorder', 'in-1', 'CCTV POWER');
+  strip(7, 'storage', 'psu-1', 'NAS POWER');
+  power('server-1', portEnd('ups', 'out-2'), portEnd('server', 'psu-1'), 'VM1 POWER 1', 1.5);
+  power('server-2', portEnd('server', 'psu-2'), placeEnd('Wall socket 2, behind the rack'), 'VM1 POWER 2', 2);
+  power('pack-ups', portEnd('pack-ups', 'in-1'), placeEnd('Wall socket beside the cabinet'), 'PACK UPS IN', 2, { status: 'to-confirm' });
+  power('pack-switch', portEnd('pack-ups', 'out-1'), portEnd('pack-switch', 'in-1'), 'PACK POWER', 1, { status: 'to-confirm' });
 
   const used = new Set(devices.map((d) => d.templateId));
   return makeSite({
     id: DEMO_SITE_ID, name: 'Saltbush Brewing', code: 'SBC', address: 'Quandong Road (a made-up place)', createdAt: DEMO_AT, updatedAt: DEMO_AT, version: 1,
-    notes: 'Lead colours: yellow is Wi-Fi, green is cameras, purple is tills, blue is screens and desks, grey is phones and printers, orange is machines and doors, red is the internet side, black is servers.\n\nThe comms cupboard key is on the hook behind the taproom bar.',
+    notes: 'Lead colours: yellow is Wi-Fi, green is cameras, purple is tills, blue is screens and desks, grey is phones and printers, orange is machines and doors, red is the internet side, black is servers and power.\n\nThe comms cupboard key is on the hook behind the taproom bar.',
     rooms: (Object.keys(ROOMS) as RoomKey[]).map((k) => ({ id: `room-${k}`, name: ROOMS[k] })),
     racks: [
       makeRack({ id: main, name: 'Main rack', roomId: 'room-comms', kind: 'floor', units: 24, depth: 800, order: 0 }),

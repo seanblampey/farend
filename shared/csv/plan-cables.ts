@@ -11,11 +11,12 @@ import { readIp } from './addresses.ts';
 import { isInRoom, isLoose, jackOf, nameOf, portAt, readEnd, sameEnd, type End } from './cable-ends.ts';
 import type { Row } from './cable-rows.ts';
 import { readCable } from './cells.ts';
-import { gather, type Gear } from './gear.ts';
+import { gather, portNamed, type Gear } from './gear.ts';
 import { isFull, MOST_CABLES, MOST_DEVICES, MOST_OPS, type Problem } from './limits.ts';
 import { isMangled } from './mangled.ts';
-import { isAnySupply, takeSide } from './ports.ts';
-import { key, vlanEnd } from './rules.ts';
+import { takeSide } from './ports.ts';
+import { vlanEnd } from './rules.ts';
+import { isAnySupply } from './supplies.ts';
 
 /** One cable, however many rows are about it. */
 type Entry = {
@@ -101,7 +102,7 @@ export function planCables(site: Site, rows: Row[]): CableChanges {
   for (const r of rows) for (const end of ['from', 'to'] as const) {
     const port = r.cell(`${end}.port`);
     const g = port && !r.empty && !isAnySupply(port) ? gearFor(r.cell(`${end}.device`), r.cell(`${end}.place`)) : '';
-    const p = typeof g === 'string' ? undefined : g.ports.get(key(takeSide(port, g.fresh ? null : g).name));
+    const p = typeof g === 'string' ? undefined : portNamed(g, takeSide(port, g.fresh ? null : g).name, r.power);
     if (typeof g !== 'string' && p) spokenFor.add(`${g.device.id}/${p.id}`);
   }
   const isSpokenFor = (e: CableEnd): number => (e.type === 'port' && spokenFor.has(`${e.deviceId}/${e.portId}`) ? 1 : 0);
@@ -162,7 +163,7 @@ export function planCables(site: Site, rows: Row[]): CableChanges {
     if (r.empty) return null;
     if (!r.cell('to.port') && !r.cell('to.device') && !r.cell('to.place')) return (['label', 'kind', 'color', 'length', 'speed'] as const).some((c) => r.cell(c)) ? 'This row does not say what is on the far end.' : null;
     const details = readCable(r);
-    const [a, b] = (['from', 'to'] as const).map((end) => readEnd(r, end, details.kind === 'power', gearFor));
+    const [a, b] = (['from', 'to'] as const).map((end) => readEnd(r, end, gearFor));
     if (typeof a === 'string') return a;
     if (typeof b === 'string') return b;
     const same = 'Both ends of this row are the same port.';

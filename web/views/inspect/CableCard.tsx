@@ -2,17 +2,18 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { portLive } from '../../../shared/live.ts';
 import { describeEnd, lookup } from '../../../shared/lookup.ts';
-import { dependsOnCable, wholeRun } from '../../../shared/trace.ts';
-import { CABLE_KINDS, count, leadWords, speedText, wattsText } from '../../../shared/words.ts';
+import { lossWithout } from '../../../shared/power.ts';
+import { wholeRun } from '../../../shared/trace.ts';
+import { CABLE_KINDS, leadWords, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Button, Fact, Facts, MenuItem, Swatch } from '../../ui/index.ts';
 import { openEditor } from '../edit/open.ts';
 import { Card, Checked, Find, MoreMenu } from './Card.tsx';
 import s from './inspect.module.css';
+import { Losses } from './Losses.tsx';
 import { Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
 import { RunView } from './RunView.tsx';
-import { StopsList } from './StopsList.tsx';
 import { WorthOn } from './Worth.tsx';
 
 const ORIGIN = { person: 'Written down by hand', network: 'Found on the network', import: 'Came from a spreadsheet' };
@@ -27,7 +28,6 @@ export function CableCard({ id }: { id: string }) {
   if (!c) return null;
   const of = { type: 'cable', id } as const;
   const run = wholeRun(site, { cableId: id });
-  const stops = dependsOnCable(site, id);
   const now = [c.a, c.b].flatMap((e) => (e.type === 'port' ? [portLive(site, live, e.deviceId, e.portId)] : [])).find((p) => p.state === 'up');
   const speed = speedText(now?.port?.speed ?? null);
   const watts = now?.powering ? wattsText(now.port?.watts ?? null) || 'On, but the switch doesn’t say how much' : wattsText(c.watts);
@@ -50,7 +50,7 @@ export function CableCard({ id }: { id: string }) {
         </Facts>
         <div className={s.buttons}><Find to={of} />{canEdit && <Button size="small" onClick={() => openEditor({ type: 'cable', id })}>Edit</Button>}</div>
       </Section>
-      {stops.length > 0 && <Section title={`Pull it out and ${stops.length === 1 ? 'one thing loses' : `${count(stops.length, 'thing')} lose`} the internet`}><StopsList ids={stops} /></Section>}
+      <Losses start="Pull it out and" loss={lossWithout(site, { cableId: id })} />
       <Photos on={{ type: 'cable', cableId: id }} />
     </Card>
   );

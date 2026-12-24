@@ -8,6 +8,8 @@ import { DevicePatch, Ip, type Device, type Host, type Site, type SiteLive } fro
 import { searchSite } from './search.ts';
 
 const sample = demoSite();
+/** The sample before anybody wrote down where its main switch gets its power. */
+const unfed: Site = { ...sample, cables: sample.cables.filter((c) => c.id !== 'power-core') };
 /** The sample as it is kept on disk, so an address in it can be written the way older versions of Farend kept them. */
 const withPrinter = (patch: Partial<Device>): Site => ({ ...sample, devices: sample.devices.map((d) => (d.id === 'printer' ? { ...d, ...patch } : d)) });
 const found = (site: Site, q: string, live: SiteLive | null = null, max = 200): string[] => searchSite(site, live, q, max).map((h) => h.id);
@@ -156,13 +158,13 @@ it('writes IPv6 addresses in small letters from now on, and leaves everything el
 
 describe('finding a socket', () => {
   const live = demoLive('2026-12-01T02:00:00.000Z');
-  const answers = (q: string, l: SiteLive | null = live): string[] => searchSite(sample, l, q, 100).map((h) => `${h.title}: ${h.detail}`);
+  const answers = (q: string, l: SiteLive | null = live, site = sample): string[] => searchSite(site, l, q, 100).map((h) => `${h.title}: ${h.detail}`);
   const sockets = (q: string): string[] => searchSite(sample, live, q, 100).filter((h) => h.type === 'port').map((h) => `${h.id}.${h.portId}`);
 
   it('calls it what is printed next to it', () => {
     expect(answers('battery backup 3')[0]).toBe('Battery backup outlet 3: Nothing recorded here');
     expect(answers('core 17')[0]).toMatch(/^Core switch port 17: To Taproom access point/);
-    expect(answers('core power')[0]).toMatch(/^Core switch power inlet: /);
+    expect(answers('firewall power')[0]).toBe('Firewall power inlet: To Power strip, outlet 3');
     // The only one on it. Without a word for it this would read as the till itself.
     expect(answers('till 1 lan')[0]).toMatch(/^Till 1 port LAN: To Core switch, port 1/);
   });
@@ -184,6 +186,7 @@ describe('finding a socket', () => {
   it('leaves power sockets out unless it is asked about that very thing', () => {
     expect(sockets('power')).toEqual([]);
     expect(sockets('core power')).toEqual(['core.in-1']);
-    expect(answers('core power')).toEqual(['Core switch power inlet: Nothing recorded here']);
+    expect(answers('core power')).toEqual(['CORE POWER: Core switch to Power strip outlet 1', 'Core switch power inlet: To Power strip, outlet 1']);
+    expect(answers('core power', live, unfed)).toEqual(['Core switch power inlet: Nothing recorded here']);
   });
 });

@@ -59,7 +59,15 @@ describe('what stops', () => {
   it('says so when nothing hangs off it', () => expect(whatStops(site, w, { type: 'thing', id: 'till-1' }).words).toBe('If Till 1 stops, nothing else loses the internet.'));
   it('works for a cable', () => expect(whatStops(site, w, { type: 'lead', id: leadTo('pack-switch') }).words).toBe('If this cable comes out, 5 things lose the internet.'));
   it('counts one thing as one', () => expect(whatStops(site, w, { type: 'thing', id: 'phone-front' }).words).toBe('If Front desk phone stops, one other thing loses the internet.'));
-  it('is honest about things with no recorded way out', () => expect(whatStops(site, w, { type: 'thing', id: 'pack-ups' }).words).toMatch(/no way to the internet recorded/));
+  it('is honest about things with no recorded way out', () => {
+    const unfed = { ...site, cables: site.cables.filter((c) => c.kind !== 'power') };
+    expect(whatStops(unfed, wiringOf(unfed), { type: 'thing', id: 'pack-ups' }).words).toMatch(/no way to the internet recorded/);
+  });
+  it('counts what gets its power from it, and who loses the internet with that', () => {
+    const { things, words } = whatStops(site, w, { type: 'thing', id: 'pack-ups' });
+    expect(words).toBe('If Packaging battery backup stops, one other thing loses power and 4 more lose the internet.');
+    expect([...things].sort()).toEqual(['ap-packaging', 'cam-packaging', 'label-printer', 'line-control', 'pack-switch']);
+  });
   it('knows that one of two internet cables into the same box is not the only one', () => {
     const n = network();
     n.add('fw', 'firewall', null, 8); n.street('fw', 'Fibre'); n.street('fw', 'Second fibre'); n.join('fw', n.add('pc', 'computer'));

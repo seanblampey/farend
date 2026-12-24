@@ -5,7 +5,7 @@ import { key } from './rules.ts';
 
 const KIND_WORDS: Partial<Record<DeviceKind, string>> = {
   switch: 'switch sw', 'patch-panel': 'pp patch panel', 'access-point': 'ap wap wifi', firewall: 'firewall fw fortigate', router: 'router rtr gateway gw', modem: 'modem nbn ntd ont cpe',
-  server: 'server srv vm esx esxi hypervisor', storage: 'storage nas san', recorder: 'recorder nvr dvr', ups: 'ups battery', pdu: 'pdu', camera: 'camera cam cctv ptz', phone: 'phone voip handset',
+  server: 'server srv vm vmhost esx esxi hypervisor proxmox pve', storage: 'storage nas san', recorder: 'recorder nvr dvr', ups: 'ups battery', pdu: 'pdu', camera: 'camera cam cctv ptz', phone: 'phone voip handset',
   printer: 'printer mfp copier', computer: 'computer pc desktop workstation imac', laptop: 'laptop notebook macbook', mobile: 'tablet ipad iphone', tv: 'tv telly television screen display signage projector chromecast',
   speaker: 'speaker speakers sonos music amplifier', till: 'till pos eftpos register', controller: 'controller plc bms', sensor: 'sensor thermometer probe', door: 'door reader intercom doorbell',
 };

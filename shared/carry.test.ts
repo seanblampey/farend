@@ -20,6 +20,7 @@ const MODELS = [
   box('two-sorts-of-slot', 'switch', ['lan', 'rj45', 48], ['sfp', 'sfp', 2, { prefix: 'SFP+ ', role: 'uplink' }], ['sfp2', 'sfp', 2, { prefix: 'SFP ', role: 'uplink' }]),
   box('fed-by-1', 'switch', ['up', 'rj45', 1, { labels: ['1 PoE in'], role: 'uplink' }], ['lan', 'rj45', 4, { start: 2 }]),
   box('fed-by-9', 'switch', ['lan', 'rj45', 8], ['up', 'rj45', 1, { labels: ['9 PoE in'], role: 'uplink' }], ['sfp', 'sfp', 1, { start: 10, role: 'uplink' }]),
+  box('two-supplies', 'switch', ['lan', 'rj45', 48], ['psu', 'inlet', 2, { prefix: 'PSU ', face: 'rear' }]),
   box('managed-first', 'switch', ['mgmt', 'rj45', 1, { labels: ['OOB'], role: 'management' }], ['lan', 'rj45', 8], ['lan2', 'rj45', 2, { start: 9 }]),
   box('managed-last', 'switch', ['lan', 'rj45', 24], ['mgmt', 'rj45', 1, { labels: ['Management'], role: 'management' }]),
   box('wan-is-1', 'firewall', ['wan', 'rj45', 1, { labels: ['1 WAN'], role: 'wan' }], ['lan', 'rj45', 4, { start: 2 }]),
@@ -57,8 +58,9 @@ const says = (from: string, labels: string[], to: string): string => { try { aft
 test('a stand-in becomes the exact model with every cable in the socket with the same number', () => {
   const r = swap(demo, 'core', type('all-numbers-48'));
   const [was, now] = [printed(demo, 'core'), printed(r.site, 'core')];
-  expect(now.size).toBe(24);
-  for (const [id, label] of was) expect(now.get(id)).toBe(label === 'SFP+ 1' ? '49' : label === 'SFP+ 2' ? '50' : label);
+  expect(now.size).toBe(25);
+  const other: Record<string, string> = { 'SFP+ 1': '49', 'SFP+ 2': '50', Power: '1' };
+  for (const [id, label] of was) expect(now.get(id)).toBe(other[label ?? ''] ?? label);
   expect(r.site.templates['all-numbers-48']).toEqual(type('all-numbers-48'));
   expect(describeOps(demo, r.site, r.ops)).toMatch(/^Changed 1 device and \d+ cables/);
 });
@@ -162,11 +164,14 @@ test('undoing any swap puts everything back exactly as it was', () => {
 
 test('says what becomes of the cables', () => {
   const say = (site: Site, id: string, to: string) => { const d = device(site, id); return sayMoves(site, d, type(to), movesTo(site, d, type(to))); };
-  expect(say(demo, 'core', 'all-numbers-48')).toBe('Its 24 cables come along. SFP+ 1 becomes 49 and SFP+ 2 becomes 50.');
-  expect(say(demo, 'core', 'gen-switch-48')).toBe('Its 24 cables come along, each in the same port.');
+  expect(say(demo, 'core', 'all-numbers-48')).toBe('Its 25 cables come along. SFP+ 1 becomes 49 and SFP+ 2 becomes 50.');
+  expect(say(demo, 'core', 'gen-switch-48')).toBe('Its 25 cables come along, each in the same port.');
   expect(say(wired('gen-router', ['WAN']), 'x', 'wan-is-1')).toBe('Its cable comes along. WAN becomes 1 WAN.');
   expect(say(wired('gen-switch-48', ['SFP+ 1', 'SFP+ 2', 'SFP+ 3']), 'x', 'all-numbers-48')).toBe('Its 3 cables come along. SFP+ 1 becomes 49, SFP+ 2 becomes 50 and 1 more follows in order.');
   expect(say(wired('gen-router', ['WAN', 'LAN 1', 'LAN 2']), 'x', 'wan-is-5')).toBe('Its 3 cables come along. WAN becomes 5 WAN.');
+  // What its power inlet is called only matters once there are two to choose from.
+  expect(say(wired('gen-switch-48', ['3', 'Power']), 'x', 'all-numbers-48')).toBe('Its 2 cables come along, each in the same port.');
+  expect(say(wired('gen-switch-48', ['3', 'Power']), 'x', 'two-supplies')).toBe('Its 2 cables come along. Power becomes PSU 1.');
   expect(say(wired('gen-switch-48', []), 'x', 'all-numbers-48')).toBe('');
   expect(say(demo, 'core', 'gen-switch-24')).toBe('');
 });

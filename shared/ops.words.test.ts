@@ -91,7 +91,7 @@ describe('devices', () => {
     expect(say([loft, { op: 'device.add', device: { ...till, place: toRoom('loft') } }, itsLead])[0]).toBe('Added Till 9, its cable and the room Loft');
   });
   it('that are gone took their cables with them', () => {
-    expect(say([{ op: 'device.remove', id: 'core' }])).toEqual(['Removed Core switch and its 24 cables', 'Added Core switch and its 24 cables']);
+    expect(say([{ op: 'device.remove', id: 'core' }])).toEqual(['Removed Core switch and its 25 cables', 'Added Core switch and its 25 cables']);
     expect(say([{ op: 'device.remove', id: 'till-1' }])).toEqual(['Removed Till 1 and its cable', 'Added Till 1 and connected it to Patch panel A port 1']);
     expect(say(['till-1', 'till-2', 'printer'].map((id) => ({ op: 'device.remove', id })))).toEqual(['Removed 3 devices and 3 cables', 'Added 3 devices and 3 cables']);
     expect(say([{ op: 'cable.remove', id: 'lead-core-17' }, { op: 'device.remove', id: 'till-1' }])[0]).toBe('Removed Till 1 and 2 cables');

@@ -5,6 +5,7 @@ import { LIBRARY } from '../../../shared/library/index.ts';
 import type { Target } from '../../../shared/live.ts';
 import { emptyLive, internetEnd, makeCable, makeDevice, makeRack, makeRoom, makeSite, placeEnd, portEnd } from '../../../shared/make.ts';
 import { portsOf } from '../../../shared/lookup.ts';
+import { NO_LOSS } from '../../../shared/power.ts';
 import type { Cable, Device, PortKind, Site } from '../../../shared/schema.ts';
 import { trimForSharing } from '../../../server/trim.ts';
 import { answerOf, ifPulled, inWords, pullWords, pulseOf, type Asked } from './answer.ts';
@@ -12,6 +13,8 @@ import { answerOf, ifPulled, inWords, pullWords, pulseOf, type Asked } from './a
 const NOW = '2026-12-01T02:00:00.000Z';
 const at = Date.parse(NOW);
 const [sample, live] = [demoSite(), demoLive(NOW)];
+/** The sample before anybody wrote down where the main switch gets its power, or about the server's second supply. */
+const unfed: Site = { ...sample, cables: sample.cables.filter((c) => c.id !== 'power-core' && c.id !== 'power-server-2') };
 const port = (deviceId: string, portId: string): Asked => ({ type: 'port', deviceId, portId });
 const says = (site: Site, of: Asked, l = live): string => { const a = answerOf(site, l, of); return a ? `${inWords(a)}. ${a.where}` : 'nothing'; };
 
@@ -59,13 +62,15 @@ describe('a port', () => {
     expect(says(site, port('strip', outlet), emptyLive(site.id))).toBe('Outlet 1 on Strip goes to Fibre box. Rack, unit 8');
   });
   test('where power comes in is never called empty: the thing is running, and nobody has written down from where', () => {
-    const a = answerOf(sample, live, port('core', 'in-1'))!;
-    expect(says(sample, port('core', 'in-1'))).toBe('The power inlet on Core switch: Not in the record. Nobody has written down where it gets its power.');
-    expect(pulseOf(sample, live, a, at)).toBeNull();
+    const a = answerOf(unfed, live, port('core', 'in-1'))!;
+    expect(says(unfed, port('core', 'in-1'))).toBe('The power inlet on Core switch: Not in the record. Nobody has written down where it gets its power.');
+    expect(pulseOf(unfed, live, a, at)).toBeNull();
     expect(inWords(answerOf(sample, live, port('ups', 'out-3'))!)).toBe('Outlet 3 on Battery backup: Nothing plugged in');
   });
   test('says which power socket it is when there are two', () => {
-    expect(inWords(answerOf(sample, live, port('server', 'psu-2'))!)).toBe('Power inlet Power 2 on Brew server: Not in the record');
+    expect(says(sample, port('server', 'psu-1'))).toBe('Power inlet Power 1 on Brew server is fed from Battery backup. Outlet 2, Main rack, unit 1');
+    expect(inWords(answerOf(sample, live, port('server', 'psu-2'))!)).toBe('Power inlet Power 2 on Brew server is fed from Wall socket 2, behind the rack');
+    expect(inWords(answerOf(unfed, live, port('server', 'psu-2'))!)).toBe('Power inlet Power 2 on Brew server: Not in the record');
   });
   test('that is not in the record gives no answer', () => {
     expect(answerOf(sample, live, port('core', 'lan-900'))).toBeNull();
@@ -132,7 +137,7 @@ describe('pulling it out', () => {
     expect(uplink.cut.length).toBeGreaterThan(20);
   });
   test('costs nothing when it is dead already', () => {
-    expect(lost(sample, port('core', 'lan-3'))).toEqual({ dark: null, with: [], cut: [] }); // Till 3 has gone quiet
+    expect(lost(sample, port('core', 'lan-3'))).toEqual(NO_LOSS); // Till 3 has gone quiet
     expect(lost(sample, port('core', 'lan-47')).cut).not.toContain('till-3');
   });
   test('of a power lead takes everything on the strip with it, except what has a second lead', () => {
@@ -151,11 +156,24 @@ describe('pulling it out', () => {
     const spare = [...portsOf(template).values()].filter((p) => p.kind === 'inlet')[1].id;
     const safe: Site = { ...twice, devices: twice.devices.map((d) => (d.id === 'b' ? other : d)), templates: { ...twice.templates, 'two-leads': template }, cables: [...twice.cables, makeCable({ id: 'b2', a: portEnd('ups', second), b: portEnd('b', spare) })] };
     expect(pull(safe)).toBe('Pull it out and Strip loses power.');
-    expect(lost(safe, { type: 'cable', id: 'b' }, emptyLive(safe.id))).toEqual({ dark: null, with: [], cut: [] });
+    expect(pull(safe, { type: 'cable', id: 'b' })).toBe('Strip B has another supply, from Battery outlet 2, so it should stay on without this one.');
     // It has two sockets and only one is in the record. The other is probably in use, so nobody can promise it goes dark.
     const half: Site = { ...safe, cables: safe.cables.filter((c) => c.id !== 'b2') };
     expect(pull(half)).toBe('Pull it out and Strip loses power.');
-    expect(lost(half, { type: 'cable', id: 'b' }, emptyLive(half.id))).toEqual({ dark: null, with: [], cut: [] });
+    expect(pull(half, { type: 'cable', id: 'b' })).toBe('Pull it out and Strip B may lose power. Nobody has written down where its other power socket goes.');
+  });
+  test('of the main switch’s plug costs more than the switch', () => {
+    const plug = lost(sample, port('pdu', 'out-1'));
+    expect(pullWords(sample, plug)).toBe(`Pull it out and Core switch loses power, and ${plug.cut.length} things lose the internet.`);
+    expect(plug.cut).not.toContain('till-3');
+    expect(pullWords(sample, lost(sample, port('ups', 'out-1')))).toMatch(/^Pull it out and Power strip and the 7 things it powers lose power, and \d+ things lose the internet\.$/);
+  });
+  test('of a battery backup’s own plug gives it a while', () => {
+    expect(pullWords(sample, lost(sample, port('ups', 'in-1')))).toBe('Pull it out and Battery backup runs on its battery. Once that is flat, the 8 things it powers lose power.');
+    expect(pullWords(sample, lost(sample, port('pack-ups', 'in-1')))).toBe('Pull it out and Packaging battery backup runs on its battery. Once that is flat, Packaging switch loses power.');
+  });
+  test('of one of two supplies says where the other comes from', () => {
+    expect(pullWords(sample, lost(sample, port('ups', 'out-2')))).toBe('Brew server has another supply, from Wall socket 2, behind the rack, so it should stay on without this one.');
   });
   test('of a plug pack turns off the small thing it feeds', () => {
     const [[outlet], [plugPack]] = [ports('pdu', 'outlet'), ports('modem', 'dc')];

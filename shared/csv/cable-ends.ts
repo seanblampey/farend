@@ -4,10 +4,11 @@ import { endKey, isPanel, lookup, whereIs, type Side } from '../lookup.ts';
 import type { CableEnd, Site } from '../schema.ts';
 import { isPowerPort, takesPower } from '../words.ts';
 import type { Row } from './cable-rows.ts';
-import type { Gear } from './gear.ts';
+import { portNamed, type Gear } from './gear.ts';
 import { isMadeDate, isUnsure } from './marks.ts';
-import { called, isAnySupply, isData, takeSide } from './ports.ts';
+import { called, isData, takeSide } from './ports.ts';
 import { key } from './rules.ts';
+import { isAnySupply } from './supplies.ts';
 
 /** Every jack it could mean, best first. There are several when the port, or the side of a panel, was left out. */
 export type End = { jacks: CableEnd[]; gear: Gear | null; said: boolean };
@@ -38,8 +39,9 @@ export function nameOf(x: End): string {
 }
 
 /** One end of a row, or why it can't be used. */
-export function readEnd(r: Row, end: 'from' | 'to', power: boolean, gearFor: (name: string, place: string) => Gear | string): End | string {
+export function readEnd(r: Row, end: 'from' | 'to', gearFor: (name: string, place: string) => Gear | string): End | string {
   const [name, port, place] = [r.cell(`${end}.device`), r.cell(`${end}.port`), r.cell(`${end}.place`)];
+  const power = r.power === true;
   const words = (type: 'place' | 'internet', said: string): End => ({ jacks: [{ type, text: said.slice(0, 120).trim() }], gear: null, said: true });
   if (!name) return place ? words('place', place) : 'This row does not say which device it starts from.';
   const g = gearFor(name, place);
@@ -56,7 +58,7 @@ export function readEnd(r: Row, end: 'from' | 'to', power: boolean, gearFor: (na
   if (supplies.length) ports = supplies; else if (bare) {
     if (isMadeDate(bare) && (g.fresh || !called(g, bare))) return `Excel has turned this port into a date, ${bare}. Type an apostrophe in front of it there, such as '1/2.`;
     if (g.several.has(key(bare))) return 'This row is about several ports. Give each cable its own row.';
-    const found = g.ports.get(key(bare));
+    const found = portNamed(g, bare, power);
     if (!found) return `${g.device.name} does not have a port called ${bare}.`;
     ports = [found];
   } else {
@@ -66,6 +68,7 @@ export function readEnd(r: Row, end: 'from' | 'to', power: boolean, gearFor: (na
     ports = all.filter((p) => isPowerPort(p.kind) || (!power && isData(p))).sort((a, b) => rank(a) - rank(b));
     if (!ports.length) return `${g.device.name} is drawn without anywhere to plug in ${power ? 'power' : 'a network cable'}.`;
   }
-  const sides: Side[] = !panel || /front/i.test(side) ? ['front'] : side ? ['back'] : ['front', 'back'];
+  // Farend only writes a side down when it is the back.
+  const sides: Side[] = !panel || /front/i.test(side) || (r.ours && !side) ? ['front'] : side ? ['back'] : ['front', 'back'];
   return { jacks: ports.flatMap((p) => sides.map((x): CableEnd => ({ type: 'port', deviceId: g.device.id, portId: p.id, side: x }))), gear: g, said: !!bare && !supplies.length };
 }

@@ -100,10 +100,11 @@ describe('how much room there is', () => {
     expect(line('panel-a')).toBe('8 free ports');
     expect(line('core', null)).toBe('25 free ports'); // its slots are mentioned once it is opened
     expect(roomLine(site, device('core'), { ...all('core'), free: [] })).toBe('2 free SFP slots');
-    expect(line('pdu', null)).toMatch(/^\d free outlets$/);
-    expect(line('core', portEnd('pdu', 'out-3'))).toBe('Free'); // it has one place for power
-    expect([line('panel-a', portEnd('pdu', 'out-3')), line('panel-a', portEnd('till-1', 'dc-1')), line('till-1', portEnd('nbn', 'fiber-1'))]).toEqual(['No power socket', 'No power outlets', 'Nothing fits']);
-    expect([line('till-1', portEnd('pdu', 'out-3')), line('ups', portEnd('till-1', 'dc-1'))]).toEqual(['Free', '5 free outlets']);
+    const spare = portEnd('pdu', 'out-8');
+    expect(line('pdu', null)).toBe('1 free outlet');
+    expect([line('core', spare), line('till-1', spare)]).toEqual(['Already plugged in', 'Free']); // each has one place for power
+    expect([line('panel-a', spare), line('panel-a', portEnd('till-1', 'dc-1')), line('till-1', portEnd('nbn', 'fiber-1'))]).toEqual(['No power socket', 'No power outlets', 'Nothing fits']);
+    expect(line('ups', portEnd('till-1', 'dc-1'))).toBe('4 free outlets');
   });
   it('keeps ports that are off, or in use without being in the record, out of the count', () => {
     expect(ids(all('core').off)).toEqual(['lan-48']);

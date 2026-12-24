@@ -1,9 +1,10 @@
 // What to tell someone pointing at a port or a cable: a sentence that ends in the thing they wanted to know.
 import { deviceLive, portLive, type Target } from '../../../shared/live.ts';
 import { portLight, type Light } from '../../../shared/light.ts';
-import { endKey, isPanel, lookup, otherEnd, portInfo, portName, portsOf, templateOf, whereIs, whichPort } from '../../../shared/lookup.ts';
+import { endKey, isPanel, lookup, portInfo, portName, portsOf, templateOf, whereIs, whichPort } from '../../../shared/lookup.ts';
+import { NO_LOSS, batteryWords, lossWithout, staysWords, type Loss } from '../../../shared/power.ts';
 import type { Site, SiteLive } from '../../../shared/schema.ts';
-import { dependsOnCable, followFrom, wholeRun, type Run, type RunEnd } from '../../../shared/trace.ts';
+import { followFrom, wholeRun, type Run, type RunEnd } from '../../../shared/trace.ts';
 import { DEVICE_KINDS, PORT_KINDS, capital, count, isPowerPort, isUsualJacket, jacketName, takesPower } from '../../../shared/words.ts';
 import { ago } from '../../app/time.ts';
 
@@ -133,48 +134,21 @@ export function pulseOf(site: Site, live: SiteLive, a: Answer, now: number): { l
   return far?.state === 'up' ? { light: 'good', words: 'On the network' } : null;
 }
 
-/** The device each of its power sockets is fed from. '' for a socket nobody has written down, and for one on a wall. */
-function feeds(site: Site, deviceId: string): string[] {
-  const l = lookup(site);
-  const d = l.device.get(deviceId);
-  const sockets = d ? [...portsOf(templateOf(site, d)).values()].filter((p) => takesPower(p.kind)) : [];
-  return sockets.map((p) => {
-    const lead = l.cableAt.get(endKey(deviceId, p.id));
-    const from = lead && otherEnd(lead, { deviceId, portId: p.id });
-    return from?.type === 'port' ? from.deviceId : '';
-  });
+/** What goes wrong if someone pulls it out. What has gone quiet already doesn't count. */
+export function ifPulled(site: Site, live: SiteLive, a: Answer, now: number): Loss {
+  if (!a.cableId || pulseOf(site, live, a, now)?.light === 'off') return NO_LOSS;
+  const loss = lossWithout(site, { cableId: a.cableId });
+  return { ...loss, cut: loss.cut.filter((id) => deviceLive(site, live, id).state !== 'quiet') };
 }
 
-export type Pulled = {
-  /** The device this lead powers, when it has no other socket. */
-  dark: string | null;
-  /** What gets its power from there, and goes dark with it. */
-  with: string[];
-  /** Everything that loses the internet, leaving out what already has. */
-  cut: string[];
-};
-/** What goes wrong if someone pulls it out. */
-export function ifPulled(site: Site, live: SiteLive, a: Answer, now: number): Pulled {
-  const nothing: Pulled = { dark: null, with: [], cut: [] };
-  if (!a.cableId || pulseOf(site, live, a, now)?.light === 'off') return nothing;
-  const l = lookup(site);
-  const inlet = a.run.steps.find((s) => s.type === 'port' && takesPower(portInfo(site, s.deviceId, s.portId)?.kind));
-  if (inlet?.type !== 'port') return { ...nothing, cut: dependsOnCable(site, a.cableId).filter((id) => deviceLive(site, live, id).state !== 'quiet') };
-  if (feeds(site, inlet.deviceId).length > 1) return nothing;
-  const dark = new Set([inlet.deviceId]);
-  // The set grows while it is being read. Something with two power sockets only goes dark once both of its sources have.
-  for (const id of dark) for (const { a: x, b: y } of l.cablesOf.get(id) ?? []) for (const e of [x, y]) {
-    if (e.type !== 'port' || dark.has(e.deviceId)) continue;
-    const from = feeds(site, e.deviceId);
-    if (from.length && from.every((f) => dark.has(f))) dark.add(e.deviceId);
-  }
-  return { ...nothing, dark: inlet.deviceId, with: [...dark].slice(1) };
-}
-
-/** 'Pull it out and Till 2 loses the internet.' Only for when something is lost. */
-export function pullWords(site: Site, { dark, with: others, cut }: Pulled): string {
+/** 'Pull it out and Till 2 loses the internet.' '' when nothing is lost. */
+export function pullWords(site: Site, { off, onBattery, later, cut, stays }: Loss): string {
   const name = (id: string): string => lookup(site).device.get(id)?.name ?? 'one thing';
-  const some = (ids: string[], many: string): string => (ids.length === 1 ? name(ids[0]) : many);
-  if (dark) return `Pull it out and ${name(dark)}${others.length ? ` and ${some(others, `the ${others.length} things it powers`)} lose` : ' loses'} power.`;
-  return `Pull it out and ${some(cut, count(cut.length, 'thing'))} ${cut.length === 1 ? 'loses' : 'lose'} the internet.`;
+  /** 'Power strip loses power', 'Power strip and the 7 things it powers lose power'. The first one is what the lead goes to. */
+  const goOff = ([first, ...others]: string[]): string => `${name(first)}${others.length ? ` and ${others.length === 1 ? name(others[0]) : `the ${others.length} things it powers`} lose` : ' loses'} power`;
+  const offline = cut.length === 1 ? `${name(cut[0])} loses the internet` : `${count(cut.length, 'thing')} lose the internet`;
+  if (off.length) return `Pull it out and ${goOff(off)}${cut.length ? `, and ${offline}` : ''}.`;
+  if (onBattery.length) return `Pull it out and ${batteryWords(site, onBattery)}.${later.length ? ` Once that is flat, ${later.length === 1 ? `${name(later[0])} loses` : `the ${later.length} things it powers lose`} power.` : ''}`;
+  if (cut.length) return `Pull it out and ${offline}.`;
+  return stays ? staysWords(site, stays) : '';
 }

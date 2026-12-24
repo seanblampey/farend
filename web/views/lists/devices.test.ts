@@ -27,9 +27,15 @@ describe('what a device is plugged into', () => {
     const two = siteOf([device('fw', 'firewall'), device('box', 'modem', { name: 'Fibre box' })], { cables: [cord('fw/wan-2', 'Internet: 4G'), cord('box/data-1', 'fw/wan-1'), cord('Internet: fibre', 'box/fiber-1')] });
     expect(pluggedInto(two, two.devices[0]).main).toMatch(/^Fibre box port /);
   });
-  it('falls back on where the power comes from', () => expect(into('pdu')).toEqual({ main: 'Battery backup outlet 1', more: '' }));
+  it('falls back on where the power comes from', () => {
+    expect(into('pdu')).toEqual({ main: 'Battery backup outlet 1', more: '' });
+    expect(into('pack-ups')).toEqual({ main: 'Wall socket beside the cabinet', more: '' });
+  });
   it('says nothing about patch panels, shelves and things nobody has connected', () => {
-    for (const id of ['panel-a', 'shelf-1', 'pack-ups']) expect(into(id)).toEqual({ main: '', more: '' });
+    for (const id of ['panel-a', 'shelf-1']) expect(into(id)).toEqual({ main: '', more: '' });
+    // It still feeds a switch, but what plugs into it isn't what it is plugged into.
+    const { site: s } = applyOps(site, [{ op: 'cable.remove', id: 'power-pack-ups' }]);
+    expect(pluggedInto(s, s.devices.find((d) => d.id === 'pack-ups')!)).toEqual({ main: '', more: '' });
   });
   it('says so when the trail stops at a panel', () => {
     const { site: s } = applyOps(site, [{ op: 'cable.remove', id: 'lead-core-17' }]);
@@ -122,7 +128,7 @@ describe('changing several at once', () => {
     expect([back.devices.length, back.cables.length]).toEqual([47, site.cables.length]);
   });
   it('counts a cable between two of them once', () => {
-    expect(removeDevices(site, some('ups', 'pdu')).said).toBe('2 devices and 2 cables removed');
+    expect(removeDevices(site, some('ups', 'pdu')).said).toBe('2 devices and 11 cables removed');
   });
 });
 

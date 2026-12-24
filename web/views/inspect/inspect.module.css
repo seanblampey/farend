@@ -68,6 +68,7 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .reasons { display: grid; gap: 5px; color: var(--ink-2); }
 .reasons li { padding-left: 14px; position: relative; }
 .reasons li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 5px; height: 5px; border-radius: 1px; background: var(--line-2); }
+.supply { display: block; }
 .rooms { display: grid; gap: 9px; }
 .rooms + button { justify-self: start; margin-left: -12px; }
 .rooms > div { display: grid; gap: 1px; }

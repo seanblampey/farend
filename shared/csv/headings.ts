@@ -11,17 +11,25 @@ const ABOUT_CABLE: [RegExp, CableColumn][] = [
 ];
 const ABOUT_END: [RegExp, Thing][] = [
   [/\bip\b|^address$/, 'ip'], [/\bmac\b|\b(hardware|physical) address\b/, 'mac'],
+  [/\b(psu|power supply|inlet)\b|\b(pdu|ups|strip|board|rail)\b.* (outlet|socket|port|number|no)\b/, 'port'],
   [/\b(wall|data) \w|\b(place|location|building|floor|level|room|area|desk|outlet|point|where|rack|cabinet|site)\b/, 'place'], [/\b(port|interface|jack|socket|termination)\b/, 'port'],
-  [/\b(from|source|src|near|local|start|a|1|to|destination|dest|dst|far|remote|target|end|endpoint|other|b|z|2|neighbou?r|peer|opposite|device|equipment|switch|panel|host|hostname|name|system|user|client|machine)\b/, 'device'],
+  [/\b(from|source|src|near|local|start|a|1|to|destination|dest|dst|far|remote|target|end|endpoint|other|b|z|2|neighbou?r|peer|opposite|device|equipment|switch|panel|host|hostname|name|system|user|client|machine|server|pdu|ups|power (strip|board|rail))\b/, 'device'],
 ];
 const FROM = /\b(from|source|src|near|local|start|a|1)\b/;
 const TO = /\b(to|destination|dest|dst|far|remote|target|end|endpoint|other|b|z|2|neighbou?r|peer|opposite)\b/;
 /** Every word of a heading about an end has to be one of these. 'Core switch' is somebody's switch, not a heading. */
 const HEADING_WORDS = new Set((
   'from source src near local start a 1 to destination dest dst far remote target end endpoint other b z 2 neighbor neighbour peer opposite lldp cdp device equipment switch patch panel host hostname name system user client machine '
-  + 'port interface jack socket termination ip mac address hardware physical place location building floor level room area desk where outlet wall data point plate rack cabinet site connected connects goes plugged into is on the of side number no id cable'
+  + 'port interface jack socket termination ip mac address hardware physical place location building floor level room area desk where outlet wall data point plate rack cabinet site connected connects goes plugged into is on the of side number no id cable '
+  + 'server pdu ups power strip board rail psu supply inlet'
 ).split(' '));
-const GEAR = /\b(switch|panel)\b/;
+const GEAR = /\b(switch|panel|pdu|ups|strip|board|rail)\b/;
+/** What the power comes from. */
+const GIVER = /\b(pdu|ups|power (strip|board|rail))\b/;
+/** Whether a heading is over the names of power strips or battery backups. */
+export const isGiver = (heading: string): boolean => GIVER.test(plainHeading(heading));
+/** Whether a heading is over the power supplies of whatever is plugged in. */
+export const isSupplyHeading = (heading: string): boolean => /\b(psu|power supply|inlet)\b/.test(plainHeading(heading));
 
 /** A heading in small plain words: 'IPAddress', 'ip_address' and 'IP address (LAN)' are all 'ip address'. */
 export function plainHeading(raw: string): string {
@@ -62,8 +70,11 @@ export function readCableHeadings(cells: string[]): Columns {
       put(found, cable[1], i);
     }
     // A rack or a site only counts next to 'A' or 'B'. By itself it is where the switch is, or the same on every row.
-    else if (end && (side || !/\b(rack|cabinet|site)\b/.test(words))) heads.push({ i, words, thing: end[1], side });
+    // And under 'PDU A' and 'PDU B' are the outlets of two power strips, on one row for each device.
+    else if (end && (side ? !GIVER.test(words) || end[1] !== 'device' || !/ (a|b|1|2)$/.test(words) : !/\b(rack|cabinet|site)\b/.test(words))) heads.push({ i, words, thing: end[1], side });
   });
+  // An outlet is a place on the wall, unless there is a power strip for it to be on.
+  if (heads.some((h) => h.thing === 'device' && GIVER.test(h.words))) for (const h of heads) if (h.thing === 'place' && /^outlet\b/.test(h.words)) h.thing = 'port';
   // NetBox calls the port on each side of a cable its 'name'.
   const beside = (h: Heading, thing: Thing): boolean => heads.some((x) => x !== h && x.side === h.side && x.thing === thing);
   for (const h of heads) if (h.side && h.thing === 'device' && / name$/.test(h.words) && beside(h, 'device') && !beside(h, 'port')) h.thing = 'port';

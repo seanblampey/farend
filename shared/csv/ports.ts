@@ -2,12 +2,14 @@
 import { portsOf, type PortInfo } from '../faceplate.ts';
 import { printedNumber } from '../live/port-names.ts';
 import { isPanel } from '../lookup.ts';
-import type { Device, Template } from '../schema.ts';
+import type { Device, DeviceKind, Template } from '../schema.ts';
 import { isPowerPort } from '../words.ts';
 import { key, PANEL_SIDE } from './rules.ts';
 
 export type Drawn = { device: Device; t: Template };
 export const isData = (p: PortInfo): boolean => !isPowerPort(p.kind) && p.kind !== 'usb' && p.kind !== 'console';
+/** These hand power on, so a plain '3' on one of them is an outlet, and so is 'Power 3'. */
+export const givesPower = (kind: DeviceKind): boolean => kind === 'pdu' || kind === 'ups';
 export const lastNumber = (s: string): number => Number(/(\d+)\D*$/.exec(s)?.[1] ?? NaN);
 
 const USUAL = /^(ports?|no|number|eth|ether|ethernet|int|interface|lan|jack|socket|ge|gi|gig|gigabitethernet|fa|fe|fastethernet|[a-z])?$/;
@@ -17,9 +19,8 @@ const JUST_PORT = /^(ports?|no|number|int|interface|lan|jack|socket|[a-z])?$/;
 /** What somebody adds in brackets, as in '5 (PoE)', is not part of the name. */
 const bare = (name: string): string => name.replace(/\([^)]*\)/g, ' ').trim() || name;
 const wordOf = (s: string): string => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
-const SUPPLY = /^((mains|power|psu|ac|dc|iec)( (in|input|inlet|supply|socket|lead|cord|cable))?|in|input|inlet|supply)$/;
-/** Where its own power goes in, as in 'PSU' or 'AC in'. That is no telling which one when it has two. */
-export const isAnySupply = (name: string): boolean => !/\d/.test(name) && SUPPLY.test(wordOf(name));
+/** Where the network goes into a power strip or a battery backup that can be looked after from a desk. */
+export const isNetworkCard = (name: string): boolean => /^(net|network|lan|eth|ether|ethernet|mgmt|management|nic|nmc|rj|snmp|ip)\b/.test(wordOf(name));
 
 /** A port's name, and the side of a patch panel it is on. On other gear on record 'USB back' can be what is printed next to a port. */
 export function takeSide(port: string, g: Drawn | null): { name: string; side: string } {
@@ -114,7 +115,7 @@ export function numbered(g: Drawn, x: Name, n = x.n): PortInfo | undefined {
   const all = [...portsOf(g.t).values()];
   const said = Number.isNaN(x.n) ? worded(all, x) : undefined;
   if (said) return said;
-  const power = /^(outlet|plug|power|psu)$/.test(wordOf(bare(x.name))) || (x.usual && !all.some(isData));
+  const power = /^(outlet|plug|power|psu)$/.test(wordOf(bare(x.name))) || (x.usual && (givesPower(g.device.kind) ? !isNetworkCard(x.name) : !all.some(isData)));
   const fits = (p: PortInfo): boolean => (isPowerPort(p.kind) ? power : /sfp/.test(p.kind) ? x.fast : x.usual && !x.fast && p.group.role !== 'wan');
   const [best] = all.filter((p) => lastNumber(p.label) === n && fits(p)).sort((a, b) => b.group.count - a.group.count);
   if (best) return best;
@@ -124,8 +125,9 @@ export function numbered(g: Drawn, x: Name, n = x.n): PortInfo | undefined {
   // Makers carry on counting into the fibre slots, so port 25 of a 24-port switch is the first of those.
   const [copper, slots] = [all.filter((p) => p.kind === 'rj45' && p.group.role === 'lan'), all.filter((p) => /sfp/.test(p.kind))];
   if (x.usual && !x.fast && g.device.kind === 'switch' && n > copper.length) return slots[n - copper.length - 1];
+  // Whatever the only network port is called, that is the one. On a power strip an unknown name is more likely an outlet's.
   const only = all.filter(isData);
-  return only.length === 1 ? only[0] : undefined;
+  return only.length === 1 && (!givesPower(g.device.kind) || isNetworkCard(x.name)) ? only[0] : undefined;
 }
 
 /** Both of them numbered by slot, or both by letter. Only then do two different names have to be two different ports. */

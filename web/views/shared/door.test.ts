@@ -82,14 +82,17 @@ describe('handing over what has been fetched', () => {
 
 describe('searching', () => {
   const seen = trimForSharing(site, live, false);
-  const titles = (q: string) => finds(seen.site, seen.live, q, 24).map((h) => h.title);
+  const titles = (q: string, s = seen) => finds(s.site, s.live, q, 24).map((h) => h.title);
   test('finds things by name and by label', () => {
     expect(titles('till 2')[0]).toBe('Till 2');
     expect(titles('A-17')[0]).toBe('A-17');
   });
   test('never says that a power socket is empty, because what it is on is running', () => {
-    expect(titles('power')).toEqual(['Power strip', 'UPS TO STRIP']);
-    expect(finds(seen.site, seen.live, 'core power', 24)).toMatchObject([{ title: 'Core switch power inlet', detail: 'Nothing recorded here' }]);
+    const unfed = trimForSharing({ ...site, cables: site.cables.filter((c) => c.kind !== 'power' || c.id === 'power-1') }, live, false);
+    expect(titles('power', unfed)).toEqual(['Power strip', 'UPS TO STRIP']);
+    expect(finds(unfed.site, unfed.live, 'core power', 24)).toMatchObject([{ title: 'Core switch power inlet', detail: 'Nothing recorded here' }]);
+    expect(titles('power')[0]).toBe('Power strip');
+    expect(titles('core power')).toEqual(['CORE POWER', 'Core switch power inlet']);
   });
   test('gives no more than was asked for, and never the site itself', () => {
     expect(finds(seen.site, seen.live, 'core', 5)).toHaveLength(5);

@@ -46,7 +46,7 @@ describe('filters', () => {
     const all = siftCables(rows, EVERY_CABLE, null);
     expect(all).toMatchObject({ flagged: 2, stops: 1, bare: 2 });
     expect(all.colours.map((c) => c.label)).toEqual(['Blue', 'Grey', 'Black', 'Yellow', 'Orange', 'Red', 'Green', 'Purple', 'Aqua']);
-    expect(all.kinds.find((k) => k.value === 'power')).toEqual({ value: 'power', label: 'Power', count: 1 });
+    expect(all.kinds.find((k) => k.value === 'power')).toEqual({ value: 'power', label: 'Power', count: 13 });
     const green = siftCables(rows, { ...EVERY_CABLE, colour: '#2e9b57' }, null);
     expect([green.rows.length, green.flagged, green.bare]).toEqual([7, 1, 0]);
     expect(ids(siftCables(rows, { ...EVERY_CABLE, bare: true }, null).rows)).toEqual(['desk-front', 'desk-manager']);

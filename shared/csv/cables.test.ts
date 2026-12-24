@@ -8,6 +8,8 @@ import { applyOps } from '../ops.ts';
 import { empty, lines, load, named, plainCables, wired } from './test-kit.ts';
 
 const site = demoSite();
+/** Before anybody wrote down where the power comes from. */
+const unpowered = { ...site, cables: site.cables.filter((c) => c.kind !== 'power') };
 
 describe('reading spreadsheets', () => {
   it('reads back its own file without losing anything', () => {
@@ -22,11 +24,11 @@ describe('reading spreadsheets', () => {
     const bare = { ...rich, cables: [], devices: rich.devices.map((d) => (d.id === 'core' ? { ...d, ports: {} } : d)) };
     const again = load(bare, text);
     expect(again.plan.problems).toEqual([]);
-    expect(again.plan.summary).toBe('68 cables');
+    expect(again.plan.summary).toBe('80 cables');
     expect(plainCables(again.site)).toEqual(plainCables(rich));
     expect(named(again.site, 'Core switch').ports['lan-1'].vlan).toBe('Tills 30');
     // Into the site it came from: everything is already there.
-    expect(planCsv(rich, text)).toMatchObject({ ops: [], summary: 'Nothing new. All 68 cables are already in the record', problems: [] });
+    expect(planCsv(rich, text)).toMatchObject({ ops: [], summary: 'Nothing new. All 80 cables are already in the record', problems: [] });
     // Into a site that has never heard of any of it.
     const fresh = load(empty, text);
     expect(fresh.plan.problems).toEqual([]);
@@ -305,7 +307,7 @@ describe('reading spreadsheets', () => {
   });
   it.each(['Power', 'PSU', 'Mains', 'AC in', 'Power supply', 'Input'])('takes “%s” for either power supply of something that has two', (port) => {
     // The Brew server in the sample has a Power 1 and a Power 2.
-    const { site: s, plan } = load(site, lines('Device,Port,Far end,Far port,Type', ...[3, 4, 5].map((n) => `Packaging battery backup,${n},Brew server,${port},Power`)));
+    const { site: s, plan } = load(unpowered, lines('Device,Port,Far end,Far port,Type', ...[3, 4, 5].map((n) => `Packaging battery backup,${n},Brew server,${port},Power`)));
     expect(wired(s).filter((w) => w.endsWith(' to Brew server Power 1') || w.endsWith(' to Brew server Power 2'))).toEqual(['Packaging battery backup outlet 3 to Brew server Power 1', 'Packaging battery backup outlet 4 to Brew server Power 2']);
     expect(plan.problems).toEqual([{ row: 4, message: 'Everything on Brew server that this could plug into is already used by rows 2 and 3.' }]);
     // The same for something new, and it isn't taken for the name of a network port.
@@ -320,7 +322,7 @@ describe('reading spreadsheets', () => {
     expect(s.cables).toHaveLength(2);
   });
   it('says so when the drawing of something has no power socket', () => {
-    const { plan } = load(site, 'Device,Port,Far end,Type\nPower strip,3,Taproom access point,Power\nPower strip,4,Brew server,Power');
+    const { plan } = load(unpowered, 'Device,Port,Far end,Type\nPower strip,3,Taproom access point,Power\nPower strip,4,Brew server,Power');
     expect(plan.problems).toEqual([{ row: 2, message: 'Taproom access point is drawn without anywhere to plug in power.' }]);
     expect(plan.summary).toBe('1 cable');
   });

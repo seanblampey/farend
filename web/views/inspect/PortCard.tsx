@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { bareJack, hostName, portLive } from '../../../shared/live.ts';
 import { portLight } from '../../../shared/light.ts';
 import { endKey, isPanel, lookup, poeText, portInfo, portName, runsOnPoe, templateOf } from '../../../shared/lookup.ts';
-import { dependsOnCable, farEnd, wholeRun } from '../../../shared/trace.ts';
+import { lossWithout } from '../../../shared/power.ts';
+import { farEnd, wholeRun } from '../../../shared/trace.ts';
 import { count, isPowerPort, listOf, speedText, wattsText } from '../../../shared/words.ts';
 import { useCanEdit, useSite } from '../../app/site.tsx';
 import { Socket } from '../../draw/Socket.tsx';
@@ -11,10 +12,10 @@ import { Button, Fact, Facts, MenuItem, PortLight, Tape } from '../../ui/index.t
 import { openEditor } from '../edit/open.ts';
 import { Card, Checked, Find, MoreMenu } from './Card.tsx';
 import s from './inspect.module.css';
+import { Losses } from './Losses.tsx';
 import { Jump, Section } from './parts.tsx';
 import { Photos } from './Photos.tsx';
 import { RunView } from './RunView.tsx';
-import { StopsList } from './StopsList.tsx';
 import { WorthOn } from './Worth.tsx';
 
 export function PortCard({ deviceId, portId }: { deviceId: string; portId: string }) {
@@ -39,7 +40,6 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
   const power = isPowerPort(info.kind);
   const type = templateOf(site, d);
   const poe = poeText(type, info.group);
-  const stops = cable ? dependsOnCable(site, cable.id) : [];
   const connect = () => openEditor({ type: 'cable-new', from: { type: 'port', deviceId, portId, side: panel && l.cableAt.has(endKey(deviceId, portId)) ? 'back' : 'front' } });
   const speed = now.state === 'up' ? speedText(now.port?.speed ?? null) : '';
   const most = speedText(info.group.speed);
@@ -81,7 +81,7 @@ export function PortCard({ deviceId, portId }: { deviceId: string; portId: strin
           {canEdit && cable && <Button size="small" icon={<Unplug size={15} />} onClick={() => void change([{ op: 'cable.remove', id: cable.id }], 'Unplugged')}>Unplug it</Button>}
         </div>
       </Section>
-      {stops.length > 0 && <Section title={`Pull it out and ${stops.length === 1 ? 'one thing loses' : `${count(stops.length, 'thing')} lose`} the internet`}><StopsList ids={stops} /></Section>}
+      {cable && <Losses start="Pull it out and" loss={lossWithout(site, { cableId: cable.id })} />}
       <Photos on={{ type: 'port', deviceId, portId }} />
     </Card>
   );

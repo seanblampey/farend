@@ -1,5 +1,5 @@
 // What is on the far end, said so that nobody has to know what a port is. The jack by jack version is underneath.
-import { ChevronLeft, CircleAlert, X } from 'lucide-react';
+import { ChevronLeft, CircleAlert, Info, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { portLive } from '../../../shared/live.ts';
 import { endKey, isPanel, lookup, poeText, portInfo, templateOf } from '../../../shared/lookup.ts';
@@ -40,7 +40,8 @@ function Said({ of, a, onMore }: { of: Asked; a: Answer; onMore: () => void }) {
   const cable = l.cable.get(a.cableId ?? '');
   const pulse = pulseOf(site, live, a, now);
   const pulled = ifPulled(site, live, a, now);
-  const lost = pulled.dark ? pulled.with : pulled.cut;
+  const warning = pullWords(site, pulled);
+  const isSafe = !!pulled.stays?.from && !pulled.off.length && !pulled.onBattery.length && !pulled.cut.length;
   const { before, label, device, verb } = a.asked;
   const self = of.type === 'device' ? l.device.get(of.id) : undefined;
   const host = live.hosts.find((h) => h.key === a.hostKey);
@@ -60,13 +61,15 @@ function Said({ of, a, onMore }: { of: Asked; a: Answer; onMore: () => void }) {
       </div>
     )}>
       {pulse && <p className={s.pulse}><PortLight state={pulse.light} />{pulse.words}</p>}
-      {(pulled.dark || lost.length > 0) && <div className={s.pulled}><CircleAlert size={17} aria-hidden="true" /><p>{pullWords(site, pulled)}</p></div>}
+      {warning && <div className={s.pulled}>{isSafe ? <Info size={17} aria-hidden="true" /> : <CircleAlert size={17} aria-hidden="true" />}<p>{warning}</p></div>}
       {a.run.cables.length > 0 && <Section title="The whole way"><RunView run={a.run} /></Section>}
       <Section>
         {of.type === 'port' && <PortFacts deviceId={of.deviceId} portId={of.portId} />}
         <div className={s.buttons}><Find to={of} />{more && <Button size="small" onClick={() => (self ? onMore() : select('key' in more ? { type: 'host', key: more.key } : { type: 'device', id: more.id }))}>More about {more.name && more.name.length <= LONG ? more.name : 'it'}</Button>}</div>
       </Section>
-      {lost.length > 1 && <Section title={pulled.dark ? 'What loses power' : 'What loses the internet'}><StopsList ids={lost} /></Section>}
+      {pulled.off.length > 2 && <Section title="What loses power"><StopsList ids={pulled.off} /></Section>}
+      {pulled.later.length > 1 && <Section title="What its battery keeps on"><StopsList ids={pulled.later} /></Section>}
+      {pulled.cut.length > 1 && <Section title="What loses the internet"><StopsList ids={pulled.cut} /></Section>}
       <Photos on={of.type === 'port' ? { type: 'port', deviceId: of.deviceId, portId: of.portId } : of.type === 'cable' ? { type: 'cable', cableId: of.id } : { type: 'device', deviceId: of.id }} />
     </SidePanel>
   );

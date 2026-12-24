@@ -65,7 +65,8 @@ describe('laying the sample site’s cables', () => {
     for (const r of routes.list) r.ends.forEach((e, i) => {
       const tip = i ? r.line[r.line.length - 1] : r.line[0];
       if (e) expect(distance(tip, e.port.at)).toBeLessThan(50);
-      else expect(tip[1]).toBeGreaterThan(layout.box.max[1] + 150);
+      else if (r.cable.kind === 'power') expect(tip[1], r.cable.id).toBeLessThan(Math.min(...r.ends.map((x) => x?.port.at[1] ?? Infinity)));
+      else expect(tip[1], r.cable.id).toBeGreaterThan(layout.box.max[1] + 150);
     });
     expect(route(routes, 'run-a-17').ends[0]?.port.key).toBe('panel-a/p-17/back');
   });

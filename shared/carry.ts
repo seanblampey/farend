@@ -133,14 +133,19 @@ export function swapOps(site: Site, d: Device, t: Template, { to: found, lost }:
   ];
 }
 
-/** 'Its 24 cables come along. SFP+ 1 becomes 49.' Nothing when there are none, or when one of them can't. */
+/** With one place for power there is no telling it apart from another, so nobody needs to hear what it is called. */
+const onlyInlet = (t: Template, p: PortInfo): boolean => takesPower(p.kind) && [...portsOf(t).values()].every((x) => x.id === p.id || !takesPower(x.kind));
+
+/** 'Its 25 cables come along. SFP+ 1 becomes 49.' Nothing when there are none, or when one of them can't. */
 export function sayMoves(site: Site, d: Device, t: Template, { to, lost }: Moves): string {
   const cables = cablesOf(site, d).length;
   if (!cables || lost.length) return '';
   const plugged = portsWithCables(site, d);
-  const renamed = [...portsOf(templateOf(site, d)).values()].flatMap((was) => {
+  const old = templateOf(site, d);
+  const renamed = [...portsOf(old).values()].flatMap((was) => {
     const now = plugged.has(was.id) ? portsOf(t).get(to.get(was.id) ?? '') : undefined;
-    return !now || plain(now) === plain(was) || (number(now) && number(now) === number(was)) ? [] : [`${was.label} becomes ${now.label}`];
+    if (!now || plain(now) === plain(was) || (number(now) && number(now) === number(was)) || (onlyInlet(old, was) && onlyInlet(t, now))) return [];
+    return [`${was.label} becomes ${now.label}`];
   });
   const come = cables === 1 ? 'Its cable comes along' : `Its ${count(cables, 'cable')} come along`;
   if (!renamed.length) return `${come}${cables === 1 ? '' : ', each in the same port'}.`;

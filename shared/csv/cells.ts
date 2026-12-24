@@ -16,7 +16,7 @@ const CABLE_WORDS: [RegExp, CableKind][] = [
   [/dac|twinax|direct/, 'dac'], [/multi|mmf|\bmm\b|\bom ?[1-5]/, 'fiber-multi'], [/fib(re|er)|smf|single|\bos ?[12]/, 'fiber-single'], [/coax|\brg ?-?\d|bnc/, 'coax'],
   [/console|serial|rollover/, 'console'], [/power|\biec\b|\bc1[3-9]\b/, 'power'], [/phone|rj-?1[12]/, 'phone'],
 ];
-function readCableKind(s: string): CableKind | null {
+export function readCableKind(s: string): CableKind | null {
   const whole = (Object.keys(CABLE_KINDS) as CableKind[]).find((k) => k === s.toLowerCase() || key(CABLE_KINDS[k]) === key(s));
   const cat = /\bc(?:at(?:egory)?)?[\s.-]*([5-8]a?)e?\b/i.exec(s)?.[1].toLowerCase();
   if (whole) return whole;

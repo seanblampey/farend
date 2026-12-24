@@ -78,6 +78,26 @@ describe('a list out of a router or a controller', () => {
   });
 });
 
+describe('what stands under a list', () => {
+  const ENDS = ['Total: 2', 'Total 2', 'TOTAL = 2', 'Total (2)', 'Grand total - 2', 'Sub-total: 1,204', 'Total devices: 2', 'Total number of devices: 2', 'Total: 2 devices', 'Total count 2', 'Count: 2', 'Device count: 2', 'Number of items: 2', 'Total power: 1,350 W', 'Total value $4,000.00', 'Overall total: 24 RU'];
+  const ALONE = ['2 devices', '(2 rows)', '1,204 records in total', '2 rows affected', 'Page 1 of 3', 'End of report', '*** End of list ***', 'Printed on 24/12/2026 10:31', 'Generated 2026-12-24', 'Exported by Kim', 'Last updated: 24 Dec 2026', 'Showing 1 to 2 of 2 entries'];
+  it.each([...ENDS, ...ALONE])('is not a device: %s', (end) => {
+    const { site: done, plan } = load(empty, lines('Name,Location,Serial', 'Till 1,Bar,T-1', 'Till 2,Bar,T-2', '', `"${end}",,`));
+    expect(plan.problems).toEqual([]);
+    expect(done.devices.map((d) => d.name)).toEqual(['Till 1', 'Till 2']);
+  });
+  it.each(ENDS)('is not one either with something in the other columns: %s', (end) => {
+    expect(load(empty, lines('Name,Location,Serial', 'Till 1,Bar,T-1', `"${end}",,$4 000`)).site.devices.map((d) => d.name)).toEqual(['Till 1']);
+  });
+  it('never takes a real name for one', () => {
+    const names = ['Total Tools till', 'Total Tools till 2', 'Total 2 TV', 'Total power', 'Totals board', 'Counter 1', 'Count room camera', 'Page printer', 'End of hall camera', 'Printed label scanner', '2 Till', '48 port switch', 'Showing room TV', 'Exporter 1', 'Unit 2', 'Number 2 till'];
+    expect(load(empty, lines('Name,Location', ...names.map((n) => `${n},Bar`))).site.devices.map((d) => d.name)).toEqual(names);
+    expect(load(empty, lines('Name,Location', ...names.map((n) => `${n},`))).site.devices.map((d) => d.name)).toEqual(names);
+    // A first column that says how big each thing is doesn’t make a total of it.
+    expect(load(empty, lines('Size,Name,Location', '24 ports,Switch A,Bar', '48 ports,Switch B,Bar')).site.devices.map((d) => d.name)).toEqual(['Switch A', 'Switch B']);
+  });
+});
+
 describe('an inventory', () => {
   const inventory = lines(
     'Asset,Type,Make,Model,Serial No.,Assigned to,Location,Status,Purchased,Comments',

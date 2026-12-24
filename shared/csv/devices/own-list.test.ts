@@ -180,7 +180,7 @@ describe('any list of devices', () => {
   let seed = 7;
   const next = (): number => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const pick = <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)];
-  const WORDS = ['Till', 'None', 'Unknown', '-', 'n/a', 'Total', 'Name', '=1+1', "'quoted", 'a;b', 'a,b', 'say "hi"', 'Rack 1, unit 3', '12', '0012', '1-2', '?', 'Spare', 'Café', '東京', 'x\ny', 'Desk, by the wall', 'TRUE', '#N/A', '10.20.0.5', '+61 400', 'é', 'é', 'Internet', 'Wall', 'on', '1.0', 'Not placed yet?'];
+  const WORDS = ['Till', 'None', 'Unknown', '-', 'n/a', 'Total', 'Total: 2', '2 devices', 'Page 1 of 3', 'Name', '=1+1', "'quoted", 'a;b', 'a,b', 'say "hi"', 'Rack 1, unit 3', '12', '0012', '1-2', '?', 'Spare', 'Café', '東京', 'x\ny', 'Desk, by the wall', 'TRUE', '#N/A', '10.20.0.5', '+61 400', 'é', 'é', 'Internet', 'Wall', 'on', '1.0', 'Not placed yet?'];
   const word = (): string => (next() < 0.5 ? '' : pick(WORDS));
 
   it('comes back just as it went, whatever is in it', () => {

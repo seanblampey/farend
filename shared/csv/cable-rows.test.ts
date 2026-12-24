@@ -47,7 +47,7 @@ describe('a cable listed from both ends', () => {
 });
 
 describe('ends that nobody is sure of', () => {
-  const WORDS = ['Unknown', 'TBC', 'TBA', 'None', 'n/a', '-', '?', 'Spare', 'Reserved', 'Total', 'Internet', 'Car port 2', 'Not placed yet'];
+  const WORDS = ['Unknown', 'TBC', 'TBA', 'None', 'n/a', '-', '?', 'Spare', 'Reserved', 'Total', 'Total: 2', '2 cables', 'Internet', 'Car port 2', 'Not placed yet'];
   it('brings them back from Farend’s own sheet just as they were', () => {
     const places = applyOps(site, WORDS.map((words, i) => ({ op: 'cable.add', cable: makeCable({ a: portEnd('core', `lan-${i + 25}`), b: placeEnd(words), label: words, notes: words }) }))).site;
     const devices = applyOps(site, WORDS.map((name, i) => ({ op: 'device.update', id: site.devices[i].id, patch: { name } }))).site;
@@ -105,6 +105,7 @@ describe('rows that aren’t cables', () => {
   it('skips headings that come round again, and totals', () => {
     const { site: s, plan } = load(empty, lines(
       'From device,From port,To device,To port,', 'SW1,1,Printer,,', 'Subtotal,1,,,', 'FROM DEVICE,From  port,To device,To port', 'SW1,2,Till,,', 'Total,2,2 devices,,', 'Total cables:,2,,,', 'Grand total,,,2,',
+      'Total: 2,,,,', 'Number of cables: 2,,,,', ',,Total ports used: 2,,', '2 cables,,,,', '(2 rows),,,,', 'Page 1 of 1,,,,', 'Printed 24 Dec 2026,,,,',
     ));
     expect(plan.problems).toEqual([]);
     expect(wired(s)).toEqual(['SW1 port 1 to Printer', 'SW1 port 2 to Till']);

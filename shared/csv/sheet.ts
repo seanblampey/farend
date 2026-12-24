@@ -3,7 +3,7 @@ import { readIp, readMac } from './addresses.ts';
 import { hasBothEnds, hasNames, put, type About, type Column, type Columns } from './columns.ts';
 import { readDeviceHeadings } from './device-headings.ts';
 import { isGiver, readCableHeadings } from './headings.ts';
-import { isTotal } from './marks.ts';
+import { isFoot, isTotal } from './marks.ts';
 import { oursOf, wroteThis } from './ours.ts';
 import { remembering, unguard } from './rules.ts';
 import { isBlank, letterOf, split, tidy, type Grid, type Line } from './table.ts';
@@ -105,8 +105,11 @@ export function openSheet(input: string | Grid, options: SheetOptions = {}): Ope
   const same = hasHeadings ? all(top.row.cells) : '';
   const isRow = ({ n, cells }: Line): boolean => {
     if (n === grid.open || isBlank(cells)) return false;
-    // Headings come round again in sheets put together from several pages, and many end with a total.
-    return isOurs(cells) || (all(cells) !== same && !isTotal(tidy(cells.find((c) => c.trim()) ?? '')));
+    if (isOurs(cells)) return true;
+    // Headings come round again in sheets put together from several pages, and many end with a total, or with when they were printed.
+    const at = cells.findIndex((c) => c.trim());
+    const first = tidy(cells[at]);
+    return all(cells) !== same && !isTotal(first) && !(isFoot(first) && isBlank(cells.slice(at + 1)));
   };
   const under = top ? grid.rows.slice(grid.rows.indexOf(top.row) + (hasHeadings ? 1 : 0)).filter(isRow) : [];
 

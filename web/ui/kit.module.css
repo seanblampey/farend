@@ -133,6 +133,8 @@ select.input { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
   position: fixed; inset: auto 0 max(var(--s5), env(safe-area-inset-bottom), calc(var(--dock, 0px) + var(--s3))) 0; z-index: var(--z-toast); display: grid; justify-items: center; gap: var(--s2);
   pointer-events: none; padding: 0 var(--s4); border: 0; background: none; margin: 0; width: auto; overflow: visible;
 }
+/* In the middle of what is left beside an open card. */
+@media (min-width: 941px) { :global(:root:has([data-beside])) .toasts:not(dialog > *) { padding-right: calc(392px + 2 * var(--s4)); } }
 /* Above the bar at the bottom of a phone, so a message never sits on the way to another page. */
 @media (max-width: 940px) { :global(:root[data-below]) .toasts { bottom: calc(max(58px + env(safe-area-inset-bottom), var(--dock, 0px)) + var(--s3)); } }
 /* Inside a window they stay above its buttons. On a phone there is no room for that, so they go to the top. */

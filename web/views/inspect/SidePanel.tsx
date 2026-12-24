@@ -79,7 +79,7 @@ export function SidePanel({ label, size, onSize, head: title, children, subject 
   };
 
   return (
-    <aside ref={panel} className={s.panel} data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
+    <aside ref={panel} className={s.panel} data-beside data-size={size} aria-label={label} style={{ '--peek': `${PEEK}px` } as React.CSSProperties}>
       <div ref={head} className={s.head} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <button type="button" data-handle className={s.handle} aria-label={size === 'full' ? 'Make the panel smaller' : 'Make the panel bigger'} aria-expanded={size !== 'peek'}
           onClick={(e) => { if (e.detail === 0) onSize(size === 'peek' ? 'half' : size === 'half' ? 'full' : 'half'); }} />

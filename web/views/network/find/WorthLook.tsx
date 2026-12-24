@@ -1,7 +1,7 @@
 // Where the record and the network disagree, sorted by what to do about it.
 import { ChevronDown } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { suggestions, type Suggestion } from '../../../../shared/live.ts';
+import { turnedDown, type Suggestion } from '../../../../shared/live.ts';
 import { count } from '../../../../shared/words.ts';
 import { asBackendError, useSession } from '../../../app/session.tsx';
 import { useCanEdit, useSite, useSiteStore } from '../../../app/site.tsx';
@@ -75,7 +75,7 @@ function GroupView({ id, action, children }: { id: GroupId; action: ReactNode; c
   );
 }
 
-/** What people have said no to, for changing their mind. Only what is still true is listed. */
+/** What people have said no to, for changing their mind. */
 function SaidNo() {
   const site = useSite((x) => x.site);
   const live = useSite((x) => x.live);
@@ -83,11 +83,7 @@ function SaidNo() {
   const store = useSiteStore();
   const { backend } = useSession();
   const [open, setOpen] = useState(false);
-  const list = useMemo(() => {
-    if (!live.dismissed.length) return [];
-    const no = new Set(live.dismissed);
-    return suggestions(site, { ...live, dismissed: [] }).filter((x) => no.has(x.id));
-  }, [site, live]);
+  const list = useMemo(() => turnedDown(site, live), [site, live]);
   if (!list.length) return null;
   const bringBack = async (it: Suggestion): Promise<void> => {
     store.getState().patchLive((l) => ({ ...l, dismissed: l.dismissed.filter((x) => x !== it.id) }));

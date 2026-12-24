@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Site, SiteLive } from '../../schema.ts';
 import { recordedFarEnd } from '../paths.ts';
 import { CORE, CORE_HOST, cord, device, host, hostsFor, keyOf, live, mac, port, sayYes, scanned, siteOf, view } from '../test-kit.ts';
-import { suggestions } from './index.ts';
+import { suggestions, turnedDown } from './index.ts';
 
 const till = (n: number, p = {}) => device(`till-${n}`, 'till', { name: `Till ${n}`, mac: mac(n), ip: `10.20.0.${n}`, hostname: `till-${n}`, watch: true, ...p });
 const core = { ...CORE, hostname: 'sbc-core', watch: true };
@@ -57,4 +57,24 @@ describe('everything worth a person’s attention', () => {
     expect(suggestions(site, now)).toHaveLength(7);
   });
   it('has nothing to say about an empty site that was never scanned', () => { expect(suggestions(siteOf([]), live({}))).toEqual([]); });
+});
+
+describe('what people have said no to', () => {
+  const console_ = device('d33', 'tv', { name: 'TV or streamer at 10.20.0.33', mac: mac(33), ip: '10.20.0.33' });
+  const s = siteOf([console_]);
+  const seen = live({ hosts: [host({ mac: mac(33), ips: ['10.20.0.33'], name: 'Games console', system: 'serial number SMP-1234' })], lastScan: scanned() });
+  it('is there to bring back, most important first, as long as it is still true', () => {
+    const all = suggestions(site, now);
+    expect(turnedDown(site, now)).toEqual([]);
+    expect(turnedDown(site, { ...now, dismissed: [all[4].id, 'quiet:long-gone', all[0].id] })).toEqual([all[0], all[4]]);
+    expect(turnedDown(site, { ...now, dismissed: all.map((x) => x.id) })).toEqual(all);
+  });
+  it('also has what was only offered because of an earlier no', () => {
+    const [serial] = suggestions(s, seen);
+    const [name] = suggestions(s, { ...seen, dismissed: [serial.id] });
+    expect(name.id).not.toBe(serial.id);
+    const both = { ...seen, dismissed: [name.id, serial.id] };
+    expect(suggestions(s, both)).toEqual([]);
+    expect(turnedDown(s, both).map((x) => x.id).sort()).toEqual([name.id, serial.id].sort());
+  });
 });

@@ -7,7 +7,7 @@ export { matchPorts } from './live/ports.ts';
 export { portLive, portsInUse, spareOn, spareWords, type Spare } from './live/state.ts';
 export { twinsOf } from './live/equipment.ts';
 export { bareJack, hostName, type BareJack } from './live/jack.ts';
-export { suggestions } from './live/suggest/index.ts';
+export { suggestions, turnedDown } from './live/suggest/index.ts';
 export { mergeScan } from './live/merge.ts';
 export { hostTitle, hostnameOf, isNameless, linkOf, mainIp, modelWords, plainIp } from './live/names.ts';
 export { isNetwork } from './live/equipment.ts';

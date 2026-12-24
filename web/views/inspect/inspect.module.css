@@ -44,7 +44,6 @@ button.row:hover, .port:hover { background: color-mix(in srgb, var(--ink) 7%, tr
 .port .rowEnd { display: grid; justify-items: end; gap: 0; line-height: 1.35; }
 .port[data-free] .rowTitle { color: var(--ink-3); font-weight: 420; }
 .space { padding: 4px 8px 4px 43px; min-height: 30px; display: flex; align-items: center; color: var(--ink-3); font-size: var(--t-small); }
-.space::before { content: ''; position: absolute; }
 .free { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .free > button { margin-right: -6px; }
 .face { display: grid; gap: 4px; }

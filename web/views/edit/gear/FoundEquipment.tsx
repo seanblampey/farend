@@ -4,7 +4,7 @@ import { describeEnd } from '../../../../shared/lookup.ts';
 import { newId } from '../../../../shared/make.ts';
 import type { Template } from '../../../../shared/schema.ts';
 import { useSite, useSiteStore, useSuggestions } from '../../../app/site.tsx';
-import { Button, Check, Dialog, Fact, Facts } from '../../../ui/index.ts';
+import { Button, Check, Dialog, Fact, Facts, StepsBack, useChanged } from '../../../ui/index.ts';
 import { DeviceForm } from './DeviceForm.tsx';
 import { EquipmentPicker } from './EquipmentPicker.tsx';
 import { newDraft, watchFrom } from './draft.ts';
@@ -26,6 +26,7 @@ export function FoundEquipment({ found, onClose }: { found: Found; onClose: () =
     t: found.template, choice: startPlace(site, found.template, { racks: [store.getState().rackId], kind: found.fields.kind }), slips: {},
     draft: { ...newDraft(found.template), ...found.fields, name: found.name, watch: watchFrom(found.fields.kind, found.template) },
   }));
+  const changed = useChanged([form.t.id, form.choice, form.draft]);
   const [named, setNamed] = useState(!!found.name);
   const [connect, setConnect] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -56,10 +57,11 @@ export function FoundEquipment({ found, onClose }: { found: Found; onClose: () =
   };
   const { hostname, serial, firmware, link } = found.fields;
   return (
-    <Dialog title="Add to the record" width={1120} keepOpen onClose={onClose} onSubmit={() => void save()}
+    <Dialog title="Add to the record" width={1120} keepOpen unsaved={changed} onClose={onClose} onSubmit={() => void save()}
       foot={choosing
         ? <Button key="keep" look="plain" onClick={() => show(false)}>Keep {form.t.model}</Button>
         : <><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Add to the record</Button></>}>
+      <StepsBack count={choosing ? 1 : 0} onBack={() => show(false)} />
       <div ref={frame} className={s.steps}>
         {choosing && <div className={s.fill}><EquipmentPicker site={site} kind={form.draft.kind} current={form.t.id} onPick={pick} /></div>}
         <div className={s.steps} hidden={choosing}>

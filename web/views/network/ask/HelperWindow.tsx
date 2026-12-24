@@ -39,7 +39,7 @@ function NameIt({ siteId, onMade, onClose }: { siteId: string; onMade: (h: NewHe
     } catch (e) { setProblem(asBackendError(e).message); setBusy(false); }
   };
   return (
-    <Dialog title="Add a helper" onClose={onClose} onSubmit={() => void submit()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Get its command</Button></>}>
+    <Dialog title="Add a helper" unsaved={!!name.trim()} onClose={onClose} onSubmit={() => void submit()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Get its command</Button></>}>
       <p>A helper is one small file that runs on a computer you already have at the other place. It looks at the network there and sends Farend what it finds. It only calls out, so the firewall there can stay as it is.</p>
       <Field label="Where will it be?" error={wrong} hint="A place, or the computer it runs on.">
         <TextInput ref={box} value={name} maxLength={120} disabled={busy} placeholder="Bottle shop" onChange={(e) => { setName(e.target.value); setWrong(''); }} />

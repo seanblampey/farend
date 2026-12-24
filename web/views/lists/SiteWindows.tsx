@@ -8,7 +8,7 @@ import type { Backend } from '../../app/backend.ts';
 import { asBackendError, useSession } from '../../app/session.tsx';
 import { createSiteStore } from '../../app/site-store.ts';
 import { ago, useNow } from '../../app/time.ts';
-import { Button, Dialog, Field, TextInput, saveFile, say, startHere } from '../../ui/index.ts';
+import { Button, Dialog, Field, TextInput, saveFile, say, startHere, useChanged } from '../../ui/index.ts';
 import { AboutSite, nameSlip, type Typed } from './NewSite.tsx';
 import { openSiteFile, wrongFromOutside } from './site-file.ts';
 import s from './sites.module.css';
@@ -25,6 +25,7 @@ export async function saveSite(backend: Backend, c: { id: string; name: string }
 export function RenameSite({ card, taken, onChanged, onClose }: { card: SiteCard; taken: string[]; onChanged: () => void; onClose: () => void }) {
   const { backend } = useSession();
   const [typed, setTyped] = useState<Typed>({ name: card.name, code: card.code, address: card.address });
+  const changed = useChanged(typed);
   const [slip, setSlip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -44,7 +45,7 @@ export function RenameSite({ card, taken, onChanged, onClose }: { card: SiteCard
     } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); } finally { setBusy(false); }
   };
   return (
-    <Dialog title={`Change ${card.name}`} width={620} onClose={onClose} onSubmit={() => void save()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Save changes</Button></>}>
+    <Dialog title={`Change ${card.name}`} width={620} unsaved={changed} onClose={onClose} onSubmit={() => void save()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Save changes</Button></>}>
       <AboutSite typed={typed} onType={(t) => { setTyped(t); if (slip && t.name.trim()) setSlip(null); }} taken={taken} own onOwn={() => {}} slip={slip} />
     </Dialog>
   );

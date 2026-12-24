@@ -27,7 +27,7 @@ export function ChangeName({ person, isYou, onChanged, onClose }: { person: User
     try { await save(name.trim()); onClose(); } catch (e) { setProblem(asBackendError(e).message); setBusy(false); }
   };
   return (
-    <Dialog title={isYou ? 'Change your name' : `Change ${person.name}’s name`} width={440} onClose={onClose} onSubmit={submit}
+    <Dialog title={isYou ? 'Change your name' : `Change ${person.name}’s name`} width={440} unsaved={name.trim() !== person.name} onClose={onClose} onSubmit={submit}
       foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Change the name</Button></>}>
       <Field label="Name" error={problem} hint="Changes made before now keep the old name.">
         <TextInput ref={box} value={name} onChange={(e) => { setName(e.target.value); setProblem(null); }} />

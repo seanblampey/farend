@@ -166,6 +166,12 @@ the words of a `Button` in a stylesheet leaves it without either.
 was opened for. Pictures shrink or go first. While somebody types to find something, the matches move up to where they can be
 seen above the keyboard, at once and not smoothly, because the browser stops a smooth move at the next letter.
 
+**Closing a window.** Nothing somebody filled in is thrown away without asking. A window says through `unsaved` on its `Dialog`
+whether something would be lost, and then Escape, the cross, a click beside it, going back and closing the tab all ask first. Its
+own *Cancel* button doesn't, because that is an answer already. A form that was only opened and looked at has nothing to lose
+(`useChanged`). In a window with steps, Escape and going back lead to the step before, with everything as it was left there, and
+the cross closes it (`useSteps` and `<StepsBack>` in `web/ui/steps.tsx`).
+
 **What stays put over a page.** The bar along the top and a phone's tabs along the bottom are fixed over the page, and the page
 keeps clear of both by itself (`--bar-h` and `--below` in `web/styles/tokens.css`, `scroll-padding` in `base.css`), so nothing
 the keyboard or a link goes to ends up underneath them. Something else that stays put, such as headings above a list, goes at

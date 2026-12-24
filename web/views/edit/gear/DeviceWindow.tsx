@@ -4,7 +4,7 @@ import { movesTo, sayMoves } from '../../../../shared/carry.ts';
 import { lookup, templateOf, whereIs } from '../../../../shared/lookup.ts';
 import type { Device, Site, Template } from '../../../../shared/schema.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, Dialog } from '../../../ui/index.ts';
+import { Button, Dialog, StepsBack, useChanged } from '../../../ui/index.ts';
 import { Gone } from '../leads/Gone.tsx';
 import { DeviceForm } from './DeviceForm.tsx';
 import { EquipmentPicker } from './EquipmentPicker.tsx';
@@ -28,6 +28,7 @@ function Editor({ site, before, onClose }: { site: Site; before: Device; onClose
   const frame = useRef<HTMLDivElement>(null);
   const was = useMemo(() => templateOf(site, before), [site, before]);
   const [form, setForm] = useState<Form>(() => ({ t: was, choice: placeNow(site, before, was), draft: draftOf(before), slips: {} }));
+  const changed = useChanged([form.t.id, form.choice, form.draft]);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const cables = useMemo(() => (form.t.id === before.templateId ? null : sayMoves(site, before, form.t, movesTo(site, before, form.t))), [site, before, form.t]);
@@ -52,10 +53,11 @@ function Editor({ site, before, onClose }: { site: Site; before: Device; onClose
     if (ok) onClose();
   };
   return (
-    <Dialog title={`Edit ${before.name}`} width={1120} keepOpen onClose={onClose} onSubmit={() => void save()}
+    <Dialog title={`Edit ${before.name}`} width={1120} keepOpen unsaved={changed} onClose={onClose} onSubmit={() => void save()}
       foot={choosing
         ? <Button key="keep" look="plain" onClick={() => show(false)}>Keep {form.t.model}</Button>
         : <><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Save changes</Button></>}>
+      <StepsBack count={choosing ? 1 : 0} onBack={() => show(false)} />
       <div ref={frame} className={s.steps}>
         {choosing && <div className={s.fill}><EquipmentPicker site={site} kind={form.draft.kind} current={form.t.id} onPick={pick} /></div>}
         <div className={s.steps} hidden={choosing}>

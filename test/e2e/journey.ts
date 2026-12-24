@@ -105,7 +105,7 @@ await step('They write down what that cable looks like, which no scan can tell',
   await sam.seesNo('Not written down');
 });
 
-await step('They run a new lead to a jack in the wall, and write it down', async () => {
+await step('They run a new lead to a jack in the wall, and closing the window by mistake loses nothing', async () => {
   await sam.follows('Cables');
   await sam.sees('32 cables');
   await sam.presses('Connect a cable');
@@ -118,9 +118,15 @@ await step('They run a new lead to a jack in the wall, and write it down', async
   await sam.types('Where is it?', 'Wall jack behind the bar', box);
   await sam.presses('Use these words', box);
   await sam.types('Label', 'BAR-1', box);
+  await sam.page.goBack(); // one step back, and not out of the window
+  await sam.presses('Use these words', box);
+  await sam.presses('Close', box);
+  await sam.sees('Close without saving?');
+  await sam.presses('Keep editing');
   await sam.presses('Connect', box);
   await sam.sees('sbc-core port 24 now goes to Wall jack behind the bar');
   await sam.sees('33 cables');
+  await sam.sees('BAR-1', sam.page.getByRole('complementary'));
   await sam.sees('Written down by hand', sam.page.getByRole('complementary'));
 });
 

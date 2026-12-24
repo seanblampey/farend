@@ -8,7 +8,7 @@ import type { Device, Site, Template } from '../../../../shared/schema.ts';
 import { asBackendError, useSession } from '../../../app/session.tsx';
 import type { SiteState } from '../../../app/site-store.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, Check, Dialog, say } from '../../../ui/index.ts';
+import { Button, Check, Dialog, StepsBack, say, useSteps } from '../../../ui/index.ts';
 import type { GearEdit } from './GearWindow.tsx';
 import { Describe } from './Describe.tsx';
 import { DeviceForm } from './DeviceForm.tsx';
@@ -30,8 +30,9 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
   const { backend } = useSession();
   const site = useSite((x) => x.site);
   const frame = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<'choose' | 'describe' | 'place'>('choose');
-  const go = useCallback((to: typeof step) => { setStep(to); arrive(() => frame.current); }, []);
+  const { at: step, go, before } = useSteps<'choose' | 'describe' | 'place'>('choose', () => arrive(() => frame.current));
+  /** Somebody has typed or chosen something that isn't in the record yet. */
+  const [filled, setFilled] = useState(false);
   const [answers, setAnswers] = useState<Answers | null>(null);
   /** The type drawn from those answers, so its answers can still be changed. */
   const [described, setDescribed] = useState('');
@@ -93,6 +94,7 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
     setLast({ form: shown, words });
     setForm({ t, slips: {}, choice: { ...choice, spot: '', at: choice.at && choice.where === 'rack' ? spotAfter(spots, t, choice.at) : choice.at }, draft: { ...draft, ip: '', mac: '', notes: '' } });
     setNamed(false);
+    setFilled(false);
     setId(newId('d'));
     arrive(() => frame.current);
   };
@@ -102,6 +104,7 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
     // What was typed comes back too, so a slip can be put right rather than typed again.
     setForm(last.form);
     setNamed(true);
+    setFilled(true);
     setLast(null);
     arrive(() => frame.current);
   };
@@ -128,13 +131,14 @@ export function AddEquipment({ edit, onClose }: { edit: NewDevice; onClose: () =
         </div>
       );
   return (
-    <Dialog title="Add equipment" width={1120} keepOpen onClose={() => finish()} onSubmit={() => { if (step === 'place') void save(); else if (step === 'describe') useAnswers(); }} foot={foot}>
+    <Dialog title="Add equipment" width={1120} keepOpen unsaved={filled} onClose={() => finish()} onSubmit={() => { if (step === 'place') void save(); else if (step === 'describe') useAnswers(); }} foot={foot}>
+      <StepsBack {...before} />
       <div ref={frame} className={s.steps}>
         <div className={`${s.fill} ${s.withFoot}`} hidden={step !== 'choose'}><EquipmentPicker site={site} kind={edit.kind} only={only} onPick={pick} onDescribe={describeIt} /></div>
-        {step === 'describe' && answers && <div className={s.fill}><Describe answers={answers} onChange={setAnswers} keep={keep} onKeep={setKeep} /></div>}
+        {step === 'describe' && answers && <div className={s.fill}><Describe answers={answers} onChange={(a) => { setAnswers(a); setFilled(true); }} keep={keep} onKeep={setKeep} /></div>}
         {step === 'place' && shown && (
           <DeviceForm site={others} form={shown} show="few" other={shown.t.id === described ? 'Change the answers' : undefined} onChooseOther={() => go(shown.t.id === described ? 'describe' : 'choose')}
-            onChange={({ draft, ...p }) => { setForm((f) => f && { ...f, ...p, draft: { ...f.draft, ...draft } }); if (draft?.name !== undefined) setNamed(true); }}
+            onChange={({ draft, ...p }) => { setForm((f) => f && { ...f, ...p, draft: { ...f.draft, ...draft } }); if (draft?.name !== undefined) setNamed(true); if (draft || p.choice) setFilled(true); }}
             before={last && <p className={s.made} role="status"><CircleCheck size={17} aria-hidden="true" /><span>{last.words}</span><Button size="small" onClick={() => void undo()}>Undo</Button></p>} />
         )}
       </div>

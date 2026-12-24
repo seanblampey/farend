@@ -7,7 +7,7 @@ import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import type { Cable, CableEnd, CablePatch, Site } from '../../../../shared/schema.ts';
 import { leadWords, speedText, wattsText } from '../../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, Dialog, Field, Select, TextArea, TextInput } from '../../../ui/index.ts';
+import { Button, Dialog, Field, Select, StepsBack, TextArea, TextInput, useChanged } from '../../../ui/index.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
 import { misfit, troubleAt } from './ends.ts';
@@ -40,6 +40,7 @@ function Form({ first, onClose }: { first: Cable; onClose: () => void }) {
   const [ends, setEnds] = useState<Record<Which, CableEnd>>({ a: first.a, b: first.b });
   const [active, setActive] = useState<Which | null>(null);
   const [is, setIs] = useState({ kind: first.kind, color: first.color, label: first.label, length: textOf(first.meters), speed: first.speed, watts: textOf(first.watts), notes: first.notes });
+  const changed = useChanged([ends, is]);
   const [busy, setBusy] = useState(false);
   const put = (p: Partial<typeof is>) => setIs((x) => ({ ...x, ...p }));
 
@@ -72,12 +73,13 @@ function Form({ first, onClose }: { first: Cable; onClose: () => void }) {
   };
 
   return (
-    <Dialog title={first.label ? `Edit cable ${first.label}` : `Edit the ${lower(leadWords(first.kind, first.color))}`} onClose={onClose} keepOpen width={880} onSubmit={() => void save()} foot={(
+    <Dialog title={first.label ? `Edit cable ${first.label}` : `Edit the ${lower(leadWords(first.kind, first.color))}`} onClose={onClose} keepOpen unsaved={changed} width={880} onSubmit={() => void save()} foot={(
       <>
         <Button look="plain" onClick={onClose}>Cancel</Button>
         <Button type="submit" look="main" busy={busy} disabled={!ready}>Save the changes</Button>
       </>
     )}>
+      <StepsBack count={active ? 1 : 0} onBack={() => setActive(null)} />
       <LeadPicture site={site} ends={ends} active={active} color={is.color} kind={is.kind} label={is.label.trim()} meters={meters.value} trouble={trouble} onChange={setActive} onKeep={() => setActive(null)} />
       <div className={s.step}>
         {active

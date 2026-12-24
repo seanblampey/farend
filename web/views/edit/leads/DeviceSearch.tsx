@@ -12,6 +12,9 @@ import { makeRoomFor, useArrive } from './useArrive.ts';
 
 type Props = {
   site: Site; live: SiteLive;
+  /** What has been typed. It is still there when somebody comes back for another device. */
+  text: string;
+  onText: (text: string) => void;
   /** The other end of the cable, which decides what fits. */
   other: CableEnd | null;
   /** The cable being moved. */
@@ -25,8 +28,7 @@ type Row = { key: string; icon: ReactNode; title: string; detail: string; end: s
 
 const MOST = 7;
 
-export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd, onWords }: Props) {
-  const [text, setText] = useState('');
+export function DeviceSearch({ site, live, text, onText, other, mine, onDevice, onPort, onEnd, onWords }: Props) {
   const [at, setAt] = useState(0);
   const q = text.trim();
   const id = useId();
@@ -74,7 +76,7 @@ export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd,
     // Enter picks from the list here. Left alone it would send the whole form.
     else if (e.key === 'Enter') { e.preventDefault(); rows[active]?.pick(); }
     // Escape clears what was typed first, so it doesn't close the window by surprise.
-    else if (e.key === 'Escape' && text) { e.preventDefault(); setText(''); setAt(0); }
+    else if (e.key === 'Escape' && text) { e.preventDefault(); onText(''); setAt(0); }
   };
   if (!q && !rows.length) {
     return (
@@ -86,7 +88,7 @@ export function DeviceSearch({ site, live, other, mine, onDevice, onPort, onEnd,
   }
   return (
     <div ref={box} className={s.search} data-asked={!!q || undefined}>
-      <SearchInput label="Find a device or a port" placeholder="A device, or a port like core 19" value={text} onChange={(e) => { setText(e.target.value); setAt(0); }} onKeyDown={onKeyDown} data-arrive
+      <SearchInput label="Find a device or a port" placeholder="A device, or a port like core 19" value={text} onChange={(e) => { onText(e.target.value); setAt(0); }} onKeyDown={onKeyDown} data-arrive
         role="combobox" aria-expanded={rows.length > 0} aria-controls={`${id}-list`} aria-activedescendant={rows[active] ? `${id}-${active}` : undefined} />
       {nothing && <p className={s.none} role="status">Nothing in the record matches “{q}”. You can still use the words as they are.</p>}
       <div id={`${id}-list`} role="listbox" aria-label={q ? 'Matches' : 'Likely places'} className={s.results}>

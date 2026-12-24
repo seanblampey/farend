@@ -12,6 +12,7 @@ export { Logo, Mark } from './Logo.tsx';
 export { Tip } from './Tip.tsx';
 export { moveOn, opensOver } from './back.ts';
 export { canTypeAtOnce, startHere, useModal } from './modal.ts';
+export { StepsBack, useChanged, useSteps } from './steps.tsx';
 export { Toasts, messagesAbove, say, unsay } from './Toast.tsx';
 export { CableIcon, DeviceIcon, JackIcon, PanelIcon, RackIcon, SwitchIcon, TidyIcon } from './icons.tsx';
 export { useFit } from './fit.ts';

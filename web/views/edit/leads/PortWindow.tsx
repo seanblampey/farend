@@ -58,7 +58,7 @@ function Form({ device: d, portId, onClose }: { device: Device; portId: string; 
   };
 
   return (
-    <Dialog title={`Label port ${printed} on ${d.name}`} onClose={onClose} keepOpen width={540} onSubmit={() => void save()} foot={(
+    <Dialog title={`Label port ${printed} on ${d.name}`} onClose={onClose} keepOpen unsaved={() => Object.keys(noteChanges(first, is, printed)).length > 0} width={540} onSubmit={() => void save()} foot={(
       <>
         <Button look="plain" onClick={onClose}>Cancel</Button>
         <Button type="submit" look="main" busy={busy}>Save the changes</Button>

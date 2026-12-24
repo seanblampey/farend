@@ -46,8 +46,10 @@ export function RoomsWindow({ onClose }: { onClose: () => void }) {
     void change([{ op: 'room.remove', id: room.id }], left ? `${room.name} removed. ${left} ${racks + devices === 1 ? 'is' : 'are'} now without a room.` : `${room.name} removed`);
     backTo(box.current);
   };
+  /** A name that is being changed is saved when its box is left, and going back doesn't leave the box by itself. */
+  const leave = () => { (document.activeElement as HTMLElement | null)?.blur(); onClose(); };
   return (
-    <Dialog title="Rooms" width={560} keepOpen onClose={onClose} onSubmit={() => void add()}
+    <Dialog title="Rooms" width={560} keepOpen unsaved={!!name.trim()} onClose={leave} onSubmit={() => void add()}
       foot={(
         <div className={s.add}>
           <Field label="New room" error={error}><TextInput ref={start} value={name} maxLength={120} onChange={(e) => { setName(e.target.value); setError(null); }} /></Field>

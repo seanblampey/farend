@@ -50,7 +50,7 @@ export function AddPerson({ onAdded, onClose }: { onAdded: (user: User) => void;
   // The same window, so it stays put while what is inside it changes.
   if (added) return <Dialog title={`${added.name} can sign in now`} keepOpen onClose={onClose} foot={<HandOverFoot person={added} password={password} onClose={onClose} />}><HandOver person={added} password={password} /></Dialog>;
   return (
-    <Dialog title="Add someone" keepOpen onClose={onClose} onSubmit={submit}
+    <Dialog title="Add someone" keepOpen unsaved={!!(name.trim() || email.trim())} onClose={onClose} onSubmit={submit}
       foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Add them</Button></>}>
       <Field label="Name" error={slips.name}>
         <TextInput ref={boxes.name} name="person" value={name} onChange={(e) => { setName(e.target.value); setSlips({ ...slips, name: null }); }} />

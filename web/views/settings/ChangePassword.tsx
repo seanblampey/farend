@@ -36,7 +36,7 @@ export function ChangePassword({ onClose }: { onClose: () => void }) {
   };
   const long = lengthWords(next);
   return (
-    <Dialog title="Change your password" width={440} keepOpen onClose={onClose} onSubmit={submit}
+    <Dialog title="Change your password" width={440} keepOpen unsaved={!!next} onClose={onClose} onSubmit={submit}
       foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Change the password</Button></>}>
       {/* Tells password managers whose password this is. */}
       <input type="text" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />

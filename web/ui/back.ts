@@ -19,6 +19,8 @@ export function createBack({ past, address, later }: Means) {
   let moved: ((n: number) => void) | null = null;
   const places = (): number => (past.state as { window?: number } | null)?.window ?? 0;
   if (places()) past.replaceState(null, ''); // the page was loaded again, and its windows are gone
+  /** How many places there were before the browser moved. Something that opened a moment ago may not have its own yet. */
+  let had = 0;
 
   const arrive = (): void => {
     isReturning = false;
@@ -26,6 +28,7 @@ export function createBack({ past, address, later }: Means) {
     if (n || address() === under) moved?.(n);
     if (!n) moved = null;
     for (const move of waiting.splice(0)) move();
+    had = places();
   };
   const goBack = (by: number): void => {
     isReturning = true;
@@ -40,6 +43,7 @@ export function createBack({ past, address, later }: Means) {
       if (!n) under = address();
       // A browser that has had enough of this just goes back in its own way.
       try { for (let i = n + 1; i <= open.length; i++) past.pushState({ window: i }, ''); } catch { /* nothing else depends on it */ }
+      had = places();
     } else if (open.length < n) goBack(n - open.length);
   };
   return {
@@ -54,7 +58,9 @@ export function createBack({ past, address, later }: Means) {
     /** The browser has gone back, or forward. */
     popped(): void {
       const wasAsked = isReturning;
-      const gone = open.slice(places());
+      const n = places();
+      const isElsewhere = !had || (!n && address() !== under);
+      const gone = open.slice(isElsewhere ? 0 : Math.max(n, open.length - (had - n)));
       arrive();
       if (!wasAsked) for (const { close } of gone.reverse()) close();
       later(settle);
@@ -68,6 +74,7 @@ export function createBack({ past, address, later }: Means) {
       else if (o.replace) { moved = (places) => move(to, places ? { replace: true, state: { window: places } } : o); moved(n); }
       else if (moved) goBack(n); // the page under the windows gets its new address first
       else move(to, { ...o, replace: true }); // it takes the window's place
+      had = places();
     },
   };
 }

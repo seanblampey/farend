@@ -6,7 +6,7 @@ import { RACK_UNIT, makeRack } from '../../../../shared/make.ts';
 import type { Rack, RackKind, Site } from '../../../../shared/schema.ts';
 import { RACK_KINDS, count } from '../../../../shared/words.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, Dialog, Field, Segments, TextArea, TextInput, startHere } from '../../../ui/index.ts';
+import { Button, Dialog, Field, Segments, TextArea, TextInput, startHere, useChanged } from '../../../ui/index.ts';
 import { Gone } from '../leads/Gone.tsx';
 import { RackKindPicture } from './RackKindPicture.tsx';
 import { RackRow } from './RackRow.tsx';
@@ -46,6 +46,7 @@ function start(site: Site, before: Rack | null): RackForm {
 function RackEditor({ site, before, size, onClose, onAdded }: { site: Site; before: Rack | null } & Omit<RackWindowProps, 'id'>) {
   const store = useSiteStore();
   const [form, setForm] = useState(() => start(site, before));
+  const changed = useChanged(form);
   const [typed, setTyped] = useState({ name: !!before, size: !!before });
   const [nameless, setNameless] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ function RackEditor({ site, before, size, onClose, onAdded }: { site: Site; befo
     now.select({ type: 'rack', id: rack.id });
   };
   return (
-    <Dialog title={before ? `Edit ${before.name}` : 'Add a rack'} width={1120} keepOpen onClose={onClose} onSubmit={() => void save()}
+    <Dialog title={before ? `Edit ${before.name}` : 'Add a rack'} width={1120} keepOpen unsaved={changed} onClose={onClose} onSubmit={() => void save()}
       foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>{before ? 'Save changes' : 'Add the rack'}</Button></>}>
       <div ref={frame} className={`${g.fill} ${s.window}`}>
         <div className={s.show}>

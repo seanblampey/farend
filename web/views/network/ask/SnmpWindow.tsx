@@ -1,6 +1,6 @@
 // Adding a login for switches that speak SNMP: a read-only name, or a version 3 user.
 import { useRef, useState } from 'react';
-import { Dialog, Field, Segments, Select, TextInput } from '../../../ui/index.ts';
+import { Dialog, Field, Segments, Select, TextInput, useChanged } from '../../../ui/index.ts';
 import { Added, AttemptButtons, AttemptNews } from './Added.tsx';
 import s from './ask.module.css';
 import { EverySite, SecretInput } from './pieces.tsx';
@@ -11,6 +11,7 @@ import { useAttempt, type AddingProps } from './useAttempt.ts';
 
 export function SnmpWindow(p: AddingProps) {
   const [f, setForm] = useState<SnmpForm>(() => ({ ...NEW_SNMP, name: freshName('Switches', p.logins.map((l) => l.name)) }));
+  const changed = useChanged(f);
   const [wrong, setWrong] = useState<SnmpProblems>({});
   const picked = useSwitchPicker(true);
   const { attempt, busy, isKept, everywhere, setEverywhere, run, keep, close } = useAttempt(p);
@@ -38,7 +39,7 @@ export function SnmpWindow(p: AddingProps) {
     );
   };
   return (
-    <Dialog title="Add an SNMP login" width={560} keepOpen onClose={close} onSubmit={submit} foot={<AttemptButtons attempt={attempt} busy={busy} isTried={!!(picked.on || picked.problem)} onKeep={keep} onClose={close} />}>
+    <Dialog title="Add an SNMP login" width={560} keepOpen unsaved={changed} onClose={close} onSubmit={submit} foot={<AttemptButtons attempt={attempt} busy={busy} isTried={!!(picked.on || picked.problem)} onKeep={keep} onClose={close} />}>
       <p>SNMP is how a switch answers questions about its own ports. It’s often off until someone turns it on, usually on the switch’s own web page under Management, System or Administration.</p>
       <div ref={form} className={s.form}>
         <div>

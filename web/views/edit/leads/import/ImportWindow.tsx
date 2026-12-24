@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { About } from '../../../../../shared/csv.ts';
 import type { Site } from '../../../../../shared/schema.ts';
 import { useSite, useSiteStore } from '../../../../app/site.tsx';
-import { Button, Dialog, Waiting } from '../../../../ui/index.ts';
+import { Button, Dialog, StepsBack, Waiting } from '../../../../ui/index.ts';
 import { useStillOpen } from '../useStillOpen.ts';
 import w from '../window.module.css';
 import { ChooseSheet } from './ChooseSheet.tsx';
@@ -80,13 +80,14 @@ export function ImportWindow({ about = 'cables', onClose }: { /** What there is 
   };
 
   return (
-    <Dialog title="Bring in a spreadsheet" onClose={onClose} keepOpen width={860} foot={ready && (
+    <Dialog title="Bring in a spreadsheet" onClose={onClose} keepOpen unsaved={todo && `${last ? 'The rest of what is' : 'Nothing'} in ${ready?.name === PASTED ? 'the rows you pasted' : ready?.name} has ${last ? 'not ' : ''}been brought in yet.`} width={860} foot={ready && (
       <>
         {todo && <p className={w.aside}>{isSlow ? 'Reading it again' : 'One Undo puts it all back.'}</p>}
         <Button look={todo ? 'plain' : 'solid'} onClick={onClose}>{!todo ? 'Close' : last ? 'Done' : 'Cancel'}</Button>
         {todo && <Button look="main" className={s.go} busy={!!held} disabled={busy} onClick={() => void bringIn()}>{todo}</Button>}
       </>
     )}>
+      <StepsBack count={ready ? 1 : 0} onBack={() => open(null)} />
       <div ref={box} className={`${w.step} ${s.window}`}>
         {last && <p className={w.made} role="status"><CircleCheck size={17} aria-hidden="true" /><span>{last}. {ready && todo && 'Here is the rest.'}</span><Button size="small" onClick={() => void undo()}>Undo</Button></p>}
         {wrong && (

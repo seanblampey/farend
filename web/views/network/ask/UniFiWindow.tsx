@@ -43,7 +43,7 @@ export function UniFiWindow(p: AddingProps) {
 
   if (isKept && attempt?.saved) return <Added {...p} login={attempt.saved} attempt={attempt} />;
   return (
-    <Dialog title="Add a UniFi console" width={600} keepOpen onClose={close} onSubmit={submit} foot={<AttemptButtons attempt={attempt} busy={busy} onKeep={keep} onClose={close} />}>
+    <Dialog title="Add a UniFi console" width={600} keepOpen unsaved={!!key.trim() || address.trim() !== (only?.ip ?? '')} onClose={close} onSubmit={submit} foot={<AttemptButtons attempt={attempt} busy={busy} onKeep={keep} onClose={close} />}>
       <p>The console knows what is plugged into each of its switches. Farend asks it with a key you make for it, and only ever reads.</p>
       <div ref={form} className={s.form}>
         <ol className={s.steps}>

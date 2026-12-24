@@ -32,7 +32,7 @@ export function SiteWindow({ onClose }: { onClose: () => void }) {
     if (ok) onClose();
   };
   return (
-    <Dialog title="Site details" width={560} keepOpen onClose={onClose} onSubmit={() => void save()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Save changes</Button></>}>
+    <Dialog title="Site details" width={560} keepOpen unsaved={() => Object.keys(changes(before, now)).length > 0} onClose={onClose} onSubmit={() => void save()} foot={<><Button look="plain" onClick={onClose}>Cancel</Button><Button type="submit" look="main" busy={busy}>Save changes</Button></>}>
       <div ref={frame} className={s.fields}>
         <Field label="Name" error={error}><TextInput ref={startHere} value={now.name} maxLength={120} onChange={(e) => { put({ name: e.target.value }); setError(null); }} /></Field>
         <div className={s.code}>

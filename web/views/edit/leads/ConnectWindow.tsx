@@ -6,7 +6,7 @@ import { describeEnd, lookup } from '../../../../shared/lookup.ts';
 import { makeCable } from '../../../../shared/make.ts';
 import type { CableEnd, CableKind, Site } from '../../../../shared/schema.ts';
 import { useSite, useSiteStore } from '../../../app/site.tsx';
-import { Button, Check, Dialog } from '../../../ui/index.ts';
+import { Button, Check, Dialog, StepsBack, useSteps } from '../../../ui/index.ts';
 import { Details } from './Details.tsx';
 import { EndChooser } from './EndChooser.tsx';
 import { misfit, suits, troubleAt } from './ends.ts';
@@ -31,7 +31,7 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
   const busy = !!held;
   const site = held ?? now;
   const [ends, setEnds] = useState<Ends>({ a: from ?? null, b: to ?? null });
-  const [active, setActive] = useState<Which | null>(!from ? 'a' : !to ? 'b' : null);
+  const { at: active, go: setActive, start: startAt, before } = useSteps<Which | null>(!from ? 'a' : !to ? 'b' : null);
   // Nothing here until someone chooses. Until then they follow what the ends give away, or the lead before this one.
   const [ownKind, setOwnKind] = useState<CableKind | null>(null);
   const [ownColor, setOwnColor] = useState<string | null | undefined>(undefined); // null is a choice as well: leave it open
@@ -63,7 +63,7 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
     const next = { ...ends, [active]: e };
     setEnds(next);
     setActive(!next.a ? 'a' : !next.b ? 'b' : null);
-  }, [ends, active]);
+  }, [ends, active, setActive]);
 
   const finish = (id: string | undefined) => {
     onClose();
@@ -87,7 +87,7 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
     setLast({ id: cable.id, ends, kind, color, label, length, words, out: false });
     setMade(made + 1);
     setEnds(NEITHER);
-    setActive('a');
+    startAt('a');
     setOwnKind(null);
     setOwnColor(undefined);
     setOwnLabel(label.trim() ? null : ''); // someone who is labelling leads as they go gets the next label ready
@@ -103,22 +103,25 @@ export function ConnectWindow({ from, to, onClose }: { from?: CableEnd; to?: Cab
     setLast({ ...last, out: true });
     setMade(made - 1);
     setEnds(last.ends);
-    setActive(null);
+    startAt('a', 'b', null);
     setOwnKind(last.kind);
     setOwnColor(last.color);
     setOwnLabel(last.label);
     setLength(last.length);
   };
   const leave = () => finish(last?.out ? undefined : last?.id);
+  /** One end alone is soon chosen again, and ends the window was opened with were not chosen here. */
+  const unsaved = (!!a && !!b && !(from && to && !last)) || ownKind !== null || ownColor !== undefined || !!ownLabel?.trim() || !!length.trim();
 
   return (
-    <Dialog title="Connect a cable" onClose={leave} keepOpen width={880} onSubmit={() => void connect()} foot={(
+    <Dialog title="Connect a cable" onClose={leave} keepOpen unsaved={unsaved} width={880} onSubmit={() => void connect()} foot={(
       <>
         <div className={s.again} data-early={!!active || undefined}><Check checked={again} onChange={(e) => setAgain(e.target.checked)} label="Then connect another like it" /></div>
         <Button look="plain" onClick={leave}>{made ? 'Done' : 'Cancel'}</Button>
         <Button type="submit" look="main" busy={busy} disabled={!ready}>Connect</Button>
       </>
     )}>
+      <StepsBack {...before} />
       {last && (last.out
         ? <p className={s.made} data-out role="status"><Undo2 size={17} aria-hidden="true" /><span>Taken out again. Put it right and connect it, or leave it out.</span></p>
         : <p className={s.made} role="status"><CircleCheck size={17} aria-hidden="true" /><span>{last.words}</span><Button size="small" busy={undoing} onClick={() => void undo()}>Undo</Button></p>)}

@@ -22,7 +22,7 @@ function browser(first = '/a') {
     shut.push(close);
   };
   const closeWindow = () => shut.pop()?.();
-  return { back, past, go, openWindow, closeWindow, flush, press: (by = -1) => { past.go(by); flush(); }, open: () => shut.length, address: () => entries[at].url, entries: () => entries.map((e) => e.url), at: () => at };
+  return { back, past, go, openWindow, closeWindow, flush, press: (by = -1) => { past.go(by); flush(); }, /** Before the page has caught up with what was pressed just before. */ quick: (by = -1) => { past.go(by); tasks.unshift(tasks.pop()!); flush(); }, open: () => shut.length, address: () => entries[at].url, entries: () => entries.map((e) => e.url), at: () => at };
 }
 
 describe('going back while a window is open', () => {
@@ -56,10 +56,36 @@ describe('going back while a window is open', () => {
     b.press(); b.press();
     expect([closed, b.address(), b.at()]).toEqual([['window', 'card'], '/a', 0]);
   });
+  it('closes only the last one when that opened a moment ago', () => {
+    const b = browser();
+    b.go('/b'); b.openWindow(); b.flush(); b.openWindow(); b.flush(); b.openWindow();
+    b.quick();
+    expect([b.open(), b.address()]).toEqual([2, '/b']);
+    b.press();
+    expect([b.open(), b.address()]).toEqual([1, '/b']);
+    b.openWindow(); b.quick();
+    expect([b.open(), b.address()]).toEqual([1, '/b']);
+    b.press(); b.press();
+    expect([b.open(), b.address()]).toEqual([0, '/a']);
+  });
+  it('closes one that opened a moment ago along with the page under it', () => {
+    const b = browser();
+    b.openWindow(); b.flush(); b.press(); b.go('/b'); b.openWindow();
+    b.quick();
+    expect([b.open(), b.address(), b.at()]).toEqual([0, '/a', 0]);
+  });
+  it('closes nothing more when the top one was closed a moment ago', () => {
+    const b = browser();
+    b.go('/b'); b.openWindow(); b.openWindow(); b.flush(); b.closeWindow();
+    b.quick();
+    expect([b.open(), b.address()]).toEqual([1, '/b']);
+  });
   it('closes them all when somebody goes back several pages at once', () => {
     const b = browser();
     b.go('/b'); b.go('/c'); b.openWindow(); b.flush();
     b.press(-3);
+    expect([b.open(), b.address()]).toEqual([0, '/a']);
+    b.go('/b'); b.openWindow(); b.flush(); b.openWindow(); b.quick(-2);
     expect([b.open(), b.address()]).toEqual([0, '/a']);
   });
 });
@@ -136,7 +162,7 @@ it('is never noticed, whatever people do in whatever order', () => {
     const told: string[] = [];
     const steps = 4 + roll(14);
     for (let i = 1; i <= steps; i++) {
-      const what = ['open', 'open', 'close', 'push', 'close and push', 'replace', 'close and replace', 'back', 'back'][roll(9)];
+      const what = ['open', 'open', 'close', 'push', 'close and push', 'replace', 'close and replace', 'back', 'back', 'open and back at once'][roll(10)];
       told.push(what);
       if (what === 'open') b.openWindow();
       if (what === 'close') b.closeWindow();
@@ -149,6 +175,14 @@ it('is never noticed, whatever people do in whatever order', () => {
         const was = b.open();
         if (was || pages.length > 1) b.press();
         if (was) expect(b.open(), told.join(', ')).toBe(was - 1); else if (pages.length > 1) pages.pop();
+      }
+      if (what === 'open and back at once') {
+        b.flush();
+        const was = b.open();
+        if (!was && pages.length < 2) continue;
+        b.openWindow(); b.quick();
+        expect(b.open(), told.join(', ')).toBe(was);
+        if (!was) pages.pop(); // there was no place for the window yet, so it was the page that somebody went back from
       }
       if (roll(3)) b.flush();
     }

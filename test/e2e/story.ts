@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { launch, launchFirefox } from '../shot.mjs';
 import { type Person, type Where, arrive } from './people.ts';
 
-const { FAREND_E2E_DIST: dist = '', FAREND_E2E_DATA = '', FAREND_E2E_PICTURES: pictures = '', FAREND_E2E_BROWSER = '' } = process.env;
+const { FAREND_E2E_DIST: dist = '', FAREND_E2E_DATA = '', FAREND_E2E_PICTURES: pictures = '', FAREND_E2E_BROWSER = '', FAREND_E2E_DOUBLE = '' } = process.env;
 if (!dist) throw new Error('Start this with: node test/e2e/run.ts');
 
 export const data = FAREND_E2E_DATA;
@@ -17,7 +17,7 @@ let where: Where | undefined;
 
 /** `at` is this computer's address on the pretend network, the one other things there would use. */
 export async function startFarend(at: string): Promise<void> {
-  where = { browser, home: `http://${at}:4870`, pictures };
+  where = { browser, home: `http://${at}:4870`, pictures, double: !!FAREND_E2E_DOUBLE };
   said = '';
   farend = spawn(process.execPath, [join(dist, 'farend.mjs')], { env: { ...process.env, FAREND_HOST: '0.0.0.0', FAREND_PORT: '4870', FAREND_DATA: data } });
   await new Promise<void>((ok, no) => {

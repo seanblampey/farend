@@ -1,5 +1,6 @@
 // Something the scan found. It may not be in the record yet.
 import { EyeOff, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { hostTitle, matchHosts } from '../../../shared/live.ts';
 import { lookup } from '../../../shared/lookup.ts';
 import { DEVICE_KINDS, aKind } from '../../../shared/words.ts';
@@ -20,6 +21,7 @@ export function HostCard({ hostKey }: { hostKey: string }) {
   const { backend } = useSession();
   const canEdit = useCanEdit();
   const now = useNow();
+  const [busy, setBusy] = useState(false);
   const h = live.hosts.find((x) => x.key === hostKey);
   if (!h) return <Card subject={hostKey} title="No longer on the network">
     <Section><p className="quiet">The last scan didn’t find this one.</p></Section>
@@ -27,11 +29,13 @@ export function HostCard({ hostKey }: { hostKey: string }) {
   const recordedAs = lookup(site).device.get(matchHosts(site, live).device.get(h.key) ?? '');
   const hidden = live.hidden.includes(h.key);
   const hide = async (yes: boolean) => {
-    patchLive((l) => ({ ...l, hidden: yes ? [...l.hidden, h.key] : l.hidden.filter((k) => k !== h.key) }));
+    setBusy(true);
     try {
       await backend.hideHost(site.id, h.key, yes);
+      patchLive((l) => ({ ...l, hidden: [...l.hidden.filter((k) => k !== h.key), ...(yes ? [h.key] : [])] }));
       if (yes) { select(null); say('Hidden from the list', { action: { label: 'Undo', run: () => void hide(false) } }); }
     } catch (e) { say(asBackendError(e).message, { tone: 'bad' }); }
+    setBusy(false);
   };
   const via = live.hosts.find((x) => x.key === h.wifiVia);
   const title = hostTitle(h);
@@ -51,7 +55,7 @@ export function HostCard({ hostKey }: { hostKey: string }) {
         {canEdit && !recordedAs && (
           <div className={s.buttons}>
             <Button size="small" look="solid" icon={<Plus size={15} />} onClick={() => openEditor({ type: 'device-new', hostKey: h.key })}>Add to the record</Button>
-            <Button size="small" icon={<EyeOff size={15} />} onClick={() => void hide(!hidden)}>{hidden ? 'Stop hiding it' : 'Hide it'}</Button>
+            <Button size="small" icon={<EyeOff size={15} />} busy={busy} onClick={() => void hide(!hidden)}>{hidden ? 'Stop hiding it' : 'Hide it'}</Button>
           </div>
         )}
       </Section>

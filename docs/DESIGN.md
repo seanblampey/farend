@@ -194,6 +194,14 @@ own *Cancel* button doesn't, because that is an answer already. A form that was 
 (`useChanged`). In a window with steps, Escape and going back lead to the step before, with everything as it was left there, and
 the cross closes it (`useSteps` and `<StepsBack>` in `web/ui/steps.tsx`).
 
+**A double press counts once.** Many people double-click buttons and links, because that is how files open. By the second press the
+first has often put something else under the pointer: a window, the next thing in a list, another page. So a second press that lands
+on something other than the first did, within half a second and in the same spot, is left out (`web/ui/twice.ts`). So is one that would
+follow a link or send a form again, shut the menu that has just opened, or press a button that has other words on it by now. On the same
+button it counts otherwise, which keeps + and − quick, so a button that adds or sends something has to be `busy` until that is done. The
+3D picture looks after itself (`web/three/controls.ts`), because to the browser it is all one thing. A link to the page somebody is on
+already leaves no second place in the browser's history.
+
 **Going back.** On a big screen, where a card stands beside the page, each card somebody opens has a place of its own in the
 browser's history, so going back returns to the one before, with the racks looked at the way they were then (`web/app/selection.ts`,
 `web/views/rack/looks.ts`). Going along a list with the arrow keys leaves only one place. On a phone a card covers the page, and

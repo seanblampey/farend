@@ -23,6 +23,8 @@ export type Person = {
   /** Presses a button, or something that acts like one. */
   presses(name: string | RegExp, within?: Locator): Promise<void>;
   follows(link: string | RegExp, within?: Locator): Promise<void>;
+  /** Picks something from the menu that is open, or from the answers under a search box. */
+  picks(item: string | RegExp): Promise<void>;
   types(box: string | RegExp, text: string, within?: Locator): Promise<void>;
   /** Waits until the keyboard is on the title of the page they moved to, or in the card they opened, so that a screen reader says where they are. */
   lands(title: string): Promise<void>;
@@ -67,9 +69,9 @@ async function shades(png: string): Promise<number> {
   return new Set(new Uint32Array(drawn.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer)).size;
 }
 
-export type Where = { browser: Browser; home: string; pictures: string };
+export type Where = { browser: Browser; home: string; pictures: string; /** Everyone double-clicks every button and link, as many people do. It has to come to the same as pressing once. */ double: boolean };
 
-export async function arrive({ browser, home, pictures }: Where, name: string, o: { phone?: boolean; still?: boolean } = {}): Promise<Person> {
+export async function arrive({ browser, home, pictures, double }: Where, name: string, o: { phone?: boolean; still?: boolean } = {}): Promise<Person> {
   /** Only Chromium can say what it reads out loud, have its letters set, or be a phone. In Firefox a phone is a window as small as one. */
   const isChromium = browser.browserType().name() === 'chromium';
   const { viewport } = devices['iPhone 15'];
@@ -91,6 +93,14 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
   page.on('response', (r) => { if (r.status() >= 400 && !fine.has(r.status())) troubles.push(`Refused with ${r.status()}: ${r.request().method()} ${new URL(r.url()).pathname}`); });
 
   const from = (within?: Locator): Page | Locator => within ?? page;
+  let lastPress = 0;
+  const press = async (it: Locator): Promise<void> => {
+    // Nobody sees what a press has done and has pressed the next thing within half a second. Farend counts on that (web/ui/twice.ts).
+    await it.waitFor();
+    await page.waitForTimeout(Math.max(0, lastPress + 550 - Date.now()));
+    await (double ? it.dblclick({ delay: 60 }) : it.click());
+    lastPress = Date.now();
+  };
   const person: Person = {
     name, page, troubles,
     expects: (...statuses) => { fine.clear(); for (const s of statuses) fine.add(s); },
@@ -100,8 +110,9 @@ export async function arrive({ browser, home, pictures }: Where, name: string, o
       return it;
     },
     async seesNo(words) { await page.getByText(words).filter({ visible: true }).first().waitFor({ state: 'hidden' }); },
-    async presses(label, within) { await from(within).getByRole('button', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
-    async follows(label, within) { await from(within).getByRole('link', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first().click(); },
+    async presses(label, within) { await press(from(within).getByRole('button', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first()); },
+    async follows(label, within) { await press(from(within).getByRole('link', { name: label, exact: typeof label === 'string' }).filter({ visible: true }).first()); },
+    async picks(item) { await press(page.getByRole('menuitem', { name: item }).or(page.getByRole('option', { name: item })).filter({ visible: true }).first()); },
     async types(box, text, within) {
       const it = from(within).getByLabel(box, { exact: typeof box === 'string' }).filter({ visible: true }).first();
       if (isChromium) { await it.fill(text); return; }

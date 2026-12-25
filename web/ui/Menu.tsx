@@ -15,6 +15,8 @@ export function Menu({ button, label, align = 'start', children }: { button: Tri
   useEffect(() => {
     const el = pop.current;
     if (!open || !el || !anchor.current) return;
+    // The browser shuts a menu for any press beside it. Told which button it belongs to, it leaves a press on that to us.
+    if (anchor.current instanceof HTMLButtonElement) anchor.current.popoverTargetElement = el;
     el.showPopover();
     placeNear(el, anchor.current, 'below', 6, align);
     items(el)[0]?.focus();
@@ -42,7 +44,11 @@ export function Menu({ button, label, align = 'start', children }: { button: Tri
     <>
       {cloneElement(button, {
         'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? id : undefined,
-        onClick: (e: React.MouseEvent) => { anchor.current = e.currentTarget as HTMLElement; setOpen((o) => !o); },
+        onClick: (e: React.MouseEvent) => {
+          e.preventDefault(); // or the browser would open or shut it as well
+          anchor.current = e.currentTarget as HTMLElement;
+          if (open) close(); else setOpen(true);
+        },
       })}
       {open && (
         <div ref={pop} id={id} popover="auto" role="menu" aria-label={label} className={s.pop} onKeyDown={onKeyDown}

@@ -127,6 +127,24 @@ describe('closing a window some other way', () => {
 });
 
 describe('moving to another page', () => {
+  it('leaves no second place behind for a link to where somebody is already', () => {
+    const b = browser();
+    b.go('/b'); b.go('/b'); b.go('/b');
+    expect([b.address(), b.at()]).toEqual(['/b', 1]);
+    b.press();
+    expect(b.address()).toBe('/a');
+    // From inside a window too, which has a place of its own with the address of the page under it.
+    b.go('/b'); b.openWindow(); b.flush(); b.closeWindow(); b.go('/b'); b.flush();
+    expect([b.address(), b.at()]).toEqual(['/b', 1]);
+    b.press();
+    expect(b.address()).toBe('/a');
+  });
+  it('still marks the place when that is what is asked for', () => {
+    const b = browser();
+    b.go('/b');
+    b.back.go((url, o) => b.past[o?.replace ? 'replaceState' : 'pushState'](o?.state ?? null, '', url), '/b', { replace: true, state: { from: 'device.core' } });
+    expect([b.at(), b.past.state]).toEqual([1, { from: 'device.core' }]);
+  });
   it('from inside a window leaves only the pages to go back through', () => {
     const b = browser();
     b.openWindow(); b.flush(); b.closeWindow(); b.go('/found'); b.flush();

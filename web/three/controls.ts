@@ -1,6 +1,8 @@
 // Turns what a mouse, a pen or fingers do into plain requests: turn, slide, zoom, point at, click, or drag something.
 // It knows nothing about racks. A press only becomes a drag once it has clearly moved, so a drag is never also a click.
 
+import { isSecond, type Press } from '../ui/twice.ts';
+
 export type Spot = { /** Pixels from the canvas's top-left corner. */ x: number; y: number; touch: boolean };
 export type Hands = {
   /** Someone started dragging from here. Return true to take the drag over, or false to turn the camera instead. */
@@ -19,8 +21,6 @@ export type Hands = {
 
 /** How far a press has to move to count as a drag, in pixels. */
 const SLACK = { mouse: 4, touch: 9 };
-/** The second press of a double press comes this soon, in milliseconds, and lands this close to the first, in pixels. */
-const DOUBLE = { within: 400, mouse: 6, touch: 24 };
 type Doing = 'nothing' | 'pressing' | 'turning' | 'sliding' | 'dragging' | 'pinching';
 
 export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; stop(): void } {
@@ -33,12 +33,13 @@ export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; sto
   /** Where the pointer has been in the last tenth of a second, for working out how fast it was going. */
   let trail: { x: number; y: number; t: number }[] = [];
   /** The last press that wasn't a drag. */
-  let pressed: { x: number; y: number; t: number } | null = null;
-  /** A double press means one press. The first may have sent the camera off, so something else is under the pointer by the second. */
-  const isSecond = (at: Spot, t: number): boolean => {
-    const was = pressed;
-    pressed = { x: at.x, y: at.y, t };
-    return was !== null && t - was.t < DOUBLE.within && Math.hypot(at.x - was.x, at.y - was.y) <= (at.touch ? DOUBLE.touch : DOUBLE.mouse);
+  let pressed: Press | null = null;
+  /** A double press counts once: the first may have sent the camera off, so something else is under the pointer by the second. */
+  const counts = (at: Spot, t: number): boolean => {
+    const now = { ...at, t };
+    const again = isSecond(pressed, now);
+    pressed = now;
+    return !again;
   };
 
   const spot = (e: MouseEvent, touch: boolean): Spot => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, touch }; };
@@ -97,7 +98,7 @@ export function listen(canvas: HTMLElement, hands: Hands): { cancel(): void; sto
       return;
     }
     if (fingers.size) return;
-    if (doing === 'pressing' && !slides && !isSecond(at, e.timeStamp)) hands.click(at);
+    if (doing === 'pressing' && !slides && counts(at, e.timeStamp)) hands.click(at);
     if (doing === 'turning' && trail.length > 1) {
       const [a, b] = [trail[0], trail[trail.length - 1]];
       const s = Math.max(0.016, (b.t - a.t) / 1000);

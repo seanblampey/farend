@@ -4,6 +4,7 @@
 //   --as-built                            use dist/ as it is instead of building again
 //   --pictures DIR                        keep a picture of each step
 //   --firefox                             in the Firefox that is installed here instead of Chromium. It opens windows
+//   --double                              everyone double-clicks every button and link, which has to come to the same
 //
 // Needs what the lab needs (see test/lab/README.md), and Chromium from Playwright. Nothing in here can reach a real network.
 import { spawnSync } from 'node:child_process';
@@ -17,7 +18,7 @@ const STORIES: Record<string, string> = { journey: 'brewery', stranger: 'brewery
 const root = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const option = (name: string): string => (args.includes(name) ? args[args.indexOf(name) + 1] ?? '' : '');
-const odd = args.find((a) => a.startsWith('--') && !['--as-built', '--pictures', '--firefox'].includes(a));
+const odd = args.find((a) => a.startsWith('--') && !['--as-built', '--pictures', '--firefox', '--double'].includes(a));
 if (odd) { console.error(`No option called ${odd}. What there is to choose from is at the top of test/e2e/run.ts.`); process.exit(2); }
 const named = args.filter((a) => !a.startsWith('--') && a !== option('--pictures'));
 const unknown = named.filter((n) => !(n in STORIES));
@@ -36,6 +37,6 @@ if (!args.includes('--as-built')) {
 if (!existsSync(join(dist, 'farend.mjs'))) { console.error('There is no build in dist. Run npm run build first, or leave out --as-built.'); process.exit(2); }
 
 const failed = (named.length ? named : Object.keys(STORIES)).filter((name) => run(['test/lab/run.ts', STORIES[name], '--with', join(root, `test/e2e/${name}.ts`)], {
-  FAREND_E2E_DIST: dist, FAREND_E2E_BROWSER: args.includes('--firefox') ? 'firefox' : '', FAREND_E2E_DATA: join(scratch, name, 'data'), FAREND_E2E_PICTURES: resolve(option('--pictures') || join(scratch, 'pictures'), name),
+  FAREND_E2E_DIST: dist, FAREND_E2E_BROWSER: args.includes('--firefox') ? 'firefox' : '', FAREND_E2E_DOUBLE: args.includes('--double') ? '1' : '', FAREND_E2E_DATA: join(scratch, name, 'data'), FAREND_E2E_PICTURES: resolve(option('--pictures') || join(scratch, 'pictures'), name),
 }));
 process.exitCode = failed.length ? 1 : 0;

@@ -3,12 +3,12 @@
 // Nothing else has to know about those places: moving to another page with `go` works as if they weren't there.
 type Past = Pick<History, 'state' | 'pushState' | 'replaceState' | 'go'>;
 type Move = (to: string, o?: { replace?: boolean; state?: unknown }) => void;
-type Means = { past: Past; address: () => string; later: (fn: () => void, ms?: number) => void };
+type Means = { past: Past; address: () => string; /** An address as `address` would write it. */ full?: (to: string) => string; later: (fn: () => void, ms?: number) => void };
 
 /** Longer than any browser takes to go back one step. */
 const PATIENCE = 1000;
 
-export function createBack({ past, address, later }: Means) {
+export function createBack({ past, address, full = (to) => to, later }: Means) {
   /** How to close what is open, the top one last. Cards are always under windows. */
   let open: { close: () => void; isCard: boolean }[] = [];
   /** Between asking the browser to go back and hearing that it has. Anything that moves to another page waits for that. */
@@ -73,6 +73,8 @@ export function createBack({ past, address, later }: Means) {
     },
     /** Moves to another page. `move` is what does it. */
     go(move: Move, to: string, o: { replace?: boolean; state?: unknown } = {}): void {
+      // A link to where somebody is already leaves no second place behind, as in any browser. A window's place has the same address as the page under it.
+      if (!o.replace && o.state == null && full(to) === address()) return;
       const n = isReturning ? 0 : places();
       if (isReturning || (moved && !o.replace)) waiting = [...waiting, () => move(to, o)];
       if (isReturning) return;
@@ -87,7 +89,7 @@ export function createBack({ past, address, later }: Means) {
 
 /** The one for this page. In a frame on somebody else's page there is none, because going back there is that page's business. */
 const back = typeof window !== 'undefined' && self === top
-  ? createBack({ past: history, address: () => location.href, later: (fn, ms) => { setTimeout(fn, ms); } })
+  ? createBack({ past: history, address: () => location.href, full: (to) => new URL(__DEMO_ONLY__ ? `#${to}` : to, location.href).href, later: (fn, ms) => { setTimeout(fn, ms); } })
   : null;
 /** Whether going back in this browser is about this page. */
 export const hasPast = back !== null;

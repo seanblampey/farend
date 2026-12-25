@@ -21,9 +21,8 @@ const site = (): string => /\/sites\/[^/?]+/.exec(sam.page.url())![0];
 const opens = async (words: string, first: string | RegExp): Promise<void> => {
   await sam.page.keyboard.press('Control+k');
   await sam.types('Find anything', words, sam.page.getByRole('dialog'));
-  await sam.page.getByRole('option', { name: first }).first().click();
+  await sam.picks(first);
 };
-const picks = (item: string): Promise<void> => sam.page.getByRole('menuitem', { name: item }).click();
 const shares = async (more: boolean): Promise<void> => {
   await sam.page.getByRole('checkbox', { name: 'Show addresses and photos too' }).setChecked(more, { force: true });
   await sam.sees(more ? 'The code shows addresses and photos too' : 'Addresses and photos are private again');
@@ -76,7 +75,7 @@ await step('They note down things about the main switch that are nobody else’s
   await sam.presses('Save changes', box);
   await box.waitFor({ state: 'hidden' });
   await sam.presses('More', panel);
-  await picks('Flag it for a look');
+  await sam.picks('Flag it for a look');
   await sam.types('What needs a look?', OURS.flag, panel);
   await sam.presses('Flag it', panel);
   await sam.sees(OURS.flag, panel);
@@ -99,7 +98,7 @@ await step('They pin a photo to it', async () => {
 await step('They label the port the taproom’s Wi-Fi is on, and hide a tablet', async () => {
   await opens('sbc-core port 17', /port 17/);
   await sam.presses('More', panel);
-  await picks('Label this port');
+  await sam.picks('Label this port');
   const box = sam.page.getByRole('dialog', { name: 'Label port 17 on sbc-core' });
   await sam.types('What is written on the label', 'BAR WIFI', box);
   await sam.types('Note', OURS.portNote, box);

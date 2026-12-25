@@ -274,7 +274,7 @@ await step('They remove the wrong thing, and find that out too late for Undo, bu
   await sam.presses(/^sbc-core/);
   const panel = sam.page.getByRole('complementary');
   await sam.presses('More', panel);
-  await sam.page.getByRole('menuitem', { name: 'Remove from the record' }).click();
+  await sam.picks('Remove from the record');
   await sam.sees('You can undo this straight away, or later from History.');
   await sam.presses('Remove it');
   await sam.sees('34 devices');
@@ -304,7 +304,7 @@ await step('A copy of the data folder brings back what was there', async () => {
   await startFarend(ME);
   await sam.page.goto('/sites');
   await sam.presses('More for Saltbush Brewing');
-  await sam.page.getByRole('menuitem', { name: 'Remove this site' }).click();
+  await sam.picks('Remove this site');
   await sam.types('Type Saltbush Brewing to go ahead', 'saltbush brewing');
   jo.expects(404); // their page has the site open, and asks why it was cut off
   await sam.presses('Remove it for good');
@@ -327,7 +327,7 @@ await step('A copy of the data folder brings back what was there', async () => {
 await step('A site saved to a file can be brought back beside itself', async () => {
   await sam.presses('More for Saltbush Brewing');
   const saving = sam.page.waitForEvent('download');
-  await sam.page.getByRole('menuitem', { name: 'Save to a file' }).click();
+  await sam.picks('Save to a file');
   const file = await (await saving).path();
   const choosing = sam.page.waitForEvent('filechooser');
   await sam.presses('Bring back a saved site');
@@ -345,7 +345,7 @@ await step('They sign out, and the door is shut', async () => {
   await sam.page.waitForURL('**/sites'); // no front page for someone who is already in
   sam.expects(401);
   await sam.presses('You and Farend');
-  await sam.page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await sam.picks('Sign out');
   await sam.page.waitForURL('**/sign-in');
   await sam.page.goto('/');
   await sam.follows('Sign in');

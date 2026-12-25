@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "See your network closet in 3D, and what is on the far end of every cable.",
+  "license": "MIT",
   "engines": {
     "node": ">=22.18 <23 || 24 || >=26.15.1"
   },

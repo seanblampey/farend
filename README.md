@@ -72,3 +72,8 @@ never shown again, and used only at the site you add them to unless you say ever
 
 [docs/DESIGN.md](docs/DESIGN.md) says who it is for, how it is put together, how it should look and sound, and the rules it must
 never break. [test/lab/README.md](test/lab/README.md) explains the pretend networks.
+
+## Licence
+
+[MIT](LICENSE): use it, change it and pass it on as you like. What Farend is built from has licences of its own, listed at
+`/licences.txt` in a running Farend.

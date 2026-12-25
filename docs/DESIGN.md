@@ -324,7 +324,7 @@ own, so strangers can't lock its owner out; every route's access level enforced 
 validated; strict Content-Security-Policy; share codes of 128 random bits that show only what a passer-by should see. It
 listens on this machine only until told otherwise (`FAREND_HOST`); setting up from another machine needs the code printed
 in the terminal. Browsers are told to insist on HTTPS only at a name without a port: they stretch that over every port of
-the name, so on a tailnet it would shut people out of whatever else there speaks plain HTTP.
+the name, so it would shut people out of whatever else there speaks plain HTTP.
 
 A UniFi console has a home-made certificate that nobody else vouches for. Farend remembers which one it had when its login
 first worked, and checks that before it sends a single byte, so nothing else that answers at that address ever gets the key.

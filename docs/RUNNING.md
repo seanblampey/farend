@@ -371,17 +371,6 @@ location / {
 }
 ```
 
-With [Tailscale](https://tailscale.com), the devices on your tailnet can open Farend wherever they are, and nobody else can. Leave
-`FAREND_HOST` out, so that Tailscale is the only way in, and type this on the computer Farend runs on:
-
-```
-tailscale serve --bg --https=8459 http://127.0.0.1:4870
-```
-
-It prints the address, such as `https://nas.example.ts.net:8459`, and remembers this when the computer restarts. A port is fine
-here, because everything else at that name is on the same computer of yours. Don't use `tailscale funnel`, which lets in the whole
-internet.
-
 Last, put the full address, such as `https://farend.example.com`, in Farend's settings, under *Address on QR codes*.
 Farend needs a name of its own. It won't work in a folder of another website, such as `example.com/farend`.
 

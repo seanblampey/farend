@@ -56,6 +56,11 @@ describe('the start message', () => {
     expect(text).toContain('On other devices:  http://10.20.0.5:4870');
     expect(text).not.toMatch(/FAREND_HOST|code/);
   });
+  it('doesn’t tell someone with a web server in front of it to let the whole network in as well', () => {
+    const text = hello({ host: '127.0.0.1', setupCode: 'ABCD-EFGH-JKMN', addresses: list('127.0.0.1'), dataDir: '/srv/farend', trustProxy: () => true });
+    for (const part of ['http://localhost:4870', 'the code is ABCD-EFGH-JKMN', 'through the web server in front of it']) expect(text).toContain(part);
+    expect(text).not.toMatch(/FAREND_HOST|Only this computer/);
+  });
   it('doesn’t offer addresses that only work inside a container', () => {
     const text = show('0.0.0.0', null, listAddresses({ host: '0.0.0.0', port: 4870, adapters: () => ({}) }));
     expect(text).toContain('Other devices can open it too');

@@ -138,6 +138,9 @@ describe('what every reply carries', () => {
     expect(await ask('10.0.0.5', secure)).toMatch(/^max-age=\d+/);
     expect(await ask('10.0.0.5', { ...secure, 'x-forwarded-proto': 'http' })).toBeUndefined();
     expect(await ask('10.0.0.6', secure)).toBeUndefined();
+    // Browsers stretch this over every port of the name, and whatever else is there may only speak HTTP.
+    expect(await ask('10.0.0.5', { ...secure, 'x-forwarded-host': 'nas.example:8443' })).toBeUndefined();
+    expect(await ask('10.0.0.5', { ...secure, 'x-forwarded-host': 'farend.example:443' })).toMatch(/^max-age=\d+/);
     await proxied.close();
   });
 

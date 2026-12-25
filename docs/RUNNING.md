@@ -341,7 +341,8 @@ Where to put them:
 On its own Farend speaks plain HTTP, which is fine on a network you trust. If people will reach it from anywhere else, put a web
 server that does HTTPS in front of it, or use a VPN. Never open Farend's own port to the internet.
 
-1. **Make the first account before you connect it to the internet.**
+1. **Make the first account before you connect it to the internet.** After the next step that takes the code Farend prints when it
+   starts, even on the computer it runs on.
 2. Start Farend with `FAREND_TRUST_PROXY=1`. Then it knows who is really visiting and that they came over HTTPS. Without this,
    one visitor guessing passwords can keep everyone who is on a new browser waiting for a while.
 3. Set up the web server to pass on the address people typed (the `Host` header). Farend refuses changes without it.
@@ -369,6 +370,17 @@ location / {
     client_max_body_size 200m;
 }
 ```
+
+With [Tailscale](https://tailscale.com), the devices on your tailnet can open Farend wherever they are, and nobody else can. Leave
+`FAREND_HOST` out, so that Tailscale is the only way in, and type this on the computer Farend runs on:
+
+```
+tailscale serve --bg --https=8459 http://127.0.0.1:4870
+```
+
+It prints the address, such as `https://nas.example.ts.net:8459`, and remembers this when the computer restarts. A port is fine
+here, because everything else at that name is on the same computer of yours. Don't use `tailscale funnel`, which lets in the whole
+internet.
 
 Last, put the full address, such as `https://farend.example.com`, in Farend's settings, under *Address on QR codes*.
 Farend needs a name of its own. It won't work in a folder of another website, such as `example.com/farend`.

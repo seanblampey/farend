@@ -45,8 +45,9 @@ export function addSecurity(app: FastifyInstance, headers: Record<string, string
     const isHttps = req.protocol === 'https';
     // Anywhere else browsers ignore this one, and log an error about it on every page.
     if (isHttps || isLocalName(req.headers.host ?? '')) reply.header('cross-origin-opener-policy', 'same-origin');
-    // Browsers remember this for half a year, so it is only said when we know they got here over HTTPS.
-    if (isHttps) reply.header('strict-transport-security', 'max-age=15552000');
+    // Browsers remember this for half a year and for every port of the name, so it is only said when we know they got here over HTTPS,
+    // and not at a name with a port. Other things often share those, and a browser would never again open one that only speaks HTTP.
+    if (isHttps && (req.port === null || req.port === 443)) reply.header('strict-transport-security', 'max-age=15552000');
     if (!SAFE.has(req.method) && req.routeOptions.url !== routes.probeReport.path) checkFromOurPage(req);
   });
 }
